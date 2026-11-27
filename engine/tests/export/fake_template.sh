@@ -32,6 +32,6 @@ cat > "$W/AndroidManifest.xml" <<XML
     </application>
 </manifest>
 XML
-aapt package -f -M "$W/AndroidManifest.xml" -S "$W/res" -A "$W/assets" -I "$JAR" -F "$OUT"
+"${AAPT:-aapt}" package -f -M "$W/AndroidManifest.xml" -S "$W/res" -A "$W/assets" -I "$JAR" -F "$OUT"
 (cd "$W" && zip -q -0 "$OUT" lib/arm64-v8a/libmotorgrafico.so)
 rm -rf "$W"
