@@ -1,0 +1,51 @@
+# Relatório de testes
+
+Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script e também compila os APKs.
+
+## Verificado automaticamente (sem tablet)
+
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 707 verificações, com AddressSanitizer/UBSan):
+
+- JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
+- Catálogo: itens prontos e planejados, valores padrão.
+- Projeto: criar, salvar, abrir e comparar igual; projeto de exemplo completo.
+- Física de plataforma: cair e pousar exatamente no chão, andar, virar, pulo com altura variável,
+  plataforma de mão única (atravessa por baixo e pousa em cima).
+- Inimigo: patrulha sem cair no buraco, perseguição, dano por contato com invencibilidade,
+  ataque do jogador matando o inimigo.
+- Eventos: pegar moeda (inventário +1, moeda some, som enfileirado), missão iniciada e concluída,
+  equipamento, morte → reinicia a fase mantendo inventário, bandeira → Fase 2.
+- Visto de cima em diagonal e ordenação por Y.
+- Renderização: pixels conferidos, paralaxe (fundo move 1/10), sobreposições do editor.
+- **Fluxo da primeira entrega simulando toques**: importar sprites, criar animação, criar personagem e
+  inimigo por modelo, pintar o chão arrastando, desfazer/refazer, pinça (zoom 3× sem pintar sem querer),
+  colocar e arrastar objetos com encaixe na grade, selecionar por toque, salvar, reabrir igual,
+  continuar editando, jogar com botões (andar, pular) e confirmar que jogar não altera o projeto.
+
+**Renderer OpenGL ES 2.0** (`engine/tests/gl_render_test.cpp`): o mesmo `GLRenderer` do Android roda num
+contexto EGL sem tela (Mesa llvmpipe); shaders compilam e a imagem bate com o rasterizador de referência
+(diferença média 0,14 em 765; 0,07% dos pixels diferentes por arredondamento de borda).
+
+**Ponte JNI** (`engine/tests/jni/JniSmokeTest.java`): a classe `NativeBridge` do app, carregada numa JVM de
+desktop com a biblioteca nativa compilada para Linux: assinaturas JNI conferem, UTF-8/emoji ida e volta,
+toques, jogar, HUD, salvar e reabrir.
+
+**Código Java do app**: compila contra `android.jar` (verificação de tipos e APIs).
+
+## Ainda depende de teste no tablet
+
+Não havia tablet nem emulador Android neste ambiente, e o SDK/NDK completo não pôde ser baixado aqui;
+o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
+
+- [ ] O APK instala e abre (build do CI com NDK, permissões, ícone).
+- [ ] Desenho na tela real (driver GLES do tablet), nitidez do pixel art, velocidade (60 fps?).
+- [ ] Gestos: pintar arrastando, pinça para zoom, seleção e arraste com o dedo; tamanho dos botões.
+- [ ] Botões touch durante o jogo: dois dedos ao mesmo tempo (andar + pular), deslizar entre botões.
+- [ ] Seletor de arquivos do Android ao importar PNG e sons (Galeria, Arquivos, Google Drive).
+- [ ] Sons (atraso do primeiro som) e música em loop.
+- [ ] Painéis em tela cheia: rolagem, listas suspensas, teclado virtual nos campos de nome.
+- [ ] Salvamento automático ao trocar de app / girar a tela; reabrir projeto após fechar o app.
+- [ ] Backup e importação .zip.
+- [ ] App `player` com um projeto copiado manualmente para `assets/game`.
+
+Se algo falhar, anote o modelo do tablet e a versão do Android; o log aparece com a tag `MotorGrafico`.

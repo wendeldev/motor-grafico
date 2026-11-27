@@ -1,0 +1,11 @@
+# Builds de desktop (testes)
+/build/
+/build-*/
+# Android / Gradle
+android/.gradle/
+android/**/build/
+android/**/.cxx/
+android/local.properties
+android/.idea/
+*.iml
+.DS_Store

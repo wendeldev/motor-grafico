@@ -1,0 +1,70 @@
+import com.motorgrafico.runtime.NativeBridge;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+
+/**
+ * Teste da ponte JNI numa JVM de desktop: carrega libmotorgrafico.so (compilada para Linux)
+ * e chama exatamente a mesma classe NativeBridge usada pelo app Android.
+ * Uso: java -Djava.library.path=<build> -cp <classes> JniSmokeTest <repo> <pasta-temp>
+ */
+public class JniSmokeTest {
+    static int fails = 0;
+
+    static void check(boolean ok, String what) {
+        System.out.println((ok ? "[ok]    " : "[FALHA] ") + what);
+        if (!ok) fails++;
+    }
+
+    public static void main(String[] args) throws Exception {
+        Path repo = Paths.get(args[0]);
+        Path dir = Paths.get(args[1], "jni_demo");
+        Path demo = repo.resolve("android/editor/src/main/assets/demo");
+        for (String sub : new String[]{"images", "sounds"}) {
+            Files.createDirectories(dir.resolve(sub));
+            try (var s = Files.list(demo.resolve(sub))) {
+                for (Path f : (Iterable<Path>) s::iterator)
+                    Files.copy(f, dir.resolve(sub).resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        check(NativeBridge.createDemo(dir.toString()).isEmpty(), "createDemo");
+        check(NativeBridge.catalog().contains("\"platformer\""), "catalog");
+        String proj = NativeBridge.getProject();
+        check(proj.contains("Fase 1") && proj.contains("Herói"), "getProject (UTF-8: 'Herói')");
+
+        // Edição pelo "painel": renomeia com emoji e devolve.
+        String renamed = proj.replace("\"Exemplo de plataforma\"", "\"Meu jogo 🎮\"");
+        check(NativeBridge.setProject(renamed).isEmpty(), "setProject");
+        check(NativeBridge.getProject().contains("Meu jogo 🎮"), "emoji preservado no ida-e-volta JNI");
+        check(!NativeBridge.setProject("{quebrado").isEmpty(), "setProject recusa JSON inválido");
+
+        // Toques: pintar com a ferramenta paint.
+        NativeBridge.surfaceChanged(1280, 800, 2f);
+        String st = NativeBridge.command("{\"cmd\":\"setTool\",\"tool\":\"paint\"}");
+        check(st.contains("\"tool\":\"paint\""), "command setTool");
+        NativeBridge.command("{\"cmd\":\"setLayer\",\"layer\":3}");
+        NativeBridge.command("{\"cmd\":\"centerView\"}");
+        NativeBridge.touch(NativeBridge.TOUCH_DOWN, 0, 100, 100);
+        NativeBridge.touch(NativeBridge.TOUCH_MOVE, 0, 300, 100);
+        NativeBridge.touch(NativeBridge.TOUCH_UP, 0, 300, 100);
+        st = NativeBridge.command("{\"cmd\":\"state\"}");
+        check(st.contains("\"canUndo\":true") && st.contains("\"unsaved\":true"), "toque pintou (desfazer disponível)");
+
+        // Jogar.
+        check(NativeBridge.startPlay("").isEmpty(), "startPlay");
+        NativeBridge.setInput("right", true);
+        String g = NativeBridge.pollGame();
+        check(g.contains("\"playing\":true") && g.contains("\"maxHealth\":3"), "pollGame (HUD)");
+        NativeBridge.stopPlay();
+        check(NativeBridge.pollGame().contains("\"playing\":false"), "stopPlay");
+
+        check(NativeBridge.saveProject().isEmpty(), "saveProject");
+        check(NativeBridge.openProject(dir.toString()).isEmpty(), "openProject (reabrir)");
+        check(NativeBridge.getProject().contains("Meu jogo 🎮"), "reaberto com as alterações");
+        check(NativeBridge.imageInfo(dir.resolve("images/tiles.png").toString()).contains("\"w\":128"), "imageInfo");
+        System.out.println(fails == 0 ? "JNI: tudo ok" : "JNI: " + fails + " falhas");
+        System.exit(fails == 0 ? 0 : 1);
+    }
+}

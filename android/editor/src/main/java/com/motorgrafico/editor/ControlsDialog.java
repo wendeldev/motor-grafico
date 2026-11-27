@@ -1,0 +1,77 @@
+package com.motorgrafico.editor;
+
+import android.widget.LinearLayout;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Botões touch do jogo: rótulo, ação associada (andar, pular, atacar…), posição e tamanho. */
+public class ControlsDialog extends EditDialog {
+    public ControlsDialog(EditorActivity act) {
+        super(act, "Controles touch");
+    }
+
+    @Override
+    protected JSONArray items() {
+        return Proj.list(project, "touchControls");
+    }
+
+    @Override
+    protected String itemLabel(JSONObject b, int i) {
+        return b.optString("label") + "  →  " + Proj.nameOfInput(b.optString("action"));
+    }
+
+    @Override
+    protected String emptyHint() {
+        return "Cada botão envia uma ação. 'Personagem de plataforma' usa Esquerda, Direita e Pular; "
+                + "'Ataque' usa Atacar; Ação 1 e 2 servem para regras de eventos.";
+    }
+
+    @Override
+    protected void buildListButtons(LinearLayout into) {
+        into.addView(Ui.button(ctx, "+ Novo botão", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject b = new JSONObject();
+                Proj.put(b, "label", "C");
+                Proj.put(b, "action", "action1");
+                Proj.put(b, "x", 0.9);
+                Proj.put(b, "y", 0.55);
+                Proj.put(b, "r", 0.07);
+                items().put(b);
+                select(items().length() - 1);
+            }
+        }));
+        into.addView(Ui.button(ctx, "Restaurar padrão", new Runnable() {
+            @Override
+            public void run() {
+                Proj.put(project, "touchControls", Proj.defaultControls());
+                selected = -1;
+                refresh();
+            }
+        }));
+    }
+
+    @Override
+    protected void buildDetail(final JSONObject b, int index, LinearLayout into) {
+        into.addView(Ui.textField(ctx, "Texto do botão", b.optString("label"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(b, "label", v);
+                refreshLabels();
+            }
+        }));
+        into.addView(Proj.refChoice(ctx, project, "Ação", "input", b.optString("action"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(b, "action", v);
+                refreshLabels();
+            }
+        }));
+        into.addView(Ui.hint(ctx, "Posição em fração da tela: 0 = esquerda/topo, 1 = direita/base."));
+        into.addView(Ui.stepper(ctx, "Posição horizontal", b.optDouble("x"), 0, 1, 0.02, ObjectTypesDialog.setter(b, "x")));
+        into.addView(Ui.stepper(ctx, "Posição vertical", b.optDouble("y"), 0, 1, 0.02, ObjectTypesDialog.setter(b, "y")));
+        into.addView(Ui.stepper(ctx, "Raio", b.optDouble("r"), 0.02, 0.3, 0.01, ObjectTypesDialog.setter(b, "r")));
+        addDeleteButton(into, "botão");
+    }
+}

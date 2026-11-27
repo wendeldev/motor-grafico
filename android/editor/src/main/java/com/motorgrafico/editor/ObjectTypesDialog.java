@@ -1,0 +1,221 @@
+package com.motorgrafico.editor;
+
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.List;
+
+/**
+ * Tipos de objeto: aparência, caixa de colisão, animações por estado, comportamentos
+ * prontos (com parâmetros) e variáveis.
+ */
+public class ObjectTypesDialog extends EditDialog {
+    public ObjectTypesDialog(EditorActivity act) {
+        super(act, "Objetos");
+    }
+
+    @Override
+    protected JSONArray items() {
+        return Proj.list(project, "objectTypes");
+    }
+
+    @Override
+    protected String itemLabel(JSONObject t, int i) {
+        return t.optString("name");
+    }
+
+    @Override
+    protected String emptyHint() {
+        return "Crie um objeto a partir de um modelo pronto (personagem de plataforma, inimigo, coletável…) "
+                + "e ajuste velocidade, gravidade, pulo, vida e dano.";
+    }
+
+    @Override
+    protected void buildListButtons(LinearLayout into) {
+        into.addView(Ui.button(ctx, "+ Novo a partir de modelo…", new Runnable() {
+            @Override
+            public void run() {
+                Ui.pick(ctx, "Modelo", Arrays.asList(Presets.LABELS), null, new Ui.Callback<Integer>() {
+                    @Override
+                    public void on(final Integer which) {
+                        Ui.prompt(ctx, "Nome do objeto", "Objeto " + (items().length() + 1), new Ui.Callback<String>() {
+                            @Override
+                            public void on(String name) {
+                                JSONObject t = Presets.create(project, Presets.IDS[which], name.isEmpty() ? "Objeto" : name);
+                                JSONArray sheets = Proj.list(project, "sheets");
+                                if (sheets.length() > 0) Proj.put(t, "sheet", sheets.optJSONObject(sheets.length() - 1).optString("id"));
+                                select(items().length() - 1);
+                            }
+                        });
+                    }
+                });
+            }
+        }));
+    }
+
+    @Override
+    protected void buildDetail(final JSONObject t, int index, LinearLayout into) {
+        into.addView(Ui.textField(ctx, "Nome", t.optString("name"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(t, "name", v);
+                refreshLabels();
+            }
+        }));
+
+        // ---- Aparência
+        into.addView(Ui.header(ctx, "Aparência"));
+        into.addView(Proj.refChoice(ctx, project, "Spritesheet", "sheet", t.optString("sheet"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(t, "sheet", v);
+                Proj.put(t, "frame", 0);
+                select(selected);
+            }
+        }));
+        JSONObject sheet = Proj.findById(Proj.list(project, "sheets"), t.optString("sheet"));
+        if (sheet != null) {
+            into.addView(Ui.hint(ctx, "Toque no quadro que representa o objeto parado / no editor:"));
+            final SheetView sv = new SheetView(ctx);
+            sv.setSheet(act.absPath(sheet.optString("file")), sheet.optInt("frameW"), sheet.optInt("frameH"));
+            sv.setSelected(t.optInt("frame"));
+            sv.setOnFrameTap(new Ui.Callback<Integer>() {
+                @Override
+                public void on(Integer f) {
+                    Proj.put(t, "frame", f);
+                    sv.setSelected(f);
+                }
+            });
+            HorizontalScrollView hs = new HorizontalScrollView(ctx);
+            hs.addView(sv);
+            into.addView(hs);
+        }
+        into.addView(Ui.stepper(ctx, "Escala do desenho", t.optDouble("scale", 1), 0.1, 16, 0.25, setter(t, "scale")));
+
+        // ---- Colisão
+        into.addView(Ui.header(ctx, "Caixa de colisão"));
+        into.addView(Ui.hint(ctx, "A posição do objeto é o centro da base (os pés). A caixa verde no editor mostra o tamanho."));
+        into.addView(Ui.stepper(ctx, "Largura", t.optDouble("w", 24), 1, 2048, 1, setter(t, "w")));
+        into.addView(Ui.stepper(ctx, "Altura", t.optDouble("h", 24), 1, 2048, 1, setter(t, "h")));
+
+        // ---- Animações por estado
+        into.addView(Ui.header(ctx, "Animações por estado"));
+        into.addView(Ui.hint(ctx, "Os comportamentos trocam o estado sozinhos; sem animação, usa a de 'Parado' ou o quadro fixo."));
+        final JSONObject anims = Proj.obj(t, "anims");
+        JSONArray states = Proj.catalog().optJSONArray("animStates");
+        for (int i = 0; states != null && i < states.length(); i++) {
+            final String st = states.optJSONObject(i).optString("value");
+            into.addView(Proj.refChoice(ctx, project, states.optJSONObject(i).optString("label"), "anim", anims.optString(st),
+                    new Ui.Callback<String>() {
+                        @Override
+                        public void on(String v) {
+                            if (v.isEmpty()) anims.remove(st);
+                            else Proj.put(anims, st, v);
+                        }
+                    }));
+        }
+
+        // ---- Comportamentos
+        into.addView(Ui.header(ctx, "Comportamentos prontos"));
+        final JSONArray bs = Proj.list(t, "behaviors");
+        if (bs.length() == 0) into.addView(Ui.hint(ctx, "Nenhum. Objetos sem comportamento ficam parados (use regras de eventos)."));
+        for (int i = 0; i < bs.length(); i++) {
+            final int bi = i;
+            JSONObject b = bs.optJSONObject(i);
+            LinearLayout box = Ui.vbox(ctx);
+            box.setBackgroundColor(Ui.PANEL);
+            int p = Ui.dp(ctx, 8);
+            box.setPadding(p, p, p, p);
+            LinearLayout head = Ui.hbox(ctx);
+            head.addView(Ui.label(ctx, "● " + Proj.label("behaviors", b.optString("type"))), Ui.weight(1));
+            head.addView(Ui.button(ctx, "Remover", new Runnable() {
+                @Override
+                public void run() {
+                    Proj.removeAt(bs, bi);
+                    select(selected);
+                }
+            }));
+            box.addView(head);
+            Proj.buildForm(ctx, box, project, "behaviors", b);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = Ui.dp(ctx, 6);
+            into.addView(box, lp);
+        }
+        into.addView(Ui.button(ctx, "+ Adicionar comportamento…", new Runnable() {
+            @Override
+            public void run() {
+                Proj.pickFromCatalog(ctx, "Comportamento", "behaviors", new Ui.Callback<String>() {
+                    @Override
+                    public void on(String type) {
+                        bs.put(Proj.newBlock("behaviors", type));
+                        select(selected);
+                    }
+                });
+            }
+        }));
+
+        // ---- Variáveis
+        into.addView(Ui.header(ctx, "Variáveis do objeto"));
+        final JSONObject vars = Proj.obj(t, "vars");
+        List<String> keys = new ArrayList<>();
+        for (Iterator<String> it = vars.keys(); it.hasNext(); ) keys.add(it.next());
+        for (final String k : keys) {
+            LinearLayout row = Ui.hbox(ctx);
+            row.addView(Ui.stepper(ctx, k, vars.optDouble(k), -1e9, 1e9, 1, new Ui.Callback<Double>() {
+                @Override
+                public void on(Double v) {
+                    Proj.put(vars, k, v);
+                }
+            }), Ui.weight(1));
+            row.addView(Ui.button(ctx, "✕", new Runnable() {
+                @Override
+                public void run() {
+                    vars.remove(k);
+                    select(selected);
+                }
+            }));
+            into.addView(row);
+        }
+        into.addView(Ui.button(ctx, "+ Variável", new Runnable() {
+            @Override
+            public void run() {
+                Ui.prompt(ctx, "Nome da variável", "contador", new Ui.Callback<String>() {
+                    @Override
+                    public void on(String name) {
+                        if (!name.isEmpty()) Proj.put(vars, name, 0);
+                        select(selected);
+                    }
+                });
+            }
+        }));
+        addDeleteButton(into, "objeto");
+    }
+
+    @Override
+    protected boolean onFinish() {
+        // Instâncias de tipos excluídos são removidas das fases.
+        JSONArray types = items();
+        JSONArray scenes = Proj.list(project, "scenes");
+        for (int s = 0; s < scenes.length(); s++) {
+            JSONArray ins = Proj.list(scenes.optJSONObject(s), "instances");
+            for (int i = ins.length() - 1; i >= 0; i--)
+                if (Proj.findById(types, ins.optJSONObject(i).optString("type")) == null) Proj.removeAt(ins, i);
+        }
+        return true;
+    }
+
+    static Ui.Callback<Double> setter(final JSONObject o, final String key) {
+        return new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                Proj.put(o, key, v);
+            }
+        };
+    }
+}

@@ -1,0 +1,3 @@
+Pasta do jogo embutido no APK exportado.
+O exportador (etapa planejada) coloca aqui o project.json e as pastas images/ e sounds/ do projeto.
+Para testar manualmente: copie o conteúdo de uma pasta de projeto para cá e compile o módulo :player.

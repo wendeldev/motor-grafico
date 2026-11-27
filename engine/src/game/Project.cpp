@@ -1,0 +1,560 @@
+#include "Project.h"
+
+#include <sys/stat.h>
+#include <algorithm>
+#include <cerrno>
+
+#include "Catalog.h"
+
+namespace mg {
+
+std::string joinPath(const std::string& a, const std::string& b) {
+    if (a.empty()) return b;
+    if (b.empty()) return a;
+    if (a.back() == '/') return a + b;
+    return a + "/" + b;
+}
+
+bool makeDirs(const std::string& dir) {
+    std::string cur;
+    for (size_t i = 0; i <= dir.size(); ++i) {
+        if (i == dir.size() || dir[i] == '/') {
+            if (!cur.empty()) {
+                if (mkdir(cur.c_str(), 0775) != 0 && errno != EEXIST) return false;
+            }
+        }
+        if (i < dir.size()) cur += dir[i];
+    }
+    return true;
+}
+
+std::string makeId(Json& project, const std::string& prefix) {
+    int n = project.getInt("nextId", 1);
+    project["nextId"] = n + 1;
+    return prefix + "_" + std::to_string(n);
+}
+
+Json* findById(Json& list, const std::string& id) {
+    for (auto& e : list.items())
+        if (e.getStr("id") == id) return &e;
+    return nullptr;
+}
+const Json* findById(const Json& list, const std::string& id) {
+    for (auto& e : list.items())
+        if (e.getStr("id") == id) return &e;
+    return nullptr;
+}
+int indexById(const Json& list, const std::string& id) {
+    for (size_t i = 0; i < list.size(); ++i)
+        if (list[i].getStr("id") == id) return (int)i;
+    return -1;
+}
+
+static void setDefault(Json& o, const char* key, Json v) {
+    if (!o.has(key)) o[key] = std::move(v);
+}
+
+Json newLayer(Json& project, const std::string& kind, const std::string& name) {
+    Json l = Json::object();
+    l["id"] = makeId(project, "layer");
+    l["name"] = name;
+    l["kind"] = kind;
+    return l;
+}
+
+static void normalizeLayer(Json& l, int cols, int rows) {
+    setDefault(l, "name", "Camada");
+    setDefault(l, "kind", "tiles");
+    setDefault(l, "visible", true);
+    setDefault(l, "parallaxX", 1.0);
+    setDefault(l, "parallaxY", 1.0);
+    setDefault(l, "opacity", 1.0);
+    const std::string kind = l.getStr("kind");
+    if (kind == "tiles") {
+        setDefault(l, "tileset", "");
+        setDefault(l, "solid", false);
+        setDefault(l, "oneWay", false);
+        Json& t = l["tiles"];
+        if (!t.isArray()) t = Json::array();
+        size_t need = (size_t)cols * (size_t)rows;
+        while (t.size() < need) t.push(-1);
+        while (t.size() > need) t.erase(t.size() - 1);
+    } else if (kind == "objects") {
+        setDefault(l, "ySort", false);
+    } else if (kind == "image") {
+        setDefault(l, "sheet", "");
+        setDefault(l, "repeatX", true);
+        setDefault(l, "repeatY", false);
+        setDefault(l, "offsetX", 0.0);
+        setDefault(l, "offsetY", 0.0);
+        setDefault(l, "scale", 1.0);
+    }
+}
+
+Json newScene(Json& project, const std::string& name, int cols, int rows, int tileSize) {
+    Json s = Json::object();
+    s["id"] = makeId(project, "scene");
+    s["name"] = name;
+    s["cols"] = cols;
+    s["rows"] = rows;
+    s["tileSize"] = tileSize;
+    s["bgColor"] = "#6ec6ff";
+    s["viewHeight"] = tileSize * 9;
+    s["music"] = "";
+    s["nextUid"] = 1;
+    Json layers = Json::array();
+    layers.push(newLayer(project, "image", "Fundo"));
+    Json ground = newLayer(project, "tiles", "Chão");
+    ground["solid"] = true;
+    layers.push(ground);
+    layers.push(newLayer(project, "objects", "Objetos"));
+    s["layers"] = layers;
+    s["instances"] = Json::array();
+    normalizeLayer(s["layers"][0], cols, rows);
+    normalizeLayer(s["layers"][1], cols, rows);
+    normalizeLayer(s["layers"][2], cols, rows);
+    return s;
+}
+
+static Json touchButton(const char* label, const char* action, double x, double y, double r) {
+    Json b = Json::object();
+    b["label"] = label; b["action"] = action; b["x"] = x; b["y"] = y; b["r"] = r;
+    return b;
+}
+
+Json defaultTouchControls() {
+    Json c = Json::array();
+    c.push(touchButton("◀", "left", 0.08, 0.82, 0.085));
+    c.push(touchButton("▶", "right", 0.22, 0.82, 0.085));
+    c.push(touchButton("A", "jump", 0.90, 0.78, 0.09));
+    c.push(touchButton("B", "attack", 0.77, 0.86, 0.075));
+    return c;
+}
+
+Json newProject(const std::string& name) {
+    Json p = Json::object();
+    p["format"] = kProjectFormat;
+    p["name"] = name;
+    p["nextId"] = 1;
+    p["sheets"] = Json::array();
+    p["animations"] = Json::array();
+    p["sounds"] = Json::array();
+    p["objectTypes"] = Json::array();
+    p["items"] = Json::array();
+    p["quests"] = Json::array();
+    p["events"] = Json::array();
+    p["touchControls"] = defaultTouchControls();
+    Json scenes = Json::array();
+    scenes.push(newScene(p, "Fase 1", 40, 12, 32));
+    p["scenes"] = scenes;
+    p["settings"]["startScene"] = p["scenes"][0].getStr("id");
+    normalizeProject(p);
+    return p;
+}
+
+void normalizeProject(Json& p) {
+    if (!p.isObject()) p = Json::object();
+    setDefault(p, "format", kProjectFormat);
+    setDefault(p, "name", "Projeto");
+    setDefault(p, "nextId", 1);
+    const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes"};
+    for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
+    if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();
+    if (!p.get("settings").isObject()) p["settings"] = Json::object();
+
+    for (auto& s : p["sheets"].items()) {
+        setDefault(s, "name", s.getStr("id"));
+        setDefault(s, "file", "");
+        setDefault(s, "imgW", 0);
+        setDefault(s, "imgH", 0);
+        setDefault(s, "frameW", s.getInt("imgW", 32) > 0 ? s.getInt("imgW") : 32);
+        setDefault(s, "frameH", s.getInt("imgH", 32) > 0 ? s.getInt("imgH") : 32);
+    }
+    for (auto& a : p["animations"].items()) {
+        setDefault(a, "name", a.getStr("id"));
+        setDefault(a, "sheet", "");
+        if (!a.get("frames").isArray()) a["frames"] = Json::array();
+        setDefault(a, "fps", 8);
+        setDefault(a, "loop", true);
+    }
+    for (auto& s : p["sounds"].items()) {
+        setDefault(s, "name", s.getStr("id"));
+        setDefault(s, "file", "");
+    }
+    for (auto& t : p["objectTypes"].items()) {
+        setDefault(t, "name", t.getStr("id"));
+        setDefault(t, "sheet", "");
+        setDefault(t, "frame", 0);
+        setDefault(t, "w", 24);
+        setDefault(t, "h", 24);
+        setDefault(t, "scale", 1.0);
+        if (!t.get("anims").isObject()) t["anims"] = Json::object();
+        if (!t.get("behaviors").isArray()) t["behaviors"] = Json::array();
+        if (!t.get("vars").isObject()) t["vars"] = Json::object();
+        for (auto& b : t["behaviors"].items()) applyCatalogDefaults("behaviors", b);
+    }
+    for (auto& it : p["items"].items()) {
+        setDefault(it, "name", it.getStr("id"));
+        setDefault(it, "sheet", "");
+        setDefault(it, "frame", 0);
+        setDefault(it, "slot", "");
+        setDefault(it, "damage", 0);
+        setDefault(it, "maxHp", 0);
+    }
+    for (auto& q : p["quests"].items()) {
+        setDefault(q, "name", q.getStr("id"));
+        setDefault(q, "description", "");
+    }
+    for (auto& e : p["events"].items()) {
+        setDefault(e, "name", "Regra");
+        setDefault(e, "enabled", true);
+        setDefault(e, "scene", "");
+        if (!e.get("trigger").isObject()) { e["trigger"] = Json::object(); e["trigger"]["type"] = "start"; }
+        if (!e.get("conditions").isArray()) e["conditions"] = Json::array();
+        if (!e.get("actions").isArray()) e["actions"] = Json::array();
+        applyCatalogDefaults("triggers", e["trigger"]);
+        for (auto& c : e["conditions"].items()) { applyCatalogDefaults("conditions", c); setDefault(c, "negate", false); }
+        for (auto& a : e["actions"].items()) applyCatalogDefaults("actions", a);
+    }
+    for (auto& b : p["touchControls"].items()) {
+        setDefault(b, "label", "?");
+        setDefault(b, "action", "action1");
+        setDefault(b, "x", 0.5);
+        setDefault(b, "y", 0.8);
+        setDefault(b, "r", 0.08);
+    }
+    for (auto& s : p["scenes"].items()) {
+        setDefault(s, "name", s.getStr("id"));
+        setDefault(s, "cols", 40);
+        setDefault(s, "rows", 12);
+        setDefault(s, "tileSize", 32);
+        setDefault(s, "bgColor", "#6ec6ff");
+        setDefault(s, "viewHeight", s.getInt("tileSize", 32) * 9);
+        setDefault(s, "music", "");
+        if (!s.get("layers").isArray()) s["layers"] = Json::array();
+        if (!s.get("instances").isArray()) s["instances"] = Json::array();
+        int cols = std::max(1, s.getInt("cols")), rows = std::max(1, s.getInt("rows"));
+        for (auto& l : s["layers"].items()) {
+            if (!l.has("id")) l["id"] = makeId(p, "layer");
+            normalizeLayer(l, cols, rows);
+        }
+        int maxUid = 0;
+        for (auto& in : s["instances"].items()) maxUid = std::max(maxUid, in.getInt("uid"));
+        if (s.getInt("nextUid") <= maxUid) s["nextUid"] = maxUid + 1;
+        for (auto& in : s["instances"].items()) {
+            setDefault(in, "z", 0.0);
+            setDefault(in, "flip", false);
+            if (!in.get("vars").isObject()) in["vars"] = Json::object();
+        }
+    }
+    Json& st = p["settings"];
+    if (indexById(p["scenes"], st.getStr("startScene")) < 0)
+        st["startScene"] = p["scenes"].size() ? p["scenes"][0].getStr("id") : "";
+}
+
+bool loadProject(const std::string& dir, Json& out, std::string& err) {
+    std::string text;
+    if (!readTextFile(joinPath(dir, kProjectFile), text)) {
+        err = "Não foi possível ler " + joinPath(dir, kProjectFile);
+        return false;
+    }
+    std::string perr;
+    Json j = Json::parse(text, &perr);
+    if (!perr.empty() || !j.isObject()) {
+        err = "project.json inválido: " + perr;
+        return false;
+    }
+    if (j.getInt("format", 1) > kProjectFormat) {
+        err = "Projeto criado por uma versão mais nova do editor.";
+        return false;
+    }
+    normalizeProject(j);
+    out = std::move(j);
+    return true;
+}
+
+bool saveProject(const std::string& dir, const Json& project, std::string& err) {
+    if (!makeDirs(dir)) { err = "Não foi possível criar a pasta " + dir; return false; }
+    if (!writeTextFile(joinPath(dir, kProjectFile), project.dump(1))) {
+        err = "Falha ao gravar project.json";
+        return false;
+    }
+    return true;
+}
+
+static Json behavior(const char* type) {
+    Json b = Json::object();
+    b["type"] = type;
+    applyCatalogDefaults("behaviors", b);
+    return b;
+}
+
+std::string addPresetType(Json& project, const std::string& preset, const std::string& name,
+                          const std::string& sheetId, int frame) {
+    Json t = Json::object();
+    std::string id = makeId(project, "type");
+    t["id"] = id;
+    t["name"] = name;
+    t["sheet"] = sheetId;
+    t["frame"] = frame;
+    t["scale"] = 1.0;
+    t["anims"] = Json::object();
+    t["vars"] = Json::object();
+    Json bs = Json::array();
+    if (preset == "platformPlayer") {
+        t["w"] = 18; t["h"] = 28;
+        bs.push(behavior("platformer"));
+        bs.push(behavior("health"));
+        bs.push(behavior("meleeAttack"));
+        bs.push(behavior("cameraFollow"));
+    } else if (preset == "topdownPlayer") {
+        t["w"] = 18; t["h"] = 14;
+        bs.push(behavior("topdown"));
+        bs.push(behavior("health"));
+        bs.push(behavior("meleeAttack"));
+        bs.push(behavior("cameraFollow"));
+    } else if (preset == "enemy") {
+        t["w"] = 24; t["h"] = 18;
+        bs.push(behavior("enemyAI"));
+        Json h = behavior("health");
+        h["team"] = "enemy";
+        h["max"] = 2;
+        h["invulnTime"] = 0.3;
+        bs.push(h);
+    } else if (preset == "collectible") {
+        t["w"] = 14; t["h"] = 14;
+    } else if (preset == "solidBlock") {
+        t["w"] = 32; t["h"] = 32;
+        bs.push(behavior("solid"));
+    } else { // decoration
+        t["w"] = 16; t["h"] = 16;
+    }
+    t["behaviors"] = bs;
+    project["objectTypes"].push(t);
+    return id;
+}
+
+// ---------------------------------------------------------------- projeto de exemplo
+
+static Json sheet(Json& p, const char* name, const char* file, int iw, int ih, int fw, int fh) {
+    Json s = Json::object();
+    s["id"] = makeId(p, "sheet");
+    s["name"] = name; s["file"] = file;
+    s["imgW"] = iw; s["imgH"] = ih; s["frameW"] = fw; s["frameH"] = fh;
+    p["sheets"].push(s);
+    return s;
+}
+static std::string anim(Json& p, const std::string& sheetId, const char* name, std::initializer_list<int> frames,
+                        double fps, bool loop) {
+    Json a = Json::object();
+    std::string id = makeId(p, "anim");
+    a["id"] = id; a["name"] = name; a["sheet"] = sheetId; a["fps"] = fps; a["loop"] = loop;
+    Json f = Json::array();
+    for (int i : frames) f.push(i);
+    a["frames"] = f;
+    p["animations"].push(a);
+    return id;
+}
+static Json block(const char* type, std::initializer_list<std::pair<const char*, Json>> kv) {
+    Json b = Json::object();
+    b["type"] = type;
+    for (auto& e : kv) b[e.first] = e.second;
+    return b;
+}
+static Json rule(Json& p, const char* name, Json trigger, std::initializer_list<Json> conds,
+                 std::initializer_list<Json> acts, const std::string& scene = "") {
+    Json r = Json::object();
+    r["id"] = makeId(p, "ev");
+    r["name"] = name;
+    r["enabled"] = true;
+    r["scene"] = scene;
+    r["trigger"] = trigger;
+    Json c = Json::array(), a = Json::array();
+    for (auto& x : conds) c.push(x);
+    for (auto& x : acts) a.push(x);
+    r["conditions"] = c;
+    r["actions"] = a;
+    return r;
+}
+static void addInstance(Json& scene, const std::string& type, const std::string& layer, double x, double y) {
+    Json in = Json::object();
+    int uid = scene.getInt("nextUid", 1);
+    scene["nextUid"] = uid + 1;
+    in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+    in["z"] = 0.0; in["flip"] = false; in["vars"] = Json::object();
+    scene["instances"].push(in);
+}
+
+bool createDemoProject(const std::string& dir, std::string& err) {
+    Json p = newProject("Exemplo de plataforma");
+    p["scenes"] = Json::array();
+
+    Json shPlayer = sheet(p, "Herói", "images/player.png", 256, 32, 32, 32);
+    Json shSlime = sheet(p, "Slime", "images/slime.png", 128, 32, 32, 32);
+    Json shCoin = sheet(p, "Moeda", "images/coin.png", 64, 16, 16, 16);
+    Json shTiles = sheet(p, "Tiles", "images/tiles.png", 128, 64, 32, 32);
+    Json shBg = sheet(p, "Céu", "images/background.png", 384, 216, 384, 216);
+    Json shHills = sheet(p, "Colinas", "images/hills.png", 384, 216, 384, 216);
+
+    std::string pIdle = anim(p, shPlayer.getStr("id"), "herói parado", {0, 1}, 3, true);
+    std::string pWalk = anim(p, shPlayer.getStr("id"), "herói andando", {2, 3, 4, 5}, 10, true);
+    std::string pJump = anim(p, shPlayer.getStr("id"), "herói pulando", {6}, 1, false);
+    std::string pAtk = anim(p, shPlayer.getStr("id"), "herói atacando", {7}, 1, false);
+    std::string sWalk = anim(p, shSlime.getStr("id"), "slime andando", {0, 1}, 4, true);
+    std::string sHurt = anim(p, shSlime.getStr("id"), "slime ferido", {2}, 1, false);
+    std::string sAtk = anim(p, shSlime.getStr("id"), "slime atacando", {3}, 1, false);
+    std::string cSpin = anim(p, shCoin.getStr("id"), "moeda girando", {0, 1, 2, 3}, 8, true);
+
+    Json snd = Json::array();
+    const char* sounds[][2] = {{"moeda", "sounds/coin.wav"}, {"pulo", "sounds/jump.wav"}, {"dano", "sounds/hit.wav"}};
+    std::string sndIds[3];
+    for (int i = 0; i < 3; ++i) {
+        Json s = Json::object();
+        sndIds[i] = makeId(p, "snd");
+        s["id"] = sndIds[i]; s["name"] = sounds[i][0]; s["file"] = sounds[i][1];
+        snd.push(s);
+    }
+    p["sounds"] = snd;
+
+    std::string tPlayer = addPresetType(p, "platformPlayer", "Herói", shPlayer.getStr("id"), 0);
+    std::string tSlime = addPresetType(p, "enemy", "Slime", shSlime.getStr("id"), 0);
+    std::string tCoin = addPresetType(p, "collectible", "Moeda", shCoin.getStr("id"), 0);
+    std::string tFlag = addPresetType(p, "decoration", "Bandeira", shTiles.getStr("id"), 7);
+    {
+        Json& types = p["objectTypes"];
+        Json& pl = *findById(types, tPlayer);
+        pl["anims"]["idle"] = pIdle; pl["anims"]["walk"] = pWalk; pl["anims"]["jump"] = pJump;
+        pl["anims"]["fall"] = pJump; pl["anims"]["attack"] = pAtk;
+        Json& sl = *findById(types, tSlime);
+        sl["anims"]["idle"] = sWalk; sl["anims"]["walk"] = sWalk; sl["anims"]["hurt"] = sHurt;
+        sl["anims"]["attack"] = sAtk;
+        // O slime também ataca de perto.
+        Json melee = Json::object();
+        melee["type"] = "meleeAttack";
+        applyCatalogDefaults("behaviors", melee);
+        melee["range"] = 14; melee["cooldown"] = 1.2;
+        sl["behaviors"].push(melee);
+        Json& co = *findById(types, tCoin);
+        co["anims"]["idle"] = cSpin;
+        Json& fl = *findById(types, tFlag);
+        fl["w"] = 20; fl["h"] = 32;
+    }
+
+    Json item = Json::object();
+    item["id"] = "moeda"; item["name"] = "Moedas"; item["sheet"] = shCoin.getStr("id"); item["frame"] = 0;
+    p["items"].push(item);
+    Json sword = Json::object();
+    sword["id"] = "espada"; sword["name"] = "Espada"; sword["slot"] = "arma"; sword["damage"] = 1;
+    p["items"].push(sword);
+    Json quest = Json::object();
+    quest["id"] = "q_moedas"; quest["name"] = "Colete todas as moedas";
+    quest["description"] = "Pegue todas as moedas da Fase 1.";
+    p["quests"].push(quest);
+
+    // ---- Fase 1
+    const int cols = 48, rows = 12, ts = 32;
+    Json s1 = newScene(p, "Fase 1", cols, rows, ts);
+    Json& layers = s1["layers"];
+    layers[0]["name"] = "Céu";
+    layers[0]["sheet"] = shBg.getStr("id");
+    layers[0]["parallaxX"] = 0.1; layers[0]["parallaxY"] = 0.0;
+    layers[0]["scale"] = 288.0 / 216.0;   // a imagem de 216 px preenche a altura visível (viewHeight 288)
+    Json hills = newLayer(p, "image", "Colinas");
+    normalizeLayer(hills, cols, rows);
+    hills["sheet"] = shHills.getStr("id");
+    hills["parallaxX"] = 0.4; hills["parallaxY"] = 0.0;
+    hills["scale"] = 288.0 / 216.0;
+    layers.insert(1, hills);
+    Json deco = newLayer(p, "tiles", "Decoração");
+    normalizeLayer(deco, cols, rows);
+    deco["tileset"] = shTiles.getStr("id");
+    layers.insert(2, deco);
+    Json& ground = layers[3];
+    ground["tileset"] = shTiles.getStr("id");
+    Json plat = newLayer(p, "tiles", "Plataformas");
+    normalizeLayer(plat, cols, rows);
+    plat["tileset"] = shTiles.getStr("id");
+    plat["solid"] = true; plat["oneWay"] = true;
+    layers.insert(4, plat);
+    std::string objLayer = layers[5].getStr("id");
+
+    auto setTile = [&](Json& layer, int c, int r, int v) { layer["tiles"][(size_t)(r * cols + c)] = v; };
+    Json& g = layers[3];
+    for (int c = 0; c < cols; ++c) {
+        if (c >= 15 && c <= 17) continue;          // buraco
+        setTile(g, c, 10, 0);                       // grama
+        setTile(g, c, 11, 1);                       // terra
+    }
+    for (int r = 0; r < 10; ++r) { setTile(g, 0, r, 2); setTile(g, cols - 1, r, 2); } // paredes de pedra
+    for (int c = 24; c <= 26; ++c) setTile(g, c, 9, 3);                               // degrau de tijolo
+    setTile(g, 25, 8, 3); setTile(g, 26, 8, 3);
+    setTile(g, 26, 7, 3);
+    Json& pl = layers[4];
+    for (int c = 7; c <= 10; ++c) setTile(pl, c, 7, 4);
+    for (int c = 14; c <= 18; ++c) setTile(pl, c, 6, 4);
+    for (int c = 32; c <= 35; ++c) setTile(pl, c, 7, 4);
+    Json& dc = layers[2];
+    setTile(dc, 3, 9, 5); setTile(dc, 12, 9, 6); setTile(dc, 21, 9, 5); setTile(dc, 30, 9, 6); setTile(dc, 40, 9, 5);
+
+    addInstance(s1, tPlayer, objLayer, 3 * ts, 10 * ts);
+    addInstance(s1, tSlime, objLayer, 11 * ts, 10 * ts);
+    addInstance(s1, tSlime, objLayer, 30 * ts, 10 * ts);
+    const int coinCells[][2] = {{6, 9}, {8, 6}, {9, 6}, {15, 5}, {16, 5}, {17, 5}, {21, 9}, {33, 6}, {34, 6}, {38, 9}};
+    for (auto& cc : coinCells) addInstance(s1, tCoin, objLayer, cc[0] * ts + ts / 2, cc[1] * ts + ts * 3 / 4);
+    addInstance(s1, tFlag, objLayer, 45 * ts, 10 * ts);
+    p["scenes"].push(s1);
+
+    // ---- Fase 2 (pequena, para demonstrar a troca de fase)
+    Json s2 = newScene(p, "Fase 2", 24, 12, ts);
+    s2["bgColor"] = "#2b2350";
+    Json& l2 = s2["layers"];
+    l2[0]["sheet"] = shBg.getStr("id");
+    l2[0]["parallaxX"] = 0.1; l2[0]["parallaxY"] = 0.0;
+    l2[0]["scale"] = 288.0 / 216.0;
+    l2[0]["opacity"] = 0.5;
+    l2[1]["tileset"] = shTiles.getStr("id");
+    for (int c = 0; c < 24; ++c) { l2[1]["tiles"][(size_t)(10 * 24 + c)] = 2; l2[1]["tiles"][(size_t)(11 * 24 + c)] = 2; }
+    for (int r = 0; r < 10; ++r) { l2[1]["tiles"][(size_t)(r * 24)] = 2; l2[1]["tiles"][(size_t)(r * 24 + 23)] = 2; }
+    std::string obj2 = l2[2].getStr("id");
+    addInstance(s2, tPlayer, obj2, 3 * ts, 10 * ts);
+    addInstance(s2, tSlime, obj2, 14 * ts, 10 * ts);
+    addInstance(s2, tFlag, obj2, 21 * ts, 10 * ts);
+    p["scenes"].push(s2);
+
+    std::string s1id = p["scenes"][0].getStr("id"), s2id = p["scenes"][1].getStr("id");
+    p["settings"]["startScene"] = s1id;
+
+    // ---- Regras (eventos)
+    Json& ev = p["events"];
+    ev.push(rule(p, "Início da fase 1", block("start", {}), {},
+                 {block("startQuest", {{"quest", "q_moedas"}}),
+                  block("message", {{"text", "Colete as moedas e chegue à bandeira!"}, {"seconds", 3}})},
+                 s1id));
+    ev.push(rule(p, "Pegar moeda", block("collision", {{"a", tPlayer}, {"b", tCoin}}), {},
+                 {block("addItem", {{"item", "moeda"}, {"amount", 1}}), block("playSound", {{"sound", sndIds[0]}}),
+                  block("destroy", {{"target", "other"}})}));
+    ev.push(rule(p, "Todas as moedas", block("everyFrame", {}),
+                 {block("count", {{"object", tCoin}, {"op", "=="}, {"value", 0}}),
+                  block("questState", {{"quest", "q_moedas"}, {"state", "active"}})},
+                 {block("completeQuest", {{"quest", "q_moedas"}}),
+                  block("addItem", {{"item", "espada"}, {"amount", 1}}), block("equip", {{"item", "espada"}}),
+                  block("message", {{"text", "Missão concluída! Você ganhou uma espada."}, {"seconds", 3}})},
+                 s1id));
+    ev.push(rule(p, "Herói levou dano", block("collision", {{"a", tSlime}, {"b", tPlayer}}), {},
+                 {block("playSound", {{"sound", sndIds[2]}})}));
+    ev.push(rule(p, "Herói morreu", block("death", {{"object", tPlayer}}), {},
+                 {block("message", {{"text", "Você perdeu! Tente de novo."}, {"seconds", 2}}), block("restartScene", {})}));
+    ev.push(rule(p, "Chegou na bandeira (fase 1)", block("collision", {{"a", tPlayer}, {"b", tFlag}}), {},
+                 {block("message", {{"text", "Fase 1 concluída!"}, {"seconds", 2}}),
+                  block("goToScene", {{"scene", s2id}})},
+                 s1id));
+    ev.push(rule(p, "Chegou na bandeira (fase 2)", block("collision", {{"a", tPlayer}, {"b", tFlag}}), {},
+                 {block("message", {{"text", "Fim do exemplo. Parabéns!"}, {"seconds", 4}})}, s2id));
+    ev.push(rule(p, "Pulo com som", block("button", {{"input", "jump"}}),
+                 {block("onGround", {{"target", "player"}})}, {block("playSound", {{"sound", sndIds[1]}})}));
+
+    normalizeProject(p);
+    return saveProject(dir, p, err);
+}
+
+} // namespace mg

@@ -1,0 +1,71 @@
+# Núcleo da engine (C++17). Usado por:
+#  - Android: android/runtime/src/main/cpp/CMakeLists.txt inclui este diretório (MG_ANDROID)
+#  - Linux: testes automáticos (cmake -S engine -B build && cmake --build build && ctest)
+cmake_minimum_required(VERSION 3.18)
+project(motorgrafico_engine CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+option(MG_BUILD_TESTS "Compilar testes de desktop" ON)
+option(MG_BUILD_GL_TEST "Compilar teste do renderer GLES2 com EGL (Mesa)" ON)
+option(MG_BUILD_JNI "Compilar a ponte JNI" OFF)
+
+set(MG_CORE_SOURCES
+    src/core/Json.cpp
+    src/game/Catalog.cpp
+    src/game/Project.cpp
+    src/game/World.cpp
+    src/render/Image.cpp
+    src/render/SceneRenderer.cpp
+    src/render/SoftRenderer.cpp
+    src/editor/Editor.cpp
+    third_party/stb_impl.cpp
+)
+
+add_library(mgcore STATIC ${MG_CORE_SOURCES})
+target_include_directories(mgcore PUBLIC src third_party)
+if(NOT MSVC)
+    target_compile_options(mgcore PRIVATE -Wall -Wextra -Wno-unused-parameter)
+    set_source_files_properties(third_party/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
+endif()
+
+if(ANDROID)
+    # Biblioteca carregada por System.loadLibrary("motorgrafico").
+    add_library(motorgrafico SHARED src/api/EngineApi.cpp src/api/JniBridge.cpp src/render/GLRenderer.cpp)
+    target_link_libraries(motorgrafico mgcore GLESv2 log android)
+    return()
+endif()
+
+# ---------------------------------------------------------------- desktop
+find_library(GLES2_LIB GLESv2)
+find_library(EGL_LIB EGL)
+
+if(NOT GLES2_LIB)
+    message(FATAL_ERROR "libGLESv2 não encontrada (Ubuntu: apt install libgles-dev libegl-dev)")
+endif()
+add_library(mgapi STATIC src/api/EngineApi.cpp src/render/GLRenderer.cpp)
+target_link_libraries(mgapi PUBLIC mgcore ${GLES2_LIB})
+
+if(MG_BUILD_JNI)
+    find_package(JNI REQUIRED)
+    add_library(motorgrafico SHARED src/api/JniBridge.cpp)
+    target_include_directories(motorgrafico PRIVATE ${JNI_INCLUDE_DIRS})
+    target_link_libraries(motorgrafico mgapi)
+endif()
+
+if(MG_BUILD_TESTS)
+    enable_testing()
+    add_executable(engine_tests tests/engine_tests.cpp)
+    target_link_libraries(engine_tests mgapi)
+    target_compile_definitions(engine_tests PRIVATE MG_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+    add_test(NAME engine_tests COMMAND engine_tests ${CMAKE_CURRENT_BINARY_DIR}/test-out)
+
+    if(MG_BUILD_GL_TEST AND GLES2_LIB AND EGL_LIB)
+        add_executable(gl_render_test tests/gl_render_test.cpp)
+        target_link_libraries(gl_render_test mgapi ${EGL_LIB})
+        target_compile_definitions(gl_render_test PRIVATE MG_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+        add_test(NAME gl_render_test COMMAND gl_render_test ${CMAKE_CURRENT_BINARY_DIR}/test-out)
+    endif()
+endif()

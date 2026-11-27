@@ -1,0 +1,189 @@
+#include "EngineApi.h"
+
+#include "../../third_party/stb_image.h"
+#include "../game/Catalog.h"
+#include "../game/Project.h"
+
+namespace mg {
+
+using Lock = std::lock_guard<std::mutex>;
+
+EngineApi& EngineApi::get() {
+    static EngineApi api;
+    return api;
+}
+
+std::string EngineApi::createProject(const std::string& dir, const std::string& name) {
+    Lock l(m_);
+    std::string err;
+    return editor_.createProject(dir, name, err) ? "" : err;
+}
+
+std::string EngineApi::createDemo(const std::string& dir) {
+    Lock l(m_);
+    std::string err;
+    return editor_.createDemo(dir, err) ? "" : err;
+}
+
+std::string EngineApi::openProject(const std::string& dir) {
+    Lock l(m_);
+    std::string err;
+    return editor_.openProject(dir, err) ? "" : err;
+}
+
+std::string EngineApi::saveProject() {
+    Lock l(m_);
+    std::string err;
+    return editor_.save(err) ? "" : err;
+}
+
+std::string EngineApi::getProject() {
+    Lock l(m_);
+    return editor_.project().dump();
+}
+
+std::string EngineApi::setProject(const std::string& json) {
+    Lock l(m_);
+    std::string err;
+    return editor_.setProjectJson(json, err) ? "" : err;
+}
+
+std::string EngineApi::catalogJson() { return catalog().dump(); }
+
+std::string EngineApi::command(const std::string& json) {
+    Lock l(m_);
+    std::string err;
+    Json c = Json::parse(json, &err);
+    if (!err.empty()) {
+        Json r = Json::object();
+        r["ok"] = false;
+        r["error"] = err;
+        return r.dump();
+    }
+    return editor_.command(c).dump();
+}
+
+void EngineApi::touch(int action, int id, float x, float y) {
+    Lock l(m_);
+    editor_.touch(action, id, x, y);
+}
+
+std::string EngineApi::surfaceCreated() {
+    Lock l(m_);
+    std::string err;
+    return gl_.init(err) ? "" : err;
+}
+
+void EngineApi::surfaceChanged(int w, int h, float density) {
+    Lock l(m_);
+    w_ = w > 0 ? w : 1;
+    h_ = h > 0 ? h : 1;
+    density_ = density;
+    editor_.setViewport(w_, h_, density_);
+}
+
+void EngineApi::buildFrame(DrawList& out, float dt) {
+    if (World* p = editor_.play()) p->update(dt);
+    editor_.buildDrawList(out);
+}
+
+void EngineApi::drawFrame() {
+    Lock l(m_);
+    auto now = std::chrono::steady_clock::now();
+    float dt = hasLast_ ? std::chrono::duration<float>(now - last_).count() : 1.f / 60;
+    last_ = now;
+    hasLast_ = true;
+    if (editor_.takeTexturesDirty()) gl_.releaseTextures();
+    buildFrame(list_, dt);
+    gl_.render(list_, w_, h_);
+}
+
+std::string EngineApi::startPlay(const std::string& sceneId) {
+    Lock l(m_);
+    std::string err;
+    hasLast_ = false;
+    return editor_.startPlay(sceneId, err) ? "" : err;
+}
+
+void EngineApi::stopPlay() {
+    Lock l(m_);
+    editor_.stopPlay();
+}
+
+void EngineApi::setInput(const std::string& action, bool down) {
+    Lock l(m_);
+    if (World* p = editor_.play()) p->setInput(inputFromName(action), down);
+}
+
+std::string EngineApi::pollGame() {
+    Lock l(m_);
+    Json r = Json::object();
+    World* w = editor_.play();
+    if (!w) {
+        r["playing"] = false;
+        return r.dump();
+    }
+    r["playing"] = true;
+    r["scene"] = w->sceneId;
+    r["sceneName"] = w->sceneName;
+    r["music"] = w->music;
+    r["error"] = w->lastError;
+    Json hud = Json::object();
+    int p = w->playerIndex();
+    if (p >= 0) {
+        const Instance& in = w->instances[(size_t)p];
+        hud["health"] = in.hp;
+        hud["maxHealth"] = w->effectiveMaxHp(in);
+    } else {
+        hud["health"] = 0;
+        hud["maxHealth"] = 0;
+    }
+    const Json& proj = w->project();
+    Json items = Json::array();
+    for (auto& kv : w->state.items) {
+        if (kv.second <= 0) continue;
+        Json it = Json::object();
+        const Json* def = findById(proj.get("items"), kv.first);
+        it["id"] = kv.first;
+        it["name"] = def ? def->getStr("name") : kv.first;
+        it["count"] = kv.second;
+        bool eq = false;
+        for (auto& e : w->state.equipped) if (e.second == kv.first) eq = true;
+        it["equipped"] = eq;
+        items.push(it);
+    }
+    hud["items"] = items;
+    Json quests = Json::array();
+    for (auto& kv : w->state.quests) {
+        if (kv.second == 0) continue;
+        Json q = Json::object();
+        const Json* def = findById(proj.get("quests"), kv.first);
+        q["name"] = def ? def->getStr("name") : kv.first;
+        q["done"] = kv.second == 2;
+        quests.push(q);
+    }
+    hud["quests"] = quests;
+    Json globals = Json::object();
+    for (auto& kv : w->state.globals) globals[kv.first] = kv.second;
+    hud["globals"] = globals;
+    r["hud"] = hud;
+    Json msgs = Json::array();
+    for (auto& m : w->messages) msgs.push(m.text);
+    r["messages"] = msgs;
+    Json snd = Json::array();
+    for (auto& s : w->soundQueue) snd.push(s);
+    w->soundQueue.clear();
+    r["sounds"] = snd;
+    return r.dump();
+}
+
+std::string EngineApi::imageInfo(const std::string& path) {
+    int w = 0, h = 0, n = 0;
+    Json r = Json::object();
+    r["ok"] = stbi_info(path.c_str(), &w, &h, &n) != 0;
+    r["w"] = w;
+    r["h"] = h;
+    return r.dump();
+}
+
+} // namespace mg

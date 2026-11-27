@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.motorgrafico.player'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.motorgrafico.player'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+    }
+    signingConfigs {
+        // Chave fixa de DEPURAÇÃO (senha pública "android"), para que cada APK novo do CI
+        // instale por cima do anterior sem apagar os projetos. Não use para publicar na loja.
+        pessoal {
+            storeFile rootProject.file('keystore/debug-pessoal.jks')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.pessoal
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.pessoal
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation project(':runtime')
+}

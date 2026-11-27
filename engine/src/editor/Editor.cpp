@@ -1,0 +1,617 @@
+#include "Editor.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "../game/Project.h"
+#include "../render/SceneRenderer.h"
+
+namespace mg {
+
+static const size_t kMaxUndo = 60;
+static const int kCancelStrokeMs = 300;  // segundo dedo antes disso cancela o traço (era um pinça)
+
+Editor::Editor() { proj_ = Json::object(); }
+
+// ------------------------------------------------------------------ projeto
+
+bool Editor::createProject(const std::string& dir, const std::string& name, std::string& err) {
+    Json p = newProject(name);
+    if (!saveProject(dir, p, err)) return false;
+    makeDirs(joinPath(dir, "images"));
+    makeDirs(joinPath(dir, "sounds"));
+    return openProject(dir, err);
+}
+
+bool Editor::createDemo(const std::string& dir, std::string& err) {
+    if (!createDemoProject(dir, err)) return false;
+    return openProject(dir, err);
+}
+
+bool Editor::openProject(const std::string& dir, std::string& err) {
+    Json p;
+    if (!loadProject(dir, p, err)) return false;
+    stopPlay();
+    proj_ = std::move(p);
+    dir_ = dir;
+    sceneId_ = proj_["settings"].getStr("startScene");
+    layer_ = 0;
+    tile_ = 0;
+    selected_ = -1;
+    placeType_ = proj_["objectTypes"].size() ? proj_["objectTypes"][0].getStr("id") : "";
+    undo_.clear();
+    redo_.clear();
+    changes_ = savedChanges_ = 0;
+    previewDirty_ = true;
+    texturesDirty_ = true;
+    viewInit_ = false;
+    // Começa numa camada útil: a primeira de tiles.
+    if (Json* s = sceneJson()) {
+        for (size_t i = 0; i < s->get("layers").size(); ++i)
+            if ((*s)["layers"][i].getStr("kind") == "tiles") { layer_ = (int)i; break; }
+    }
+    return true;
+}
+
+bool Editor::save(std::string& err) {
+    if (dir_.empty()) { err = "Nenhum projeto aberto"; return false; }
+    if (!saveProject(dir_, proj_, err)) return false;
+    savedChanges_ = changes_;
+    return true;
+}
+
+bool Editor::setProjectJson(const std::string& json, std::string& err) {
+    Json p = Json::parse(json, &err);
+    if (!err.empty() || !p.isObject()) {
+        if (err.empty()) err = "JSON inválido";
+        return false;
+    }
+    normalizeProject(p);
+    if (p == proj_) return true;
+    pushUndo(proj_.dump());
+    proj_ = std::move(p);
+    texturesDirty_ = true;
+    markChanged();
+    validateSelection();
+    return true;
+}
+
+// ------------------------------------------------------------------ utilidades
+
+Json* Editor::sceneJson() { return findById(proj_["scenes"], sceneId_); }
+
+Json* Editor::layerJson() {
+    Json* s = sceneJson();
+    if (!s) return nullptr;
+    Json& ls = (*s)["layers"];
+    if (layer_ < 0 || layer_ >= (int)ls.size()) return nullptr;
+    return &ls[(size_t)layer_];
+}
+
+Json* Editor::instanceJson(int uid) {
+    Json* s = sceneJson();
+    if (!s) return nullptr;
+    for (auto& in : (*s)["instances"].items())
+        if (in.getInt("uid") == uid) return &in;
+    return nullptr;
+}
+
+void Editor::markChanged() {
+    ++changes_;
+    previewDirty_ = true;
+}
+
+void Editor::pushUndo(std::string snapshot) {
+    undo_.push_back(std::move(snapshot));
+    if (undo_.size() > kMaxUndo) undo_.erase(undo_.begin());
+    redo_.clear();
+}
+
+void Editor::restore(const std::string& snapshot) {
+    std::string err;
+    Json p = Json::parse(snapshot, &err);
+    if (!err.empty()) return;
+    proj_ = std::move(p);
+    texturesDirty_ = true;
+    markChanged();
+    validateSelection();
+}
+
+void Editor::validateSelection() {
+    if (!sceneJson()) {
+        sceneId_ = proj_["scenes"].size() ? proj_["scenes"][0].getStr("id") : "";
+        viewInit_ = false;
+    }
+    Json* s = sceneJson();
+    int nl = s ? (int)s->get("layers").size() : 0;
+    if (layer_ >= nl) layer_ = std::max(0, nl - 1);
+    if (selected_ >= 0 && !instanceJson(selected_)) selected_ = -1;
+    if (!findById(proj_["objectTypes"], placeType_))
+        placeType_ = proj_["objectTypes"].size() ? proj_["objectTypes"][0].getStr("id") : "";
+}
+
+World& Editor::preview() {
+    if (previewDirty_) {
+        std::string err;
+        preview_.init(proj_, dir_, false, err);
+        preview_.loadScene(sceneId_, err);
+        previewDirty_ = false;
+    }
+    return preview_;
+}
+
+void Editor::setViewport(int w, int h, float density) {
+    vw_ = std::max(1, w);
+    vh_ = std::max(1, h);
+    density_ = density > 0 ? density : 1;
+    if (play_) play_->setViewport(vw_, vh_);
+}
+
+void Editor::centerView() {
+    Json* s = sceneJson();
+    if (!s) return;
+    float mw = (float)(s->getInt("cols") * s->getInt("tileSize")), mh = (float)(s->getInt("rows") * s->getInt("tileSize"));
+    cam_.scale = clampf(std::min(vw_ / mw, vh_ / mh) * 0.95f, 0.05f, 16.f);
+    // Em mapas compridos, prefere caber a altura e mostrar o começo.
+    float byHeight = vh_ / mh * 0.95f;
+    if (mw * byHeight > vw_) {
+        cam_.scale = clampf(byHeight, 0.05f, 16.f);
+        cam_.x = -16 / cam_.scale;
+    } else {
+        cam_.x = (mw - vw_ / cam_.scale) * 0.5f;
+    }
+    cam_.y = (mh - vh_ / cam_.scale) * 0.5f;
+    viewInit_ = true;
+}
+
+int Editor::objectLayerIndex() {
+    Json* s = sceneJson();
+    if (!s) return -1;
+    Json& ls = (*s)["layers"];
+    if (layer_ >= 0 && layer_ < (int)ls.size() && ls[(size_t)layer_].getStr("kind") == "objects") return layer_;
+    for (size_t i = 0; i < ls.size(); ++i)
+        if (ls[i].getStr("kind") == "objects") return (int)i;
+    return -1;
+}
+
+// Instância mais à frente sob o ponto (considera a caixa de colisão e o sprite).
+int Editor::hitInstance(float wx, float wy) {
+    World& w = preview();
+    float tol = 6 * density_ / cam_.scale;
+    for (int li = (int)w.layers.size() - 1; li >= 0; --li) {
+        for (int i = (int)w.instances.size() - 1; i >= 0; --i) {
+            const Instance& in = w.instances[(size_t)i];
+            if (in.layer != li || !w.layers[(size_t)li].visible) continue;
+            const TypeRT& t = w.types[(size_t)in.type];
+            Rect b = in.box(t);
+            float sw = t.w, sh = t.h;
+            if (t.sheet >= 0) {
+                sw = w.sheets[(size_t)t.sheet].frameW * t.scale;
+                sh = w.sheets[(size_t)t.sheet].frameH * t.scale;
+            }
+            Rect spr(in.x - sw * 0.5f, in.y - in.z - sh, sw, sh);
+            Rect hb(b.x - tol, b.y - tol, b.w + 2 * tol, b.h + 2 * tol);
+            if (hb.contains(wx, wy) || spr.contains(wx, wy)) return in.uid;
+        }
+    }
+    return -1;
+}
+
+bool Editor::paintAt(float wx, float wy, int value) {
+    Json* s = sceneJson();
+    Json* l = layerJson();
+    if (!s || !l || l->getStr("kind") != "tiles") return false;
+    int ts = s->getInt("tileSize", 32), cols = s->getInt("cols"), rows = s->getInt("rows");
+    int c = (int)std::floor(wx / ts), r = (int)std::floor(wy / ts);
+    if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
+    Json& t = (*l)["tiles"][(size_t)(r * cols + c)];
+    if (t.integer(-1) == value) return false;
+    t = value;
+    // Atualização rápida da pré-visualização (sem recompilar a cena).
+    if (!previewDirty_ && layer_ < (int)preview_.layers.size())
+        preview_.layers[(size_t)layer_].tiles[(size_t)(r * cols + c)] = value;
+    ++changes_;
+    return true;
+}
+
+void Editor::paintLine(float x0, float y0, float x1, float y1, int value) {
+    Json* s = sceneJson();
+    if (!s) return;
+    float ts = (float)s->getInt("tileSize", 32);
+    float dist = std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+    int n = std::max(1, (int)std::ceil(dist / (ts * 0.5f)));
+    for (int i = 1; i <= n; ++i) {
+        float t = (float)i / n;
+        if (paintAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, value)) strokeModified_ = true;
+    }
+}
+
+bool Editor::eraseAt(float wx, float wy) {
+    Json* l = layerJson();
+    if (l && l->getStr("kind") == "tiles") return paintAt(wx, wy, -1);
+    int uid = hitInstance(wx, wy);
+    if (uid < 0) return false;
+    Json* s = sceneJson();
+    Json& list = (*s)["instances"];
+    for (size_t i = 0; i < list.size(); ++i) {
+        if (list[i].getInt("uid") == uid) { list.erase(i); break; }
+    }
+    if (selected_ == uid) selected_ = -1;
+    markChanged();
+    return true;
+}
+
+int Editor::placeAt(float wx, float wy) {
+    Json* s = sceneJson();
+    int li = objectLayerIndex();
+    if (!s || li < 0 || !findById(proj_["objectTypes"], placeType_)) return -1;
+    int uid = s->getInt("nextUid", 1);
+    (*s)["nextUid"] = uid + 1;
+    Json in = Json::object();
+    in["uid"] = uid;
+    in["type"] = placeType_;
+    in["layer"] = (*s)["layers"][(size_t)li].getStr("id");
+    in["x"] = 0.0;
+    in["y"] = 0.0;
+    in["z"] = 0.0;
+    in["flip"] = false;
+    in["vars"] = Json::object();
+    (*s)["instances"].push(in);
+    selected_ = uid;
+    markChanged();
+    dragDX_ = 0;
+    dragDY_ = 0;
+    moveSelectedTo(wx, wy);
+    return uid;
+}
+
+void Editor::moveSelectedTo(float wx, float wy) {
+    Json* in = instanceJson(selected_);
+    Json* s = sceneJson();
+    if (!in || !s) return;
+    float x = wx + dragDX_, y = wy + dragDY_;
+    if (snap_) {
+        float ts = (float)s->getInt("tileSize", 32);
+        float half = ts * 0.5f;
+        x = std::round(x / half) * half;   // meio tile na horizontal
+        y = std::round(y / ts) * ts;       // base alinhada às linhas da grade
+    }
+    float mw = (float)(s->getInt("cols") * s->getInt("tileSize")), mh = (float)(s->getInt("rows") * s->getInt("tileSize"));
+    x = clampf(x, 0, mw);
+    y = clampf(y, 0, mh);
+    if (in->getNum("x") == x && in->getNum("y") == y) return;
+    (*in)["x"] = x;
+    (*in)["y"] = y;
+    if (!previewDirty_) {
+        if (Instance* pi = preview_.findInstance(selected_)) { pi->x = x; pi->y = y; }
+    }
+    ++changes_;
+    strokeModified_ = true;
+}
+
+// ------------------------------------------------------------------ gestos
+
+void Editor::beginStroke(float x, float y) {
+    stroke_ = true;
+    strokeModified_ = false;
+    panning_ = false;
+    strokeStart_ = std::chrono::steady_clock::now();
+    strokeSnapshot_ = proj_.dump();
+    Vec2 w = screenToWorld(x, y);
+    lastX_ = w.x;
+    lastY_ = w.y;
+    switch (tool_) {
+        case Tool::Pan: panning_ = true; break;
+        case Tool::Paint:
+            if (paintAt(w.x, w.y, tile_)) strokeModified_ = true;
+            break;
+        case Tool::Erase:
+            if (eraseAt(w.x, w.y)) strokeModified_ = true;
+            break;
+        case Tool::Place:
+            if (placeAt(w.x, w.y) >= 0) strokeModified_ = true;
+            break;
+        case Tool::Select: {
+            int uid = hitInstance(w.x, w.y);
+            selected_ = uid;
+            if (uid >= 0) {
+                Json* in = instanceJson(uid);
+                dragDX_ = (float)in->getNum("x") - w.x;
+                dragDY_ = (float)in->getNum("y") - w.y;
+            } else {
+                panning_ = true;   // arrastar no vazio move a visão
+            }
+            ++changes_;            // seleção mudou: a interface atualiza o painel
+            break;
+        }
+    }
+}
+
+void Editor::continueStroke(float x, float y) {
+    Vec2 w = screenToWorld(x, y);
+    if (panning_) {
+        cam_.x -= w.x - lastX_;
+        cam_.y -= w.y - lastY_;
+        // Depois de mover a câmera, o mesmo ponto da tela corresponde ao ponto anterior do mundo.
+        return;
+    }
+    switch (tool_) {
+        case Tool::Paint: paintLine(lastX_, lastY_, w.x, w.y, tile_); break;
+        case Tool::Erase: {
+            Json* l = layerJson();
+            if (l && l->getStr("kind") == "tiles") paintLine(lastX_, lastY_, w.x, w.y, -1);
+            else if (eraseAt(w.x, w.y)) strokeModified_ = true;
+            break;
+        }
+        case Tool::Place:
+        case Tool::Select:
+            if (selected_ >= 0) moveSelectedTo(w.x, w.y);
+            break;
+        default: break;
+    }
+    lastX_ = w.x;
+    lastY_ = w.y;
+}
+
+void Editor::endStroke() {
+    if (stroke_ && strokeModified_) {
+        pushUndo(std::move(strokeSnapshot_));
+        markChanged();
+    }
+    stroke_ = false;
+    strokeModified_ = false;
+    panning_ = false;
+    strokeSnapshot_.clear();
+}
+
+void Editor::touch(int action, int id, float x, float y) {
+    if (play_) return;
+    auto find = [&](int pid) -> Pointer* {
+        for (auto& p : ptrs_) if (p.id == pid) return &p;
+        return nullptr;
+    };
+    if (action == Touch_Down) {
+        if (!find(id)) ptrs_.push_back({id, x, y});
+        if (ptrs_.size() == 1 && !blocked_) {
+            beginStroke(x, y);
+        } else if (ptrs_.size() == 2) {
+            // Segundo dedo: vira pinça (zoom + pan).
+            if (stroke_) {
+                auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - strokeStart_).count();
+                if (strokeModified_ && ms < kCancelStrokeMs) {
+                    std::string snap = std::move(strokeSnapshot_);
+                    restore(snap);       // desfaz o toque acidental do primeiro dedo
+                    strokeModified_ = false;
+                }
+                endStroke();
+            }
+            pinch_ = true;
+            float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
+            pinchDist0_ = std::max(1.f, std::sqrt(dx * dx + dy * dy));
+            pinchScale0_ = cam_.scale;
+            pinchWorld_ = screenToWorld((ptrs_[0].x + ptrs_[1].x) * 0.5f, (ptrs_[0].y + ptrs_[1].y) * 0.5f);
+        }
+        return;
+    }
+    Pointer* p = find(id);
+    if (!p) return;
+    if (action == Touch_Move) {
+        p->x = x;
+        p->y = y;
+        if (pinch_ && ptrs_.size() >= 2) {
+            float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
+            float d = std::max(1.f, std::sqrt(dx * dx + dy * dy));
+            cam_.scale = clampf(pinchScale0_ * d / pinchDist0_, 0.05f, 16.f);
+            float mx = (ptrs_[0].x + ptrs_[1].x) * 0.5f, my = (ptrs_[0].y + ptrs_[1].y) * 0.5f;
+            // Mantém o ponto do mundo que estava entre os dedos embaixo dos dedos.
+            cam_.x = pinchWorld_.x - mx / cam_.scale;
+            cam_.y = pinchWorld_.y - my / cam_.scale;
+        } else if (stroke_ && ptrs_.size() == 1) {
+            continueStroke(x, y);
+        }
+        return;
+    }
+    // Up / Cancel
+    if (action == Touch_Cancel && stroke_ && strokeModified_) {
+        std::string snap = std::move(strokeSnapshot_);
+        restore(snap);
+        strokeModified_ = false;
+    }
+    ptrs_.erase(std::remove_if(ptrs_.begin(), ptrs_.end(), [&](const Pointer& q) { return q.id == id; }), ptrs_.end());
+    if (pinch_) {
+        if (ptrs_.size() < 2) {
+            pinch_ = false;
+            blocked_ = !ptrs_.empty();  // dedo que sobrou não pinta até soltar
+        }
+    } else if (ptrs_.empty()) {
+        endStroke();
+    }
+    if (ptrs_.empty()) blocked_ = false;
+    if (action == Touch_Cancel) ptrs_.clear();
+}
+
+// ------------------------------------------------------------------ comandos
+
+static const char* toolName(Tool t) {
+    switch (t) {
+        case Tool::Select: return "select";
+        case Tool::Paint: return "paint";
+        case Tool::Erase: return "erase";
+        case Tool::Place: return "place";
+        case Tool::Pan: return "pan";
+    }
+    return "select";
+}
+
+Json Editor::state() const {
+    Editor* self = const_cast<Editor*>(this);
+    Json s = Json::object();
+    s["tool"] = toolName(tool_);
+    s["scene"] = sceneId_;
+    s["layer"] = layer_;
+    Json* l = self->layerJson();
+    s["layerKind"] = l ? l->getStr("kind") : "";
+    s["tile"] = tile_;
+    s["placeType"] = placeType_;
+    s["canUndo"] = !undo_.empty();
+    s["canRedo"] = !redo_.empty();
+    s["changes"] = changes_;
+    s["unsaved"] = changes_ != savedChanges_;
+    s["zoom"] = cam_.scale;
+    s["grid"] = grid_;
+    s["snap"] = snap_;
+    s["hitboxes"] = hitboxes_;
+    s["dim"] = dim_;
+    s["playing"] = (bool)play_;
+    Json* in = self->instanceJson(selected_);
+    if (in) {
+        Json sel = *in;
+        const Json* t = findById(proj_.get("objectTypes"), in->getStr("type"));
+        sel["typeName"] = t ? t->getStr("name") : "?";
+        s["selected"] = sel;
+    } else {
+        s["selected"] = Json();
+    }
+    return s;
+}
+
+Json Editor::command(const Json& c) {
+    const std::string cmd = c.getStr("cmd");
+    Json r = Json::object();
+    r["ok"] = true;
+    if (cmd == "setTool") {
+        std::string t = c.getStr("tool");
+        tool_ = t == "paint" ? Tool::Paint : t == "erase" ? Tool::Erase : t == "place" ? Tool::Place
+              : t == "pan" ? Tool::Pan : Tool::Select;
+    } else if (cmd == "setScene") {
+        if (findById(proj_["scenes"], c.getStr("scene"))) {
+            sceneId_ = c.getStr("scene");
+            selected_ = -1;
+            layer_ = 0;
+            previewDirty_ = true;
+            viewInit_ = false;
+            ++changes_;
+        } else {
+            r["ok"] = false;
+        }
+    } else if (cmd == "setLayer") {
+        layer_ = c.getInt("layer");
+        validateSelection();
+        ++changes_;
+    } else if (cmd == "setTile") {
+        tile_ = c.getInt("tile");
+    } else if (cmd == "setPlaceType") {
+        placeType_ = c.getStr("type");
+    } else if (cmd == "undo") {
+        if (!undo_.empty()) {
+            redo_.push_back(proj_.dump());
+            std::string s = std::move(undo_.back());
+            undo_.pop_back();
+            restore(s);
+        } else r["ok"] = false;
+    } else if (cmd == "redo") {
+        if (!redo_.empty()) {
+            undo_.push_back(proj_.dump());
+            std::string s = std::move(redo_.back());
+            redo_.pop_back();
+            restore(s);
+        } else r["ok"] = false;
+    } else if (cmd == "deleteSelected") {
+        Json* s = sceneJson();
+        if (s && instanceJson(selected_)) {
+            pushUndo(proj_.dump());
+            Json& list = (*s)["instances"];
+            for (size_t i = 0; i < list.size(); ++i)
+                if (list[i].getInt("uid") == selected_) { list.erase(i); break; }
+            selected_ = -1;
+            markChanged();
+        } else r["ok"] = false;
+    } else if (cmd == "duplicateSelected") {
+        Json* s = sceneJson();
+        Json* in = instanceJson(selected_);
+        if (s && in) {
+            pushUndo(proj_.dump());
+            Json copy = *in;
+            int uid = s->getInt("nextUid", 1);
+            (*s)["nextUid"] = uid + 1;
+            copy["uid"] = uid;
+            copy["x"] = copy.getNum("x") + s->getInt("tileSize", 32);
+            (*s)["instances"].push(copy);
+            selected_ = uid;
+            markChanged();
+        } else r["ok"] = false;
+    } else if (cmd == "updateSelected") {
+        Json* in = instanceJson(selected_);
+        if (in) {
+            pushUndo(proj_.dump());
+            const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type"};
+            for (auto k : keys) if (c.has(k)) (*in)[k] = c.get(k);
+            markChanged();
+        } else r["ok"] = false;
+    } else if (cmd == "selectUid") {
+        selected_ = instanceJson(c.getInt("uid")) ? c.getInt("uid") : -1;
+        ++changes_;
+    } else if (cmd == "setOption") {
+        if (c.has("grid")) grid_ = c.getBool("grid");
+        if (c.has("snap")) snap_ = c.getBool("snap");
+        if (c.has("hitboxes")) hitboxes_ = c.getBool("hitboxes");
+        if (c.has("dim")) dim_ = c.getBool("dim");
+    } else if (cmd == "centerView") {
+        centerView();
+    } else if (cmd == "zoomBy") {
+        float f = (float)c.getNum("factor", 1.25);
+        Vec2 mid = screenToWorld(vw_ * 0.5f, vh_ * 0.5f);
+        cam_.scale = clampf(cam_.scale * f, 0.05f, 16.f);
+        cam_.x = mid.x - vw_ * 0.5f / cam_.scale;
+        cam_.y = mid.y - vh_ * 0.5f / cam_.scale;
+    } else if (cmd == "state") {
+        // apenas retorna o estado
+    } else {
+        r["ok"] = false;
+        r["error"] = "comando desconhecido: " + cmd;
+    }
+    r["state"] = state();
+    return r;
+}
+
+// ------------------------------------------------------------------ desenho / jogar
+
+void Editor::buildDrawList(DrawList& out) {
+    if (play_) {
+        RenderOptions opt;
+        buildSceneDrawList(*play_, play_->camera, vw_, vh_, opt, out);
+        return;
+    }
+    if (!hasProject()) {
+        out.clearAll();
+        out.clear = Color(0.12f, 0.12f, 0.14f);
+        return;
+    }
+    if (!viewInit_) centerView();
+    World& w = preview();
+    RenderOptions opt;
+    opt.editor = true;
+    opt.showGrid = grid_;
+    opt.showHitboxes = hitboxes_;
+    opt.selectedUid = selected_;
+    opt.activeLayer = layer_;
+    opt.dimOtherLayers = dim_;
+    opt.pixel = std::max(1.f, density_);
+    buildSceneDrawList(w, cam_, vw_, vh_, opt, out);
+}
+
+bool Editor::startPlay(const std::string& sceneId, std::string& err) {
+    if (!hasProject()) { err = "Nenhum projeto aberto"; return false; }
+    auto w = std::make_unique<World>();
+    if (!w->init(proj_, dir_, true, err)) return false;
+    w->setViewport(vw_, vh_);
+    if (!w->loadScene(sceneId.empty() ? sceneId_ : sceneId, err)) return false;
+    play_ = std::move(w);
+    ptrs_.clear();
+    stroke_ = pinch_ = false;
+    return true;
+}
+
+void Editor::stopPlay() { play_.reset(); }
+
+} // namespace mg

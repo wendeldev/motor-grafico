@@ -1,0 +1,49 @@
+package com.motorgrafico.runtime;
+
+/**
+ * Ponte JNI para o núcleo C++ (engine/src/api/JniBridge.cpp).
+ *
+ * Esta classe não usa nenhuma API do Android de propósito: ela também é carregada
+ * numa JVM de desktop nos testes (engine/tests/jni) para validar a ponte.
+ * Strings de retorno vazias significam sucesso; caso contrário, contêm a mensagem de erro.
+ * Os dados do projeto trafegam como JSON.
+ */
+public final class NativeBridge {
+    static {
+        System.loadLibrary("motorgrafico");
+    }
+
+    private NativeBridge() {}
+
+    public static final int TOUCH_DOWN = 0;
+    public static final int TOUCH_MOVE = 1;
+    public static final int TOUCH_UP = 2;
+    public static final int TOUCH_CANCEL = 3;
+
+    // Projeto
+    public static native String createProject(String dir, String name);
+    public static native String createDemo(String dir);
+    public static native String openProject(String dir);
+    public static native String saveProject();
+    public static native String getProject();
+    public static native String setProject(String json);
+    public static native String catalog();
+
+    // Editor
+    public static native String command(String json);
+    public static native void touch(int action, int pointerId, float x, float y);
+
+    // Superfície GL (chamar na thread do GLSurfaceView)
+    public static native String surfaceCreated();
+    public static native void surfaceChanged(int width, int height, float density);
+    public static native void drawFrame();
+
+    // Jogo
+    public static native String startPlay(String sceneId);
+    public static native void stopPlay();
+    public static native void setInput(String action, boolean down);
+    public static native String pollGame();
+
+    // Utilidades
+    public static native String imageInfo(String path);
+}

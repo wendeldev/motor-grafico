@@ -1,0 +1,224 @@
+// World.h - runtime de uma fase: compila o JSON do projeto em estruturas tipadas
+// e executa física, comportamentos prontos e regras de eventos.
+//
+// O mesmo World é usado para:
+//   - pré-visualização no editor (simulate = false: só monta a cena para desenhar)
+//   - modo Jogar no editor e no app exportado (simulate = true)
+#pragma once
+#include <cstdint>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "../core/Json.h"
+#include "../core/Math.h"
+
+namespace mg {
+
+enum Input { In_Left, In_Right, In_Up, In_Down, In_Jump, In_Attack, In_Action1, In_Action2, In_Count };
+int inputFromName(const std::string& name);
+const char* inputName(int input);
+
+enum class AnimState { Idle, Walk, Jump, Fall, Attack, Hurt, Count };
+const char* animStateName(AnimState s);
+
+enum class Team { Player, Enemy, Neutral };
+
+struct SheetRT {
+    std::string id, file;
+    int imgW = 0, imgH = 0, frameW = 32, frameH = 32, cols = 1, rows = 1;
+    int frameCount() const { return cols * rows; }
+    // Retângulo do quadro em pixels da imagem.
+    Rect frameRect(int frame) const;
+};
+
+struct AnimRT {
+    std::string id;
+    int sheet = -1;
+    std::vector<int> frames;
+    float fps = 8;
+    bool loop = true;
+};
+
+struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; };
+struct TopdownP { float speed, accel; bool controlled; };
+enum class AIMode { Patrol, Chase, PatrolChase, Idle };
+struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; };
+struct HealthP { float max; Team team; float invulnTime; bool destroyOnDeath; };
+struct MeleeP { float damage, range, duration, cooldown; };
+struct CameraP { float smoothing, offsetY; };
+
+struct TypeRT {
+    std::string id, name;
+    int sheet = -1, frame = 0;
+    float w = 24, h = 24, scale = 1;
+    int anims[(int)AnimState::Count];
+    bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
+    PlatformerP plat{};
+    TopdownP td{};
+    EnemyAIP aiP{};
+    HealthP hp{};
+    MeleeP mel{};
+    CameraP cam{};
+    std::map<std::string, double> vars;
+    bool isPlayer() const { return (platformer && plat.controlled) || (topdown && td.controlled); }
+    float gravity() const { return platformer ? plat.gravity : (ai ? aiP.gravity : 0.f); }
+};
+
+enum class LayerKind { Tiles, Objects, Image };
+
+struct LayerRT {
+    std::string id, name;
+    LayerKind kind = LayerKind::Tiles;
+    bool visible = true, solid = false, oneWay = false, ySort = false;
+    float parallaxX = 1, parallaxY = 1, opacity = 1;
+    int sheet = -1;                 // tileset (Tiles) ou imagem (Image)
+    std::vector<int> tiles;         // cols*rows, -1 = vazio
+    bool repeatX = true, repeatY = false;
+    float offsetX = 0, offsetY = 0, imageScale = 1;
+};
+
+struct Instance {
+    int uid = 0;
+    int type = -1;
+    int layer = 0;
+    float x = 0, y = 0, z = 0;      // base-centro da caixa de colisão; z = elevação (2.5D)
+    float vx = 0, vy = 0;
+    bool facingLeft = false;
+    bool onGround = false;
+    bool hitWall = false;
+    bool dead = false;              // será removido no fim do passo
+    bool deathFired = false;
+    float hp = 0, maxHp = 0;
+    float invuln = 0, hurtTimer = 0;
+    float coyoteTimer = 0, jumpBuffer = 0;
+    bool jumpCut = false;
+    float attackTimer = 0, attackCooldown = 0;
+    std::vector<int> hitThisSwing;
+    int aiDir = 1;
+    AnimState state = AnimState::Idle;
+    int curAnim = -1;
+    float animTime = 0;
+    std::map<std::string, double> vars;
+    Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
+};
+
+struct GameState {
+    std::map<std::string, double> globals;
+    std::map<std::string, int> items;
+    std::map<std::string, int> quests;          // 0 = não iniciada, 1 = em andamento, 2 = concluída
+    std::map<std::string, std::string> equipped; // encaixe -> item
+};
+
+struct Message { std::string text; float timeLeft; };
+
+struct Camera2D {
+    float x = 0, y = 0;     // canto superior esquerdo, em pixels do mundo
+    float scale = 1;        // pixels de tela por pixel do mundo
+};
+
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, Unknown };
+
+struct RuleRT {
+    const Json* json = nullptr;
+    TriggerKind kind = TriggerKind::Unknown;
+    int typeA = -1, typeB = -1;
+    int input = -1;
+    float seconds = 1, timer = 0;
+};
+
+class World {
+public:
+    // Compila folhas, animações e tipos. Se copy=false, `project` precisa continuar vivo
+    // (usado pelo editor para evitar cópias); em modo jogo o World mantém sua própria cópia.
+    bool init(const Json& project, const std::string& dir, bool copy, std::string& err);
+    bool loadScene(const std::string& sceneId, std::string& err);
+
+    // Avança o jogo em passos fixos de 1/60 s.
+    void update(float dt);
+    void step(float dt);
+    void setInput(int input, bool down);
+    void setViewport(int w, int h) { viewW_ = w; viewH_ = h; }
+    void snapCamera();
+
+    // ---- dados para renderização e editor
+    const Json& project() const { return *proj_; }
+    const std::string& dir() const { return dir_; }
+    std::vector<SheetRT> sheets;
+    std::vector<AnimRT> anims;
+    std::vector<TypeRT> types;
+    std::vector<LayerRT> layers;
+    std::vector<Instance> instances;
+    std::string sceneId, sceneName;
+    int cols = 0, rows = 0, tileSize = 32;
+    Color bgColor;
+    float viewHeight = 288;
+    std::string music;  // arquivo de música da fase (relativo ao projeto)
+    Camera2D camera;
+
+    // ---- estado de jogo (persiste entre fases)
+    GameState state;
+    std::vector<Message> messages;
+    std::vector<std::string> soundQueue;   // caminhos absolutos para o app tocar
+    bool sceneChanged = false;             // ficou true após troca/reinício de fase
+    float time = 0;
+    std::string lastError;
+
+    int sheetIndex(const std::string& id) const;
+    int animIndex(const std::string& id) const;
+    int typeIndex(const std::string& id) const;
+    int layerIndex(const std::string& id) const;
+    Instance* findInstance(int uid);
+    int playerIndex() const;
+    // Quadro atual (índice na folha) de uma instância para desenhar.
+    int currentFrame(const Instance& in, int* sheetOut) const;
+    bool tileSolidAt(int col, int row, bool* oneWay) const;
+    float effectiveMaxHp(const Instance& in) const;
+
+private:
+    Instance makeInstance(const Json& j);
+    void compileType(const Json& t, TypeRT& out);
+    void compileRules();
+    void runRules(TriggerKind kind, int input = -1);
+    void runRule(RuleRT& r, int self, int other);
+    bool evalCondition(const Json& c, int self, int other);
+    void runAction(const Json& a, int self, int other);
+    int resolveTarget(const std::string& t, int self, int other) const;
+
+    void controlPlatformer(Instance& in, const TypeRT& t, float dt);
+    void controlTopdown(Instance& in, const TypeRT& t, float dt);
+    void controlAI(Instance& in, const TypeRT& t, float dt);
+    void updateMelee(Instance& in, const TypeRT& t, float dt);
+    void moveAndCollide(Instance& in, const TypeRT& t, float dt);
+    bool overlapsSolid(const Rect& r, bool movingDown, float prevBottom, const Instance* self) const;
+    bool solidBelow(float x, float y) const;
+    void damage(int target, float amount, float fromX);
+    void kill(int idx);
+    void updateAnim(Instance& in, const TypeRT& t, float dt);
+    void updateCamera(float dt);
+    void processDeaths();
+    void detectCollisions();
+    void applySceneChange();
+
+    const Json* proj_ = nullptr;
+    Json owned_;
+    std::string dir_;
+    std::vector<RuleRT> rules_;
+    std::set<uint64_t> contacts_;
+    std::vector<Instance> pending_;
+    std::vector<int> deathQueue_;
+    bool held_[In_Count] = {};
+    bool pressedLatch_[In_Count] = {};
+    bool pressed_[In_Count] = {};
+    float accumulator_ = 0;
+    bool started_ = false;
+    std::string pendingScene_;
+    bool pendingRestart_ = false;
+    int viewW_ = 960, viewH_ = 540;
+    uint32_t rng_ = 0x9e3779b9u;
+    std::vector<Rect> solidRects_;
+    std::vector<int> solidOwners_;
+};
+
+} // namespace mg

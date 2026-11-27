@@ -1,0 +1,56 @@
+// EngineApi.h - fachada única usada pela ponte JNI (e pelos testes).
+// Todas as funções são protegidas por um mutex: a interface Android chama da thread
+// principal e o GLSurfaceView desenha na thread GL.
+// Troca de dados com Java é feita por strings JSON para manter a ponte JNI pequena.
+#pragma once
+#include <chrono>
+#include <mutex>
+#include <string>
+
+#include "../editor/Editor.h"
+#include "../render/DrawList.h"
+#include "../render/GLRenderer.h"
+
+namespace mg {
+
+class EngineApi {
+public:
+    static EngineApi& get();
+
+    std::string createProject(const std::string& dir, const std::string& name);
+    std::string createDemo(const std::string& dir);
+    std::string openProject(const std::string& dir);
+    std::string saveProject();
+    std::string getProject();
+    std::string setProject(const std::string& json);
+    std::string catalogJson();
+    std::string command(const std::string& json);
+    void touch(int action, int id, float x, float y);
+
+    // Thread GL
+    std::string surfaceCreated();
+    void surfaceChanged(int w, int h, float density);
+    void drawFrame();
+    // Sem GPU (testes): monta a DrawList do quadro atual.
+    void buildFrame(DrawList& out, float dt);
+
+    std::string startPlay(const std::string& sceneId);
+    void stopPlay();
+    void setInput(const std::string& action, bool down);
+    std::string pollGame();
+    std::string imageInfo(const std::string& path);
+
+    Editor& editor() { return editor_; }
+
+private:
+    std::mutex m_;
+    Editor editor_;
+    GLRenderer gl_;
+    DrawList list_;
+    int w_ = 1, h_ = 1;
+    float density_ = 1;
+    bool hasLast_ = false;
+    std::chrono::steady_clock::time_point last_;
+};
+
+} // namespace mg

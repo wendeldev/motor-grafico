@@ -1,0 +1,116 @@
+// Editor.h - lógica do editor visual (independente de Android).
+//
+// O app Android só repassa toques e comandos; toda a edição do mapa (pintar tiles,
+// apagar, colocar/arrastar objetos, pan/zoom com dois dedos, desfazer) acontece aqui,
+// o que permite testar o editor em Linux sem tablet.
+#pragma once
+#include <chrono>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "../core/Json.h"
+#include "../game/World.h"
+#include "../render/DrawList.h"
+
+namespace mg {
+
+enum class Tool { Select, Paint, Erase, Place, Pan };
+
+enum TouchAction { Touch_Down = 0, Touch_Move = 1, Touch_Up = 2, Touch_Cancel = 3 };
+
+class Editor {
+public:
+    Editor();
+
+    // ---- projeto
+    bool createProject(const std::string& dir, const std::string& name, std::string& err);
+    bool createDemo(const std::string& dir, std::string& err);
+    bool openProject(const std::string& dir, std::string& err);
+    bool save(std::string& err);
+    bool hasProject() const { return !dir_.empty(); }
+    const Json& project() const { return proj_; }
+    const std::string& dir() const { return dir_; }
+    // Substitui o projeto inteiro (edição feita pelos painéis do app). Entra no desfazer.
+    bool setProjectJson(const std::string& json, std::string& err);
+
+    // ---- comandos do editor (JSON in/out, ver Editor.cpp para a lista)
+    Json command(const Json& cmd);
+
+    // ---- toque e visualização
+    void setViewport(int w, int h, float density);
+    void touch(int action, int pointerId, float x, float y);
+    void buildDrawList(DrawList& out);
+
+    // ---- modo jogar
+    bool startPlay(const std::string& sceneId, std::string& err);
+    void stopPlay();
+    World* play() { return play_.get(); }
+
+    // A textura de alguma imagem pode ter mudado (reimportação): o renderer deve recarregar.
+    bool takeTexturesDirty() { bool d = texturesDirty_; texturesDirty_ = false; return d; }
+
+    // Estado (para testes e para a interface)
+    Tool tool() const { return tool_; }
+    const std::string& sceneId() const { return sceneId_; }
+    int selectedUid() const { return selected_; }
+    const Camera2D& camera() const { return cam_; }
+    Json state() const;
+    World& preview();
+    Vec2 screenToWorld(float x, float y) const { return {cam_.x + x / cam_.scale, cam_.y + y / cam_.scale}; }
+
+private:
+    Json* sceneJson();
+    Json* layerJson();
+    Json* instanceJson(int uid);
+    void markChanged();
+    void pushUndo(std::string snapshot);
+    void restore(const std::string& snapshot);
+    void validateSelection();
+    void centerView();
+    int hitInstance(float wx, float wy);
+    bool paintAt(float wx, float wy, int value);
+    void paintLine(float x0, float y0, float x1, float y1, int value);
+    bool eraseAt(float wx, float wy);
+    int placeAt(float wx, float wy);
+    void moveSelectedTo(float wx, float wy);
+    void beginStroke(float x, float y);
+    void continueStroke(float x, float y);
+    void endStroke();
+    int objectLayerIndex();
+
+    Json proj_;
+    std::string dir_;
+    World preview_;
+    bool previewDirty_ = true;
+    std::unique_ptr<World> play_;
+
+    std::string sceneId_;
+    int layer_ = 0;
+    int tile_ = 0;
+    std::string placeType_;
+    Tool tool_ = Tool::Select;
+    int selected_ = -1;
+    bool grid_ = true, snap_ = true, hitboxes_ = true, dim_ = false;
+
+    Camera2D cam_;
+    int vw_ = 960, vh_ = 540;
+    float density_ = 1;
+    bool viewInit_ = false;
+
+    struct Pointer { int id; float x, y; };
+    std::vector<Pointer> ptrs_;
+    bool stroke_ = false, strokeModified_ = false, pinch_ = false, panning_ = false, blocked_ = false;
+    std::chrono::steady_clock::time_point strokeStart_;
+    std::string strokeSnapshot_;
+    float lastX_ = 0, lastY_ = 0;
+    float dragDX_ = 0, dragDY_ = 0;
+    float pinchDist0_ = 1, pinchScale0_ = 1;
+    Vec2 pinchWorld_;
+
+    std::vector<std::string> undo_, redo_;
+    int changes_ = 0, savedChanges_ = 0;
+    bool texturesDirty_ = false;
+};
+
+} // namespace mg

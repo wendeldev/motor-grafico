@@ -1,0 +1,711 @@
+package com.motorgrafico.editor;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import com.motorgrafico.runtime.GameView;
+import com.motorgrafico.runtime.NativeBridge;
+import com.motorgrafico.runtime.PlaySession;
+import com.motorgrafico.runtime.ProjectFiles;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Editor visual: mapa no centro (desenhado pelo C++), ferramentas à esquerda,
+ * camadas/paleta/propriedades à direita, menus de recursos no topo.
+ */
+public class EditorActivity extends Activity {
+    public static final String EXTRA_DIR = "dir";
+    private static final int REQ_PICK = 42;
+
+    private String dir;
+    private GameView gameView;
+    private FrameLayout center;
+    private PlaySession play;
+    private LinearLayout topBar, leftBar, rightPanel;
+    private View topScroll, rightScroll;
+    private Button stopButton;
+    private TextView title;
+    private Button undoBtn, redoBtn, sceneBtn, saveBtn;
+    private final Map<String, Button> toolButtons = new LinkedHashMap<>();
+    private Button gridBtn, snapBtn, boxBtn, dimBtn;
+    private JSONObject state = new JSONObject();
+    private String lastPanelKey = "";
+    private Ui.Callback<Uri> pickCallback;
+    private String pendingScene;
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        dir = getIntent().getStringExtra(EXTRA_DIR);
+        String err = NativeBridge.openProject(dir);
+        if (!err.isEmpty()) {
+            Ui.toast(this, err);
+            finish();
+            return;
+        }
+        SheetView.clearCache();
+        buildUi();
+        refreshState(true);
+    }
+
+    // ------------------------------------------------------------------ interface
+
+    private void buildUi() {
+        LinearLayout root = Ui.vbox(this);
+        root.setBackgroundColor(Ui.BG);
+
+        topBar = Ui.hbox(this);
+        topBar.setBackgroundColor(Ui.PANEL);
+        int p = Ui.dp(this, 4);
+        topBar.setPadding(p, p, p, p);
+        topBar.addView(Ui.button(this, "‹ Projetos", new Runnable() {
+            @Override
+            public void run() {
+                onBackPressed();
+            }
+        }));
+        title = Ui.label(this, "");
+        title.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        topBar.addView(title);
+        saveBtn = Ui.button(this, "Salvar", new Runnable() {
+            @Override
+            public void run() {
+                save(true);
+            }
+        });
+        topBar.addView(saveBtn);
+        undoBtn = Ui.button(this, "↶ Desfazer", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"undo\"}");
+                SheetView.clearCache();
+                refreshState(true);
+            }
+        });
+        topBar.addView(undoBtn);
+        redoBtn = Ui.button(this, "↷ Refazer", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"redo\"}");
+                refreshState(true);
+            }
+        });
+        topBar.addView(redoBtn);
+        Button playBtn = Ui.button(this, "▶ Jogar", new Runnable() {
+            @Override
+            public void run() {
+                startPlay();
+            }
+        });
+        Ui.setActive(playBtn, true);
+        topBar.addView(playBtn);
+        sceneBtn = Ui.button(this, "Fase", new Runnable() {
+            @Override
+            public void run() {
+                pickScene();
+            }
+        });
+        topBar.addView(sceneBtn);
+        addMenu("Sprites", new Runnable() { @Override public void run() { new SpritesDialog(EditorActivity.this).show(); } });
+        addMenu("Animações", new Runnable() { @Override public void run() { new AnimationsDialog(EditorActivity.this).show(); } });
+        addMenu("Objetos", new Runnable() { @Override public void run() { new ObjectTypesDialog(EditorActivity.this).show(); } });
+        addMenu("Eventos", new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } });
+        addMenu("Fases/Camadas", new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } });
+        addMenu("Sons", new Runnable() { @Override public void run() { new SoundsDialog(EditorActivity.this).show(); } });
+        addMenu("Itens", new Runnable() { @Override public void run() { new ItemsDialog(EditorActivity.this).show(); } });
+        addMenu("Missões", new Runnable() { @Override public void run() { new QuestsDialog(EditorActivity.this).show(); } });
+        addMenu("Controles", new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } });
+        HorizontalScrollView ts = new HorizontalScrollView(this);
+        ts.addView(topBar);
+        topScroll = ts;
+        root.addView(ts);
+
+        LinearLayout body = Ui.hbox(this);
+        body.setGravity(Gravity.TOP);
+
+        // Ferramentas
+        leftBar = Ui.vbox(this);
+        leftBar.setBackgroundColor(Ui.PANEL);
+        leftBar.setPadding(p, p, p, p);
+        addTool("select", "Selecionar");
+        addTool("paint", "Pintar");
+        addTool("erase", "Apagar");
+        addTool("place", "Colocar");
+        addTool("pan", "Mover visão");
+        leftBar.addView(Ui.divider(this));
+        leftBar.addView(Ui.toolButton(this, "Zoom +", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"zoomBy\",\"factor\":1.25}");
+            }
+        }));
+        leftBar.addView(Ui.toolButton(this, "Zoom −", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"zoomBy\",\"factor\":0.8}");
+            }
+        }));
+        leftBar.addView(Ui.toolButton(this, "Ver tudo", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"centerView\"}");
+            }
+        }));
+        gridBtn = option("Grade", "grid");
+        snapBtn = option("Encaixar", "snap");
+        boxBtn = option("Caixas", "hitboxes");
+        dimBtn = option("Destacar camada", "dim");
+        ScrollView lsv = new ScrollView(this);
+        lsv.addView(leftBar);
+        body.addView(lsv, new LinearLayout.LayoutParams(Ui.dp(this, 128), -1));
+
+        // Mapa
+        center = new FrameLayout(this);
+        gameView = new GameView(this);
+        gameView.setOnGestureEnd(new Runnable() {
+            @Override
+            public void run() {
+                refreshState(false);
+            }
+        });
+        center.addView(gameView, new FrameLayout.LayoutParams(-1, -1));
+        stopButton = Ui.button(this, "■ Parar", new Runnable() {
+            @Override
+            public void run() {
+                stopPlay();
+            }
+        });
+        stopButton.setVisibility(View.GONE);
+        center.addView(stopButton, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END));
+        body.addView(center, new LinearLayout.LayoutParams(0, -1, 1));
+
+        // Painel da direita
+        ScrollView rsv = new ScrollView(this);
+        rightPanel = Ui.vbox(this);
+        rightPanel.setPadding(Ui.dp(this, 8), p, Ui.dp(this, 8), Ui.dp(this, 80));
+        rsv.addView(rightPanel);
+        rsv.setBackgroundColor(Ui.PANEL);
+        rightScroll = rsv;
+        body.addView(rsv, new LinearLayout.LayoutParams(Ui.dp(this, 300), -1));
+
+        root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
+        setContentView(root);
+        play = new PlaySession(gameView, center);
+    }
+
+    private void addMenu(String text, Runnable r) {
+        topBar.addView(Ui.button(this, text, r));
+    }
+
+    private void addTool(final String id, String text) {
+        Button b = Ui.toolButton(this, text, new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"setTool\",\"tool\":\"" + id + "\"}");
+                refreshState(true);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = Ui.dp(this, 4);
+        leftBar.addView(b, lp);
+        toolButtons.put(id, b);
+    }
+
+    private Button option(String text, final String key) {
+        final Button b = Ui.toolButton(this, text, new Runnable() {
+            @Override
+            public void run() {
+                boolean v = !state.optBoolean(key);
+                cmd("{\"cmd\":\"setOption\",\"" + key + "\":" + v + "}");
+                refreshState(false);
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = Ui.dp(this, 4);
+        leftBar.addView(b, lp);
+        return b;
+    }
+
+    // ------------------------------------------------------------------ comunicação com o núcleo
+
+    JSONObject cmd(String json) {
+        try {
+            JSONObject r = new JSONObject(NativeBridge.command(json));
+            JSONObject s = r.optJSONObject("state");
+            if (s != null) state = s;
+            return r;
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    JSONObject cmd(JSONObject o) {
+        return cmd(o.toString());
+    }
+
+    JSONObject projectCopy() {
+        try {
+            return new JSONObject(NativeBridge.getProject());
+        } catch (JSONException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** Envia o projeto editado por um painel. Retorna false (e mostra o erro) se o núcleo recusar. */
+    boolean applyProject(JSONObject project) {
+        String err = NativeBridge.setProject(project.toString());
+        if (!err.isEmpty()) {
+            Ui.error(this, err);
+            return false;
+        }
+        SheetView.clearCache();
+        if (pendingScene != null) {
+            JSONObject c = new JSONObject();
+            Proj.put(c, "cmd", "setScene");
+            Proj.put(c, "scene", pendingScene);
+            cmd(c);
+            pendingScene = null;
+        }
+        refreshState(true);
+        return true;
+    }
+
+    void setPendingScene(String id) {
+        pendingScene = id;
+    }
+
+    String currentSceneId() {
+        return state.optString("scene");
+    }
+
+    String absPath(String rel) {
+        return new File(dir, rel).getAbsolutePath();
+    }
+
+    int[] imageSize(String rel) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(absPath(rel), o);
+        return new int[]{o.outWidth, o.outHeight};
+    }
+
+    private void refreshState(boolean forcePanel) {
+        cmd("{\"cmd\":\"state\"}");
+        String tool = state.optString("tool");
+        for (Map.Entry<String, Button> e : toolButtons.entrySet()) Ui.setActive(e.getValue(), e.getKey().equals(tool));
+        Ui.setActive(gridBtn, state.optBoolean("grid"));
+        Ui.setActive(snapBtn, state.optBoolean("snap"));
+        Ui.setActive(boxBtn, state.optBoolean("hitboxes"));
+        Ui.setActive(dimBtn, state.optBoolean("dim"));
+        undoBtn.setEnabled(state.optBoolean("canUndo"));
+        redoBtn.setEnabled(state.optBoolean("canRedo"));
+        undoBtn.setAlpha(state.optBoolean("canUndo") ? 1f : 0.4f);
+        redoBtn.setAlpha(state.optBoolean("canRedo") ? 1f : 0.4f);
+        JSONObject project = projectCopy();
+        title.setText(project.optString("name") + (state.optBoolean("unsaved") ? " •" : ""));
+        sceneBtn.setText("Fase: " + Proj.nameOf(project, "scenes", state.optString("scene")) + " ▾");
+        JSONObject sel = state.optJSONObject("selected");
+        String key = tool + "|" + state.optString("scene") + "|" + state.optInt("layer") + "|" + state.optString("placeType")
+                + "|" + (sel == null ? "-" : sel.optInt("uid") + "@" + sel.optDouble("x") + "," + sel.optDouble("y"));
+        if (forcePanel || !key.equals(lastPanelKey)) {
+            lastPanelKey = key;
+            buildRightPanel(project);
+        }
+    }
+
+    // ------------------------------------------------------------------ painel da direita
+
+    private void buildRightPanel(final JSONObject project) {
+        rightPanel.removeAllViews();
+        final JSONObject scene = Proj.findById(project.optJSONArray("scenes"), state.optString("scene"));
+        if (scene == null) return;
+        final JSONArray layers = Proj.list(scene, "layers");
+        int active = state.optInt("layer");
+        rightPanel.addView(Ui.header(this, "Camadas"));
+        for (int i = layers.length() - 1; i >= 0; i--) {
+            final int li = i;
+            JSONObject l = layers.optJSONObject(i);
+            String vis = l.optBoolean("visible", true) ? "" : " (oculta)";
+            Button b = Ui.button(this, l.optString("name") + " · " + ScenesDialog.kindName(l.optString("kind")) + vis, new Runnable() {
+                @Override
+                public void run() {
+                    cmd("{\"cmd\":\"setLayer\",\"layer\":" + li + "}");
+                    refreshState(true);
+                }
+            });
+            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            Ui.setActive(b, i == active);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = Ui.dp(this, 3);
+            rightPanel.addView(b, lp);
+        }
+        rightPanel.addView(Ui.button(this, "Gerenciar camadas…", new Runnable() {
+            @Override
+            public void run() {
+                new ScenesDialog(EditorActivity.this).show();
+            }
+        }));
+        rightPanel.addView(Ui.divider(this));
+
+        String tool = state.optString("tool");
+        final JSONObject layer = layers.optJSONObject(Math.max(0, Math.min(active, layers.length() - 1)));
+        switch (tool) {
+            case "paint":
+                buildPalette(project, layer);
+                break;
+            case "place":
+                buildPlaceList(project);
+                break;
+            case "select":
+                buildProperties(project, scene);
+                break;
+            case "erase":
+                rightPanel.addView(Ui.hint(this, "Apagar: arraste sobre os tiles da camada selecionada, ou toque num objeto para removê-lo."));
+                break;
+            default:
+                rightPanel.addView(Ui.hint(this, "Arraste com um dedo para mover a visão. Use dois dedos (pinça) para zoom em qualquer ferramenta."));
+        }
+    }
+
+    private void buildPalette(final JSONObject project, final JSONObject layer) {
+        rightPanel.addView(Ui.header(this, "Paleta de tiles"));
+        if (layer == null || !"tiles".equals(layer.optString("kind"))) {
+            rightPanel.addView(Ui.hint(this, "Selecione uma camada de tiles acima para pintar."));
+            return;
+        }
+        rightPanel.addView(Proj.refChoice(this, project, "Tileset", "sheet", layer.optString("tileset"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                JSONObject p = projectCopy();
+                JSONObject sc = Proj.findById(p.optJSONArray("scenes"), state.optString("scene"));
+                JSONObject l = Proj.findById(Proj.list(sc, "layers"), layer.optString("id"));
+                Proj.put(l, "tileset", v);
+                applyProject(p);
+            }
+        }));
+        JSONObject sheet = Proj.findById(project.optJSONArray("sheets"), layer.optString("tileset"));
+        if (sheet == null) {
+            rightPanel.addView(Ui.hint(this, "Escolha o tileset da camada (importe imagens em Sprites)."));
+            return;
+        }
+        rightPanel.addView(Ui.hint(this, "Toque num tile e depois arraste o dedo no mapa para pintar."));
+        final SheetView sv = new SheetView(this);
+        sv.setSheet(absPath(sheet.optString("file")), sheet.optInt("frameW"), sheet.optInt("frameH"));
+        sv.setSelected(state.optInt("tile"));
+        sv.setOnFrameTap(new Ui.Callback<Integer>() {
+            @Override
+            public void on(Integer f) {
+                cmd("{\"cmd\":\"setTile\",\"tile\":" + f + "}");
+                sv.setSelected(f);
+            }
+        });
+        HorizontalScrollView hs = new HorizontalScrollView(this);
+        hs.addView(sv);
+        rightPanel.addView(hs);
+        rightPanel.addView(Ui.hint(this, "Camada " + (layer.optBoolean("solid") ? "sólida" : "decorativa (não colide)")
+                + (layer.optBoolean("oneWay") ? ", mão única" : "") + ". Altere em Gerenciar camadas."));
+    }
+
+    private void buildPlaceList(JSONObject project) {
+        rightPanel.addView(Ui.header(this, "Objeto para colocar"));
+        JSONArray types = Proj.list(project, "objectTypes");
+        if (types.length() == 0) rightPanel.addView(Ui.hint(this, "Nenhum objeto ainda."));
+        String current = state.optString("placeType");
+        for (int i = 0; i < types.length(); i++) {
+            final JSONObject t = types.optJSONObject(i);
+            LinearLayout row = Ui.hbox(this);
+            JSONObject sheet = Proj.findById(project.optJSONArray("sheets"), t.optString("sheet"));
+            if (sheet != null) {
+                AnimPreviewView pv = new AnimPreviewView(this) {
+                    @Override
+                    protected void onMeasure(int w, int h) {
+                        setMeasuredDimension(Ui.dp(getContext(), 48), Ui.dp(getContext(), 48));
+                    }
+                };
+                List<Integer> f = new ArrayList<>();
+                f.add(t.optInt("frame"));
+                pv.set(absPath(sheet.optString("file")), sheet.optInt("frameW"), sheet.optInt("frameH"), f, 1, false);
+                row.addView(pv);
+            }
+            Button b = Ui.button(this, t.optString("name"), new Runnable() {
+                @Override
+                public void run() {
+                    JSONObject c = new JSONObject();
+                    Proj.put(c, "cmd", "setPlaceType");
+                    Proj.put(c, "type", t.optString("id"));
+                    cmd(c);
+                    refreshState(true);
+                }
+            });
+            Ui.setActive(b, t.optString("id").equals(current));
+            row.addView(b, Ui.weight(1));
+            rightPanel.addView(row);
+        }
+        rightPanel.addView(Ui.hint(this, "Toque no mapa para colocar; continue arrastando para ajustar a posição."));
+        rightPanel.addView(Ui.button(this, "+ Novo objeto…", new Runnable() {
+            @Override
+            public void run() {
+                new ObjectTypesDialog(EditorActivity.this).show();
+            }
+        }));
+    }
+
+    private void buildProperties(JSONObject project, JSONObject scene) {
+        rightPanel.addView(Ui.header(this, "Propriedades"));
+        final JSONObject sel = state.optJSONObject("selected");
+        if (sel == null) {
+            rightPanel.addView(Ui.hint(this, "Toque num objeto no mapa para selecionar e arrastar. Arrastar no vazio move a visão."));
+            return;
+        }
+        rightPanel.addView(Ui.label(this, sel.optString("typeName") + "  (#" + sel.optInt("uid") + ")"));
+        rightPanel.addView(Ui.stepper(this, "X", sel.optDouble("x"), -1e6, 1e6, 4, update("x")));
+        rightPanel.addView(Ui.stepper(this, "Y (base)", sel.optDouble("y"), -1e6, 1e6, 4, update("y")));
+        rightPanel.addView(Ui.stepper(this, "Altura Z (2.5D)", sel.optDouble("z"), -1e4, 1e4, 4, update("z")));
+        rightPanel.addView(Ui.check(this, "Virado para a esquerda", sel.optBoolean("flip"), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                JSONObject c = new JSONObject();
+                Proj.put(c, "cmd", "updateSelected");
+                Proj.put(c, "flip", v);
+                cmd(c);
+            }
+        }));
+        List<String> lv = new ArrayList<>(), ll = new ArrayList<>();
+        JSONArray layers = Proj.list(scene, "layers");
+        for (int i = 0; i < layers.length(); i++) {
+            JSONObject l = layers.optJSONObject(i);
+            if (!"objects".equals(l.optString("kind"))) continue;
+            lv.add(l.optString("id"));
+            ll.add(l.optString("name"));
+        }
+        rightPanel.addView(Ui.choice(this, "Camada", lv, ll, sel.optString("layer"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                JSONObject c = new JSONObject();
+                Proj.put(c, "cmd", "updateSelected");
+                Proj.put(c, "layer", v);
+                cmd(c);
+            }
+        }));
+        LinearLayout row = Ui.hbox(this);
+        row.addView(Ui.button(this, "Duplicar", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"duplicateSelected\"}");
+                refreshState(true);
+            }
+        }), Ui.weight(1));
+        Button del = Ui.button(this, "Excluir", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"deleteSelected\"}");
+                refreshState(true);
+            }
+        });
+        del.setTextColor(0xFFFF6B6B);
+        row.addView(del, Ui.weight(1));
+        rightPanel.addView(row);
+        rightPanel.addView(Ui.button(this, "Editar o tipo \"" + sel.optString("typeName") + "\"…", new Runnable() {
+            @Override
+            public void run() {
+                new ObjectTypesDialog(EditorActivity.this).show();
+            }
+        }));
+    }
+
+    private Ui.Callback<Double> update(final String key) {
+        return new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                JSONObject c = new JSONObject();
+                Proj.put(c, "cmd", "updateSelected");
+                Proj.put(c, key, v);
+                cmd(c);
+                lastPanelKey = "";  // posição mudou pelo painel: não reconstruir no próximo refresh
+                refreshStateKeepPanel();
+            }
+        };
+    }
+
+    private void refreshStateKeepPanel() {
+        JSONObject sel = state.optJSONObject("selected");
+        lastPanelKey = state.optString("tool") + "|" + state.optString("scene") + "|" + state.optInt("layer") + "|"
+                + state.optString("placeType") + "|"
+                + (sel == null ? "-" : sel.optInt("uid") + "@" + sel.optDouble("x") + "," + sel.optDouble("y"));
+        undoBtn.setEnabled(state.optBoolean("canUndo"));
+        undoBtn.setAlpha(state.optBoolean("canUndo") ? 1f : 0.4f);
+    }
+
+    private void pickScene() {
+        JSONObject project = projectCopy();
+        final JSONArray scenes = Proj.list(project, "scenes");
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < scenes.length(); i++) names.add(scenes.optJSONObject(i).optString("name"));
+        names.add("+ Gerenciar fases…");
+        Ui.pick(this, "Fase", names, null, new Ui.Callback<Integer>() {
+            @Override
+            public void on(Integer i) {
+                if (i == scenes.length()) {
+                    new ScenesDialog(EditorActivity.this).show();
+                    return;
+                }
+                JSONObject c = new JSONObject();
+                Proj.put(c, "cmd", "setScene");
+                Proj.put(c, "scene", scenes.optJSONObject(i).optString("id"));
+                cmd(c);
+                refreshState(true);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ jogar
+
+    private void startPlay() {
+        JSONObject project = projectCopy();
+        String err = play.start("", project.optJSONArray("touchControls"));
+        if (!err.isEmpty()) {
+            Ui.error(this, err);
+            return;
+        }
+        topScroll.setVisibility(View.GONE);
+        ((View) leftBar.getParent()).setVisibility(View.GONE);
+        rightScroll.setVisibility(View.GONE);
+        stopButton.setVisibility(View.VISIBLE);
+        stopButton.bringToFront();
+    }
+
+    private void stopPlay() {
+        play.stop();
+        topScroll.setVisibility(View.VISIBLE);
+        ((View) leftBar.getParent()).setVisibility(View.VISIBLE);
+        rightScroll.setVisibility(View.VISIBLE);
+        stopButton.setVisibility(View.GONE);
+        refreshState(true);
+    }
+
+    // ------------------------------------------------------------------ arquivos
+
+    private boolean save(boolean feedback) {
+        String err = NativeBridge.saveProject();
+        if (!err.isEmpty()) {
+            Ui.error(this, "Não foi possível salvar: " + err);
+            return false;
+        }
+        if (feedback) Ui.toast(this, "Projeto salvo");
+        refreshState(false);
+        return true;
+    }
+
+    void pickFile(String mime, Ui.Callback<Uri> cb) {
+        pickCallback = cb;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(mime);
+        startActivityForResult(i, REQ_PICK);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null && pickCallback != null) {
+            pickCallback.on(data.getData());
+        }
+        pickCallback = null;
+    }
+
+    /** Copia um arquivo escolhido pelo usuário para dentro do projeto. Retorna o caminho relativo. */
+    String importFile(Uri uri, String subdir) {
+        String name = "arquivo";
+        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) name = c.getString(idx);
+            }
+        } catch (Exception ignored) {
+        }
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        File folder = new File(dir, subdir);
+        //noinspection ResultOfMethodCallIgnored
+        folder.mkdirs();
+        String base = name, ext = "";
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) {
+            base = name.substring(0, dot);
+            ext = name.substring(dot);
+        }
+        File out = new File(folder, name);
+        for (int n = 2; out.exists(); n++) out = new File(folder, base + "_" + n + ext);
+        try (InputStream in = getContentResolver().openInputStream(uri); OutputStream os = new FileOutputStream(out)) {
+            if (in == null) throw new java.io.IOException("sem dados");
+            ProjectFiles.copy(in, os);
+        } catch (Exception e) {
+            Ui.error(this, "Falha ao importar: " + e.getMessage());
+            return null;
+        }
+        return subdir + "/" + out.getName();
+    }
+
+    // ------------------------------------------------------------------ ciclo de vida
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (play != null) play.onPause();
+        if (gameView != null) gameView.onPause();
+        // Salvamento automático: trocar de app no tablet não perde o trabalho.
+        if (dir != null) {
+            cmd("{\"cmd\":\"state\"}");
+            if (state.optBoolean("unsaved")) NativeBridge.saveProject();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (gameView != null) gameView.onResume();
+        if (play != null) play.onResume();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (play != null) play.release();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (play != null && play.isRunning()) {
+            stopPlay();
+            return;
+        }
+        if (state.optBoolean("unsaved")) save(false);
+        finish();
+    }
+}

@@ -1,1 +1,89 @@
-# motor-grafico
+# Motor Gráfico
+
+Engine própria (núcleo em **C++**, integração Android em **Java** via **JNI**) com **editor visual por toque**
+para criar jogos 2D e 2.5D diretamente num tablet Android — sem Unity, Godot ou outra engine pronta.
+Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image` (leitura de PNG/JPG).
+
+![Fase de exemplo desenhada pelo renderer OpenGL ES 2.0 da engine](docs/img/fase1-gles2.png)
+
+*Captura gerada pelo próprio renderer OpenGL ES 2.0 da engine num teste automático (sem tablet).*
+
+## O que já funciona (primeira entrega)
+
+| Recurso | Situação |
+|---|---|
+| Importar imagens (PNG/JPG) e definir a grade de quadros da spritesheet | pronto |
+| Editor de animações (tocar nos quadros na ordem, FPS, loop, pré-visualização) | pronto |
+| Mapa por tiles com várias camadas, pintar/apagar arrastando o dedo | pronto |
+| Zoom e movimento com dois dedos (pinça), desfazer/refazer | pronto |
+| Colocar, arrastar, duplicar e excluir objetos; painel de propriedades | pronto |
+| Objetos a partir de modelos: personagem de plataforma, visto de cima, inimigo, coletável, bloco | pronto |
+| Comportamentos configuráveis (velocidade, gravidade, pulo, vida, dano, alcance…) | pronto |
+| Animações por estado (parado, andando, pulando, caindo, atacando, levando dano) | pronto |
+| Inimigos que patrulham, perseguem e atacam | pronto |
+| Eventos visuais: QUANDO → E SE → ENTÃO (ex.: tocar moeda → +1 no inventário → remover) | pronto |
+| Vida, dano, itens, equipamentos (bônus), missões, troca de fase | pronto |
+| Botões touch configuráveis (andar, pular, atacar, ações) | pronto |
+| Câmera que segue, paralaxe, ordenação por Y e elevação Z (2.5D com sprites) | pronto |
+| Sons e música por fase | pronto |
+| Jogar dentro do editor, salvar, reabrir e continuar editando | pronto |
+| HUD do jogo (vida, itens, missões, mensagens) | pronto (layout fixo) |
+| Editor de interface do jogo (HUD personalizável) | planejado |
+| Exportar APK independente do jogo | planejado — ver [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Cenários realmente 3D | planejado (etapa posterior) |
+
+A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
+fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.
+
+## Como instalar no tablet
+
+O APK é compilado pelo GitHub Actions a cada push (workflow `build`):
+
+1. No GitHub, abra **Actions → build → a execução mais recente → Artifacts**.
+2. Baixe `motor-grafico-editor-apk` (um .zip com o `.apk` dentro), extraia e abra o `.apk` no tablet.
+3. Permita "instalar apps desconhecidos" para o navegador/gerenciador de arquivos quando o Android pedir.
+
+Os APKs são assinados com uma **chave de depuração fixa** (`android/keystore/debug-pessoal.jks`, senha pública
+`android`) para que cada versão nova instale por cima da anterior **sem apagar seus projetos**. Ela serve para uso
+pessoal; para publicar na Play Store será preciso uma chave privada (ver roteiro).
+
+Os projetos ficam em `Android/data/com.motorgrafico.editor/files/projetos/`. Faça **Backup .zip** na tela inicial
+antes de desinstalar o app.
+
+## Compilar no computador
+
+```bash
+# Testes do núcleo (Linux): física, eventos, editor por toque, salvar/abrir, OpenGL ES, JNI
+sudo apt install cmake g++ libgles-dev libegl-dev libegl-mesa0 openjdk-17-jdk
+tools/run_tests.sh
+
+# APKs (precisa do Android SDK com NDK 27.2.12479018 e CMake 3.22.1)
+cd android
+./gradlew assembleDebug
+# editor/build/outputs/apk/debug/editor-debug.apk  e  player/build/outputs/apk/debug/player-debug.apk
+```
+
+## Estrutura
+
+```
+engine/            núcleo C++17, sem dependência de Android (testável no Linux)
+  src/core/        JSON, matemática
+  src/game/        modelo do projeto, catálogo, runtime (física, comportamentos, eventos)
+  src/render/      DrawList, montagem da cena (camadas, paralaxe, Y-sort), OpenGL ES 2.0, rasterizador de teste
+  src/editor/      ferramentas do editor, gestos (pinça), desfazer/refazer
+  src/api/         fachada única + ponte JNI
+  tests/           testes automáticos (núcleo, renderer GLES2 com EGL, JNI numa JVM)
+android/
+  runtime/         biblioteca: NativeBridge, GameView (GLSurfaceView), botões touch, HUD, som
+  editor/          app do editor visual (instalável)
+  player/          app que só roda um jogo — base da exportação para APK independente
+tools/             gerador dos sprites/sons de exemplo, script de testes
+docs/              guia de uso, arquitetura, roteiro, relatório de testes
+```
+
+## Documentação
+
+- [Guia do editor no tablet](docs/GUIA.md) — o passo a passo da primeira entrega.
+- [Arquitetura](docs/ARQUITETURA.md) — C++/Java/JNI, formato do projeto, como o editor e o jogo compartilham o núcleo.
+- [Roteiro por etapas](docs/ROADMAP.md) — incluindo a exportação para APK e a avaliação para iOS/iPadOS.
+- [Testes](docs/TESTES.md) — o que foi verificado automaticamente e o que ainda depende de teste no tablet.
