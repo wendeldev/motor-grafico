@@ -156,6 +156,9 @@ public class EditorActivity extends Activity {
         leftBar.setPadding(p, p, p, p);
         addTool("select", "Selecionar");
         addTool("paint", "Pintar");
+        addTool("rect", "Retângulo");
+        addTool("fill", "Balde");
+        addTool("pick", "Conta-gotas");
         addTool("erase", "Apagar");
         addTool("place", "Colocar");
         addTool("pan", "Mover visão");
@@ -378,6 +381,9 @@ public class EditorActivity extends Activity {
         final JSONObject layer = layers.optJSONObject(Math.max(0, Math.min(active, layers.length() - 1)));
         switch (tool) {
             case "paint":
+            case "rect":
+            case "fill":
+            case "pick":
                 buildPalette(project, layer);
                 break;
             case "place":
@@ -388,6 +394,7 @@ public class EditorActivity extends Activity {
                 break;
             case "erase":
                 rightPanel.addView(Ui.hint(this, "Apagar: arraste sobre os tiles da camada selecionada, ou toque num objeto para removê-lo."));
+                rightPanel.addView(brushStepper());
                 break;
             default:
                 rightPanel.addView(Ui.hint(this, "Arraste com um dedo para mover a visão. Use dois dedos (pinça) para zoom em qualquer ferramenta."));
@@ -415,7 +422,13 @@ public class EditorActivity extends Activity {
             rightPanel.addView(Ui.hint(this, "Escolha o tileset da camada (importe imagens em Sprites)."));
             return;
         }
-        rightPanel.addView(Ui.hint(this, "Toque num tile e depois arraste o dedo no mapa para pintar."));
+        String tool = state.optString("tool");
+        String how = tool.equals("rect") ? "Toque num tile e arraste no mapa para desenhar um retângulo (aplica ao soltar)."
+                : tool.equals("fill") ? "Toque num tile e depois numa área do mapa: a região contínua igual é preenchida."
+                : tool.equals("pick") ? "Toque num tile do mapa para pegá-lo; a ferramenta volta para Pintar."
+                : "Toque num tile e depois arraste o dedo no mapa para pintar.";
+        rightPanel.addView(Ui.hint(this, how));
+        if (tool.equals("paint")) rightPanel.addView(brushStepper());
         final SheetView sv = new SheetView(this);
         sv.setSheet(absPath(sheet.optString("file")), sheet.optInt("frameW"), sheet.optInt("frameH"));
         sv.setSelected(state.optInt("tile"));
@@ -482,6 +495,7 @@ public class EditorActivity extends Activity {
         final JSONObject sel = state.optJSONObject("selected");
         if (sel == null) {
             rightPanel.addView(Ui.hint(this, "Toque num objeto no mapa para selecionar e arrastar. Arrastar no vazio move a visão."));
+            if (state.optBoolean("hasClipboard")) rightPanel.addView(pasteButton());
             return;
         }
         rightPanel.addView(Ui.label(this, sel.optString("typeName") + "  (#" + sel.optInt("uid") + ")"));
@@ -532,12 +546,86 @@ public class EditorActivity extends Activity {
         del.setTextColor(0xFFFF6B6B);
         row.addView(del, Ui.weight(1));
         rightPanel.addView(row);
+        LinearLayout clip = Ui.hbox(this);
+        clip.addView(Ui.button(this, "Copiar", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"copySelected\"}");
+                Ui.toast(EditorActivity.this, "Objeto copiado");
+                refreshState(true);
+            }
+        }), Ui.weight(1));
+        if (state.optBoolean("hasClipboard")) clip.addView(pasteButton(), Ui.weight(1));
+        rightPanel.addView(clip);
+        buildInstanceVars(project, sel);
         rightPanel.addView(Ui.button(this, "Editar o tipo \"" + sel.optString("typeName") + "\"…", new Runnable() {
             @Override
             public void run() {
                 new ObjectTypesDialog(EditorActivity.this).show();
             }
         }));
+    }
+
+    private View brushStepper() {
+        return Ui.stepper(this, "Tamanho do pincel", state.optInt("brush", 1), 1, 5, 1, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                cmd("{\"cmd\":\"setOption\",\"brush\":" + v.intValue() + "}");
+            }
+        });
+    }
+
+    private Button pasteButton() {
+        return Ui.button(this, "Colar (no centro da tela)", new Runnable() {
+            @Override
+            public void run() {
+                cmd("{\"cmd\":\"paste\"}");
+                refreshState(true);
+            }
+        });
+    }
+
+    /** Variáveis do tipo, com valor próprio por instância (vazio = usa o do tipo). */
+    private void buildInstanceVars(JSONObject project, JSONObject sel) {
+        JSONObject type = Proj.findById(project.optJSONArray("objectTypes"), sel.optString("type"));
+        JSONObject tvars = type == null ? null : type.optJSONObject("vars");
+        final JSONObject ivars = sel.optJSONObject("vars") == null ? new JSONObject() : Proj.copy(sel.optJSONObject("vars"));
+        List<String> keys = new ArrayList<>();
+        if (tvars != null) for (java.util.Iterator<String> it = tvars.keys(); it.hasNext(); ) keys.add(it.next());
+        for (java.util.Iterator<String> it = ivars.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (!keys.contains(k)) keys.add(k);
+        }
+        if (keys.isEmpty()) return;
+        rightPanel.addView(Ui.header(this, "Variáveis desta instância"));
+        for (final String k : keys) {
+            final boolean own = ivars.has(k);
+            double v = own ? ivars.optDouble(k) : (tvars != null ? tvars.optDouble(k) : 0);
+            rightPanel.addView(Ui.stepper(this, k + (own ? "" : " (do tipo)"), v, -1e9, 1e9, 1, new Ui.Callback<Double>() {
+                @Override
+                public void on(Double nv) {
+                    Proj.put(ivars, k, nv);
+                    JSONObject c = new JSONObject();
+                    Proj.put(c, "cmd", "updateSelected");
+                    Proj.put(c, "vars", ivars);
+                    cmd(c);
+                    refreshStateKeepPanel();
+                }
+            }));
+            if (own) {
+                rightPanel.addView(Ui.button(this, "Usar o valor do tipo em \"" + k + "\"", new Runnable() {
+                    @Override
+                    public void run() {
+                        ivars.remove(k);
+                        JSONObject c = new JSONObject();
+                        Proj.put(c, "cmd", "updateSelected");
+                        Proj.put(c, "vars", ivars);
+                        cmd(c);
+                        refreshState(true);
+                    }
+                }));
+            }
+        }
     }
 
     private Ui.Callback<Double> update(final String key) {

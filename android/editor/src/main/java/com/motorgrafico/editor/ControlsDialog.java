@@ -53,6 +53,26 @@ public class ControlsDialog extends EditDialog {
     }
 
     @Override
+    protected void refresh() {
+        super.refresh();
+        // Pré-visualização no topo do painel da direita (também quando nada está selecionado).
+        ControlsPreviewView pv = new ControlsPreviewView(ctx);
+        pv.set(items(), selected, new Ui.Callback<Integer>() {
+            @Override
+            public void on(Integer i) {
+                if (i != selected) select(i);
+            }
+        }, new Runnable() {
+            @Override
+            public void run() {
+                select(selected);   // atualiza os campos de posição
+            }
+        });
+        detail.addView(Ui.hint(ctx, "Pré-visualização: toque num botão para selecionar e arraste para mover."), 0);
+        detail.addView(pv, 1);
+    }
+
+    @Override
     protected void buildDetail(final JSONObject b, int index, LinearLayout into) {
         into.addView(Ui.textField(ctx, "Texto do botão", b.optString("label"), new Ui.Callback<String>() {
             @Override

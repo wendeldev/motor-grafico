@@ -201,6 +201,8 @@ public class EventsDialog extends EditDialog {
                 });
             }
         }));
+        into.addView(Ui.divider(ctx));
+        addDuplicateButton(into, "ev");
         addDeleteButton(into, "regra");
     }
 }

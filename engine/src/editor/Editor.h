@@ -15,7 +15,7 @@
 
 namespace mg {
 
-enum class Tool { Select, Paint, Erase, Place, Pan };
+enum class Tool { Select, Paint, Erase, Place, Pan, Fill, Rect, Pick };
 
 enum TouchAction { Touch_Down = 0, Touch_Move = 1, Touch_Up = 2, Touch_Cancel = 3 };
 
@@ -70,6 +70,10 @@ private:
     void centerView();
     int hitInstance(float wx, float wy);
     bool paintAt(float wx, float wy, int value);
+    bool paintBrush(float wx, float wy, int value);
+    bool fillAt(float wx, float wy);
+    bool cellAt(float wx, float wy, int& c, int& r);
+    int tileAt(int c, int r);
     void paintLine(float x0, float y0, float x1, float y1, int value);
     bool eraseAt(float wx, float wy);
     int placeAt(float wx, float wy);
@@ -92,6 +96,11 @@ private:
     Tool tool_ = Tool::Select;
     int selected_ = -1;
     bool grid_ = true, snap_ = true, hitboxes_ = true, dim_ = false;
+    int brush_ = 1;                       // tamanho do pincel (1..5 tiles)
+    bool rectActive_ = false;             // ferramenta Retângulo arrastando
+    int rectC0_ = 0, rectR0_ = 0, rectC1_ = 0, rectR1_ = 0;
+    Json clipboard_;                      // objeto copiado
+    std::chrono::steady_clock::time_point t0_ = std::chrono::steady_clock::now();
 
     Camera2D cam_;
     int vw_ = 960, vh_ = 540;

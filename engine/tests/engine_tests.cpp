@@ -561,6 +561,218 @@ static void testEngineApi() {
     CHECK(info.getInt("w") == 256);
 }
 
+
+// ---------------------------------------------------------------------------- Etapa 2
+
+static Json cmdJ(Editor& ed, const std::string& j) { return ed.command(Json::parse(j)); }
+
+static Vec2 scr(const Editor& ed, float wx, float wy) {
+    const Camera2D& c = ed.camera();
+    return Vec2((wx - c.x) * c.scale, (wy - c.y) * c.scale);
+}
+
+static void tap(Editor& ed, float wx, float wy) {
+    Vec2 p = scr(ed, wx, wy);
+    ed.touch(Touch_Down, 0, p.x, p.y);
+    ed.touch(Touch_Up, 0, p.x, p.y);
+}
+
+static int tileOf(const Editor& ed, int layer, int c, int r) {
+    const Json& s = ed.project().get("scenes")[0];
+    return s.get("layers")[layer].get("tiles")[(size_t)(r * s.getInt("cols") + c)].integer(-1);
+}
+
+static void testTileTools() {
+    std::string dir = g_out + "/etapa2_tiles", err;
+    std::system(("rm -rf '" + dir + "'").c_str());
+    Editor ed;
+    ed.setViewport(1280, 800, 2);
+    CHECK(ed.createProject(dir, "Ferramentas", err));
+    cmdJ(ed, R"({"cmd":"setLayer","layer":1})");
+    cmdJ(ed, R"({"cmd":"centerView"})");
+
+    // Pincel 3x3.
+    cmdJ(ed, R"({"cmd":"setTool","tool":"paint"})");
+    cmdJ(ed, R"({"cmd":"setTile","tile":2})");
+    CHECK(cmdJ(ed, R"({"cmd":"setOption","brush":3})")["state"].getInt("brush") == 3);
+    tap(ed, 5 * 32 + 16, 5 * 32 + 16);
+    int n = 0;
+    for (int r = 3; r <= 7; ++r) for (int c = 3; c <= 7; ++c) if (tileOf(ed, 1, c, r) == 2) ++n;
+    CHECK(n == 9);
+    CHECK(tileOf(ed, 1, 4, 4) == 2 && tileOf(ed, 1, 6, 6) == 2 && tileOf(ed, 1, 7, 7) == -1);
+    cmdJ(ed, R"({"cmd":"setOption","brush":1})");
+
+    // Retângulo: arrasta de (10,2) a (14,4) => 15 tiles, com uma única entrada no desfazer.
+    cmdJ(ed, R"({"cmd":"setTool","tool":"rect"})");
+    cmdJ(ed, R"({"cmd":"setTile","tile":1})");
+    Vec2 a = scr(ed, 10 * 32 + 5, 2 * 32 + 5), b = scr(ed, 14 * 32 + 5, 4 * 32 + 5);
+    ed.touch(Touch_Down, 0, a.x, a.y);
+    ed.touch(Touch_Move, 0, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    ed.touch(Touch_Move, 0, b.x, b.y);
+    CHECK(tileOf(ed, 1, 10, 2) == -1);              // só aplica ao soltar
+    DrawList dl;
+    ed.buildDrawList(dl);                            // pré-visualização do retângulo
+    ed.touch(Touch_Up, 0, b.x, b.y);
+    n = 0;
+    for (int r = 2; r <= 4; ++r) for (int c = 10; c <= 14; ++c) if (tileOf(ed, 1, c, r) == 1) ++n;
+    CHECK(n == 15);
+    cmdJ(ed, R"({"cmd":"undo"})");
+    CHECK(tileOf(ed, 1, 12, 3) == -1);
+    CHECK(tileOf(ed, 1, 5, 5) == 2);                 // o pincel anterior continua
+    cmdJ(ed, R"({"cmd":"redo"})");
+
+    // Balde: contorno fechado de tile 3 em volta de uma área 3x3, preencher dentro.
+    cmdJ(ed, R"({"cmd":"setTool","tool":"paint"})");
+    cmdJ(ed, R"({"cmd":"setTile","tile":3})");
+    for (int c = 20; c <= 24; ++c) { tap(ed, c * 32 + 16, 1 * 32 + 16); tap(ed, c * 32 + 16, 5 * 32 + 16); }
+    for (int r = 2; r <= 4; ++r) { tap(ed, 20 * 32 + 16, r * 32 + 16); tap(ed, 24 * 32 + 16, r * 32 + 16); }
+    cmdJ(ed, R"({"cmd":"setTool","tool":"fill"})");
+    cmdJ(ed, R"({"cmd":"setTile","tile":0})");
+    tap(ed, 22 * 32 + 16, 3 * 32 + 16);
+    n = 0;
+    for (int r = 2; r <= 4; ++r) for (int c = 21; c <= 23; ++c) if (tileOf(ed, 1, c, r) == 0) ++n;
+    CHECK(n == 9);
+    CHECK(tileOf(ed, 1, 25, 3) == -1);              // não vazou para fora
+    CHECK(tileOf(ed, 1, 20, 3) == 3);
+    // Balde no vazio de fora preenche o resto do mapa vazio.
+    tap(ed, 30 * 32 + 16, 8 * 32 + 16);
+    CHECK(tileOf(ed, 1, 0, 0) == 0 && tileOf(ed, 1, 39, 11) == 0);
+    cmdJ(ed, R"({"cmd":"undo"})");
+    CHECK(tileOf(ed, 1, 0, 0) == -1);
+
+    // Conta-gotas: pega o tile 3 e volta para o pincel.
+    cmdJ(ed, R"({"cmd":"setTool","tool":"pick"})");
+    tap(ed, 20 * 32 + 16, 3 * 32 + 16);
+    Json st = ed.state();
+    CHECK(st.getStr("tool") == "paint");
+    CHECK(st.getInt("tile") == 3);
+
+    // Pinça durante o retângulo cancela sem pintar.
+    cmdJ(ed, R"({"cmd":"setTool","tool":"rect"})");
+    Vec2 p = scr(ed, 30 * 32, 9 * 32);
+    ed.touch(Touch_Down, 0, p.x, p.y);
+    ed.touch(Touch_Down, 1, p.x + 100, p.y);
+    ed.touch(Touch_Move, 1, p.x + 200, p.y);
+    ed.touch(Touch_Up, 1, p.x + 200, p.y);
+    ed.touch(Touch_Up, 0, p.x, p.y);
+    CHECK(tileOf(ed, 1, 30, 9) == -1);
+}
+
+static void testTileCollisionAndAnim() {
+    std::string dir = prepareDemoDir("etapa2_coll"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    // Tile 1 (terra) sem colisão; tile 5 (arbusto, decoração) sólido.
+    Json& sheets = p["sheets"];
+    Json* tiles = nullptr;
+    for (auto& s : sheets.items()) if (s.getStr("name") == "Tiles") tiles = &s;
+    CHECK(tiles != nullptr);
+    (*tiles)["tileCollision"]["5"] = "solid";
+    (*tiles)["tileAnims"]["4"]["frames"] = Json::array();
+    (*tiles)["tileAnims"]["4"]["frames"].push(4);
+    (*tiles)["tileAnims"]["4"]["frames"].push(2);
+    (*tiles)["tileAnims"]["4"]["fps"] = 2;
+    World w;
+    w.init(p, dir, true, err);
+    w.loadScene(p["settings"].getStr("startScene"), err);
+    bool ow = false;
+    // Arbusto na camada "Decoração" (não sólida) em (3,9): agora colide.
+    CHECK(w.tileSolidAt(3, 9, &ow) && !ow);
+    CHECK(!w.tileSolidAt(4, 9, &ow));
+    // Plataforma de mão única continua de mão única.
+    CHECK(w.tileSolidAt(8, 7, &ow) && ow);
+    // Herói pousa em cima do arbusto.
+    Instance* hero = firstOf(w, "Herói");
+    hero->x = 3 * 32 + 16;
+    hero->y = 8 * 32 - 40;
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    hero = firstOf(w, "Herói");
+    CHECK_NEAR(hero->y, 9 * 32, 0.01);
+    // Grama marcada como "sem colisão": o herói atravessa o chão.
+    (*tiles)["tileCollision"]["0"] = "none";
+    (*tiles)["tileCollision"]["5"] = "none";
+    World w2;
+    w2.init(p, dir, true, err);
+    w2.loadScene(p["settings"].getStr("startScene"), err);
+    for (int i = 0; i < 30; ++i) w2.step(1.f / 60);
+    CHECK(firstOf(w2, "Herói")->y > 10 * 32 + 2);
+    // Tile animado: quadro 4 alterna com 2 a 2 fps.
+    const SheetRT& sh = w.sheets[(size_t)w.sheetIndex(tiles->getStr("id"))];
+    CHECK(sh.animatedTile(4, 0.1f) == 4);
+    CHECK(sh.animatedTile(4, 0.6f) == 2);
+    CHECK(sh.animatedTile(1, 0.6f) == 1);
+    // Na renderização, os UVs da plataforma mudam com o tempo.
+    w.camera.x = 6 * 32; w.camera.y = 0; w.camera.scale = 1;
+    RenderOptions opt;
+    DrawList d1, d2;
+    w.time = 0.1f;
+    buildSceneDrawList(w, w.camera, 960, 540, opt, d1);
+    w.time = 0.6f;
+    buildSceneDrawList(w, w.camera, 960, 540, opt, d2);
+    int differ = 0;
+    for (size_t i = 0; i < d1.quads.size() && i < d2.quads.size(); ++i)
+        if (d1.quads[i].u0 != d2.quads[i].u0 || d1.quads[i].v0 != d2.quads[i].v0) ++differ;
+    CHECK(differ >= 4);   // 4 tiles de plataforma visíveis (colunas 7..10)
+    // Salvar e reabrir preserva as definições.
+    CHECK(saveProject(dir, p, err));
+    Json q;
+    CHECK(loadProject(dir, q, err));
+    CHECK(q == p);
+}
+
+static void testCopyPasteAndInstanceVars() {
+    std::string dir = prepareDemoDir("etapa2_copy"), err;
+    Editor ed;
+    ed.setViewport(1280, 800, 2);
+    CHECK(ed.createDemo(dir, err));
+    cmdJ(ed, R"({"cmd":"centerView"})");
+    size_t before = ed.project().get("scenes")[0].get("instances").size();
+    // Seleciona o primeiro slime pelo uid e copia.
+    int slimeUid = -1;
+    std::string slimeType;
+    for (auto& t : ed.project().get("objectTypes").items()) if (t.getStr("name") == "Slime") slimeType = t.getStr("id");
+    for (auto& in : ed.project().get("scenes")[0].get("instances").items())
+        if (in.getStr("type") == slimeType) { slimeUid = in.getInt("uid"); break; }
+    CHECK(cmdJ(ed, "{\"cmd\":\"selectUid\",\"uid\":" + std::to_string(slimeUid) + "}")["ok"].boolean());
+    CHECK(cmdJ(ed, R"({"cmd":"copySelected"})")["state"].getBool("hasClipboard"));
+    Json r = cmdJ(ed, R"({"cmd":"paste","x":597,"y":318})");
+    CHECK(r.getBool("ok"));
+    const Json& ins = ed.project().get("scenes")[0].get("instances");
+    CHECK(ins.size() == before + 1);
+    CHECK(ins[ins.size() - 1].getStr("type") == slimeType);
+    CHECK_NEAR(ins[ins.size() - 1].getNum("x"), 592, 0.01);   // encaixe em meio tile
+    CHECK_NEAR(ins[ins.size() - 1].getNum("y"), 320, 0.01);
+    CHECK(ed.selectedUid() == ins[ins.size() - 1].getInt("uid"));
+    cmdJ(ed, R"({"cmd":"undo"})");
+    CHECK(ed.project().get("scenes")[0].get("instances").size() == before);
+
+    // Variável por instância sobrescreve a do tipo e é lida pelas regras.
+    Json p = ed.project();
+    Json* st = findById(p["objectTypes"], slimeType);
+    (*st)["vars"]["pontos"] = 1;
+    Json ev = Json::object();
+    ev["id"] = "ev_t"; ev["name"] = "valor"; ev["enabled"] = true; ev["scene"] = "";
+    ev["trigger"] = Json::object(); ev["trigger"]["type"] = "death"; ev["trigger"]["object"] = slimeType;
+    ev["conditions"] = Json::array();
+    ev["actions"] = Json::array();
+    Json act = Json::object();
+    act["type"] = "addGlobal"; act["name"] = "total"; act["amount"] = 0;
+    ev["actions"].push(act);
+    p["events"].push(ev);
+    CHECK(ed.setProjectJson(p.dump(), err));
+    cmdJ(ed, "{\"cmd\":\"selectUid\",\"uid\":" + std::to_string(slimeUid) + "}");
+    CHECK(cmdJ(ed, R"({"cmd":"updateSelected","vars":{"pontos":7}})")["ok"].boolean());
+    CHECK(ed.startPlay("", err));
+    World* w = ed.play();
+    Instance* in = w->findInstance(slimeUid);
+    CHECK(in && in->vars["pontos"] == 7);
+    bool otherHasOne = false;
+    for (auto& i : w->instances) if (i.uid != slimeUid && w->types[(size_t)i.type].id == slimeType) otherHasOne = i.vars["pontos"] == 1;
+    CHECK(otherHasOne);
+    ed.stopPlay();
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -579,6 +791,9 @@ int main(int argc, char** argv) {
         {"Renderização e paralaxe", testRenderAndParallax},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
+        {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},
+        {"Etapa 2: colisão por tile e tiles animados", testTileCollisionAndAnim},
+        {"Etapa 2: copiar/colar e variáveis por instância", testCopyPasteAndInstanceVars},
     };
     for (auto& t : tests) {
         int before = g_fail;

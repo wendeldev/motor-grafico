@@ -169,6 +169,10 @@ void normalizeProject(Json& p) {
         setDefault(s, "imgH", 0);
         setDefault(s, "frameW", s.getInt("imgW", 32) > 0 ? s.getInt("imgW") : 32);
         setDefault(s, "frameH", s.getInt("imgH", 32) > 0 ? s.getInt("imgH") : 32);
+        // Por tile: "solid" | "oneWay" | "none" (sem entrada = segue a camada).
+        if (!s.get("tileCollision").isObject()) s["tileCollision"] = Json::object();
+        // Tiles animados: {"<tile>": {"frames":[...], "fps":n}}
+        if (!s.get("tileAnims").isObject()) s["tileAnims"] = Json::object();
     }
     for (auto& a : p["animations"].items()) {
         setDefault(a, "name", a.getStr("id"));

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 #include "../../third_party/stb_image.h"
 #include "Catalog.h"
@@ -24,6 +25,15 @@ const char* inputName(int i) {
 const char* animStateName(AnimState s) {
     static const char* names[] = {"idle", "walk", "jump", "fall", "attack", "hurt"};
     return names[(int)s];
+}
+
+int SheetRT::animatedTile(int v, float t) const {
+    if (tileAnims.empty()) return v;
+    auto it = tileAnims.find(v);
+    if (it == tileAnims.end() || it->second.frames.empty()) return v;
+    const auto& a = it->second;
+    size_t i = (size_t)std::floor(std::max(0.f, t) * a.fps) % a.frames.size();
+    return a.frames[i];
 }
 
 Rect SheetRT::frameRect(int frame) const {
@@ -126,6 +136,19 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         if (r.imgH <= 0) r.imgH = r.frameH;
         r.cols = std::max(1, r.imgW / r.frameW);
         r.rows = std::max(1, r.imgH / r.frameH);
+        r.tileCollision.assign((size_t)r.frameCount(), -1);
+        for (auto& m : s.get("tileCollision").members()) {
+            int idx = std::atoi(m.first.c_str());
+            if (idx < 0 || idx >= r.frameCount()) continue;
+            const std::string v = m.second.str("");
+            r.tileCollision[(size_t)idx] = v == "solid" ? 1 : v == "oneWay" ? 2 : v == "none" ? 0 : -1;
+        }
+        for (auto& m : s.get("tileAnims").members()) {
+            SheetRT::TileAnim ta;
+            for (auto& fr : m.second.get("frames").items()) ta.frames.push_back(fr.integer());
+            ta.fps = std::max(0.1f, (float)m.second.getNum("fps", 4));
+            if (!ta.frames.empty()) r.tileAnims[std::atoi(m.first.c_str())] = ta;
+        }
         sheets.push_back(r);
     }
     for (auto& a : p.get("animations").items()) {
@@ -228,6 +251,14 @@ bool World::loadScene(const std::string& id, std::string& err) {
             r.solid = l.getBool("solid", false);
             r.oneWay = l.getBool("oneWay", false);
             r.tiles.assign((size_t)(cols * rows), -1);
+            // Tabela de colisão por tile: padrão da camada, sobrescrito pelo tileset.
+            int8_t def = !r.solid ? 0 : (r.oneWay ? 2 : 1);
+            size_t n = r.sheet >= 0 ? (size_t)sheets[(size_t)r.sheet].frameCount() : 0;
+            r.collision.assign(n, def);
+            for (size_t i = 0; i < n; ++i) {
+                int8_t o = sheets[(size_t)r.sheet].tileCollision[i];
+                if (o >= 0) r.collision[i] = o;
+            }
             const Json& t = l.get("tiles");
             for (size_t i = 0; i < t.size() && i < r.tiles.size(); ++i) r.tiles[i] = t[i].integer(-1);
         } else if (r.kind == LayerKind::Image) {
@@ -313,11 +344,13 @@ bool World::tileSolidAt(int c, int r, bool* oneWay) const {
     if (c < 0 || c >= cols || r < 0 || r >= rows) return false;
     bool found = false, ow = true;
     for (auto& l : layers) {
-        if (l.kind != LayerKind::Tiles || !l.solid) continue;
-        if (l.tiles[(size_t)(r * cols + c)] >= 0) {
-            found = true;
-            if (!l.oneWay) ow = false;
-        }
+        if (l.kind != LayerKind::Tiles) continue;
+        int v = l.tiles[(size_t)(r * cols + c)];
+        if (v < 0) continue;
+        int kind = v < (int)l.collision.size() ? l.collision[(size_t)v] : (!l.solid ? 0 : (l.oneWay ? 2 : 1));
+        if (kind == 0) continue;
+        found = true;
+        if (kind == 1) ow = false;
     }
     if (oneWay) *oneWay = found && ow;
     return found;

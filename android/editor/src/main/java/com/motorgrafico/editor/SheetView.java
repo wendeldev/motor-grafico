@@ -43,6 +43,8 @@ public class SheetView extends View {
     private int frameW = 32, frameH = 32;
     private float scale = 1;
     private final List<Integer> marked = new ArrayList<>();
+    private final Map<Integer, String> labels = new HashMap<>();
+    private final Paint labelBg = new Paint();
     private int selected = -1;
     private Ui.Callback<Integer> onTap;
     private final Paint grid = new Paint();
@@ -94,6 +96,13 @@ public class SheetView extends View {
         invalidate();
     }
 
+    /** Rótulos curtos desenhados no canto de cada quadro (ex.: colisão por tile). */
+    public void setLabels(Map<Integer, String> l) {
+        labels.clear();
+        if (l != null) labels.putAll(l);
+        invalidate();
+    }
+
     public void setOnFrameTap(Ui.Callback<Integer> cb) {
         onTap = cb;
     }
@@ -133,6 +142,14 @@ public class SheetView extends View {
         if (selected >= 0) {
             int sx = selected % cols, sy = selected / cols;
             c.drawRect(sx * fw, sy * fh, (sx + 1) * fw, (sy + 1) * fh, sel);
+        }
+        labelBg.setColor(0xCC000000);
+        for (Map.Entry<Integer, String> e : labels.entrySet()) {
+            int f = e.getKey();
+            float lx = (f % cols) * fw + 2, ly = (f / cols) * fh + 2;
+            float tw = num.measureText(e.getValue()) + 8;
+            c.drawRect(lx, ly, lx + tw, ly + num.getTextSize() + 6, labelBg);
+            c.drawText(e.getValue(), lx + 4, ly + num.getTextSize() + 1, num);
         }
         for (int k = 0; k < marked.size(); k++) {
             int f = marked.get(k);

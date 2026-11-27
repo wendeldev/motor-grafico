@@ -214,6 +214,65 @@ bool Editor::paintAt(float wx, float wy, int value) {
     return true;
 }
 
+bool Editor::cellAt(float wx, float wy, int& c, int& r) {
+    Json* s = sceneJson();
+    if (!s) return false;
+    int ts = s->getInt("tileSize", 32);
+    c = (int)std::floor(wx / ts);
+    r = (int)std::floor(wy / ts);
+    return c >= 0 && r >= 0 && c < s->getInt("cols") && r < s->getInt("rows");
+}
+
+int Editor::tileAt(int c, int r) {
+    Json* s = sceneJson();
+    Json* l = layerJson();
+    if (!s || !l || l->getStr("kind") != "tiles") return -1;
+    return l->get("tiles")[(size_t)(r * s->getInt("cols") + c)].integer(-1);
+}
+
+// Pincel quadrado de brush_ × brush_ tiles centrado no dedo.
+bool Editor::paintBrush(float wx, float wy, int value) {
+    Json* s = sceneJson();
+    if (!s) return false;
+    float ts = (float)s->getInt("tileSize", 32);
+    int lo = -(brush_ - 1) / 2, hi = brush_ / 2;
+    bool any = false;
+    for (int dy = lo; dy <= hi; ++dy)
+        for (int dx = lo; dx <= hi; ++dx)
+            if (paintAt(wx + dx * ts, wy + dy * ts, value)) any = true;
+    return any;
+}
+
+// Balde: preenche a região contínua (4 vizinhos) que tem o mesmo tile do ponto tocado.
+bool Editor::fillAt(float wx, float wy) {
+    Json* s = sceneJson();
+    Json* l = layerJson();
+    int c0, r0;
+    if (!s || !l || l->getStr("kind") != "tiles" || !cellAt(wx, wy, c0, r0)) return false;
+    int cols = s->getInt("cols"), rows = s->getInt("rows");
+    Json& tiles = (*l)["tiles"];
+    int from = tiles[(size_t)(r0 * cols + c0)].integer(-1);
+    if (from == tile_) return false;
+    std::vector<int> stack{r0 * cols + c0};
+    std::vector<char> seen((size_t)(cols * rows), 0);
+    int changed = 0;
+    while (!stack.empty()) {
+        int i = stack.back();
+        stack.pop_back();
+        if (seen[(size_t)i] || tiles[(size_t)i].integer(-1) != from) continue;
+        seen[(size_t)i] = 1;
+        tiles[(size_t)i] = tile_;
+        ++changed;
+        int c = i % cols, r = i / cols;
+        if (c > 0) stack.push_back(i - 1);
+        if (c < cols - 1) stack.push_back(i + 1);
+        if (r > 0) stack.push_back(i - cols);
+        if (r < rows - 1) stack.push_back(i + cols);
+    }
+    if (changed) markChanged();
+    return changed > 0;
+}
+
 void Editor::paintLine(float x0, float y0, float x1, float y1, int value) {
     Json* s = sceneJson();
     if (!s) return;
@@ -222,13 +281,13 @@ void Editor::paintLine(float x0, float y0, float x1, float y1, int value) {
     int n = std::max(1, (int)std::ceil(dist / (ts * 0.5f)));
     for (int i = 1; i <= n; ++i) {
         float t = (float)i / n;
-        if (paintAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, value)) strokeModified_ = true;
+        if (paintBrush(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, value)) strokeModified_ = true;
     }
 }
 
 bool Editor::eraseAt(float wx, float wy) {
     Json* l = layerJson();
-    if (l && l->getStr("kind") == "tiles") return paintAt(wx, wy, -1);
+    if (l && l->getStr("kind") == "tiles") return paintBrush(wx, wy, -1);
     int uid = hitInstance(wx, wy);
     if (uid < 0) return false;
     Json* s = sceneJson();
@@ -303,8 +362,33 @@ void Editor::beginStroke(float x, float y) {
     switch (tool_) {
         case Tool::Pan: panning_ = true; break;
         case Tool::Paint:
-            if (paintAt(w.x, w.y, tile_)) strokeModified_ = true;
+            if (paintBrush(w.x, w.y, tile_)) strokeModified_ = true;
             break;
+        case Tool::Fill:
+            if (fillAt(w.x, w.y)) strokeModified_ = true;
+            break;
+        case Tool::Rect: {
+            int c, r;
+            Json* l = layerJson();
+            if (l && l->getStr("kind") == "tiles" && cellAt(w.x, w.y, c, r)) {
+                rectActive_ = true;
+                rectC0_ = rectC1_ = c;
+                rectR0_ = rectR1_ = r;
+            }
+            break;
+        }
+        case Tool::Pick: {
+            int c, r;
+            if (cellAt(w.x, w.y, c, r)) {
+                int v = tileAt(c, r);
+                if (v >= 0) {
+                    tile_ = v;
+                    tool_ = Tool::Paint;   // conta-gotas volta para o pincel
+                }
+            }
+            ++changes_;
+            break;
+        }
         case Tool::Erase:
             if (eraseAt(w.x, w.y)) strokeModified_ = true;
             break;
@@ -347,6 +431,16 @@ void Editor::continueStroke(float x, float y) {
         case Tool::Select:
             if (selected_ >= 0) moveSelectedTo(w.x, w.y);
             break;
+        case Tool::Rect:
+            if (rectActive_) {
+                int c, r;
+                Json* s = sceneJson();
+                c = (int)std::floor(w.x / s->getInt("tileSize", 32));
+                r = (int)std::floor(w.y / s->getInt("tileSize", 32));
+                rectC1_ = std::max(0, std::min(s->getInt("cols") - 1, c));
+                rectR1_ = std::max(0, std::min(s->getInt("rows") - 1, r));
+            }
+            break;
         default: break;
     }
     lastX_ = w.x;
@@ -354,6 +448,14 @@ void Editor::continueStroke(float x, float y) {
 }
 
 void Editor::endStroke() {
+    if (rectActive_) {
+        rectActive_ = false;
+        Json* s = sceneJson();
+        float ts = (float)s->getInt("tileSize", 32);
+        for (int r = std::min(rectR0_, rectR1_); r <= std::max(rectR0_, rectR1_); ++r)
+            for (int c = std::min(rectC0_, rectC1_); c <= std::max(rectC0_, rectC1_); ++c)
+                if (paintAt((c + 0.5f) * ts, (r + 0.5f) * ts, tile_)) strokeModified_ = true;
+    }
     if (stroke_ && strokeModified_) {
         pushUndo(std::move(strokeSnapshot_));
         markChanged();
@@ -376,6 +478,7 @@ void Editor::touch(int action, int id, float x, float y) {
             beginStroke(x, y);
         } else if (ptrs_.size() == 2) {
             // Segundo dedo: vira pinça (zoom + pan).
+            rectActive_ = false;
             if (stroke_) {
                 auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - strokeStart_).count();
                 if (strokeModified_ && ms < kCancelStrokeMs) {
@@ -412,6 +515,7 @@ void Editor::touch(int action, int id, float x, float y) {
         return;
     }
     // Up / Cancel
+    if (action == Touch_Cancel) rectActive_ = false;
     if (action == Touch_Cancel && stroke_ && strokeModified_) {
         std::string snap = std::move(strokeSnapshot_);
         restore(snap);
@@ -439,6 +543,9 @@ static const char* toolName(Tool t) {
         case Tool::Erase: return "erase";
         case Tool::Place: return "place";
         case Tool::Pan: return "pan";
+        case Tool::Fill: return "fill";
+        case Tool::Rect: return "rect";
+        case Tool::Pick: return "pick";
     }
     return "select";
 }
@@ -462,6 +569,8 @@ Json Editor::state() const {
     s["snap"] = snap_;
     s["hitboxes"] = hitboxes_;
     s["dim"] = dim_;
+    s["brush"] = brush_;
+    s["hasClipboard"] = clipboard_.isObject();
     s["playing"] = (bool)play_;
     Json* in = self->instanceJson(selected_);
     if (in) {
@@ -482,7 +591,8 @@ Json Editor::command(const Json& c) {
     if (cmd == "setTool") {
         std::string t = c.getStr("tool");
         tool_ = t == "paint" ? Tool::Paint : t == "erase" ? Tool::Erase : t == "place" ? Tool::Place
-              : t == "pan" ? Tool::Pan : Tool::Select;
+              : t == "pan" ? Tool::Pan : t == "fill" ? Tool::Fill : t == "rect" ? Tool::Rect
+              : t == "pick" ? Tool::Pick : Tool::Select;
     } else if (cmd == "setScene") {
         if (findById(proj_["scenes"], c.getStr("scene"))) {
             sceneId_ = c.getStr("scene");
@@ -548,6 +658,35 @@ Json Editor::command(const Json& c) {
             for (auto k : keys) if (c.has(k)) (*in)[k] = c.get(k);
             markChanged();
         } else r["ok"] = false;
+    } else if (cmd == "copySelected") {
+        Json* in = instanceJson(selected_);
+        if (in) clipboard_ = *in;
+        else r["ok"] = false;
+    } else if (cmd == "paste") {
+        // Cola o objeto copiado no centro da visão (ou em x,y se informados).
+        Json* s = sceneJson();
+        if (s && clipboard_.isObject() && findById(proj_["objectTypes"], clipboard_.getStr("type"))) {
+            pushUndo(proj_.dump());
+            Json copy = clipboard_;
+            int uid = s->getInt("nextUid", 1);
+            (*s)["nextUid"] = uid + 1;
+            copy["uid"] = uid;
+            int li = objectLayerIndex();
+            Json& ls = (*s)["layers"];
+            if (indexById(ls, copy.getStr("layer")) < 0 && li >= 0) copy["layer"] = ls[(size_t)li].getStr("id");
+            Vec2 mid = screenToWorld(vw_ * 0.5f, vh_ * 0.5f);
+            float x = c.has("x") ? (float)c.getNum("x") : mid.x, y = c.has("y") ? (float)c.getNum("y") : mid.y;
+            if (snap_) {
+                float ts = (float)s->getInt("tileSize", 32);
+                x = std::round(x / (ts * 0.5f)) * ts * 0.5f;
+                y = std::round(y / ts) * ts;
+            }
+            copy["x"] = x;
+            copy["y"] = y;
+            (*s)["instances"].push(copy);
+            selected_ = uid;
+            markChanged();
+        } else r["ok"] = false;
     } else if (cmd == "selectUid") {
         selected_ = instanceJson(c.getInt("uid")) ? c.getInt("uid") : -1;
         ++changes_;
@@ -556,6 +695,7 @@ Json Editor::command(const Json& c) {
         if (c.has("snap")) snap_ = c.getBool("snap");
         if (c.has("hitboxes")) hitboxes_ = c.getBool("hitboxes");
         if (c.has("dim")) dim_ = c.getBool("dim");
+        if (c.has("brush")) brush_ = std::max(1, std::min(5, c.getInt("brush")));
     } else if (cmd == "centerView") {
         centerView();
     } else if (cmd == "zoomBy") {
@@ -589,6 +729,8 @@ void Editor::buildDrawList(DrawList& out) {
     }
     if (!viewInit_) centerView();
     World& w = preview();
+    // Relógio do editor: tiles animados se mexem também na edição.
+    w.time = std::chrono::duration<float>(std::chrono::steady_clock::now() - t0_).count();
     RenderOptions opt;
     opt.editor = true;
     opt.showGrid = grid_;
@@ -598,6 +740,14 @@ void Editor::buildDrawList(DrawList& out) {
     opt.dimOtherLayers = dim_;
     opt.pixel = std::max(1.f, density_);
     buildSceneDrawList(w, cam_, vw_, vh_, opt, out);
+    if (rectActive_) {
+        float ts = (float)w.tileSize * cam_.scale;
+        float x = (std::min(rectC0_, rectC1_) * w.tileSize - cam_.x) * cam_.scale;
+        float y = (std::min(rectR0_, rectR1_) * w.tileSize - cam_.y) * cam_.scale;
+        float wpx = (std::abs(rectC1_ - rectC0_) + 1) * ts, hpx = (std::abs(rectR1_ - rectR0_) + 1) * ts;
+        out.rect(x, y, wpx, hpx, Color(0.3f, 0.6f, 1, 0.25f));
+        out.outline(x, y, wpx, hpx, opt.pixel * 2, Color(0.3f, 0.6f, 1, 1));
+    }
 }
 
 bool Editor::startPlay(const std::string& sceneId, std::string& err) {

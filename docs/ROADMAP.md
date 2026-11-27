@@ -8,13 +8,18 @@ Importar sprites, montar e salvar uma fase com tiles e camadas, personagem e ini
 prontos, regras visuais, jogar no editor com botões touch, reabrir e continuar editando.
 Ver [TESTES.md](TESTES.md) para o que foi verificado e o que falta testar no tablet.
 
-## Etapa 2 — conforto de edição
+## Etapa 2 — conforto de edição ✅
 
-- Preenchimento (balde) e retângulo de tiles; pintar com pincel maior; conta-gotas.
-- Tiles com colisão individual (marcar no tileset quais tiles são sólidos) e tiles animados.
-- Miniaturas dos objetos e animações nas listas; copiar/colar objetos e regras.
-- Variáveis por instância no painel de propriedades.
-- Pré-visualização dos botões touch ao editar os controles.
+- Balde (preenche região contínua), retângulo (aplica ao soltar; pinça cancela), pincel de 1 a 5 tiles,
+  conta-gotas (volta sozinho para Pintar).
+- Colisão por tile no tileset (padrão da camada / sólido / mão única / sem), válida em qualquer camada que
+  use aquele tileset; tiles animados (também animam no editor).
+- Miniaturas (animadas) de objetos, animações e sprites nas listas; copiar/colar objetos no mapa;
+  duplicar tipos de objeto, animações e regras.
+- Variáveis por instância no painel de propriedades (sobrescrevem as do tipo; botão para voltar ao padrão).
+- Pré-visualização dos botões touch na proporção da tela do tablet; arrastar para posicionar.
+
+Ficou para depois: pincel circular, seleção de área para copiar trechos do mapa, copiar regras entre projetos.
 
 ## Etapa 3 — exportação para APK independente
 

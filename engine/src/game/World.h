@@ -29,6 +29,12 @@ struct SheetRT {
     std::string id, file;
     int imgW = 0, imgH = 0, frameW = 32, frameH = 32, cols = 1, rows = 1;
     int frameCount() const { return cols * rows; }
+    // Colisão própria de cada tile: -1 = segue a camada, 0 = nenhuma, 1 = sólido, 2 = mão única.
+    std::vector<int8_t> tileCollision;
+    struct TileAnim { std::vector<int> frames; float fps = 4; };
+    std::map<int, TileAnim> tileAnims;
+    // Quadro a desenhar para o tile v no instante t (tiles animados).
+    int animatedTile(int v, float t) const;
     // Retângulo do quadro em pixels da imagem.
     Rect frameRect(int frame) const;
 };
@@ -75,6 +81,7 @@ struct LayerRT {
     float parallaxX = 1, parallaxY = 1, opacity = 1;
     int sheet = -1;                 // tileset (Tiles) ou imagem (Image)
     std::vector<int> tiles;         // cols*rows, -1 = vazio
+    std::vector<int8_t> collision;  // por índice de tile: 0 nenhuma, 1 sólido, 2 mão única
     bool repeatX = true, repeatY = false;
     float offsetX = 0, offsetY = 0, imageScale = 1;
 };

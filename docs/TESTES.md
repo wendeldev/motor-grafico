@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 707 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 751 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -21,6 +21,12 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   inimigo por modelo, pintar o chão arrastando, desfazer/refazer, pinça (zoom 3× sem pintar sem querer),
   colocar e arrastar objetos com encaixe na grade, selecionar por toque, salvar, reabrir igual,
   continuar editando, jogar com botões (andar, pular) e confirmar que jogar não altera o projeto.
+- **Etapa 2**: pincel 3×3; retângulo aplicado só ao soltar e desfeito num passo; balde que não vaza de
+  uma área fechada e preenche o vazio externo; conta-gotas voltando para Pintar; pinça cancelando o
+  retângulo; colisão por tile (arbusto decorativo vira sólido e o herói pousa nele; grama "sem colisão" é
+  atravessada; mão única preservada); tile animado mudando de quadro e de UV na renderização; salvar e
+  reabrir com essas definições; copiar/colar com encaixe e desfazer; variável por instância diferente
+  da do tipo no jogo.
 
 **Renderer OpenGL ES 2.0** (`engine/tests/gl_render_test.cpp`): o mesmo `GLRenderer` do Android roda num
 contexto EGL sem tela (Mesa llvmpipe); shaders compilam e a imagem bate com o rasterizador de referência
@@ -47,5 +53,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Salvamento automático ao trocar de app / girar a tela; reabrir projeto após fechar o app.
 - [ ] Backup e importação .zip.
 - [ ] App `player` com um projeto copiado manualmente para `assets/game`.
+- [ ] Etapa 2: novas ferramentas na barra lateral (rolagem), modos do painel Sprites, miniaturas animadas,
+      arrastar botões na pré-visualização dos controles, painel de variáveis por instância.
 
 Se algo falhar, anote o modelo do tablet e a versão do Android; o log aparece com a tag `MotorGrafico`.

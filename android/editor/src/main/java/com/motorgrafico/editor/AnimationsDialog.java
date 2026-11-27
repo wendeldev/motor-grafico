@@ -27,6 +27,11 @@ public class AnimationsDialog extends EditDialog {
     }
 
     @Override
+    protected android.view.View itemIcon(JSONObject a) {
+        return thumb(a.optString("sheet"), frames(a), (float) a.optDouble("fps", 8));
+    }
+
+    @Override
     protected String emptyHint() {
         return "Crie uma animação, escolha a spritesheet e toque nos quadros na ordem. "
                 + "Depois, em Objetos, associe as animações aos estados (parado, andando, pulando, atacando…).";
@@ -144,6 +149,7 @@ public class AnimationsDialog extends EditDialog {
             into.addView(hs);
         }
         update.run();
+        addDuplicateButton(into, "anim");
         addDeleteButton(into, "animação");
     }
 }

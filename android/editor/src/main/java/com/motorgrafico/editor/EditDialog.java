@@ -49,6 +49,25 @@ public abstract class EditDialog {
     /** Botões abaixo da lista (ex.: "Novo"). */
     protected abstract void buildListButtons(LinearLayout into);
 
+    /** Miniatura opcional ao lado do item na lista. */
+    protected View itemIcon(JSONObject item) {
+        return null;
+    }
+
+    /** Miniatura de um quadro (ou animação) de uma spritesheet do projeto. */
+    protected View thumb(String sheetId, java.util.List<Integer> frames, float fps) {
+        JSONObject sheet = Proj.findById(Proj.list(project, "sheets"), sheetId);
+        if (sheet == null || frames == null || frames.isEmpty()) return null;
+        AnimPreviewView pv = new AnimPreviewView(ctx) {
+            @Override
+            protected void onMeasure(int w, int h) {
+                setMeasuredDimension(Ui.dp(getContext(), 44), Ui.dp(getContext(), 44));
+            }
+        };
+        pv.set(act.absPath(sheet.optString("file")), sheet.optInt("frameW"), sheet.optInt("frameH"), frames, fps, true);
+        return pv;
+    }
+
     /** Mensagem quando nada está selecionado. */
     protected String emptyHint() {
         return "Toque num item da lista ou crie um novo.";
@@ -137,7 +156,15 @@ public abstract class EditDialog {
             Ui.setActive(b, i == selected);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = Ui.dp(ctx, 4);
-            listBox.addView(b, lp);
+            View icon = itemIcon(a.optJSONObject(i));
+            if (icon == null) {
+                listBox.addView(b, lp);
+            } else {
+                LinearLayout row = Ui.hbox(ctx);
+                row.addView(icon);
+                row.addView(b, Ui.weight(1));
+                listBox.addView(row, lp);
+            }
         }
         detail.removeAllViews();
         if (selected >= 0 && selected < a.length()) {
@@ -157,8 +184,23 @@ public abstract class EditDialog {
         JSONArray a = items();
         for (int i = 0; i < listBox.getChildCount() && i < a.length(); i++) {
             View v = listBox.getChildAt(i);
+            if (v instanceof LinearLayout && ((LinearLayout) v).getChildCount() == 2) v = ((LinearLayout) v).getChildAt(1);
             if (v instanceof Button) ((Button) v).setText(itemLabel(a.optJSONObject(i), i));
         }
+    }
+
+    /** Botão "Duplicar": copia o item com novo id e o coloca logo abaixo. */
+    protected void addDuplicateButton(LinearLayout into, final String idPrefix) {
+        into.addView(Ui.button(ctx, "Duplicar", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject copy = Proj.copy(items().optJSONObject(selected));
+                Proj.put(copy, "id", Proj.nextId(project, idPrefix));
+                Proj.put(copy, "name", copy.optString("name") + " (cópia)");
+                Proj.insertAt(items(), selected + 1, copy);
+                select(selected + 1);
+            }
+        }));
     }
 
     protected void addDeleteButton(LinearLayout into, final String what) {

@@ -8,9 +8,19 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 
 /** Importar imagens e definir a grade de quadros (spritesheets e tilesets). */
 public class SpritesDialog extends EditDialog {
+    private String mode = "view";
+    private int animBase = -1;
+    private int lastIndex = -1;
+
     public SpritesDialog(EditorActivity act) {
         super(act, "Sprites e tilesets");
     }
@@ -23,6 +33,13 @@ public class SpritesDialog extends EditDialog {
     @Override
     protected String itemLabel(JSONObject s, int i) {
         return s.optString("name") + "  (" + s.optInt("frameW") + "×" + s.optInt("frameH") + ")";
+    }
+
+    @Override
+    protected android.view.View itemIcon(JSONObject s) {
+        List<Integer> f = new ArrayList<>();
+        f.add(0);
+        return thumb(s.optString("id"), f, 1);
     }
 
     @Override
@@ -71,6 +88,11 @@ public class SpritesDialog extends EditDialog {
 
     @Override
     protected void buildDetail(final JSONObject s, int index, LinearLayout into) {
+        if (index != lastIndex) {
+            mode = "view";
+            animBase = -1;
+            lastIndex = index;
+        }
         into.addView(Ui.textField(ctx, "Nome", s.optString("name"), new Ui.Callback<String>() {
             @Override
             public void on(String v) {
@@ -125,11 +147,122 @@ public class SpritesDialog extends EditDialog {
         HorizontalScrollView qs = new HorizontalScrollView(ctx);
         qs.addView(quick);
         into.addView(qs);
-        into.addView(Ui.header(ctx, "Pré-visualização da grade"));
+        into.addView(Ui.header(ctx, "Grade e tiles"));
+        List<String> mv = Arrays.asList("view", "collision", "anim");
+        List<String> ml = Arrays.asList("Só ver a grade", "Colisão por tile (tileset)", "Tile animado (tileset)");
+        into.addView(Ui.choice(ctx, "Modo", mv, ml, mode, new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                mode = v;
+                animBase = -1;
+                select(selected);
+            }
+        }));
+        final JSONObject coll = Proj.obj(s, "tileCollision");
+        final JSONObject anims = Proj.obj(s, "tileAnims");
+        final Runnable labels = new Runnable() {
+            @Override
+            public void run() {
+                Map<Integer, String> m = new HashMap<>();
+                if (mode.equals("collision")) {
+                    for (Iterator<String> it = coll.keys(); it.hasNext(); ) {
+                        String k = it.next();
+                        String v = coll.optString(k);
+                        m.put(Integer.parseInt(k), v.equals("solid") ? "sólido" : v.equals("oneWay") ? "mão única" : "sem");
+                    }
+                } else if (mode.equals("anim")) {
+                    for (Iterator<String> it = anims.keys(); it.hasNext(); ) m.put(Integer.parseInt(it.next()), "anim");
+                }
+                sv.setLabels(m);
+                if (mode.equals("anim") && animBase >= 0 && anims.optJSONObject(String.valueOf(animBase)) != null)
+                    sv.setMarked(AnimationsDialog.frames(anims.optJSONObject(String.valueOf(animBase))));
+                else sv.setMarked(null);
+                sv.setSelected(mode.equals("anim") ? animBase : -1);
+            }
+        };
+        if (mode.equals("collision")) {
+            into.addView(Ui.hint(ctx, "Toque num tile para alternar: padrão da camada → sólido → mão única → sem colisão. "
+                    + "Vale para qualquer camada que use este tileset."));
+            sv.setOnFrameTap(new Ui.Callback<Integer>() {
+                @Override
+                public void on(Integer f) {
+                    String k = String.valueOf(f), cur = coll.optString(k, "");
+                    String next = cur.isEmpty() ? "solid" : cur.equals("solid") ? "oneWay" : cur.equals("oneWay") ? "none" : "";
+                    if (next.isEmpty()) coll.remove(k);
+                    else Proj.put(coll, k, next);
+                    labels.run();
+                }
+            });
+        } else if (mode.equals("anim")) {
+            final AnimPreviewView pv = new AnimPreviewView(ctx);
+            final JSONObject cur = animBase >= 0 ? anims.optJSONObject(String.valueOf(animBase)) : null;
+            if (animBase < 0) {
+                into.addView(Ui.hint(ctx, "1) Toque no tile que será animado (o que você pinta no mapa)."));
+            } else {
+                into.addView(Ui.hint(ctx, "2) Toque nos quadros da animação do tile " + animBase + ", na ordem."));
+                into.addView(Ui.stepper(ctx, "Velocidade (quadros/s)", cur.optDouble("fps", 4), 0.5, 60, 1, new Ui.Callback<Double>() {
+                    @Override
+                    public void on(Double v) {
+                        Proj.put(cur, "fps", v);
+                        pv.set(act.absPath(s.optString("file")), s.optInt("frameW"), s.optInt("frameH"),
+                                AnimationsDialog.frames(cur), v.floatValue(), true);
+                    }
+                }));
+                LinearLayout row = Ui.hbox(ctx);
+                row.addView(pv);
+                row.addView(Ui.button(ctx, "Limpar quadros", new Runnable() {
+                    @Override
+                    public void run() {
+                        Proj.put(cur, "frames", new JSONArray());
+                        select(selected);
+                    }
+                }));
+                row.addView(Ui.button(ctx, "Remover animação", new Runnable() {
+                    @Override
+                    public void run() {
+                        anims.remove(String.valueOf(animBase));
+                        animBase = -1;
+                        select(selected);
+                    }
+                }));
+                row.addView(Ui.button(ctx, "Outro tile", new Runnable() {
+                    @Override
+                    public void run() {
+                        animBase = -1;
+                        select(selected);
+                    }
+                }));
+                into.addView(row);
+                pv.set(act.absPath(s.optString("file")), s.optInt("frameW"), s.optInt("frameH"),
+                        AnimationsDialog.frames(cur), (float) cur.optDouble("fps", 4), true);
+            }
+            sv.setOnFrameTap(new Ui.Callback<Integer>() {
+                @Override
+                public void on(Integer f) {
+                    if (animBase < 0) {
+                        animBase = f;
+                        String k = String.valueOf(f);
+                        if (anims.optJSONObject(k) == null) {
+                            JSONObject a = new JSONObject();
+                            JSONArray fr = new JSONArray();
+                            fr.put(f);
+                            Proj.put(a, "frames", fr);
+                            Proj.put(a, "fps", 4);
+                            Proj.put(anims, k, a);
+                        }
+                        select(selected);
+                    } else {
+                        anims.optJSONObject(String.valueOf(animBase)).optJSONArray("frames").put(f);
+                        select(selected);
+                    }
+                }
+            });
+        }
         HorizontalScrollView hs = new HorizontalScrollView(ctx);
         hs.addView(sv);
         into.addView(hs);
         update.run();
+        labels.run();
         addDeleteButton(into, "imagem");
     }
 }

@@ -8,7 +8,7 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 
 *Captura gerada pelo próprio renderer OpenGL ES 2.0 da engine num teste automático (sem tablet).*
 
-## O que já funciona (primeira entrega)
+## O que já funciona (etapas 1 e 2)
 
 | Recurso | Situação |
 |---|---|
@@ -16,6 +16,10 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 | Editor de animações (tocar nos quadros na ordem, FPS, loop, pré-visualização) | pronto |
 | Mapa por tiles com várias camadas, pintar/apagar arrastando o dedo | pronto |
 | Zoom e movimento com dois dedos (pinça), desfazer/refazer | pronto |
+| Pincel de 1 a 5 tiles, retângulo, balde e conta-gotas | pronto (etapa 2) |
+| Colisão por tile (sólido / mão única / sem) e tiles animados, definidos no tileset | pronto (etapa 2) |
+| Copiar/colar objetos, duplicar objetos, animações e regras, variáveis por instância | pronto (etapa 2) |
+| Miniaturas nas listas e pré-visualização arrastável dos botões touch | pronto (etapa 2) |
 | Colocar, arrastar, duplicar e excluir objetos; painel de propriedades | pronto |
 | Objetos a partir de modelos: personagem de plataforma, visto de cima, inimigo, coletável, bloco | pronto |
 | Comportamentos configuráveis (velocidade, gravidade, pulo, vida, dano, alcance…) | pronto |

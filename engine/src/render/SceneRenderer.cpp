@@ -55,7 +55,8 @@ void drawTiles(Ctx& c, const LayerRT& l, float ex, float ey, float alpha) {
             float x0 = std::round((col * ts - ex) * s), x1 = std::round(((col + 1) * ts - ex) * s);
             float y0 = std::round((r * ts - ey) * s), y1 = std::round(((r + 1) * ts - ey) * s);
             if (tex >= 0) {
-                addSprite(c, tex, w.sheets[(size_t)l.sheet], v, x0, y0, x1, y1, false, Color(1, 1, 1, alpha));
+                const SheetRT& sh = w.sheets[(size_t)l.sheet];
+                addSprite(c, tex, sh, sh.animatedTile(v, w.time), x0, y0, x1, y1, false, Color(1, 1, 1, alpha));
             } else {
                 c.out.quads.push_back(Quad{-1, x0, y0, x1, y1, 0, 0, 1, 1, Color(0.8f, 0.2f, 0.8f, alpha)});
             }

@@ -2,7 +2,8 @@
 //
 // Estrutura (todas as listas são arrays de objetos com "id"):
 //   name, format, nextId, settings{startScene}
-//   sheets[]      {id,name,file,imgW,imgH,frameW,frameH}            spritesheets / tilesets
+//   sheets[]      {id,name,file,imgW,imgH,frameW,frameH,             spritesheets / tilesets
+//                  tileCollision{tile:solid|oneWay|none}, tileAnims{tile:{frames[],fps}}}
 //   animations[]  {id,name,sheet,frames[],fps,loop}
 //   sounds[]      {id,name,file}
 //   objectTypes[] {id,name,sheet,frame,w,h,scale,anims{estado:animId},behaviors[],vars{}}

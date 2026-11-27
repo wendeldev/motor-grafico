@@ -28,6 +28,30 @@ números têm botões **−** e **+**.
 9. **▶ Jogar** para testar. **Salvar** grava o `project.json` (o app também salva sozinho ao sair ou trocar de app).
 10. Feche e reabra o projeto: tudo volta como estava e continua editável.
 
+## Ferramentas de tiles (etapa 2)
+
+- **Pintar** com **Tamanho do pincel** de 1 a 5 (painel da direita). **Apagar** usa o mesmo tamanho.
+- **Retângulo**: arraste no mapa; o retângulo azul mostra a área, que é preenchida ao soltar o dedo.
+- **Balde**: toque numa área; todos os tiles iguais e ligados a ela recebem o tile escolhido.
+- **Conta-gotas**: toque num tile do mapa para escolhê-lo; a ferramenta volta para Pintar.
+- Tudo entra no **Desfazer** como um passo só. Colocar o segundo dedo cancela um retângulo em andamento.
+
+## Colisão por tile e tiles animados (etapa 2)
+
+Em **Sprites**, escolha o tileset e mude o **Modo**:
+
+- **Colisão por tile**: cada toque alterna *padrão da camada → sólido → mão única → sem colisão*. Ex.: deixe a
+  grama sólida e as flores sem colisão na mesma camada; ou torne um arbusto da camada de decoração sólido.
+- **Tile animado**: toque no tile que você pinta no mapa e depois nos quadros da animação, na ordem
+  (ex.: água, tocha). Ajuste a velocidade. Os tiles animam no editor e no jogo.
+
+## Copiar, colar e variáveis por instância (etapa 2)
+
+- Com um objeto selecionado: **Copiar**; depois **Colar** cria uma cópia no centro da tela (alinhada à grade).
+- **Duplicar** existe também nos painéis de Objetos, Animações e Eventos.
+- **Variáveis desta instância**: um inimigo pode ter `pontos = 5` e outro do mesmo tipo `pontos = 1`.
+  "Usar o valor do tipo" volta ao padrão. As regras leem com a condição *Variável do objeto*.
+
 ## Regras (eventos) sem código
 
 **Eventos → + Nova regra**. Cada regra tem:
@@ -51,7 +75,8 @@ No gatilho de contato, **"o próprio objeto"** é o A e **"o outro objeto"** é 
 
 ## Controles touch
 
-**Controles** permite mudar texto, ação, posição e tamanho de cada botão. Os comportamentos usam:
+**Controles** permite mudar texto, ação, posição e tamanho de cada botão. A miniatura da tela no topo
+mostra os botões: toque para selecionar e arraste para posicionar. Os comportamentos usam:
 Esquerda/Direita/Pular (plataforma), Cima/Baixo (visto de cima), Atacar (ataque corpo a corpo).
 Ação 1 e Ação 2 servem para regras ("Quando apertar o botão").
 

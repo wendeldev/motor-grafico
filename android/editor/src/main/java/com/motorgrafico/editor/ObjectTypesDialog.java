@@ -31,6 +31,17 @@ public class ObjectTypesDialog extends EditDialog {
     }
 
     @Override
+    protected android.view.View itemIcon(JSONObject t) {
+        List<Integer> f = new ArrayList<>();
+        f.add(t.optInt("frame"));
+        String idle = t.optJSONObject("anims") != null ? t.optJSONObject("anims").optString("idle") : "";
+        JSONObject anim = Proj.findById(Proj.list(project, "animations"), idle);
+        if (anim != null && anim.optString("sheet").equals(t.optString("sheet")) && anim.optJSONArray("frames").length() > 0)
+            return thumb(t.optString("sheet"), AnimationsDialog.frames(anim), (float) anim.optDouble("fps", 8));
+        return thumb(t.optString("sheet"), f, 1);
+    }
+
+    @Override
     protected String emptyHint() {
         return "Crie um objeto a partir de um modelo pronto (personagem de plataforma, inimigo, coletável…) "
                 + "e ajuste velocidade, gravidade, pulo, vida e dano.";
@@ -194,6 +205,8 @@ public class ObjectTypesDialog extends EditDialog {
                 });
             }
         }));
+        into.addView(Ui.divider(ctx));
+        addDuplicateButton(into, "type");
         addDeleteButton(into, "objeto");
     }
 
