@@ -1,6 +1,7 @@
 #include "World.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 
@@ -71,6 +72,8 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.w = std::max(1.f, f(t, "w", 24));
     o.h = std::max(1.f, f(t, "h", 24));
     o.scale = std::max(0.05f, f(t, "scale", 1));
+    o.shadow = t.getBool("shadow", false);
+    o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));
     for (auto& m : t.get("vars").members()) o.vars[m.first] = m.second.num();
@@ -251,6 +254,8 @@ Instance World::makeInstance(const Json& j) {
     in.aiDir = in.facingLeft ? -1 : 1;
     in.ox = in.x;
     in.oy = in.y;
+    // Espalha o recálculo de caminho dos inimigos em quadros diferentes (evita picos).
+    in.pathTimer = (float)(in.uid % 24) * (0.4f / 24.f);
     return in;
 }
 
@@ -264,6 +269,9 @@ bool World::loadScene(const std::string& id, std::string& err) {
     tileSize = std::max(4, s->getInt("tileSize", 32));
     bgColor = Color::fromHex(s->getStr("bgColor", "#6ec6ff").c_str(), Color(0.43f, 0.78f, 1.f));
     viewHeight = std::max(32.f, f(*s, "viewHeight", (float)tileSize * 9));
+    iso = s->getStr("projection", "ortho") == "iso";
+    zoom = zoomTarget = 1;
+    zoomRate = 0;
     music.clear();
     const Json* m = findById(proj_->get("sounds"), s->getStr("music"));
     if (m && !m->getStr("file").empty()) music = joinPath(dir_, m->getStr("file"));
@@ -494,6 +502,13 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
         dx = (held_[In_Right] ? 1.f : 0.f) - (held_[In_Left] ? 1.f : 0.f);
         dy = (held_[In_Down] ? 1.f : 0.f) - (held_[In_Up] ? 1.f : 0.f);
     }
+    float screenDx = dx;
+    if (iso && (dx != 0 || dy != 0)) {
+        // No isométrico, "cima" na tela é a diagonal do mapa: gira a direção dos botões.
+        float wx = dy + dx * 0.5f, wy = dy - dx * 0.5f;
+        dx = wx;
+        dy = wy;
+    }
     float len = std::sqrt(dx * dx + dy * dy);
     if (len > 0) { dx /= len; dy /= len; }
     if (in.hurtTimer <= 0) {
@@ -503,8 +518,8 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
         in.vx = approach(in.vx, 0, p.accel * dt);
         in.vy = approach(in.vy, 0, p.accel * dt);
     }
-    if (dx < 0) in.facingLeft = true;
-    else if (dx > 0) in.facingLeft = false;
+    if (screenDx < 0) in.facingLeft = true;
+    else if (screenDx > 0) in.facingLeft = false;
 }
 
 void World::controlAI(Instance& in, const TypeRT& t, float dt) {
@@ -766,17 +781,21 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
 }
 
 void World::snapCamera() {
-    float scale = viewH_ > 0 ? (float)viewH_ / viewHeight : 1.f;
+    float scale = viewH_ > 0 ? (float)viewH_ / (viewHeight / std::max(0.05f, zoom)) : 1.f;
     camera.scale = scale;
     float vw = viewW_ / scale, vh = viewH_ / scale;
     float tx = 0, ty = 0;
     bool found = false;
     for (auto& in : instances) {
         const TypeRT& t = types[(size_t)in.type];
-        if (t.camera && !in.dead) { tx = in.x - vw * 0.5f; ty = in.y - t.h * 0.5f + t.cam.offsetY - vh * 0.5f; found = true; break; }
+        if (t.camera && !in.dead) {
+            Vec2 pp = project(in.x, in.y);
+            tx = pp.x - vw * 0.5f; ty = pp.y - t.h * 0.5f + t.cam.offsetY - vh * 0.5f; found = true; break;
+        }
     }
-    if (!found) { tx = 0; ty = rows * tileSize - vh; }
-    float mw = (float)(cols * tileSize), mh = (float)(rows * tileSize);
+    Rect db = drawBounds();
+    if (!found) { tx = 0; ty = db.h - vh; }
+    float mw = db.w, mh = db.h;
     camera.x = mw <= vw ? (mw - vw) * 0.5f : clampf(tx, 0, mw - vw);
     camera.y = mh <= vh ? (mh - vh) * 0.5f : clampf(ty, 0, mh - vh);
     camBaseX_ = camera.x;
@@ -784,19 +803,29 @@ void World::snapCamera() {
 }
 
 void World::updateCamera(float dt) {
-    float scale = viewH_ > 0 ? (float)viewH_ / viewHeight : 1.f;
+    // Zoom suave (ação "Zoom da câmera"), mantendo o centro da visão.
+    float oldScale = camera.scale;
+    if (zoomRate > 0 && zoom != zoomTarget) zoom = approach(zoom, zoomTarget, zoomRate * dt);
+    else zoom = zoomTarget;
+    float scale = viewH_ > 0 ? (float)viewH_ / (viewHeight / std::max(0.05f, zoom)) : 1.f;
+    if (oldScale > 0 && std::fabs(oldScale - scale) > 1e-6f) {
+        camBaseX_ += viewW_ * 0.5f / oldScale - viewW_ * 0.5f / scale;
+        camBaseY_ += viewH_ * 0.5f / oldScale - viewH_ * 0.5f / scale;
+    }
     camera.scale = scale;
     float vw = viewW_ / scale, vh = viewH_ / scale;
     for (auto& in : instances) {
         const TypeRT& t = types[(size_t)in.type];
         if (!t.camera || in.dead) continue;
-        float tx = in.x - vw * 0.5f, ty = in.y - t.h * 0.5f + t.cam.offsetY - vh * 0.5f;
+        Vec2 pp = project(in.x, in.y);
+        float tx = pp.x - vw * 0.5f, ty = pp.y - t.h * 0.5f + t.cam.offsetY - vh * 0.5f;
         float k = 1.f - std::exp(-t.cam.smoothing * dt);
         camBaseX_ += (tx - camBaseX_) * k;
         camBaseY_ += (ty - camBaseY_) * k;
         break;
     }
-    float mw = (float)(cols * tileSize), mh = (float)(rows * tileSize);
+    Rect db = drawBounds();
+    float mw = db.w, mh = db.h;
     camBaseX_ = mw <= vw ? (mw - vw) * 0.5f : clampf(camBaseX_, 0, mw - vw);
     camBaseY_ = mh <= vh ? (mh - vh) * 0.5f : clampf(camBaseY_, 0, mh - vh);
     camera.x = camBaseX_;
@@ -978,6 +1007,10 @@ void World::runAction(const Json& a, int self, int other) {
         if (q == 0) q = 1;
     } else if (ty == "completeQuest") {
         state.quests[a.getStr("quest")] = 2;
+    } else if (ty == "cameraZoom") {
+        zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
+        float secs = (float)a.getNum("seconds", 0.5);
+        zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
     } else if (ty == "cameraShake") {
         shakeMag = (float)std::max(0.0, a.getNum("intensity", 6));
         shakeTime = (float)std::max(0.0, a.getNum("seconds", 0.4));
@@ -1378,6 +1411,12 @@ void World::update(float dt) {
 }
 
 void World::step(float dt) {
+    auto stepStart = std::chrono::steady_clock::now();
+    struct Timer {
+        std::chrono::steady_clock::time_point t0;
+        float* out;
+        ~Timer() { *out = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
+    } timer{stepStart, &lastStepMs};
     time += dt;
     for (int i = 0; i < In_Count; ++i) { pressed_[i] = pressedLatch_[i]; pressedLatch_[i] = false; }
 

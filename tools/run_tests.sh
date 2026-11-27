@@ -15,6 +15,11 @@ echo "== Testes do núcleo"
 echo "== Renderer OpenGL ES 2.0"
 if [ -x build/gl_render_test ]; then ./build/gl_render_test build/test-out; else echo "(pulado: sem EGL/GLES)"; fi
 
+echo "== Desempenho (CPU, build otimizado; no tablet use o contador de FPS)"
+cmake -S engine -B build-bench -DCMAKE_BUILD_TYPE=Release -DMG_BUILD_GL_TEST=OFF >/dev/null
+cmake --build build-bench -j"$(nproc)" --target engine_bench >/dev/null
+./build-bench/engine_bench
+
 echo "== Ponte JNI"
 cmake -S engine -B build-jni -DMG_BUILD_JNI=ON -DMG_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null
 cmake --build build-jni -j"$(nproc)"

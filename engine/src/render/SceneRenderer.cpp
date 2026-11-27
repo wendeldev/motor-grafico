@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "../game/Project.h"
+#include "Image.h"
 
 namespace mg {
 
@@ -34,32 +35,98 @@ void addSprite(Ctx& c, int tex, const SheetRT& s, int frame, float x0, float y0,
     c.out.quads.push_back(Quad{tex, x0, y0, x1, y1, u0, v0, u1, v1, col});
 }
 
+bool offscreen(const Ctx& c, float x0, float y0, float x1, float y1) {
+    const float m = 4;
+    return x1 < -m || y1 < -m || x0 > c.vw + m || y0 > c.vh + m;
+}
+
 Color typeColor(int type) {
     static const Color pal[] = {{0.95f, 0.45f, 0.3f}, {0.3f, 0.7f, 0.95f}, {0.95f, 0.85f, 0.3f},
                                 {0.55f, 0.85f, 0.4f}, {0.8f, 0.5f, 0.9f}, {0.4f, 0.9f, 0.8f}};
     return pal[(size_t)std::abs(type) % 6];
 }
 
-void drawTiles(Ctx& c, const LayerRT& l, float ex, float ey, float alpha) {
+// Faixa de células visíveis (com margem) para a câmera e o fator de paralaxe da camada.
+void visibleCells(const Ctx& c, float ex, float ey, int& c0, int& c1, int& r0, int& r1) {
     const World& w = c.w;
     float s = c.cam.scale;
     int ts = w.tileSize;
-    int c0 = std::max(0, (int)std::floor(ex / ts)), c1 = std::min(w.cols - 1, (int)std::floor((ex + c.vw / s) / ts));
-    int r0 = std::max(0, (int)std::floor(ey / ts)), r1 = std::min(w.rows - 1, (int)std::floor((ey + c.vh / s) / ts));
+    if (!w.iso) {
+        c0 = std::max(0, (int)std::floor(ex / ts));
+        c1 = std::min(w.cols - 1, (int)std::floor((ex + c.vw / s) / ts));
+        r0 = std::max(0, (int)std::floor(ey / ts));
+        r1 = std::min(w.rows - 1, (int)std::floor((ey + c.vh / s) / ts));
+        return;
+    }
+    // Isométrico: volta os 4 cantos da tela para o mapa e pega o retângulo que os contém.
+    float minX = 1e30f, maxX = -1e30f, minY = 1e30f, maxY = -1e30f;
+    const float corners[4][2] = {{0, 0}, {(float)c.vw, 0}, {0, (float)c.vh}, {(float)c.vw, (float)c.vh}};
+    for (auto& k : corners) {
+        Vec2 m = w.unproject(ex + k[0] / s, ey + k[1] / s);
+        minX = std::min(minX, m.x); maxX = std::max(maxX, m.x);
+        minY = std::min(minY, m.y); maxY = std::max(maxY, m.y);
+    }
+    c0 = std::max(0, (int)std::floor(minX / ts) - 1);
+    c1 = std::min(w.cols - 1, (int)std::floor(maxX / ts) + 4);   // margem para tiles altos
+    r0 = std::max(0, (int)std::floor(minY / ts) - 1);
+    r1 = std::min(w.rows - 1, (int)std::floor(maxY / ts) + 4);
+}
+
+void drawTile(Ctx& c, const LayerRT& l, int tex, int col, int r, int v, float ex, float ey, float alpha) {
+    const World& w = c.w;
+    float s = c.cam.scale;
+    int ts = w.tileSize;
+    float x0, y0, x1, y1;
+    if (!w.iso) {
+        // Arredonda as bordas para pixels inteiros: tiles vizinhos não deixam frestas.
+        x0 = std::round((col * ts - ex) * s); x1 = std::round(((col + 1) * ts - ex) * s);
+        y0 = std::round((r * ts - ey) * s); y1 = std::round(((r + 1) * ts - ey) * s);
+    } else {
+        // Losango de 2ts × ts; a imagem do tile fica com a base alinhada à base do losango
+        // (tiles mais altos que o losango viram "blocos" com altura).
+        Vec2 top = w.project((float)(col * ts), (float)(r * ts));
+        float k = 1;
+        float fh = (float)ts;
+        if (tex >= 0) {
+            const SheetRT& sh = w.sheets[(size_t)l.sheet];
+            k = 2.f * ts / sh.frameW;
+            fh = sh.frameH * k;
+        }
+        float bottom = top.y + ts;
+        x0 = std::round((top.x - ts - ex) * s); x1 = std::round((top.x + ts - ex) * s);
+        y1 = std::round((bottom - ey) * s); y0 = std::round((bottom - fh - ey) * s);
+    }
+    if (offscreen(c, x0, y0, x1, y1)) return;
+    if (tex >= 0) {
+        const SheetRT& sh = w.sheets[(size_t)l.sheet];
+        addSprite(c, tex, sh, sh.animatedTile(v, w.time), x0, y0, x1, y1, false, Color(1, 1, 1, alpha));
+    } else if (w.iso) {
+        int d = c.out.texture(kBuiltinDiamondFill);
+        c.out.quads.push_back(Quad{d, x0, y0, x1, y1, 0, 0, 1, 1, Color(0.8f, 0.2f, 0.8f, alpha)});
+    } else {
+        c.out.quads.push_back(Quad{-1, x0, y0, x1, y1, 0, 0, 1, 1, Color(0.8f, 0.2f, 0.8f, alpha)});
+    }
+}
+
+void drawTiles(Ctx& c, const LayerRT& l, float ex, float ey, float alpha) {
+    const World& w = c.w;
+    int c0, c1, r0, r1;
+    visibleCells(c, ex, ey, c0, c1, r0, r1);
     int tex = sheetTex(c, l.sheet);
-    for (int r = r0; r <= r1; ++r) {
-        for (int col = c0; col <= c1; ++col) {
-            int v = l.tiles[(size_t)(r * w.cols + col)];
-            if (v < 0) continue;
-            // Arredonda as bordas para pixels inteiros: tiles vizinhos não deixam frestas.
-            float x0 = std::round((col * ts - ex) * s), x1 = std::round(((col + 1) * ts - ex) * s);
-            float y0 = std::round((r * ts - ey) * s), y1 = std::round(((r + 1) * ts - ey) * s);
-            if (tex >= 0) {
-                const SheetRT& sh = w.sheets[(size_t)l.sheet];
-                addSprite(c, tex, sh, sh.animatedTile(v, w.time), x0, y0, x1, y1, false, Color(1, 1, 1, alpha));
-            } else {
-                c.out.quads.push_back(Quad{-1, x0, y0, x1, y1, 0, 0, 1, 1, Color(0.8f, 0.2f, 0.8f, alpha)});
+    if (!w.iso) {
+        for (int r = r0; r <= r1; ++r)
+            for (int col = c0; col <= c1; ++col) {
+                int v = l.tiles[(size_t)(r * w.cols + col)];
+                if (v >= 0) drawTile(c, l, tex, col, r, v, ex, ey, alpha);
             }
+        return;
+    }
+    // Isométrico: de trás para a frente (diagonais crescentes), para blocos altos se sobreporem certo.
+    for (int d = c0 + r0; d <= c1 + r1; ++d) {
+        for (int col = std::max(c0, d - r1); col <= std::min(c1, d - r0); ++col) {
+            int r = d - col;
+            int v = l.tiles[(size_t)(r * w.cols + col)];
+            if (v >= 0) drawTile(c, l, tex, col, r, v, ex, ey, alpha);
         }
     }
 }
@@ -81,6 +148,7 @@ void drawImage(Ctx& c, const LayerRT& l, float ex, float ey, float alpha) {
         for (int ix = nx0; ix <= nx1; ++ix) {
             float x0 = std::round(baseX + ix * pw), y0 = std::round(baseY + iy * ph);
             float x1 = std::round(baseX + (ix + 1) * pw), y1 = std::round(baseY + (iy + 1) * ph);
+            if (offscreen(c, x0, y0, x1, y1)) continue;
             c.out.quads.push_back(Quad{tex, x0, y0, x1, y1, 0, 0, 1, 1, Color(1, 1, 1, alpha)});
         }
     }
@@ -91,33 +159,57 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
     float s = c.cam.scale;
     std::vector<const Instance*> list;
     for (auto& in : w.instances) if (in.layer == layerIdx && !in.dead) list.push_back(&in);
-    if (l.ySort) {
+    if (w.iso) {
+        // Profundidade isométrica: quem está mais "perto" (x + y maior) fica na frente.
+        std::stable_sort(list.begin(), list.end(), [](const Instance* a, const Instance* b) { return a->x + a->y < b->x + b->y; });
+    } else if (l.ySort) {
         std::stable_sort(list.begin(), list.end(), [](const Instance* a, const Instance* b) { return a->y < b->y; });
     }
+    int shadowTex = -1;
     for (const Instance* in : list) {
         const TypeRT& t = w.types[(size_t)in->type];
         float a = alpha;
         if (!opt.editor && in->invuln > 0 && ((int)(w.time * 16) & 1)) a *= 0.35f;
+        Vec2 feet = w.project(in->x, in->y);
+        // Sombra no chão: não sobe com a altura z, só diminui.
+        if (t.shadow) {
+            if (shadowTex < 0) shadowTex = c.out.texture(kBuiltinShadow);
+            float sw = std::max(8.f, t.w * 1.4f) * t.shadowScale / (1.f + std::max(0.f, in->z) / 48.f);
+            float sh = sw * (w.iso ? 0.5f : 0.4f);
+            float x0 = (feet.x - sw * 0.5f - ex) * s, y0 = (feet.y - sh * 0.5f - ey) * s;
+            if (!offscreen(c, x0, y0, x0 + sw * s, y0 + sh * s))
+                c.out.quads.push_back(Quad{shadowTex, x0, y0, x0 + sw * s, y0 + sh * s, 0, 0, 1, 1, Color(0, 0, 0, 0.4f * a)});
+        }
         int sheet = -1;
         int frame = w.currentFrame(*in, &sheet);
         int tex = sheetTex(c, sheet);
         if (tex >= 0) {
             const SheetRT& sh = w.sheets[(size_t)sheet];
             float sw = sh.frameW * t.scale, shh = sh.frameH * t.scale;
-            float x0 = (in->x - sw * 0.5f - ex) * s, y0 = (in->y - in->z - shh - ey) * s;
-            addSprite(c, tex, sh, frame, x0, y0, x0 + sw * s, y0 + shh * s, in->facingLeft, Color(1, 1, 1, a));
+            float x0 = (feet.x - sw * 0.5f - ex) * s, y0 = (feet.y - in->z - shh - ey) * s;
+            if (!offscreen(c, x0, y0, x0 + sw * s, y0 + shh * s))
+                addSprite(c, tex, sh, frame, x0, y0, x0 + sw * s, y0 + shh * s, in->facingLeft, Color(1, 1, 1, a));
         } else {
-            Rect b = in->box(t);
             Color col = typeColor(in->type);
             col.a = a;
-            c.out.rect((b.x - ex) * s, (b.y - in->z - ey) * s, b.w * s, b.h * s, col);
+            float x0 = (feet.x - t.w * 0.5f - ex) * s, y0 = (feet.y - in->z - t.h - ey) * s;
+            if (!offscreen(c, x0, y0, x0 + t.w * s, y0 + t.h * s)) c.out.rect(x0, y0, t.w * s, t.h * s, col);
         }
         if (opt.editor && (opt.showHitboxes || in->uid == opt.selectedUid)) {
-            Rect b = in->box(t);
             bool sel = in->uid == opt.selectedUid;
-            float th = opt.pixel * (sel ? 2.5f : 1.f);
-            c.out.outline((b.x - ex) * s, (b.y - ey) * s, b.w * s, b.h * s, th,
-                          sel ? Color(1, 0.85f, 0.1f, 1) : Color(0.2f, 1, 0.4f, 0.7f));
+            Color col = sel ? Color(1, 0.85f, 0.1f, 1) : Color(0.2f, 1, 0.4f, 0.7f);
+            if (!w.iso) {
+                Rect b = in->box(t);
+                float th = opt.pixel * (sel ? 2.5f : 1.f);
+                c.out.outline((b.x - ex) * s, (b.y - ey) * s, b.w * s, b.h * s, th, col);
+            } else {
+                // Pegada no chão: a caixa de colisão projetada vira um losango.
+                Vec2 a0 = w.project(in->x - t.w * 0.5f, in->y - t.h), a1 = w.project(in->x + t.w * 0.5f, in->y);
+                Vec2 b0 = w.project(in->x + t.w * 0.5f, in->y - t.h), b1 = w.project(in->x - t.w * 0.5f, in->y);
+                float x0 = std::min(b1.x, a0.x), x1 = std::max(b0.x, a1.x), y0 = a0.y, y1 = a1.y;
+                int d = c.out.texture(kBuiltinDiamond);
+                c.out.quads.push_back(Quad{d, (x0 - ex) * s, (y0 - ey) * s, (x1 - ex) * s, (y1 - ey) * s, 0, 0, 1, 1, col});
+            }
         }
     }
 }
@@ -142,6 +234,24 @@ void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, con
     }
     if (opt.editor) {
         float s = cam.scale;
+        if (w.iso) {
+            // Grade isométrica: um losango por célula visível.
+            if (opt.showGrid && w.tileSize * s >= 6) {
+                int c0, c1, r0, r1;
+                visibleCells(c, cam.x, cam.y, c0, c1, r0, r1);
+                int d = out.texture(kBuiltinDiamond);
+                int ts = w.tileSize;
+                for (int r = r0; r <= r1; ++r)
+                    for (int col = c0; col <= c1; ++col) {
+                        Vec2 top = w.project((float)(col * ts), (float)(r * ts));
+                        float x0 = (top.x - ts - cam.x) * s, y0 = (top.y - cam.y) * s;
+                        float x1 = x0 + 2 * ts * s, y1 = y0 + ts * s;
+                        if (!offscreen(c, x0, y0, x1, y1))
+                            out.quads.push_back(Quad{d, x0, y0, x1, y1, 0, 0, 1, 1, Color(1, 1, 1, 0.25f)});
+                    }
+            }
+            return;
+        }
         float mw = w.cols * w.tileSize * s, mh = w.rows * w.tileSize * s;
         float ox = -cam.x * s, oy = -cam.y * s;
         if (opt.showGrid && w.tileSize * s >= 8) {

@@ -192,6 +192,8 @@ void normalizeProject(Json& p) {
         setDefault(t, "w", 24);
         setDefault(t, "h", 24);
         setDefault(t, "scale", 1.0);
+        setDefault(t, "shadow", false);
+        setDefault(t, "shadowScale", 1.0);
         if (!t.get("anims").isObject()) t["anims"] = Json::object();
         if (!t.get("behaviors").isArray()) t["behaviors"] = Json::array();
         if (!t.get("vars").isObject()) t["vars"] = Json::object();
@@ -241,6 +243,7 @@ void normalizeProject(Json& p) {
         setDefault(s, "bgColor", "#6ec6ff");
         setDefault(s, "viewHeight", s.getInt("tileSize", 32) * 9);
         setDefault(s, "music", "");
+        setDefault(s, "projection", "ortho");   // "ortho" ou "iso" (isométrica)
         if (!s.get("layers").isArray()) s["layers"] = Json::array();
         if (!s.get("instances").isArray()) s["instances"] = Json::array();
         int cols = std::max(1, s.getInt("cols")), rows = std::max(1, s.getInt("rows"));
@@ -568,6 +571,73 @@ bool createDemoProject(const std::string& dir, std::string& err) {
     addInstance(s2, tSlime, obj2, 14 * ts, 10 * ts);
     addInstance(s2, tFlag, obj2, 21 * ts, 10 * ts);
     p["scenes"].push(s2);
+
+    // ---- Fase 3: isométrica (etapa 5). Não faz parte do caminho principal: abra pelo menu Fase.
+    {
+        Json shIso = sheet(p, "Isométrico", "images/iso.png", 384, 64, 64, 64);
+        std::string tWalker = addPresetType(p, "topdownPlayer", "Herói (visto de cima)", shPlayer.getStr("id"), 0);
+        Json& tw = *findById(p["objectTypes"], tWalker);
+        tw["shadow"] = true;
+        tw["anims"]["idle"] = pIdle; tw["anims"]["walk"] = pWalk; tw["anims"]["attack"] = pAtk;
+        std::string tGhost = addPresetType(p, "enemy", "Slime perseguidor", shSlime.getStr("id"), 0);
+        Json& tg = *findById(p["objectTypes"], tGhost);
+        tg["shadow"] = true;
+        tg["anims"]["idle"] = sWalk; tg["anims"]["walk"] = sWalk; tg["anims"]["hurt"] = sHurt;
+        tg["behaviors"][0]["gravity"] = 0; tg["behaviors"][0]["mode"] = "chase";
+        tg["behaviors"][0]["chaseRange"] = 200; tg["behaviors"][0]["chaseSpeed"] = 55;
+        tg["behaviors"][0]["pathfinding"] = true;
+        std::string tGem = addPresetType(p, "collectible", "Moeda flutuante", shCoin.getStr("id"), 0);
+        Json& tc = *findById(p["objectTypes"], tGem);
+        tc["shadow"] = true; tc["shadowScale"] = 0.8; tc["anims"]["idle"] = cSpin;
+
+        const int n = 16;
+        Json s3 = newScene(p, "Fase 3 (isométrica)", n, n, 32);
+        s3["projection"] = "iso";
+        s3["bgColor"] = "#24324a";
+        s3["viewHeight"] = 320;
+        Json& l3 = s3["layers"];
+        l3[1]["name"] = "Chão";
+        l3[1]["tileset"] = shIso.getStr("id");
+        l3[1]["solid"] = false;
+        Json walls = newLayer(p, "tiles", "Blocos");
+        normalizeLayer(walls, n, n);
+        walls["tileset"] = shIso.getStr("id");
+        walls["solid"] = true;
+        l3.insert(2, walls);
+        l3[3]["ySort"] = true;
+        auto T = [&](Json& layer, int c, int r, int v) { layer["tiles"][(size_t)(r * n + c)] = v; };
+        for (int r = 0; r < n; ++r)
+            for (int c = 0; c < n; ++c) T(l3[1], c, r, (c == 7 || r == 8) ? 1 : ((c * 7 + r * 3) % 11 == 0 ? 5 : 0));
+        for (int r = 11; r < 14; ++r) for (int c = 11; c < 14; ++c) T(l3[1], c, r, 2);   // lago
+        Json& wl = l3[2];
+        for (int i = 0; i < n; ++i) { T(wl, i, 0, 3); T(wl, 0, i, 3); T(wl, i, n - 1, 3); T(wl, n - 1, i, 3); }
+        for (int r = 3; r <= 6; ++r) T(wl, 4, r, 3);                                       // muro no meio
+        T(wl, 10, 3, 4); T(wl, 12, 5, 4); T(wl, 3, 11, 4);                                  // árvores
+        for (int r = 11; r < 14; ++r) for (int c = 11; c < 14; ++c) wl["tiles"][(size_t)(r * n + c)] = -1;
+        std::string ol = l3[3].getStr("id");
+        addInstance(s3, tWalker, ol, 2.5 * 32, 2.5 * 32);
+        addInstance(s3, tGhost, ol, 12.5 * 32, 9.5 * 32);
+        const int gems[][2] = {{6, 4}, {9, 9}, {3, 13}, {13, 3}};
+        for (auto& g : gems) {
+            addInstance(s3, tGem, ol, (g[0] + 0.5) * 32, (g[1] + 0.5) * 32);
+            s3["instances"][s3["instances"].size() - 1]["z"] = 10;   // flutuando acima da sombra
+        }
+        p["scenes"].push(s3);
+        std::string s3id = p["scenes"][2].getStr("id");
+        Json r = Json::object();
+        r["id"] = makeId(p, "ev"); r["name"] = "Pegar moeda (isométrica)"; r["enabled"] = true; r["scene"] = s3id;
+        r["trigger"] = block("collision", {{"a", tWalker}, {"b", tGem}});
+        r["conditions"] = Json::array();
+        r["actions"] = Json::array();
+        r["actions"].push(block("addItem", {{"item", "moeda"}, {"amount", 1}}));
+        r["actions"].push(block("destroy", {{"target", "other"}}));
+        p["events"].push(r);
+        // Botões Cima/Baixo para o modo visto de cima (e escadas).
+        Json up = Json::object(); up["label"] = "▲"; up["action"] = "up"; up["x"] = 0.15; up["y"] = 0.64; up["r"] = 0.075;
+        Json dn = Json::object(); dn["label"] = "▼"; dn["action"] = "down"; dn["x"] = 0.15; dn["y"] = 0.95; dn["r"] = 0.065;
+        p["touchControls"].push(up);
+        p["touchControls"].push(dn);
+    }
 
     std::string s1id = p["scenes"][0].getStr("id"), s2id = p["scenes"][1].getStr("id");
     p["settings"]["startScene"] = s1id;

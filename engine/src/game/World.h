@@ -66,6 +66,8 @@ struct TypeRT {
     int anims[(int)AnimState::Count];
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
     bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
+    bool shadow = false;            // sombra projetada no chão (2.5D)
+    float shadowScale = 1;
     ProjectileP proj{};
     ShooterP shoot{};
     PlatformP plt{};
@@ -193,6 +195,28 @@ public:
     // Recomeça do zero: estado limpo e fase inicial.
     void newGame();
     float shakeTime = 0, shakeMag = 0;
+
+    // ---- Etapa 5: projeção isométrica e zoom
+    // A lógica (colisão, física, caminhos) é sempre numa grade retangular; em fases isométricas só o
+    // desenho (e o toque no editor) passa pela projeção: x' = x - y + rows*ts, y' = (x + y) / 2.
+    bool iso = false;
+    Vec2 project(float wx, float wy) const {
+        if (!iso) return Vec2(wx, wy);
+        return Vec2(wx - wy + (float)(rows * tileSize), (wx + wy) * 0.5f);
+    }
+    Vec2 unproject(float px, float py) const {
+        if (!iso) return Vec2(px, py);
+        float qx = px - (float)(rows * tileSize);
+        return Vec2(py + qx * 0.5f, py - qx * 0.5f);
+    }
+    // Área do mapa no plano de desenho.
+    Rect drawBounds() const {
+        if (!iso) return Rect(0, 0, (float)(cols * tileSize), (float)(rows * tileSize));
+        return Rect(0, 0, (float)((cols + rows) * tileSize), (float)((cols + rows) * tileSize) * 0.5f);
+    }
+    float zoom = 1, zoomTarget = 1, zoomRate = 0;
+    // Estatísticas do último passo (para o contador de desempenho).
+    float lastStepMs = 0;
 
     // ---- dados para renderização e editor
     const Json& project() const { return *proj_; }

@@ -57,7 +57,12 @@ public:
     const Camera2D& camera() const { return cam_; }
     Json state() const;
     World& preview();
-    Vec2 screenToWorld(float x, float y) const { return {cam_.x + x / cam_.scale, cam_.y + y / cam_.scale}; }
+    // Tela -> plano de desenho (onde vive a câmera) -> mapa (projeção isométrica desfeita).
+    Vec2 screenToPlane(float x, float y) const { return {cam_.x + x / cam_.scale, cam_.y + y / cam_.scale}; }
+    Vec2 screenToWorld(float x, float y) const {
+        Vec2 p = screenToPlane(x, y);
+        return iso_ ? isoWorld_.unproject(p.x, p.y) : p;
+    }
 
 private:
     Json* sceneJson();
@@ -113,6 +118,10 @@ private:
     std::chrono::steady_clock::time_point strokeStart_;
     std::string strokeSnapshot_;
     float lastX_ = 0, lastY_ = 0;
+    float lastPX_ = 0, lastPY_ = 0;   // último ponto no plano de desenho (pan)
+    bool iso_ = false;
+    World isoWorld_;                  // só para as funções de projeção (cols/rows/tileSize)
+    void syncProjection();
     float dragDX_ = 0, dragDY_ = 0;
     float pinchDist0_ = 1, pinchScale0_ = 1;
     Vec2 pinchWorld_;

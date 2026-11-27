@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 816 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 850 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -32,6 +32,17 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   A* contorna uma parede (e sem A* o inimigo fica preso); entrar em área dispara uma vez por entrada;
   fim de animação; tremor de câmera; diálogo com duas falas e escolha (jogo pausado, escolha obrigatória,
   regra da escolha certa); salvar/carregar; tela de fim e recomeçar; o exemplo salva na fase 2.
+- **Etapa 5**: projeção isométrica ida e volta; sombra fica no chão quando o objeto sobe; "cima" sobe na
+  tela no isométrico; câmera segue no plano projetado; zoom suave chega ao dobro; descarte (só ~62 de 600
+  objetos desenhados); no editor isométrico, tocar no losango pinta a célula certa, colocar objeto grava a
+  posição do mapa e tocar no sprite seleciona.
+
+**Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
+desenho e 1 página, com a imagem igual à referência.
+
+**Desempenho** (`engine_bench`, CPU do servidor, build otimizado): plataforma 300×40 com 800 objetos
+≈ 1 ms de lógica por quadro (pior ≈ 2 ms); isométrico 64×64 com 200 inimigos usando A* ≈ 2,3 ms (pior ≈ 5 ms).
+O tablet é mais lento que o servidor: meça lá com **FPS ao jogar**.
 
 **Renderer OpenGL ES 2.0** (`engine/tests/gl_render_test.cpp`): o mesmo `GLRenderer` do Android roda num
 contexto EGL sem tela (Mesa llvmpipe); shaders compilam e a imagem bate com o rasterizador de referência
@@ -66,6 +77,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Salvamento automático ao trocar de app / girar a tela; reabrir projeto após fechar o app.
 - [ ] Backup e importação .zip.
 - [ ] App `player` com um projeto copiado manualmente para `assets/game`.
+- [ ] Etapa 5: fase isométrica (toques nos losangos, botões ▲ ▼), sombras, FPS real no tablet com o
+      contador (anote o modelo e os números).
 - [ ] Etapa 4: caixa de diálogo (tocar para avançar, botões de escolha), HUD arrastável no editor e no
       jogo, tela de título/Continuar no jogo exportado, tela de fim, escada com botões Cima/Baixo.
 - [ ] Etapa 3: gerar o APK no tablet (tempo, memória), instalar pelo botão Instalar, abrir o jogo

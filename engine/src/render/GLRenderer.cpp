@@ -2,6 +2,8 @@
 
 #include <GLES2/gl2.h>
 
+#include <algorithm>
+
 #include "Image.h"
 
 namespace mg {
@@ -59,7 +61,9 @@ static GLuint uploadTexture(int w, int h, const unsigned char* rgba) {
 
 bool GLRenderer::init(std::string& err) {
     // Contexto novo: os ids antigos não são válidos, apenas esquecemos.
-    textures_.clear();
+    entries_.clear();
+    pages_.clear();
+    standalone_.clear();
     program_ = 0;
     GLuint vs = compile(GL_VERTEX_SHADER, kVS, err);
     if (!vs) return false;
@@ -88,25 +92,74 @@ bool GLRenderer::init(std::string& err) {
     glGenBuffers(1, &vbo_);
     const unsigned char white[4] = {255, 255, 255, 255};
     white_ = uploadTexture(1, 1, white);
+    GLint mx = 2048;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mx);
+    maxTex_ = std::max(256, std::min(2048, (int)mx));
     return true;
 }
 
 void GLRenderer::releaseTextures() {
-    for (auto& kv : textures_) glDeleteTextures(1, &kv.second);
-    textures_.clear();
+    for (auto& p : pages_) glDeleteTextures(1, &p.tex);
+    for (auto t : standalone_) glDeleteTextures(1, &t);
+    pages_.clear();
+    standalone_.clear();
+    entries_.clear();
 }
 
-unsigned GLRenderer::textureFor(const std::string& path) {
-    auto it = textures_.find(path);
-    if (it != textures_.end()) return it->second;
+const GLRenderer::Entry& GLRenderer::entryFor(const std::string& path) {
+    auto it = entries_.find(path);
+    if (it != entries_.end()) return it->second;
     Image img;
     loadImage(path, img);
-    GLuint t = uploadTexture(img.w, img.h, img.rgba.data());
-    textures_[path] = t;
-    return t;
+    const int pad = 2;
+    int w = img.w + 2 * pad, h = img.h + 2 * pad;
+    Entry e;
+    if (w > maxTex_ || h > maxTex_) {
+        // Grande demais para o atlas: textura própria.
+        e.tex = uploadTexture(img.w, img.h, img.rgba.data());
+        standalone_.push_back(e.tex);
+        return entries_[path] = e;
+    }
+    // Procura espaço numa página (prateleiras da esquerda para a direita, de cima para baixo).
+    Page* page = nullptr;
+    for (auto& p : pages_) {
+        if (p.x + w > p.size) { p.x = 0; p.y += p.shelfH; p.shelfH = 0; }
+        if (p.y + h <= p.size) { page = &p; break; }
+    }
+    if (!page) {
+        Page np;
+        np.size = maxTex_;
+        std::vector<unsigned char> clear((size_t)np.size * np.size * 4, 0);
+        np.tex = uploadTexture(np.size, np.size, clear.data());
+        pages_.push_back(np);
+        page = &pages_.back();
+    }
+    // Copia a imagem com a borda repetida (extrude) de 2 px.
+    std::vector<unsigned char> buf((size_t)w * h * 4);
+    for (int y = 0; y < h; ++y) {
+        int sy = std::min(img.h - 1, std::max(0, y - pad));
+        for (int x = 0; x < w; ++x) {
+            int sx = std::min(img.w - 1, std::max(0, x - pad));
+            std::copy_n(&img.rgba[((size_t)sy * img.w + sx) * 4], 4, &buf[((size_t)y * w + x) * 4]);
+        }
+    }
+    glBindTexture(GL_TEXTURE_2D, page->tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, page->x, page->y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, buf.data());
+    float inv = 1.f / page->size;
+    e.tex = page->tex;
+    e.u0 = (page->x + pad) * inv;
+    e.v0 = (page->y + pad) * inv;
+    e.u1 = (page->x + pad + img.w) * inv;
+    e.v1 = (page->y + pad + img.h) * inv;
+    page->x += w;
+    page->shelfH = std::max(page->shelfH, h);
+    return entries_[path] = e;
 }
 
 void GLRenderer::render(const DrawList& list, int w, int h) {
+    drawCalls_ = 0;
+    quads_ = (int)list.quads.size();
     glViewport(0, 0, w, h);
     glClearColor(list.clear.r, list.clear.g, list.clear.b, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -125,28 +178,40 @@ void GLRenderer::render(const DrawList& list, int w, int h) {
     glEnableVertexAttribArray((GLuint)aUv_);
     glEnableVertexAttribArray((GLuint)aColor_);
 
+    // Resolve a textura (página do atlas) de cada imagem usada neste quadro.
+    std::vector<const Entry*> ents(list.textures.size());
+    for (size_t t = 0; t < list.textures.size(); ++t) ents[t] = &entryFor(list.textures[t]);
+    Entry whiteEntry;
+    whiteEntry.tex = white_;
     size_t i = 0;
     const size_t n = list.quads.size();
     while (i < n) {
-        int tex = list.quads[i].tex;
+        const Entry* e0 = list.quads[i].tex >= 0 ? ents[(size_t)list.quads[i].tex] : &whiteEntry;
+        GLuint tex = e0->tex;
         verts_.clear();
         size_t j = i;
-        // Agrupa quads consecutivos com a mesma textura (ordem de desenho preservada).
-        while (j < n && list.quads[j].tex == tex && (j - i) < 8000) {
+        // Agrupa quads consecutivos da mesma textura/página (ordem de desenho preservada).
+        while (j < n && (j - i) < 8000) {
             const Quad& q = list.quads[j];
-            const float v[6][4] = {{q.x0, q.y0, q.u0, q.v0}, {q.x1, q.y0, q.u1, q.v0}, {q.x1, q.y1, q.u1, q.v1},
-                                   {q.x0, q.y0, q.u0, q.v0}, {q.x1, q.y1, q.u1, q.v1}, {q.x0, q.y1, q.u0, q.v1}};
+            const Entry* e = q.tex >= 0 ? ents[(size_t)q.tex] : &whiteEntry;
+            if (e->tex != tex) break;
+            float du = e->u1 - e->u0, dv = e->v1 - e->v0;
+            float u0 = e->u0 + q.u0 * du, u1 = e->u0 + q.u1 * du;
+            float v0 = e->v0 + q.v0 * dv, v1 = e->v0 + q.v1 * dv;
+            const float v[6][4] = {{q.x0, q.y0, u0, v0}, {q.x1, q.y0, u1, v0}, {q.x1, q.y1, u1, v1},
+                                   {q.x0, q.y0, u0, v0}, {q.x1, q.y1, u1, v1}, {q.x0, q.y1, u0, v1}};
             for (auto& p : v) {
                 verts_.insert(verts_.end(), {p[0], p[1], p[2], p[3], q.color.r, q.color.g, q.color.b, q.color.a});
             }
             ++j;
         }
-        glBindTexture(GL_TEXTURE_2D, tex >= 0 ? textureFor(list.textures[(size_t)tex]) : white_);
+        glBindTexture(GL_TEXTURE_2D, tex);
         glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts_.size() * sizeof(float)), verts_.data(), GL_STREAM_DRAW);
         glVertexAttribPointer((GLuint)aPos_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)0);
         glVertexAttribPointer((GLuint)aUv_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(2 * sizeof(float)));
         glVertexAttribPointer((GLuint)aColor_, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(4 * sizeof(float)));
         glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(verts_.size() / 8));
+        ++drawCalls_;
         i = j;
     }
     glDisableVertexAttribArray((GLuint)aPos_);

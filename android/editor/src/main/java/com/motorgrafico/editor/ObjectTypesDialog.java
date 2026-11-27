@@ -108,6 +108,13 @@ public class ObjectTypesDialog extends EditDialog {
             into.addView(hs);
         }
         into.addView(Ui.stepper(ctx, "Escala do desenho", t.optDouble("scale", 1), 0.1, 16, 0.25, setter(t, "scale")));
+        into.addView(Ui.check(ctx, "Sombra no chão (2.5D)", t.optBoolean("shadow", false), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(t, "shadow", v);
+            }
+        }));
+        into.addView(Ui.stepper(ctx, "Tamanho da sombra", t.optDouble("shadowScale", 1), 0.1, 5, 0.1, setter(t, "shadowScale")));
 
         // ---- Colisão
         into.addView(Ui.header(ctx, "Caixa de colisão"));

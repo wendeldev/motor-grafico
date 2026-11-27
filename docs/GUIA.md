@@ -111,6 +111,19 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   apontando para ele. **Plataforma móvel**: indique o deslocamento (ex.: 0, -128 para um elevador).
   **Escada**: um objeto com *Escada*; o personagem sobe com Cima/Baixo (adicione esses botões em Controles).
 
+## 2.5D avançado e desempenho (etapa 5)
+
+- **Fase isométrica**: em *Fases/Camadas*, mude a **Projeção** para *Isométrica*. O exemplo tem a
+  "Fase 3 (isométrica)" (abra pelo botão **Fase**). Pinte, coloque e selecione objetos tocando nos
+  losangos normalmente. Para o jogador, use *Personagem visto de cima* e os botões ▲ ▼.
+- **Tileset isométrico**: cada quadro com o dobro da largura do tile (ex.: tile 32 → quadro 64 de largura),
+  com o losango na parte de baixo; quadros mais altos aparecem como blocos com altura.
+- **Sombra**: em *Objetos*, marque *Sombra no chão*. Combine com *Altura Z* (propriedades) para objetos
+  flutuando.
+- **Zoom**: ação *Zoom da câmera* (1 = normal, 2 = aproxima).
+- **Medir desempenho**: ligue **FPS ao jogar** (barra da esquerda) e toque em Jogar. Mostra quadros por
+  segundo, tempo da engine, chamadas de desenho, quads e objetos.
+
 ## Backup
 
 Na tela inicial, **Backup .zip** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

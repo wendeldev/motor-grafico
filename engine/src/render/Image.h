@@ -13,7 +13,17 @@ struct Image {
 };
 
 // Retorna false e uma imagem xadrez magenta se o arquivo não puder ser lido.
+// Caminhos "builtin:..." são imagens geradas pela engine (ver makeBuiltin).
 bool loadImage(const std::string& path, Image& out);
+
+// Texturas embutidas usadas pelo renderizador:
+//   builtin:shadow   - elipse suave (sombra projetada)
+//   builtin:diamond  - contorno de losango (grade isométrica do editor)
+//   builtin:diamondfill - losango preenchido (seleção de área isométrica)
+bool makeBuiltin(const std::string& name, Image& out);
+constexpr const char* kBuiltinShadow = "builtin:shadow";
+constexpr const char* kBuiltinDiamond = "builtin:diamond";
+constexpr const char* kBuiltinDiamondFill = "builtin:diamondfill";
 bool writePng(const std::string& path, int w, int h, const uint8_t* rgba);
 
 } // namespace mg

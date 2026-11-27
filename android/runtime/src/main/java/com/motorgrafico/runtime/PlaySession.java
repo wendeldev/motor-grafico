@@ -47,6 +47,9 @@ public class PlaySession {
     private boolean running;
     private String shownDialogKey = "";
     private ExitListener exitListener;
+    /** Mostra o contador de desempenho (FPS, tempo da engine, chamadas de desenho). */
+    public static boolean showStats = false;
+    private final TextView stats;
 
     private final Runnable poll = new Runnable() {
         @Override
@@ -100,6 +103,11 @@ public class PlaySession {
         endScreen.setGravity(Gravity.CENTER);
         endScreen.setBackgroundColor(0xCC000000);
         endScreen.setClickable(true);
+        stats = new TextView(ctx);
+        stats.setTextColor(0xFFFFFF00);
+        stats.setBackgroundColor(0x99000000);
+        stats.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        stats.setPadding(p / 2, p / 4, p / 2, p / 4);
         endText = new TextView(ctx);
         endText.setTextColor(Color.WHITE);
         endText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
@@ -211,6 +219,8 @@ public class PlaySession {
         dialogBox.setVisibility(View.GONE);
         container.addView(endScreen, new FrameLayout.LayoutParams(-1, -1));
         endScreen.setVisibility(View.GONE);
+        container.addView(stats, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        stats.setVisibility(showStats ? View.VISIBLE : View.GONE);
         running = true;
         shownDialogKey = "";
         handler.post(poll);
@@ -241,6 +251,7 @@ public class PlaySession {
         container.removeView(message);
         container.removeView(dialogBox);
         container.removeView(endScreen);
+        container.removeView(stats);
         sound.stopMusic();
         NativeBridge.stopPlay();
         view.setEditorTouch(true);
@@ -284,6 +295,12 @@ public class PlaySession {
         message.setText(m.toString().trim());
         message.setVisibility(m.length() > 0 ? View.VISIBLE : View.GONE);
 
+        JSONObject st = g.optJSONObject("stats");
+        if (showStats && st != null) {
+            stats.setText(String.format(java.util.Locale.US, "%.0f FPS · engine %.1f ms · lógica %.1f ms · %d chamadas · %d quads · %d objetos",
+                    st.optDouble("fps"), st.optDouble("workMs"), st.optDouble("stepMs"), st.optInt("drawCalls"),
+                    st.optInt("quads"), st.optInt("instances")));
+        }
         updateDialog(g.optJSONObject("dialog"));
         updateEnd(g.optBoolean("ended"), g.optString("endedText"));
     }

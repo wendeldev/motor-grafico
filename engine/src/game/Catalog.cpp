@@ -231,6 +231,8 @@ Json buildCatalog() {
     a.push(entry("loadGame", "Carregar progresso", "pronto", "Volta ao último progresso salvo.", {}));
     a.push(entry("endGame", "Mostrar tela de fim", "pronto", "Pausa o jogo e mostra a tela de fim com o texto.",
                  {pText("text", "Texto", "Fim! Obrigado por jogar.")}));
+    a.push(entry("cameraZoom", "Zoom da câmera", "pronto", "1 = normal, 2 = aproxima o dobro, 0,5 = afasta.",
+                 {pNum("zoom", "Zoom", 1.5, 0.25, 4, 0.25), pNum("seconds", "Transição (s)", 0.5, 0, 10, 0.1)}));
     a.push(entry("setAnimation", "Trocar animação manualmente", "planejado", "Ainda não implementado.", {}));
 
     // ------------------------------------------------------------ botões / ações de entrada

@@ -41,7 +41,7 @@ static std::string prepareDemoDir(const std::string& name) {
     std::system(("rm -rf '" + dir + "'").c_str());
     makeDirs(dir + "/images");
     makeDirs(dir + "/sounds");
-    for (auto f : {"player.png", "slime.png", "coin.png", "tiles.png", "background.png", "hills.png"})
+    for (auto f : {"player.png", "slime.png", "coin.png", "tiles.png", "background.png", "hills.png", "iso.png"})
         copyFile(kDemo + "/images/" + f, dir + "/images/" + f);
     for (auto f : {"coin.wav", "jump.wav", "hit.wav"}) copyFile(kDemo + "/sounds/" + f, dir + "/sounds/" + f);
     return dir;
@@ -1111,6 +1111,179 @@ static void testDialogSaveEnd() {
     api.stopPlay();
 }
 
+
+// ---------------------------------------------------------------------------- Etapa 5
+
+static void testIsometricAndShadows() {
+    std::string dir = prepareDemoDir("etapa5_iso"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    std::string s3 = p["scenes"][2].getStr("id");
+    World w;
+    w.init(p, dir, true, err);
+    w.setViewport(1280, 800);
+    CHECK(w.loadScene(s3, err));
+    CHECK(w.iso);
+    // Projeção e volta.
+    for (auto pt : {Vec2(0, 0), Vec2(100, 37), Vec2(511, 3), Vec2(250, 499)}) {
+        Vec2 q = w.project(pt.x, pt.y), b = w.unproject(q.x, q.y);
+        CHECK_NEAR(b.x, pt.x, 1e-3);
+        CHECK_NEAR(b.y, pt.y, 1e-3);
+    }
+    // Canto superior do mapa fica no topo do desenho; os losangos têm proporção 2:1.
+    CHECK_NEAR(w.project(0, 0).y, 0, 1e-4);
+    CHECK_NEAR(w.project(32, 0).x - w.project(0, 0).x, 32, 1e-4);
+    CHECK_NEAR(w.project(32, 0).y - w.project(0, 0).y, 16, 1e-4);
+
+    for (int i = 0; i < 5; ++i) w.step(1.f / 60);
+    DrawList dl;
+    RenderOptions opt;
+    buildSceneDrawList(w, w.camera, 1280, 800, opt, dl);
+    bool hasShadow = false;
+    for (auto& t : dl.textures) hasShadow |= t == "builtin:shadow";
+    CHECK(hasShadow);
+    CHECK(dl.quads.size() > 200);
+    std::vector<uint8_t> px;
+    SoftRenderer sr;
+    sr.render(dl, 1280, 800, px);
+    writePng(g_out + "/screenshot_isometrica.png", 1280, 800, px.data());
+
+    // Sombra fica no chão quando o objeto sobe (z).
+    Instance* h = firstOf(w, "Herói (visto de cima)");
+    CHECK(h != nullptr);
+    auto findQuads = [&](float& shadowY, float& spriteY) {
+        DrawList d;
+        buildSceneDrawList(w, w.camera, 1280, 800, opt, d);
+        int sh = -1;
+        for (size_t i = 0; i < d.textures.size(); ++i) if (d.textures[i] == "builtin:shadow") sh = (int)i;
+        Vec2 feet = w.project(h->x, h->y);
+        float fx = (feet.x - w.camera.x) * w.camera.scale, fy = (feet.y - w.camera.y) * w.camera.scale;
+        shadowY = spriteY = -1;
+        for (size_t i = 0; i + 1 < d.quads.size(); ++i) {
+            const Quad& q = d.quads[i];
+            // (no isométrico outra moeda pode estar na mesma coluna da tela: confere também a altura)
+            if (q.tex == sh && std::fabs((q.x0 + q.x1) * 0.5f - fx) < 2 && std::fabs((q.y0 + q.y1) * 0.5f - fy) < 4) {
+                shadowY = q.y0;
+                spriteY = d.quads[i + 1].y0;
+            }
+        }
+    };
+    float sy0, py0, sy1, py1;
+    findQuads(sy0, py0);
+    h->z = 20;
+    findQuads(sy1, py1);
+    CHECK(sy0 >= 0 && sy1 >= 0);
+    CHECK(sy1 > sy0);                                     // sombra menor, centro no mesmo lugar (y0 desce)
+    CHECK_NEAR(py0 - py1, 20 * w.camera.scale, 0.6);      // o sprite subiu 20 px do mundo
+    h->z = 0;
+
+    // Controle "cima" no isométrico sobe na tela (diagonal do mapa).
+    h->x = h->y = 7.5f * 32;
+    Vec2 a = w.project(h->x, h->y);
+    w.setInput(In_Up, true);
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);
+    w.setInput(In_Up, false);
+    h = firstOf(w, "Herói (visto de cima)");
+    Vec2 b = w.project(h->x, h->y);
+    CHECK(a.y - b.y > 20);
+    CHECK(std::fabs(b.x - a.x) < 3);
+    // Câmera segue no plano projetado: herói perto do centro da tela.
+    for (int i = 0; i < 120; ++i) w.step(1.f / 60);
+    float hx = (b.x - w.camera.x) * w.camera.scale;
+    CHECK(hx > 1280 * 0.3f && hx < 1280 * 0.7f);
+}
+
+static void testCameraZoomAndCulling() {
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    g.place(hero, 300, 320);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("cameraZoom", {{"zoom", 2}, {"seconds", 0.5}})});
+    World w;
+    w.setViewport(1280, 800);
+    g.start(w);
+    w.step(1.f / 60);
+    float s0 = w.camera.scale;
+    w.setInput(In_Action1, true);
+    w.step(1.f / 60);
+    w.setInput(In_Action1, false);
+    for (int i = 0; i < 10; ++i) w.step(1.f / 60);
+    CHECK(w.camera.scale > s0 * 1.1f && w.camera.scale < s0 * 1.9f);   // transição suave
+    for (int i = 0; i < 40; ++i) w.step(1.f / 60);
+    CHECK_NEAR(w.camera.scale, s0 * 2, 0.01);
+
+    // Descarte: 600 objetos num mapa grande, só os visíveis viram quads.
+    TestGame big;
+    Json& sc = big.p["scenes"][0];
+    sc["cols"] = 300;
+    normalizeProject(big.p);
+    std::string coin = big.add("collectible", "Moeda");
+    for (int i = 0; i < 600; ++i) big.place(coin, 16 + i * 15.5, 300);
+    World wb;
+    big.start(wb);
+    wb.camera.x = 0; wb.camera.y = 0; wb.camera.scale = 1;
+    DrawList dl;
+    RenderOptions opt;
+    buildSceneDrawList(wb, wb.camera, 960, 540, opt, dl);
+    int objQuads = 0;
+    for (auto& q : dl.quads) if (q.tex < 0 && q.y1 <= 301 && q.y0 >= 270) ++objQuads;   // só as moedas (o chão fica abaixo)
+    CHECK(objQuads > 50 && objQuads < 80);   // ~960/15.5 visíveis, não 600
+}
+
+static void testIsoEditor() {
+    std::string dir = prepareDemoDir("etapa5_editor"), err;
+    Editor ed;
+    ed.setViewport(1280, 800, 2);
+    CHECK(ed.createDemo(dir, err));
+    std::string s3 = ed.project().get("scenes")[2].getStr("id");
+    Json c = Json::object();
+    c["cmd"] = "setScene"; c["scene"] = s3;
+    CHECK(ed.command(c).getBool("ok"));
+    ed.command(Json::parse(R"({"cmd":"centerView"})"));
+    World& w = ed.preview();
+    CHECK(w.iso);
+    auto tapCell = [&](int col, int row) {
+        Vec2 pp = w.project((col + 0.5f) * 32, (row + 0.5f) * 32);
+        const Camera2D& cam = ed.camera();
+        float sx = (pp.x - cam.x) * cam.scale, sy = (pp.y - cam.y) * cam.scale;
+        ed.touch(Touch_Down, 0, sx, sy);
+        ed.touch(Touch_Up, 0, sx, sy);
+    };
+    // Pintar água na célula (5, 6) da camada Chão: o toque no losango cai na célula certa.
+    ed.command(Json::parse(R"({"cmd":"setLayer","layer":1})"));
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"paint"})"));
+    ed.command(Json::parse(R"({"cmd":"setTile","tile":2})"));
+    tapCell(5, 6);
+    const Json& tiles = ed.project().get("scenes")[2].get("layers")[1].get("tiles");
+    CHECK(tiles[(size_t)(6 * 16 + 5)].integer() == 2);
+    CHECK(tiles[(size_t)(6 * 16 + 6)].integer() != 2 && tiles[(size_t)(5 * 16 + 5)].integer() != 2);
+    // Colocar um objeto numa célula: posição no mapa (não na tela).
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"place"})"));
+    tapCell(9, 4);
+    Json st = ed.state();
+    CHECK(st["selected"].isObject());
+    CHECK_NEAR(st["selected"].getNum("x"), 9.5 * 32, 16.01);
+    CHECK_NEAR(st["selected"].getNum("y"), 4.5 * 32, 16.01);
+    // Selecionar tocando no sprite do herói (acima dos pés, na tela).
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"select"})"));
+    ed.command(Json::parse(R"({"cmd":"selectUid","uid":-1})"));
+    World& w2 = ed.preview();
+    Instance* h = firstOf(w2, "Herói (visto de cima)");
+    Vec2 feet = w2.project(h->x, h->y);
+    const Camera2D& cam = ed.camera();
+    float sx = (feet.x - cam.x) * cam.scale, sy = (feet.y - 16 - cam.y) * cam.scale;
+    int uid = h->uid;
+    ed.touch(Touch_Down, 0, sx, sy);
+    ed.touch(Touch_Up, 0, sx, sy);
+    CHECK(ed.selectedUid() == uid);
+    DrawList dl;
+    ed.buildDrawList(dl);
+    std::vector<uint8_t> px;
+    SoftRenderer sr;
+    sr.render(dl, 1280, 800, px);
+    writePng(g_out + "/screenshot_editor_isometrico.png", 1280, 800, px.data());
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1137,6 +1310,9 @@ int main(int argc, char** argv) {
         {"Etapa 4: busca de caminho (A*)", testPathfinding},
         {"Etapa 4: entrar em área, fim de animação, tremor", testAreaAnimEndShake},
         {"Etapa 4: diálogo com escolhas, salvar/carregar, tela de fim", testDialogSaveEnd},
+        {"Etapa 5: isométrico, sombras, controles e câmera", testIsometricAndShadows},
+        {"Etapa 5: zoom de câmera e descarte fora da tela", testCameraZoomAndCulling},
+        {"Etapa 5: editor isométrico (tocar, pintar, colocar, selecionar)", testIsoEditor},
     };
     for (auto& t : tests) {
         int before = g_fail;

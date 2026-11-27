@@ -96,6 +96,9 @@ void EngineApi::drawFrame() {
     if (editor_.takeTexturesDirty()) gl_.releaseTextures();
     buildFrame(list_, dt);
     gl_.render(list_, w_, h_);
+    float work = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - now).count();
+    frameMs_ += (dt * 1000.f - frameMs_) * 0.1f;
+    workMs_ += (work - workMs_) * 0.1f;
 }
 
 std::string EngineApi::startPlay(const std::string& sceneId) {
@@ -184,6 +187,15 @@ std::string EngineApi::pollGame() {
     } else {
         r["dialog"] = Json();
     }
+    Json st = Json::object();
+    st["fps"] = frameMs_ > 0 ? 1000.0 / frameMs_ : 0;
+    st["frameMs"] = frameMs_;
+    st["workMs"] = workMs_;          // CPU da engine por quadro (lógica + montagem + envio ao GL)
+    st["stepMs"] = w->lastStepMs;
+    st["drawCalls"] = gl_.drawCalls();
+    st["quads"] = gl_.quads();
+    st["instances"] = (int)w->instances.size();
+    r["stats"] = st;
     r["ended"] = w->ended;
     r["endedText"] = w->endedText;
     Json msgs = Json::array();

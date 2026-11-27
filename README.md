@@ -8,7 +8,11 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 
 *Captura gerada pelo próprio renderer OpenGL ES 2.0 da engine num teste automático (sem tablet).*
 
-## O que já funciona (etapas 1 a 4)
+![Fase isométrica de exemplo com sombras e blocos altos](docs/img/fase3-isometrica.png)
+
+*Fase isométrica do exemplo (etapa 5): mesma lógica de grade, desenho projetado, sombras projetadas.*
+
+## O que já funciona (etapas 1 a 5)
 
 | Recurso | Situação |
 |---|---|
@@ -37,6 +41,9 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 | Salvar e carregar o progresso do jogador | pronto (etapa 4) |
 | Projéteis e inimigos atiradores, plataforma móvel, escada, busca de caminho (A*) | pronto (etapa 4) |
 | Gatilhos "entrar numa área", "fim da animação", "escolha no diálogo"; tremer a câmera | pronto (etapa 4) |
+| Fases isométricas (desenho, câmera, controles e editor por toque) | pronto (etapa 5) |
+| Sombras projetadas, zoom de câmera nas regras | pronto (etapa 5) |
+| Atlas de texturas (fase inteira em 1 chamada de desenho), descarte fora da tela, contador de FPS | pronto (etapa 5) |
 | Exportar APK independente do jogo, no próprio tablet (nome, identificador, versão, ícone, chave pessoal) | pronto (etapa 3) |
 | Cenários realmente 3D | planejado (etapa posterior) |
 

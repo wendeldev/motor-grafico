@@ -190,6 +190,18 @@ public class EditorActivity extends Activity {
         snapBtn = option("Encaixar", "snap");
         boxBtn = option("Caixas", "hitboxes");
         dimBtn = option("Destacar camada", "dim");
+        final Button fpsBtn = Ui.toolButton(this, "FPS ao jogar", null);
+        fpsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                PlaySession.showStats = !PlaySession.showStats;
+                Ui.setActive(fpsBtn, PlaySession.showStats);
+            }
+        });
+        Ui.setActive(fpsBtn, PlaySession.showStats);
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
+        fl.topMargin = Ui.dp(this, 4);
+        leftBar.addView(fpsBtn, fl);
         ScrollView lsv = new ScrollView(this);
         lsv.addView(leftBar);
         body.addView(lsv, new LinearLayout.LayoutParams(Ui.dp(this, 128), -1));

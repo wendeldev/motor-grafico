@@ -65,7 +65,7 @@ int main(int argc, char** argv) {
     std::string src = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets/demo";
     std::string dir = out + "/gl_demo", err;
     makeDirs(dir + "/images");
-    for (auto f : {"player.png", "slime.png", "coin.png", "tiles.png", "background.png", "hills.png"}) {
+    for (auto f : {"player.png", "slime.png", "coin.png", "tiles.png", "background.png", "hills.png", "iso.png"}) {
         std::string data;
         readTextFile(src + "/images/" + f, data);
         writeTextFile(dir + "/images/" + f, data);
@@ -109,7 +109,10 @@ int main(int argc, char** argv) {
     double mean = diff / (W * H);
     double badPct = 100.0 * bad / (W * H);
     std::printf("diferença média GLES2 x software: %.2f; pixels muito diferentes: %.2f%%\n", mean, badPct);
-    bool ok = glGetError() == GL_NO_ERROR && mean < 4.0 && badPct < 1.0;
+    std::printf("quads: %d, chamadas de desenho: %d, páginas de atlas: %d, texturas na cena: %zu\n",
+                gl.quads(), gl.drawCalls(), gl.atlasPages(), dl.textures.size());
+    // Com o atlas, a fase inteira (6 imagens) deve sair em poucas chamadas de desenho.
+    bool ok = glGetError() == GL_NO_ERROR && mean < 4.0 && badPct < 1.0 && gl.drawCalls() <= 2 && gl.atlasPages() == 1;
     std::printf("%s Renderer OpenGL ES 2.0\n", ok ? "[ok]   " : "[FALHA]");
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);

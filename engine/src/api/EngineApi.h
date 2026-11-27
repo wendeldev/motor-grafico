@@ -55,6 +55,8 @@ private:
     bool hasLast_ = false;
     std::chrono::steady_clock::time_point last_;
     std::string savePath_;
+    // Desempenho (média móvel): intervalo entre quadros e tempo gasto montando + desenhando.
+    float frameMs_ = 16.7f, workMs_ = 0;
 };
 
 } // namespace mg

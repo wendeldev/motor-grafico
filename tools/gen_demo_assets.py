@@ -147,5 +147,35 @@ def sounds():
     hit = [random.uniform(-1, 1) * (1 - i / (r * 0.2)) * 0.8 for i in range(int(r * 0.2))]
     wav("hit.wav", hit)
 
-hero(); slime(); coin(); tiles(); background(); sounds()
+def iso():
+    """Tileset isométrico: quadros 64x64, losango de 64x32 na base do quadro.
+    0 grama, 1 caminho de pedra, 2 água, 3 bloco de pedra (alto), 4 árvore, 5 flores."""
+    im = Image.new("RGBA", (384, 64), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    def diamond(ox, top, col, edge):
+        pts = [(ox + 32, top), (ox + 63, top + 16), (ox + 32, top + 31), (ox, top + 16)]
+        d.polygon(pts, fill=col, outline=edge)
+    random.seed(11)
+    diamond(0, 32, (95, 175, 80, 255), (70, 140, 60, 255))
+    for _ in range(12):
+        x, y = random.randint(14, 50), random.randint(40, 56); d.point((x, y), fill=(70, 140, 60, 255))
+    diamond(64, 32, (160, 160, 170, 255), (120, 120, 130, 255))
+    for (x, y) in [(84, 44), (100, 50), (92, 54), (108, 44)]: d.ellipse([x - 4, y - 2, x + 4, y + 2], outline=(120, 120, 130, 255))
+    diamond(128, 32, (70, 130, 220, 255), (50, 100, 190, 255))
+    d.line([(150, 46), (166, 46)], fill=(170, 210, 255, 255)); d.line([(156, 52), (170, 52)], fill=(170, 210, 255, 255))
+    # bloco alto: topo em y 0..32, laterais até a base
+    ox = 192
+    d.polygon([(ox, 16), (ox + 32, 32), (ox + 32, 63), (ox, 48)], fill=(110, 110, 125, 255), outline=(80, 80, 95, 255))
+    d.polygon([(ox + 63, 16), (ox + 32, 32), (ox + 32, 63), (ox + 63, 48)], fill=(140, 140, 155, 255), outline=(80, 80, 95, 255))
+    diamond(ox, 0, (175, 175, 190, 255), (80, 80, 95, 255))
+    # árvore sobre grama
+    diamond(256, 32, (95, 175, 80, 255), (70, 140, 60, 255))
+    d.rectangle([284, 30, 291, 50], fill=(120, 80, 40, 255))
+    d.ellipse([268, 2, 308, 38], fill=(50, 140, 60, 255), outline=(30, 100, 40, 255))
+    # flores sobre grama
+    diamond(320, 32, (95, 175, 80, 255), (70, 140, 60, 255))
+    for (x, y, c) in [(340, 44, (255, 90, 120, 255)), (352, 50, (255, 230, 80, 255)), (360, 42, (150, 120, 255, 255))]:
+        d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=c)
+    im.save(os.path.join(IMG, "iso.png"))
+
+hero(); slime(); coin(); tiles(); background(); iso(); sounds()
 print("ok:", sorted(os.listdir(IMG)), sorted(os.listdir(SND)))

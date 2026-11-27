@@ -61,10 +61,22 @@ ser feito por um serviço externo (GitHub Actions) numa etapa futura.
 Continuam planejados: trocar animação manualmente, linha de visão. O projeto de exemplo ganhou um guia
 que conversa, um elevador, salvamento ao chegar na fase 2, tela de fim e tela de título.
 
-## Etapa 5 — 2.5D avançado e desempenho
+## Etapa 5 — 2.5D avançado e desempenho ✅
 
-- Sombras projetadas, mapas isométricos, câmera com zoom por fase.
-- Atlas de texturas e lotes maiores; perfil de desempenho no tablet.
+- **Fases isométricas** (Fases → Projeção): a lógica continua numa grade retangular (física, colisão,
+  A*, regras); só o desenho, a câmera e o toque no editor passam pela projeção. Tiles com losango na base
+  do quadro; quadros mais altos viram blocos com volume, desenhados de trás para a frente. Objetos
+  ordenados por profundidade. "Visto de cima" gira os botões para "cima" subir na tela.
+- **Sombras projetadas** por tipo de objeto (ficam no chão quando o objeto tem altura Z).
+- **Zoom de câmera** pela ação "Zoom da câmera", com transição suave.
+- **Desempenho**: atlas de texturas no OpenGL (páginas 2048², bordas repetidas) — a fase de exemplo sai
+  em 1 chamada de desenho; descarte de tiles/objetos fora da tela; recálculo de caminho espalhado entre
+  quadros (pior quadro com 200 inimigos usando A*: 53 ms → ~5 ms); contador de FPS no modo Jogar do
+  editor (botão "FPS ao jogar"); benchmark automático (`engine_bench`).
+
+Ficaram para depois: tiles altos se misturando na ordem de profundidade com os objetos (hoje cada camada
+é desenhada inteira; use blocos em camada abaixo dos objetos), câmera com limites por área, e medir de
+fato no tablet com o contador de FPS.
 
 ## Etapa 6 — 3D (posterior)
 

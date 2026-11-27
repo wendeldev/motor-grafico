@@ -118,6 +118,16 @@ public class ScenesDialog extends EditDialog {
         into.addView(row);
 
         into.addView(Ui.header(ctx, "Mapa"));
+        into.addView(Ui.choice(ctx, "Projeção", Arrays.asList("ortho", "iso"),
+                Arrays.asList("Normal (lado / cima)", "Isométrica (losangos)"), s.optString("projection", "ortho"),
+                new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(s, "projection", v);
+                    }
+                }));
+        into.addView(Ui.hint(ctx, "Isométrica: use tilesets com o losango na base do quadro (quadro com o dobro da "
+                + "largura do tile) e o modelo 'Personagem visto de cima'. Física e colisões continuam na grade normal."));
         final int[] size = {s.optInt("cols", 40), s.optInt("rows", 12)};
         into.addView(Ui.stepper(ctx, "Colunas (largura em tiles)", size[0], 1, 1000, 1, new Ui.Callback<Double>() {
             @Override

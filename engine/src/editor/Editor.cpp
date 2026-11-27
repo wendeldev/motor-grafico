@@ -136,8 +136,18 @@ World& Editor::preview() {
         preview_.init(proj_, dir_, false, err);
         preview_.loadScene(sceneId_, err);
         previewDirty_ = false;
+        syncProjection();
     }
     return preview_;
+}
+
+void Editor::syncProjection() {
+    Json* s = sceneJson();
+    iso_ = s && s->getStr("projection", "ortho") == "iso";
+    isoWorld_.iso = iso_;
+    isoWorld_.cols = s ? s->getInt("cols") : 0;
+    isoWorld_.rows = s ? s->getInt("rows") : 0;
+    isoWorld_.tileSize = s ? s->getInt("tileSize", 32) : 32;
 }
 
 void Editor::setViewport(int w, int h, float density) {
@@ -150,7 +160,9 @@ void Editor::setViewport(int w, int h, float density) {
 void Editor::centerView() {
     Json* s = sceneJson();
     if (!s) return;
-    float mw = (float)(s->getInt("cols") * s->getInt("tileSize")), mh = (float)(s->getInt("rows") * s->getInt("tileSize"));
+    syncProjection();
+    Rect db = isoWorld_.drawBounds();
+    float mw = db.w, mh = db.h;
     cam_.scale = clampf(std::min(vw_ / mw, vh_ / mh) * 0.95f, 0.05f, 16.f);
     // Em mapas compridos, prefere caber a altura e mostrar o começo.
     float byHeight = vh_ / mh * 0.95f;
@@ -189,9 +201,10 @@ int Editor::hitInstance(float wx, float wy) {
                 sw = w.sheets[(size_t)t.sheet].frameW * t.scale;
                 sh = w.sheets[(size_t)t.sheet].frameH * t.scale;
             }
-            Rect spr(in.x - sw * 0.5f, in.y - in.z - sh, sw, sh);
+            Vec2 feet = w.project(in.x, in.y), pt = w.project(wx, wy);
+            Rect spr(feet.x - sw * 0.5f, feet.y - in.z - sh, sw, sh);
             Rect hb(b.x - tol, b.y - tol, b.w + 2 * tol, b.h + 2 * tol);
-            if (hb.contains(wx, wy) || spr.contains(wx, wy)) return in.uid;
+            if (hb.contains(wx, wy) || spr.contains(pt.x, pt.y)) return in.uid;
         }
     }
     return -1;
@@ -356,9 +369,13 @@ void Editor::beginStroke(float x, float y) {
     panning_ = false;
     strokeStart_ = std::chrono::steady_clock::now();
     strokeSnapshot_ = proj_.dump();
+    preview();
     Vec2 w = screenToWorld(x, y);
     lastX_ = w.x;
     lastY_ = w.y;
+    Vec2 pl = screenToPlane(x, y);
+    lastPX_ = pl.x;
+    lastPY_ = pl.y;
     switch (tool_) {
         case Tool::Pan: panning_ = true; break;
         case Tool::Paint:
@@ -414,8 +431,9 @@ void Editor::beginStroke(float x, float y) {
 void Editor::continueStroke(float x, float y) {
     Vec2 w = screenToWorld(x, y);
     if (panning_) {
-        cam_.x -= w.x - lastX_;
-        cam_.y -= w.y - lastY_;
+        Vec2 pl = screenToPlane(x, y);
+        cam_.x -= pl.x - lastPX_;
+        cam_.y -= pl.y - lastPY_;
         // Depois de mover a câmera, o mesmo ponto da tela corresponde ao ponto anterior do mundo.
         return;
     }
@@ -492,7 +510,7 @@ void Editor::touch(int action, int id, float x, float y) {
             float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
             pinchDist0_ = std::max(1.f, std::sqrt(dx * dx + dy * dy));
             pinchScale0_ = cam_.scale;
-            pinchWorld_ = screenToWorld((ptrs_[0].x + ptrs_[1].x) * 0.5f, (ptrs_[0].y + ptrs_[1].y) * 0.5f);
+            pinchWorld_ = screenToPlane((ptrs_[0].x + ptrs_[1].x) * 0.5f, (ptrs_[0].y + ptrs_[1].y) * 0.5f);
         }
         return;
     }
@@ -700,7 +718,7 @@ Json Editor::command(const Json& c) {
         centerView();
     } else if (cmd == "zoomBy") {
         float f = (float)c.getNum("factor", 1.25);
-        Vec2 mid = screenToWorld(vw_ * 0.5f, vh_ * 0.5f);
+        Vec2 mid = screenToPlane(vw_ * 0.5f, vh_ * 0.5f);
         cam_.scale = clampf(cam_.scale * f, 0.05f, 16.f);
         cam_.x = mid.x - vw_ * 0.5f / cam_.scale;
         cam_.y = mid.y - vh_ * 0.5f / cam_.scale;
@@ -740,7 +758,17 @@ void Editor::buildDrawList(DrawList& out) {
     opt.dimOtherLayers = dim_;
     opt.pixel = std::max(1.f, density_);
     buildSceneDrawList(w, cam_, vw_, vh_, opt, out);
-    if (rectActive_) {
+    if (rectActive_ && w.iso) {
+        int d = out.texture("builtin:diamondfill");
+        int n = 0;
+        for (int r = std::min(rectR0_, rectR1_); r <= std::max(rectR0_, rectR1_) && n < 4000; ++r)
+            for (int c = std::min(rectC0_, rectC1_); c <= std::max(rectC0_, rectC1_) && n < 4000; ++c, ++n) {
+                Vec2 top = w.project((float)(c * w.tileSize), (float)(r * w.tileSize));
+                float x0 = (top.x - w.tileSize - cam_.x) * cam_.scale, y0 = (top.y - cam_.y) * cam_.scale;
+                out.quads.push_back(Quad{d, x0, y0, x0 + 2 * w.tileSize * cam_.scale, y0 + w.tileSize * cam_.scale,
+                                         0, 0, 1, 1, Color(0.3f, 0.6f, 1, 0.35f)});
+            }
+    } else if (rectActive_) {
         float ts = (float)w.tileSize * cam_.scale;
         float x = (std::min(rectC0_, rectC1_) * w.tileSize - cam_.x) * cam_.scale;
         float y = (std::min(rectR0_, rectR1_) * w.tileSize - cam_.y) * cam_.scale;

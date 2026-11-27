@@ -18,12 +18,26 @@ public:
     void render(const DrawList& list, int w, int h);
     bool ready() const { return program_ != 0; }
 
+    // Estatísticas do último quadro (contador de desempenho).
+    int drawCalls() const { return drawCalls_; }
+    int quads() const { return quads_; }
+    int atlasPages() const { return (int)pages_.size(); }
+
 private:
-    unsigned textureFor(const std::string& path);
+    // Atlas: as imagens são empacotadas em "páginas" grandes (prateleiras), com 2 px de borda
+    // repetida para a amostragem nearest nunca pegar o vizinho. Menos trocas de textura =
+    // menos chamadas de desenho por quadro.
+    struct Entry { unsigned tex = 0; float u0 = 0, v0 = 0, u1 = 1, v1 = 1; };
+    struct Page { unsigned tex = 0; int size = 2048; int x = 0, y = 0, shelfH = 0; };
+    const Entry& entryFor(const std::string& path);
     unsigned program_ = 0, vbo_ = 0, white_ = 0;
     int aPos_ = -1, aUv_ = -1, aColor_ = -1, uScreen_ = -1, uTex_ = -1;
-    std::map<std::string, unsigned> textures_;
+    int maxTex_ = 2048;
+    std::map<std::string, Entry> entries_;
+    std::vector<Page> pages_;
+    std::vector<unsigned> standalone_;
     std::vector<float> verts_;
+    int drawCalls_ = 0, quads_ = 0;
 };
 
 } // namespace mg

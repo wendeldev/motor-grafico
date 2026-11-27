@@ -64,6 +64,8 @@ if(MG_BUILD_TESTS)
     target_link_libraries(engine_tests mgapi)
     target_compile_definitions(engine_tests PRIVATE MG_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
     add_test(NAME engine_tests COMMAND engine_tests ${CMAKE_CURRENT_BINARY_DIR}/test-out)
+    add_executable(engine_bench tests/bench.cpp)
+    target_link_libraries(engine_bench mgcore)
 
     if(MG_BUILD_GL_TEST AND GLES2_LIB AND EGL_LIB)
         add_executable(gl_render_test tests/gl_render_test.cpp)
