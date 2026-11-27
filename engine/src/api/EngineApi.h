@@ -38,6 +38,9 @@ public:
     void stopPlay();
     void setInput(const std::string& action, bool down);
     std::string pollGame();
+    // Comandos do jogo em andamento (JSON): {"cmd":"dialog","choice":n|-1}, {"cmd":"load"},
+    // {"cmd":"restart"}, {"cmd":"save"}, {"cmd":"hasSave"}. setSavePath vale para os próximos jogos.
+    std::string gameCommand(const std::string& json);
     std::string imageInfo(const std::string& path);
 
     Editor& editor() { return editor_; }
@@ -51,6 +54,7 @@ private:
     float density_ = 1;
     bool hasLast_ = false;
     std::chrono::steady_clock::time_point last_;
+    std::string savePath_;
 };
 
 } // namespace mg

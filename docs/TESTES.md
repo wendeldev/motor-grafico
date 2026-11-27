@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 751 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 816 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -27,6 +27,11 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   atravessada; mão única preservada); tile animado mudando de quadro e de UV na renderização; salvar e
   reabrir com essas definições; copiar/colar com encaixe e desfazer; variável por instância diferente
   da do tipo no jogo.
+- **Etapa 4**: tiro do jogador acerta e some, tiro some na parede, inimigo atirador acerta o jogador e não
+  o próprio time; plataforma móvel carrega o herói e volta; escada (sobe, fica parado sem cair, sai pulando);
+  A* contorna uma parede (e sem A* o inimigo fica preso); entrar em área dispara uma vez por entrada;
+  fim de animação; tremor de câmera; diálogo com duas falas e escolha (jogo pausado, escolha obrigatória,
+  regra da escolha certa); salvar/carregar; tela de fim e recomeçar; o exemplo salva na fase 2.
 
 **Renderer OpenGL ES 2.0** (`engine/tests/gl_render_test.cpp`): o mesmo `GLRenderer` do Android roda num
 contexto EGL sem tela (Mesa llvmpipe); shaders compilam e a imagem bate com o rasterizador de referência
@@ -61,6 +66,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Salvamento automático ao trocar de app / girar a tela; reabrir projeto após fechar o app.
 - [ ] Backup e importação .zip.
 - [ ] App `player` com um projeto copiado manualmente para `assets/game`.
+- [ ] Etapa 4: caixa de diálogo (tocar para avançar, botões de escolha), HUD arrastável no editor e no
+      jogo, tela de título/Continuar no jogo exportado, tela de fim, escada com botões Cima/Baixo.
 - [ ] Etapa 3: gerar o APK no tablet (tempo, memória), instalar pelo botão Instalar, abrir o jogo
       exportado, atualizar com versão maior, backup e restauração da chave, Compartilhar / Salvar em.
 - [ ] Etapa 2: novas ferramentas na barra lateral (rolagem), modos do painel Sprites, miniaturas animadas,

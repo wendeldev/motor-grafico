@@ -43,6 +43,8 @@ public final class NativeBridge {
     public static native void stopPlay();
     public static native void setInput(String action, boolean down);
     public static native String pollGame();
+    /** Comandos do jogo: {"cmd":"dialog","choice":n|-1}, load, save, hasSave, restart, setSavePath. */
+    public static native String gameCommand(String json);
 
     // Utilidades
     public static native String imageInfo(String path);

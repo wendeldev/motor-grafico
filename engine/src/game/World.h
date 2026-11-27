@@ -20,7 +20,7 @@ enum Input { In_Left, In_Right, In_Up, In_Down, In_Jump, In_Attack, In_Action1, 
 int inputFromName(const std::string& name);
 const char* inputName(int input);
 
-enum class AnimState { Idle, Walk, Jump, Fall, Attack, Hurt, Count };
+enum class AnimState { Idle, Walk, Jump, Fall, Attack, Hurt, Climb, Count };
 const char* animStateName(AnimState s);
 
 enum class Team { Player, Enemy, Neutral };
@@ -50,7 +50,11 @@ struct AnimRT {
 struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; };
 struct TopdownP { float speed, accel; bool controlled; };
 enum class AIMode { Patrol, Chase, PatrolChase, Idle };
-struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; };
+struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; bool pathfinding; };
+struct ProjectileP { float speed, gravity, lifetime, damage; int team; bool destroyOnHit, destroyOnWall; };  // team: -1 = do atirador
+struct ShooterP { int projectileType; float cooldown, offsetY, range; int input; };
+struct PlatformP { float dx, dy, speed; };
+struct LadderP { float climbSpeed; };
 struct HealthP { float max; Team team; float invulnTime; bool destroyOnDeath; };
 struct MeleeP { float damage, range, duration, cooldown; };
 struct CameraP { float smoothing, offsetY; };
@@ -61,6 +65,11 @@ struct TypeRT {
     float w = 24, h = 24, scale = 1;
     int anims[(int)AnimState::Count];
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
+    bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
+    ProjectileP proj{};
+    ShooterP shoot{};
+    PlatformP plt{};
+    LadderP lad{};
     PlatformerP plat{};
     TopdownP td{};
     EnemyAIP aiP{};
@@ -69,7 +78,8 @@ struct TypeRT {
     CameraP cam{};
     std::map<std::string, double> vars;
     bool isPlayer() const { return (platformer && plat.controlled) || (topdown && td.controlled); }
-    float gravity() const { return platformer ? plat.gravity : (ai ? aiP.gravity : 0.f); }
+    float gravity() const { return platformer ? plat.gravity : ai ? aiP.gravity : projectile ? proj.gravity : 0.f; }
+    bool moves() const { return platformer || topdown || ai || projectile; }
 };
 
 enum class LayerKind { Tiles, Objects, Image };
@@ -108,6 +118,17 @@ struct Instance {
     int curAnim = -1;
     float animTime = 0;
     std::map<std::string, double> vars;
+    // Etapa 4
+    float life = 0;                 // projétil: tempo restante
+    int ownerTeam = -1;             // projétil: time de quem atirou (Team) ou -1
+    float shootCooldown = 0;
+    bool climbing = false;          // na escada
+    float ox = 0, oy = 0;           // plataforma móvel: posição inicial
+    float travel = 0;               // plataforma móvel: distância percorrida (vai e volta)
+    float pdx = 0, pdy = 0;         // plataforma móvel: deslocamento no último passo
+    std::vector<int> path;          // busca de caminho: células a visitar
+    float pathTimer = 0;
+    bool animEndFired = false;
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
 
@@ -125,7 +146,7 @@ struct Camera2D {
     float scale = 1;        // pixels de tela por pixel do mundo
 };
 
-enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, Unknown };
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, Unknown };
 
 struct RuleRT {
     const Json* json = nullptr;
@@ -133,6 +154,15 @@ struct RuleRT {
     int typeA = -1, typeB = -1;
     int input = -1;
     float seconds = 1, timer = 0;
+    std::string str;                // animationEnd: estado; dialogChoice: id do diálogo
+    int number = 0;                 // dialogChoice: número da escolha (0 = qualquer)
+};
+
+// Diálogo em andamento (o jogo fica pausado enquanto ele aparece).
+struct DialogState {
+    bool active = false;
+    std::string id;
+    int line = 0;
 };
 
 class World {
@@ -148,6 +178,21 @@ public:
     void setInput(int input, bool down);
     void setViewport(int w, int h) { viewW_ = w; viewH_ = h; }
     void snapCamera();
+
+    // ---- Etapa 4: diálogos, salvar/carregar, fim de jogo
+    DialogState dialog;
+    // Avança o diálogo; choice = índice da escolha (0..n-1) na última fala, ou -1 para "continuar".
+    void dialogAdvance(int choice);
+    const Json* dialogJson() const;
+    std::string endedText;          // não vazio = tela de fim
+    bool ended = false;
+    std::string savePath;           // arquivo de progresso (definido pelo app)
+    bool saveGame();
+    bool loadGame();
+    bool hasSave() const;
+    // Recomeça do zero: estado limpo e fase inicial.
+    void newGame();
+    float shakeTime = 0, shakeMag = 0;
 
     // ---- dados para renderização e editor
     const Json& project() const { return *proj_; }
@@ -207,6 +252,15 @@ private:
     void processDeaths();
     void detectCollisions();
     void applySceneChange();
+    void updatePlatforms(float dt);
+    void updateProjectile(int idx, float dt);
+    void updateShooter(Instance& in, const TypeRT& t, float dt);
+    int findTarget(const Instance& in, int targetType) const;
+    bool findPath(const Instance& in, const TypeRT& t, float tx, float ty, std::vector<int>& out) const;
+    bool cellBlocked(int c, int r) const;
+    void spawnProjectile(const Instance& shooter, const TypeRT& st);
+    Team teamOf(const Instance& in) const;
+    void runAnimationEnd(int idx, AnimState s);
 
     const Json* proj_ = nullptr;
     Json owned_;
@@ -226,6 +280,10 @@ private:
     uint32_t rng_ = 0x9e3779b9u;
     std::vector<Rect> solidRects_;
     std::vector<int> solidOwners_;
+    std::vector<Rect> oneWayRects_;   // plataformas móveis (sólidas só por cima)
+    std::vector<std::pair<int, AnimState>> animEnds_;
+    float camBaseX_ = 0, camBaseY_ = 0;
+    bool pendingLoad_ = false;
 };
 
 } // namespace mg

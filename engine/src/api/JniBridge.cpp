@@ -103,6 +103,9 @@ MG_FN(void, setInput)(JNIEnv* env, jclass, jstring action, jboolean down) {
     EngineApi::get().setInput(str(env, action), down == JNI_TRUE);
 }
 MG_FN(jstring, pollGame)(JNIEnv* env, jclass) { return jstr(env, EngineApi::get().pollGame()); }
+MG_FN(jstring, gameCommand)(JNIEnv* env, jclass, jstring json) {
+    return jstr(env, EngineApi::get().gameCommand(str(env, json)));
+}
 MG_FN(jstring, imageInfo)(JNIEnv* env, jclass, jstring path) {
     return jstr(env, EngineApi::get().imageInfo(str(env, path)));
 }

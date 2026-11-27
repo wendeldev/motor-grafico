@@ -57,6 +57,7 @@ public class JniSmokeTest {
         NativeBridge.setInput("right", true);
         String g = NativeBridge.pollGame();
         check(g.contains("\"playing\":true") && g.contains("\"maxHealth\":3"), "pollGame (HUD)");
+        check(NativeBridge.gameCommand("{\"cmd\":\"restart\"}").contains("\"ok\":true"), "gameCommand (restart)");
         NativeBridge.stopPlay();
         check(NativeBridge.pollGame().contains("\"playing\":false"), "stopPlay");
 

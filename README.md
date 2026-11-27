@@ -8,7 +8,7 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 
 *Captura gerada pelo próprio renderer OpenGL ES 2.0 da engine num teste automático (sem tablet).*
 
-## O que já funciona (etapas 1, 2 e 3)
+## O que já funciona (etapas 1 a 4)
 
 | Recurso | Situação |
 |---|---|
@@ -31,8 +31,12 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 | Câmera que segue, paralaxe, ordenação por Y e elevação Z (2.5D com sprites) | pronto |
 | Sons e música por fase | pronto |
 | Jogar dentro do editor, salvar, reabrir e continuar editando | pronto |
-| HUD do jogo (vida, itens, missões, mensagens) | pronto (layout fixo) |
-| Editor de interface do jogo (HUD personalizável) | planejado |
+| HUD do jogo editável: vida (corações ou barra), itens com ícone, variáveis, missões, textos | pronto (etapa 4) |
+| Diálogos com NPC e escolhas ligadas às regras | pronto (etapa 4) |
+| Tela de título (Jogar / Continuar) e tela de fim (Jogar de novo) | pronto (etapa 4) |
+| Salvar e carregar o progresso do jogador | pronto (etapa 4) |
+| Projéteis e inimigos atiradores, plataforma móvel, escada, busca de caminho (A*) | pronto (etapa 4) |
+| Gatilhos "entrar numa área", "fim da animação", "escolha no diálogo"; tremer a câmera | pronto (etapa 4) |
 | Exportar APK independente do jogo, no próprio tablet (nome, identificador, versão, ícone, chave pessoal) | pronto (etapa 3) |
 | Cenários realmente 3D | planejado (etapa posterior) |
 

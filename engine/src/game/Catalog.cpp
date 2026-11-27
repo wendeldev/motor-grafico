@@ -91,7 +91,8 @@ Json buildCatalog() {
                   pBool("turnAtLedges", "Virar na beira de plataformas", true),
                   pRef("targetType", "Alvo (vazio = jogador)", "type"),
                   pNum("contactDamage", "Dano ao encostar", 1, 0, 100, 1),
-                  pNum("knockback", "Empurrão ao causar dano", 220, 0, 2000, 10)}));
+                  pNum("knockback", "Empurrão ao causar dano", 220, 0, 2000, 10),
+                  pBool("pathfinding", "Desviar de paredes (busca de caminho; só sem gravidade)", false)}));
     b.push(entry("health", "Vida", "pronto",
                  "Pontos de vida, time e invencibilidade temporária depois de levar dano. "
                  "Dispara o gatilho 'Quando morrer'.",
@@ -112,11 +113,33 @@ Json buildCatalog() {
                   pNum("offsetY", "Deslocamento vertical", -16, -500, 500, 2)}));
     b.push(entry("solid", "Sólido (parede / bloco)", "pronto",
                  "Outros objetos com movimento colidem com este objeto como se fosse um tile sólido.", {}));
-    b.push(entry("projectile", "Projétil / tiro", "planejado", "Ainda não implementado.", {}));
-    b.push(entry("movingPlatform", "Plataforma móvel", "planejado", "Ainda não implementado.", {}));
-    b.push(entry("pathfinding", "Busca de caminho (A*)", "planejado", "Ainda não implementado.", {}));
-    b.push(entry("ladder", "Escada / escalar", "planejado", "Ainda não implementado.", {}));
-    b.push(entry("dialog", "Diálogo com NPC", "planejado", "Ainda não implementado.", {}));
+    b.push(entry("projectile", "Projétil (tiro, flecha, bola de fogo)", "pronto",
+                 "Voa na direção em que foi lançado e causa dano a quem tem Vida e é de outro time. "
+                 "Use com 'Atirar projéteis' em outro objeto, ou com a ação 'Criar objeto'.",
+                 {pNum("speed", "Velocidade", 320, 0, 3000, 10),
+                  pNum("gravity", "Gravidade (0 = reto)", 0, 0, 5000, 50),
+                  pNum("lifetime", "Duração (s)", 2, 0.05, 30, 0.1),
+                  pNum("damage", "Dano", 1, 0, 1000, 1),
+                  pChoice("team", "Time", {{"auto", "O de quem atirou"}, {"player", "Jogador"}, {"enemy", "Inimigo"},
+                                           {"neutral", "Neutro"}}, "auto"),
+                  pBool("destroyOnHit", "Some ao acertar", true),
+                  pBool("destroyOnWall", "Some ao bater em parede", true)}));
+    b.push(entry("shooter", "Atirar projéteis", "pronto",
+                 "Jogador: atira ao apertar o botão escolhido. Inimigo: atira sozinho quando o alvo está no alcance.",
+                 {pRef("projectile", "Objeto projétil", "type"),
+                  pRef("input", "Botão (jogador)", "input", "action1"),
+                  pNum("cooldown", "Intervalo entre tiros (s)", 0.5, 0.05, 30, 0.05),
+                  pNum("offsetY", "Altura do tiro (acima dos pés)", 14, -500, 500, 2),
+                  pNum("range", "Alcance para inimigo atirar", 240, 0, 5000, 10)}));
+    b.push(entry("movingPlatform", "Plataforma móvel", "pronto",
+                 "Vai e volta entre a posição no mapa e o deslocamento indicado, carregando quem está em cima. "
+                 "Sólida só por cima (dá para subir por baixo).",
+                 {pNum("dx", "Deslocamento X", 96, -10000, 10000, 16),
+                  pNum("dy", "Deslocamento Y", 0, -10000, 10000, 16),
+                  pNum("speed", "Velocidade", 50, 1, 2000, 5)}));
+    b.push(entry("ladder", "Escada (área para subir)", "pronto",
+                 "O personagem de plataforma que tocar nesta área sobe e desce com Cima/Baixo; Pular sai da escada.",
+                 {pNum("climbSpeed", "Velocidade para subir", 100, 10, 2000, 10)}));
 
     // ------------------------------------------------------------ gatilhos
     Json& t = c["triggers"] = Json::array();
@@ -129,8 +152,18 @@ Json buildCatalog() {
     t.push(entry("timer", "A cada X segundos", "pronto", "", {pNum("seconds", "Segundos", 1, 0.05, 3600, 0.5)}));
     t.push(entry("death", "Quando um objeto morrer", "pronto", "'O próprio' = quem morreu.",
                  {pRef("object", "Tipo de objeto", "type")}));
-    t.push(entry("animationEnd", "Quando a animação terminar", "planejado", "Ainda não implementado.", {}));
-    t.push(entry("enterArea", "Quando entrar numa área", "planejado", "Ainda não implementado.", {}));
+    t.push(entry("enterArea", "Quando o jogador entrar numa área", "pronto",
+                 "A área é um objeto (pode ser invisível). 'O próprio' = jogador, 'o outro' = a área.",
+                 {pRef("area", "Objeto da área", "type")}));
+    t.push(entry("animationEnd", "Quando uma animação terminar", "pronto",
+                 "Só para animações sem repetição (loop desligado). 'O próprio' = o objeto.",
+                 {pRef("object", "Tipo de objeto", "type"),
+                  pChoice("state", "Estado", {{"", "Qualquer"}, {"idle", "Parado"}, {"walk", "Andando"}, {"jump", "Pulando"},
+                                              {"fall", "Caindo"}, {"attack", "Atacando"}, {"hurt", "Levando dano"},
+                                              {"climb", "Subindo escada"}}, "")}));
+    t.push(entry("dialogChoice", "Quando escolher no diálogo", "pronto",
+                 "Dispara quando o jogador toca numa escolha do diálogo. Escolha 0 = qualquer uma.",
+                 {pRef("dialog", "Diálogo", "dialog"), pNum("choice", "Número da escolha (0 = qualquer)", 1, 0, 10, 1)}));
 
     // ------------------------------------------------------------ condições
     Json& k = c["conditions"] = Json::array();
@@ -151,6 +184,9 @@ Json buildCatalog() {
                   pChoice("state", "Estado", {{"inactive", "Não iniciada"}, {"active", "Em andamento"}, {"done", "Concluída"}}, "active")}));
     k.push(entry("equipped", "Item está equipado", "pronto", "", {pRef("item", "Item", "item")}));
     k.push(entry("chance", "Chance (%)", "pronto", "", {pNum("percent", "Porcentagem", 50, 0, 100, 5)}));
+    k.push(entry("touching", "Está tocando em", "pronto", "Ex.: jogador perto de um NPC.",
+                 {pTarget("target", "Quem", "player"), pRef("object", "Tipo de objeto", "type")}));
+    k.push(entry("hasSave", "Existe progresso salvo", "pronto", "", {}));
     k.push(entry("lineOfSight", "Tem linha de visão", "planejado", "Ainda não implementado.", {}));
 
     // ------------------------------------------------------------ ações
@@ -184,10 +220,18 @@ Json buildCatalog() {
                  {pText("text", "Texto", "Olá!"), pNum("seconds", "Duração (s)", 2, 0.2, 60, 0.5)}));
     a.push(entry("startQuest", "Iniciar missão", "pronto", "", {pRef("quest", "Missão", "quest")}));
     a.push(entry("completeQuest", "Concluir missão", "pronto", "", {pRef("quest", "Missão", "quest")}));
+    a.push(entry("showDialog", "Mostrar diálogo", "pronto",
+                 "Pausa o jogo e mostra as falas; as escolhas disparam 'Quando escolher no diálogo'.",
+                 {pRef("dialog", "Diálogo", "dialog")}));
+    a.push(entry("cameraShake", "Tremer a câmera", "pronto", "",
+                 {pNum("intensity", "Intensidade (px)", 6, 0, 200, 1), pNum("seconds", "Duração (s)", 0.4, 0.05, 10, 0.05)}));
+    a.push(entry("saveGame", "Salvar progresso", "pronto",
+                 "Grava fase atual, inventário, variáveis globais e missões (um arquivo por jogo).",
+                 {pBool("notify", "Mostrar \"Progresso salvo\"", true)}));
+    a.push(entry("loadGame", "Carregar progresso", "pronto", "Volta ao último progresso salvo.", {}));
+    a.push(entry("endGame", "Mostrar tela de fim", "pronto", "Pausa o jogo e mostra a tela de fim com o texto.",
+                 {pText("text", "Texto", "Fim! Obrigado por jogar.")}));
     a.push(entry("setAnimation", "Trocar animação manualmente", "planejado", "Ainda não implementado.", {}));
-    a.push(entry("cameraShake", "Tremer a câmera", "planejado", "Ainda não implementado.", {}));
-    a.push(entry("saveGame", "Salvar progresso do jogador", "planejado", "Ainda não implementado.", {}));
-    a.push(entry("showDialog", "Mostrar diálogo com escolhas", "planejado", "Ainda não implementado.", {}));
 
     // ------------------------------------------------------------ botões / ações de entrada
     Json& in = c["inputs"] = Json::array();
@@ -202,7 +246,8 @@ Json buildCatalog() {
     // Estados de animação reconhecidos pelos comportamentos.
     Json& st = c["animStates"] = Json::array();
     const char* states[][2] = {{"idle", "Parado"}, {"walk", "Andando"}, {"jump", "Pulando (subindo)"},
-                               {"fall", "Caindo"}, {"attack", "Atacando"}, {"hurt", "Levando dano"}};
+                               {"fall", "Caindo"}, {"attack", "Atacando"}, {"hurt", "Levando dano"},
+                               {"climb", "Subindo escada"}};
     for (auto& s : states) {
         Json e = Json::object();
         e["value"] = s[0]; e["label"] = s[1];

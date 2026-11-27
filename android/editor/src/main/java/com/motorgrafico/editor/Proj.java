@@ -201,6 +201,7 @@ public final class Proj {
             case "quest": key = "quests"; break;
             case "sheet": key = "sheets"; break;
             case "anim": key = "animations"; break;
+            case "dialog": key = "dialogs"; break;
             case "input": {
                 values.clear();
                 labels.clear();
@@ -322,6 +323,7 @@ public final class Proj {
                 case "sound": s = nameOf(project, "sounds", block.optString(n)); break;
                 case "item": s = nameOf(project, "items", block.optString(n)); break;
                 case "quest": s = nameOf(project, "quests", block.optString(n)); break;
+                case "dialog": s = nameOf(project, "dialogs", block.optString(n)); break;
                 case "number": s = Ui.fmt(block.optDouble(n)); break;
                 case "bool": s = block.optBoolean(n) ? "sim" : "não"; break;
                 case "choice": {

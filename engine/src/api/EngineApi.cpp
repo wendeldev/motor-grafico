@@ -102,7 +102,9 @@ std::string EngineApi::startPlay(const std::string& sceneId) {
     Lock l(m_);
     std::string err;
     hasLast_ = false;
-    return editor_.startPlay(sceneId, err) ? "" : err;
+    if (!editor_.startPlay(sceneId, err)) return err;
+    editor_.play()->savePath = savePath_;
+    return "";
 }
 
 void EngineApi::stopPlay() {
@@ -167,6 +169,23 @@ std::string EngineApi::pollGame() {
     for (auto& kv : w->state.globals) globals[kv.first] = kv.second;
     hud["globals"] = globals;
     r["hud"] = hud;
+    // Diálogo aberto (o app mostra a caixa de texto e as escolhas).
+    if (const Json* d = w->dialogJson()) {
+        Json dj = Json::object();
+        const Json& lines = d->get("lines");
+        int li = std::min(w->dialog.line, (int)lines.size() - 1);
+        dj["id"] = w->dialog.id;
+        dj["speaker"] = li >= 0 ? lines[(size_t)li].getStr("speaker") : "";
+        dj["text"] = li >= 0 ? lines[(size_t)li].getStr("text") : "";
+        bool last = w->dialog.line >= (int)lines.size() - 1;
+        dj["last"] = last;
+        dj["choices"] = last ? d->get("choices") : Json::array();
+        r["dialog"] = dj;
+    } else {
+        r["dialog"] = Json();
+    }
+    r["ended"] = w->ended;
+    r["endedText"] = w->endedText;
     Json msgs = Json::array();
     for (auto& m : w->messages) msgs.push(m.text);
     r["messages"] = msgs;
@@ -174,6 +193,30 @@ std::string EngineApi::pollGame() {
     for (auto& s : w->soundQueue) snd.push(s);
     w->soundQueue.clear();
     r["sounds"] = snd;
+    return r.dump();
+}
+
+std::string EngineApi::gameCommand(const std::string& json) {
+    Lock l(m_);
+    std::string err;
+    Json c = Json::parse(json, &err);
+    Json r = Json::object();
+    r["ok"] = err.empty();
+    if (!err.empty()) return r.dump();
+    const std::string cmd = c.getStr("cmd");
+    if (cmd == "setSavePath") {
+        savePath_ = c.getStr("path");
+        if (World* w = editor_.play()) w->savePath = savePath_;
+        return r.dump();
+    }
+    World* w = editor_.play();
+    if (!w) { r["ok"] = false; return r.dump(); }
+    if (cmd == "dialog") w->dialogAdvance(c.getInt("choice", -1));
+    else if (cmd == "load") r["ok"] = w->loadGame();
+    else if (cmd == "save") r["ok"] = w->saveGame();
+    else if (cmd == "hasSave") r["ok"] = w->hasSave();
+    else if (cmd == "restart") w->newGame();
+    else r["ok"] = false;
     return r.dump();
 }
 

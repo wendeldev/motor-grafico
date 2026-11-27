@@ -52,9 +52,17 @@ public class PlayerActivity extends Activity {
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
         play = new PlaySession(view, root);
+        play.setExitListener(new PlaySession.ExitListener() {
+            @Override
+            public void onExit() {
+                finish();
+            }
+        });
         try {
             JSONObject project = new JSONObject(NativeBridge.getProject());
-            err = play.start("", project.optJSONArray("touchControls"));
+            // Progresso do jogador fica fora da pasta do jogo (que é recopiada a cada abertura).
+            String save = new File(getFilesDir(), "progresso.json").getAbsolutePath();
+            err = play.startWithTitle(project, dir.getAbsolutePath(), save);
         } catch (Exception e) {
             err = e.toString();
         }

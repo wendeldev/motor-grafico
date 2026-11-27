@@ -42,11 +42,24 @@ o ícone é um PNG único (o Android redimensiona); jogos exportados levam as bi
 arquiteturas (~5 MB). Para a **Play Store** ainda será preciso um AAB e uma chave de upload, que pode
 ser feito por um serviço externo (GitHub Actions) numa etapa futura.
 
-## Etapa 4 — interface do jogo e conteúdo
+## Etapa 4 — interface do jogo e conteúdo ✅
 
-- Editor de HUD (posicionar textos, ícones de itens, barras de vida).
-- Diálogos com NPC e escolhas; tela de título e de fim; salvar progresso do jogador.
-- Comportamentos: projétil/tiro, plataforma móvel, escada, busca de caminho; gatilho "entrar numa área".
+- **HUD editável** (painel HUD): vida em corações ou barra, um item com ícone, lista do inventário,
+  variável global, missões e textos; posição arrastando na pré-visualização, tamanho e cor.
+- **Diálogos** (painel Diálogos): falas com quem fala + texto e até 4 escolhas. Ação "Mostrar diálogo"
+  (pausa o jogo), gatilho "Quando escolher no diálogo" e variável global `escolha_<id>`.
+- **Tela de título** (painel Título) com Jogar/Continuar no jogo exportado; **tela de fim** pela ação
+  "Mostrar tela de fim", com "Jogar de novo".
+- **Salvar/carregar progresso**: fase, inventário, equipamentos, variáveis e missões (um arquivo por jogo);
+  condição "Existe progresso salvo".
+- **Comportamentos**: Projétil e Atirar projéteis (jogador pelo botão, inimigo sozinho no alcance; o tiro
+  herda o time), Plataforma móvel (vai e volta, carrega quem está em cima, sólida por cima), Escada,
+  e busca de caminho (A*) no Inimigo visto de cima.
+- **Gatilhos**: entrar numa área, fim de animação (animações sem repetição), escolha no diálogo.
+  **Ação** tremer a câmera. **Condição** "está tocando em".
+
+Continuam planejados: trocar animação manualmente, linha de visão. O projeto de exemplo ganhou um guia
+que conversa, um elevador, salvamento ao chegar na fase 2, tela de fim e tela de título.
 
 ## Etapa 5 — 2.5D avançado e desempenho
 

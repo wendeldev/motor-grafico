@@ -157,7 +157,7 @@ void normalizeProject(Json& p) {
     setDefault(p, "format", kProjectFormat);
     setDefault(p, "name", "Projeto");
     setDefault(p, "nextId", 1);
-    const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes"};
+    const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs"};
     for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
     if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();
     if (!p.get("settings").isObject()) p["settings"] = Json::object();
@@ -204,6 +204,12 @@ void normalizeProject(Json& p) {
         setDefault(it, "slot", "");
         setDefault(it, "damage", 0);
         setDefault(it, "maxHp", 0);
+    }
+    for (auto& d : p["dialogs"].items()) {
+        setDefault(d, "name", d.getStr("id"));
+        if (!d.get("lines").isArray()) d["lines"] = Json::array();
+        if (!d.get("choices").isArray()) d["choices"] = Json::array();
+        for (auto& l : d["lines"].items()) { setDefault(l, "speaker", ""); setDefault(l, "text", ""); }
     }
     for (auto& q : p["quests"].items()) {
         setDefault(q, "name", q.getStr("id"));
@@ -443,6 +449,41 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         Json& fl = *findById(types, tFlag);
         fl["w"] = 20; fl["h"] = 32;
     }
+    // Etapa 4: guia que conversa (com escolhas) e elevador (plataforma móvel).
+    std::string tGuide = addPresetType(p, "decoration", "Guia", shPlayer.getStr("id"), 1);
+    {
+        Json& g = *findById(p["objectTypes"], tGuide);
+        g["w"] = 40; g["h"] = 30;
+    }
+    std::string tLift = addPresetType(p, "decoration", "Elevador", shTiles.getStr("id"), 4);
+    {
+        Json& l = *findById(p["objectTypes"], tLift);
+        l["w"] = 32; l["h"] = 32;   // a tábua fica no topo do quadro
+        Json b = Json::object();
+        b["type"] = "movingPlatform";
+        applyCatalogDefaults("behaviors", b);
+        b["dx"] = 0; b["dy"] = -128; b["speed"] = 40;
+        l["behaviors"].push(b);
+    }
+    Json dlg = Json::object();
+    dlg["id"] = "dlg_guia"; dlg["name"] = "Guia";
+    dlg["lines"] = Json::array();
+    const char* falas[] = {"Olá! Bem-vindo à fase de exemplo.", "Pegue as moedas e cuidado com os slimes.",
+                           "Quer uma dica?"};
+    for (auto f : falas) {
+        Json l = Json::object();
+        l["speaker"] = "Guia";
+        l["text"] = f;
+        dlg["lines"].push(l);
+    }
+    dlg["choices"] = Json::array();
+    dlg["choices"].push("Sim, por favor");
+    dlg["choices"].push("Não, obrigado");
+    p["dialogs"].push(dlg);
+    // Tela de título no jogo exportado.
+    p["settings"]["title"]["enabled"] = true;
+    p["settings"]["title"]["title"] = "Exemplo de plataforma";
+    p["settings"]["title"]["subtitle"] = "Feito no Motor Gráfico";
 
     Json item = Json::object();
     item["id"] = "moeda"; item["name"] = "Moedas"; item["sheet"] = shCoin.getStr("id"); item["frame"] = 0;
@@ -506,6 +547,9 @@ bool createDemoProject(const std::string& dir, std::string& err) {
     const int coinCells[][2] = {{6, 9}, {8, 6}, {9, 6}, {15, 5}, {16, 5}, {17, 5}, {21, 9}, {33, 6}, {34, 6}, {38, 9}};
     for (auto& cc : coinCells) addInstance(s1, tCoin, objLayer, cc[0] * ts + ts / 2, cc[1] * ts + ts * 3 / 4);
     addInstance(s1, tFlag, objLayer, 45 * ts, 10 * ts);
+    addInstance(s1, tGuide, objLayer, 7 * ts + 16, 10 * ts);
+    s1["instances"][s1["instances"].size() - 1]["flip"] = true;   // olhando para o herói
+    addInstance(s1, tLift, objLayer, 41 * ts + 16, 9 * ts + 32);
     p["scenes"].push(s1);
 
     // ---- Fase 2 (pequena, para demonstrar a troca de fase)
@@ -553,7 +597,14 @@ bool createDemoProject(const std::string& dir, std::string& err) {
                   block("goToScene", {{"scene", s2id}})},
                  s1id));
     ev.push(rule(p, "Chegou na bandeira (fase 2)", block("collision", {{"a", tPlayer}, {"b", tFlag}}), {},
-                 {block("message", {{"text", "Fim do exemplo. Parabéns!"}, {"seconds", 4}})}, s2id));
+                 {block("endGame", {{"text", "Fim do exemplo. Parabéns!"}})}, s2id));
+    // Salva ao começar a fase 2 (a troca de fase só acontece no fim do passo; salvar junto
+    // com "ir para a fase" gravaria a fase antiga).
+    ev.push(rule(p, "Salvar ao chegar na fase 2", block("start", {}), {}, {block("saveGame", {})}, s2id));
+    ev.push(rule(p, "Conversar com o guia", block("enterArea", {{"area", tGuide}}), {},
+                 {block("showDialog", {{"dialog", "dlg_guia"}})}, s1id));
+    ev.push(rule(p, "Guia: dica", block("dialogChoice", {{"dialog", "dlg_guia"}, {"choice", 1}}), {},
+                 {block("message", {{"text", "Use o elevador no fim da fase para alcançar as moedas altas!"}, {"seconds", 4}})}));
     ev.push(rule(p, "Pulo com som", block("button", {{"input", "jump"}}),
                  {block("onGround", {{"target", "player"}})}, {block("playSound", {{"sound", sndIds[1]}})}));
 

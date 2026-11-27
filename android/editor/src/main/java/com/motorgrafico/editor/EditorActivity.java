@@ -142,6 +142,9 @@ public class EditorActivity extends Activity {
         addMenu("Sons", new Runnable() { @Override public void run() { new SoundsDialog(EditorActivity.this).show(); } });
         addMenu("Itens", new Runnable() { @Override public void run() { new ItemsDialog(EditorActivity.this).show(); } });
         addMenu("Missões", new Runnable() { @Override public void run() { new QuestsDialog(EditorActivity.this).show(); } });
+        addMenu("Diálogos", new Runnable() { @Override public void run() { new DialogsDialog(EditorActivity.this).show(); } });
+        addMenu("HUD", new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } });
+        addMenu("Título", new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } });
         addMenu("Controles", new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } });
         addMenu("Exportar APK", new Runnable() { @Override public void run() { new ExportDialog(EditorActivity.this).show(); } });
         HorizontalScrollView ts = new HorizontalScrollView(this);
@@ -679,7 +682,15 @@ public class EditorActivity extends Activity {
 
     private void startPlay() {
         JSONObject project = projectCopy();
-        String err = play.start("", project.optJSONArray("touchControls"));
+        // Progresso de teste separado por projeto (não mistura com o jogo exportado).
+        PlaySession.setSavePath(new File(dir, ".progresso-teste.json").getAbsolutePath());
+        play.setExitListener(new PlaySession.ExitListener() {
+            @Override
+            public void onExit() {
+                stopPlay();
+            }
+        });
+        String err = play.start("", project, dir);
         if (!err.isEmpty()) {
             Ui.error(this, err);
             return;

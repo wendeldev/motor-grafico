@@ -94,6 +94,23 @@ Ação 1 e Ação 2 servem para regras ("Quando apertar o botão").
 **Faça o backup da chave** ("Backup da chave…"). Ela assina os seus jogos; se o editor for
 desinstalado sem backup, os jogos já instalados não aceitarão atualizações (será preciso desinstalá-los).
 
+## Interface, diálogos, telas e progresso (etapa 4)
+
+- **HUD**: adicione elementos (vida, item com ícone, inventário, variável, missões, texto) e arraste-os
+  na pré-visualização. O ícone de um item é escolhido em **Itens**.
+- **Diálogos**: escreva as falas e, se quiser, escolhas. Para conversar com um NPC:
+  *Quando o jogador entrar numa área (NPC) → Mostrar diálogo*, ou *Quando apertar Ação 1* +
+  condição *Está tocando em NPC*. Cada escolha dispara *Quando escolher no diálogo (número)*.
+  No jogo, toque na caixa para avançar.
+- **Título**: ligue a tela de título do jogo exportado (Jogar / Continuar).
+  **Tela de fim**: ação *Mostrar tela de fim* (oferece "Jogar de novo").
+- **Progresso**: ações *Salvar progresso* / *Carregar progresso*. Dica: salve no gatilho
+  *Quando a fase começar* da fase nova (salvar junto com "Ir para a fase" gravaria a fase antiga).
+  No editor, o progresso de teste fica separado do jogo exportado.
+- **Tiros**: crie um objeto com *Projétil* e, no personagem ou inimigo, *Atirar projéteis*
+  apontando para ele. **Plataforma móvel**: indique o deslocamento (ex.: 0, -128 para um elevador).
+  **Escada**: um objeto com *Escada*; o personagem sobe com Cima/Baixo (adicione esses botões em Controles).
+
 ## Backup
 
 Na tela inicial, **Backup .zip** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

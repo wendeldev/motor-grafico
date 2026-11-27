@@ -89,8 +89,14 @@ static void testCatalog() {
     int ready = 0, planned = 0;
     for (auto g : {"behaviors", "triggers", "conditions", "actions"})
         for (auto& e : c.get(g).items()) (e.getStr("status") == "pronto" ? ready : planned)++;
-    CHECK(ready > 30);
-    CHECK(planned > 5);
+    CHECK(ready > 45);
+    CHECK(planned >= 2);   // linha de visão e trocar animação manualmente continuam planejados
+    for (auto t : {"projectile", "shooter", "movingPlatform", "ladder"})
+        CHECK(catalogEntry("behaviors", t) && catalogEntry("behaviors", t)->getStr("status") == "pronto");
+    for (auto t : {"enterArea", "animationEnd", "dialogChoice"})
+        CHECK(catalogEntry("triggers", t) && catalogEntry("triggers", t)->getStr("status") == "pronto");
+    for (auto t : {"showDialog", "cameraShake", "saveGame", "loadGame", "endGame"})
+        CHECK(catalogEntry("actions", t) && catalogEntry("actions", t)->getStr("status") == "pronto");
     Json b = Json::object();
     b["type"] = "platformer";
     applyCatalogDefaults("behaviors", b);
@@ -256,6 +262,7 @@ static void testEventsCoinsQuestsScenes() {
     loadProject(dir, p, err);
     World w;
     w.init(p, dir, true, err);
+    w.savePath = dir + "/progresso.json";
     w.loadScene(p["settings"].getStr("startScene"), err);
     stepN(w, 1);
     CHECK(w.state.quests["q_moedas"] == 1);          // missão iniciada no começo da fase
@@ -300,6 +307,12 @@ static void testEventsCoinsQuestsScenes() {
     stepN(w, 2);
     CHECK(w.sceneChanged);
     CHECK(w.sceneName == "Fase 2");
+    // Exemplo (etapa 4): ao começar a fase 2 o progresso é salvo; carregar volta para ela.
+    CHECK(w.hasSave());
+    w.state.items["moeda"] = 0;
+    CHECK(w.loadGame());
+    CHECK(w.sceneName == "Fase 2");
+    CHECK(w.state.items["moeda"] == 10);
 }
 
 static void testTopdownAndYSort() {
@@ -773,6 +786,331 @@ static void testCopyPasteAndInstanceVars() {
     ed.stopPlay();
 }
 
+
+// ---------------------------------------------------------------------------- Etapa 4
+
+// Fase de teste 30x12 com chão sólido na linha 10 e um tileset "de mentira" (sem imagem).
+struct TestGame {
+    Json p;
+    std::string scene, objLayer;
+    TestGame(bool ground = true) {
+        p = newProject("Etapa 4");
+        Json sh = Json::object();
+        sh["id"] = "sh_t"; sh["name"] = "t"; sh["file"] = ""; sh["imgW"] = 64; sh["imgH"] = 32; sh["frameW"] = 32; sh["frameH"] = 32;
+        p["sheets"].push(sh);
+        Json& sc = p["scenes"][0];
+        scene = sc.getStr("id");
+        sc["layers"][1]["tileset"] = "sh_t";
+        if (ground) for (int c = 0; c < 40; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+        objLayer = sc["layers"][2].getStr("id");
+    }
+    Json& type(const std::string& id) { return *findById(p["objectTypes"], id); }
+    std::string add(const std::string& preset, const char* name) { return addPresetType(p, preset, name, "", 0); }
+    void behavior(const std::string& type, Json b) {
+        applyCatalogDefaults("behaviors", b);
+        this->type(type)["behaviors"].push(b);
+    }
+    int place(const std::string& type, double x, double y) {
+        Json& sc = p["scenes"][0];
+        int uid = sc.getInt("nextUid");
+        sc["nextUid"] = uid + 1;
+        Json in = Json::object();
+        in["uid"] = uid; in["type"] = type; in["layer"] = objLayer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+        return uid;
+    }
+    void rule(Json trigger, std::initializer_list<Json> conds, std::initializer_list<Json> acts) {
+        Json r = Json::object();
+        r["id"] = makeId(p, "ev"); r["name"] = "r"; r["enabled"] = true; r["scene"] = "";
+        r["trigger"] = trigger;
+        r["conditions"] = Json::array();
+        r["actions"] = Json::array();
+        for (auto& c : conds) r["conditions"].push(c);
+        for (auto& a : acts) r["actions"].push(a);
+        p["events"].push(r);
+    }
+    void start(World& w) {
+        normalizeProject(p);
+        std::string err;
+        w.init(p, "", true, err);
+        w.loadScene(scene, err);
+    }
+};
+
+static Json blk(const char* type, std::initializer_list<std::pair<const char*, Json>> kv) {
+    Json b = Json::object();
+    b["type"] = type;
+    for (auto& e : kv) b[e.first] = e.second;
+    return b;
+}
+
+static void testProjectiles() {
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string bullet = g.add("decoration", "Tiro");
+    g.behavior(bullet, blk("projectile", {{"speed", 300}, {"damage", 1}}));
+    g.type(bullet)["w"] = 6; g.type(bullet)["h"] = 4;
+    g.behavior(hero, blk("shooter", {{"projectile", bullet}, {"input", "action1"}, {"cooldown", 0.3}}));
+    std::string target = g.add("enemy", "Alvo");
+    g.type(target)["behaviors"][0]["mode"] = "idle";
+    g.type(target)["behaviors"][0]["contactDamage"] = 0;
+    g.place(hero, 100, 320);
+    int tUid = g.place(target, 260, 320);
+    World w;
+    g.start(w);
+    w.step(1.f / 60);
+    w.setInput(In_Action1, true);
+    w.step(1.f / 60);
+    w.setInput(In_Action1, false);
+    w.step(1.f / 60);
+    CHECK(countType(w, "Tiro") == 1);
+    Instance* b = firstOf(w, "Tiro");
+    CHECK(b && b->vx > 0 && b->x > 100);
+    float hp0 = w.findInstance(tUid)->hp;
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    CHECK(w.findInstance(tUid)->hp == hp0 - 1);   // acertou
+    CHECK(countType(w, "Tiro") == 0);              // e sumiu
+    // Atirando para a esquerda: some ao bater na parede da borda.
+    firstOf(w, "Herói")->facingLeft = true;
+    w.setInput(In_Action1, true);
+    w.step(1.f / 60);
+    w.setInput(In_Action1, false);
+    for (int i = 0; i < 3; ++i) w.step(1.f / 60);
+    CHECK(countType(w, "Tiro") == 1 && firstOf(w, "Tiro")->vx < 0);
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);
+    CHECK(countType(w, "Tiro") == 0);
+
+    // Inimigo atirador acerta o jogador (projétil herda o time do inimigo).
+    TestGame g2;
+    std::string h2 = g2.add("platformPlayer", "Herói");
+    std::string arrow = g2.add("decoration", "Flecha");
+    g2.behavior(arrow, blk("projectile", {{"speed", 250}}));
+    std::string archer = g2.add("enemy", "Arqueiro");
+    g2.type(archer)["behaviors"][0]["mode"] = "idle";
+    g2.behavior(archer, blk("shooter", {{"projectile", arrow}, {"cooldown", 1.0}, {"range", 300}}));
+    g2.place(h2, 100, 320);
+    g2.place(archer, 300, 320);
+    World w2;
+    g2.start(w2);
+    for (int i = 0; i < 90; ++i) w2.step(1.f / 60);
+    CHECK(firstOf(w2, "Herói")->hp < 3);
+    CHECK(firstOf(w2, "Arqueiro")->hp == firstOf(w2, "Arqueiro")->maxHp);   // não acerta o próprio time
+}
+
+static void testPlatformAndLadder() {
+    TestGame g(false);   // sem chão: só a plataforma segura o herói
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string plat = g.add("decoration", "Plataforma");
+    g.type(plat)["w"] = 64; g.type(plat)["h"] = 16;
+    g.behavior(plat, blk("movingPlatform", {{"dx", 128}, {"dy", 0}, {"speed", 64}}));
+    g.place(plat, 200, 216);            // topo em y = 200
+    g.place(hero, 200, 190);            // cai em cima
+    World w;
+    g.start(w);
+    for (int i = 0; i < 20; ++i) w.step(1.f / 60);
+    Instance* h = firstOf(w, "Herói");
+    CHECK_NEAR(h->y, 200, 0.6);
+    float x0 = h->x;
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    h = firstOf(w, "Herói");
+    CHECK(h->x > x0 + 50);               // carregado ~64 px
+    CHECK_NEAR(h->y, 200, 0.6);
+    CHECK(h->onGround);
+    // Depois de chegar ao fim (128 px = 2 s), volta: em 2,33 s já está voltando.
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    float xa = firstOf(w, "Herói")->x;
+    for (int i = 0; i < 20; ++i) w.step(1.f / 60);
+    CHECK(firstOf(w, "Herói")->x < xa);
+
+    // Escada
+    TestGame g2;
+    std::string h2 = g2.add("platformPlayer", "Herói");
+    std::string lad = g2.add("decoration", "Escada");
+    g2.type(lad)["w"] = 24; g2.type(lad)["h"] = 128;
+    g2.behavior(lad, blk("ladder", {{"climbSpeed", 120}}));
+    g2.place(lad, 300, 320);
+    g2.place(h2, 300, 320);
+    World w2;
+    g2.start(w2);
+    w2.step(1.f / 60);
+    w2.setInput(In_Up, true);
+    for (int i = 0; i < 30; ++i) w2.step(1.f / 60);
+    Instance* c = firstOf(w2, "Herói");
+    CHECK(c->climbing);
+    CHECK(c->y < 320 - 40);              // subiu ~60 px em 0,5 s
+    CHECK(c->state == AnimState::Climb);
+    w2.setInput(In_Up, false);
+    float y1 = c->y;
+    for (int i = 0; i < 30; ++i) w2.step(1.f / 60);
+    CHECK_NEAR(firstOf(w2, "Herói")->y, y1, 0.01);   // parado na escada, sem cair
+    w2.setInput(In_Jump, true);
+    w2.step(1.f / 60);
+    w2.setInput(In_Jump, false);
+    CHECK(!firstOf(w2, "Herói")->climbing);
+    for (int i = 0; i < 120; ++i) w2.step(1.f / 60);
+    CHECK(firstOf(w2, "Herói")->onGround);           // caiu de volta no chão
+}
+
+static void testPathfinding() {
+    for (int withPath = 0; withPath < 2; ++withPath) {
+        TestGame g(false);
+        Json& sc = g.p["scenes"][0];
+        // Parede vertical na coluna 10, linhas 0..8 (passagem nas linhas 9..11).
+        for (int r = 0; r <= 8; ++r) sc["layers"][1]["tiles"][(size_t)(r * 40 + 10)] = 0;
+        std::string hero = g.add("topdownPlayer", "Herói");
+        g.type(hero)["behaviors"][0]["controlled"] = true;
+        std::string ghost = g.add("enemy", "Fantasma");
+        Json& ai = g.type(ghost)["behaviors"][0];
+        ai["gravity"] = 0; ai["mode"] = "chase"; ai["chaseRange"] = 2000; ai["chaseSpeed"] = 120;
+        ai["pathfinding"] = withPath == 1;
+        ai["contactDamage"] = 0;
+        g.place(hero, 15 * 32, 3 * 32);
+        g.place(ghost, 5 * 32, 3 * 32);
+        World w;
+        g.start(w);
+        for (int i = 0; i < 360; ++i) w.step(1.f / 60);
+        Instance* e = firstOf(w, "Fantasma");
+        if (withPath) CHECK(e->x > 11 * 32);     // contornou a parede pela passagem
+        else CHECK(e->x < 10 * 32);              // sem busca de caminho fica preso na parede
+    }
+}
+
+static void testAreaAnimEndShake() {
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string zone = g.add("decoration", "Zona");
+    g.type(zone)["w"] = 32; g.type(zone)["h"] = 64;
+    g.place(hero, 100, 320);
+    g.place(zone, 200, 320);
+    g.rule(blk("enterArea", {{"area", zone}}), {}, {blk("addGlobal", {{"name", "entradas"}, {"amount", 1}}),
+                                                    blk("cameraShake", {{"intensity", 8}, {"seconds", 0.5}})});
+    // Animação de ataque sem repetição: ao terminar, soma 1.
+    Json an = Json::object();
+    // 2 quadros a 20 fps = 0,1 s (mais curta que o golpe de 0,18 s; se fosse mais longa, seria interrompida).
+    an["id"] = "anim_atk"; an["name"] = "atk"; an["sheet"] = "sh_t"; an["fps"] = 20; an["loop"] = false;
+    an["frames"] = Json::array(); an["frames"].push(0); an["frames"].push(1);
+    g.p["animations"].push(an);
+    g.type(hero)["anims"]["attack"] = "anim_atk";
+    g.rule(blk("animationEnd", {{"object", hero}, {"state", "attack"}}), {}, {blk("addGlobal", {{"name", "golpes"}, {"amount", 1}})});
+    World w;
+    w.setViewport(960, 540);
+    g.start(w);
+    w.setInput(In_Right, true);
+    float maxShake = 0;
+    for (int i = 0; i < 40; ++i) {
+        w.step(1.f / 60);
+        // Câmera "base" sem tremor: recalcula sem o deslocamento e compara.
+        maxShake = std::max(maxShake, w.shakeTime);
+    }
+    w.setInput(In_Right, false);
+    CHECK(w.state.globals["entradas"] == 1);
+    CHECK(maxShake > 0.3f);
+    for (int i = 0; i < 40; ++i) w.step(1.f / 60);
+    CHECK(w.state.globals["entradas"] == 1);          // continuar dentro não dispara de novo
+    CHECK(w.shakeTime <= 0);
+    // Sai e entra de novo.
+    firstOf(w, "Herói")->x = 100;
+    for (int i = 0; i < 5; ++i) w.step(1.f / 60);
+    firstOf(w, "Herói")->x = 200;
+    w.step(1.f / 60);
+    CHECK(w.state.globals["entradas"] == 2);
+    // Ataque: a animação termina dentro do golpe.
+    w.setInput(In_Attack, true);
+    w.step(1.f / 60);
+    w.setInput(In_Attack, false);
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);
+    CHECK(w.state.globals["golpes"] == 1);
+}
+
+static void testDialogSaveEnd() {
+    std::string dir = g_out + "/etapa4_dialogo", err;
+    std::system(("rm -rf '" + dir + "'").c_str());
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string npc = g.add("decoration", "Velho");
+    g.type(npc)["w"] = 20; g.type(npc)["h"] = 30;
+    std::string flag = g.add("decoration", "Bandeira");
+    g.place(hero, 100, 320);
+    g.place(npc, 110, 320);
+    g.place(flag, 600, 320);
+    Json d = Json::object();
+    d["id"] = "dlg_velho"; d["name"] = "Velho";
+    d["lines"] = Json::array();
+    Json l1 = Json::object(); l1["speaker"] = "Velho"; l1["text"] = "Olá, viajante!";
+    Json l2 = Json::object(); l2["speaker"] = "Velho"; l2["text"] = "Quer uma poção?";
+    d["lines"].push(l1); d["lines"].push(l2);
+    d["choices"] = Json::array(); d["choices"].push("Sim"); d["choices"].push("Não");
+    g.p["dialogs"].push(d);
+    g.rule(blk("button", {{"input", "action1"}}), {blk("touching", {{"target", "player"}, {"object", npc}})},
+           {blk("showDialog", {{"dialog", "dlg_velho"}})});
+    g.rule(blk("dialogChoice", {{"dialog", "dlg_velho"}, {"choice", 1}}), {}, {blk("addItem", {{"item", "pocao"}, {"amount", 1}})});
+    g.rule(blk("dialogChoice", {{"dialog", "dlg_velho"}, {"choice", 2}}), {}, {blk("setGlobal", {{"name", "recusou"}, {"value", 1}})});
+    g.rule(blk("button", {{"input", "action2"}}), {}, {blk("saveGame", {})});
+    g.rule(blk("collision", {{"a", hero}, {"b", flag}}), {}, {blk("endGame", {{"text", "Você venceu!"}})});
+    normalizeProject(g.p);
+    CHECK(saveProject(dir, g.p, err));
+
+    EngineApi& api = EngineApi::get();
+    CHECK(api.openProject(dir).empty());
+    api.surfaceChanged(1280, 800, 2);
+    api.gameCommand("{\"cmd\":\"setSavePath\",\"path\":\"" + dir + "/progresso.json\"}");
+    CHECK(api.startPlay("").empty());
+    DrawList dl;
+    api.buildFrame(dl, 1.f / 60);
+    api.setInput("action1", true);
+    api.buildFrame(dl, 1.f / 60);
+    api.setInput("action1", false);
+    Json gs = Json::parse(api.pollGame());
+    CHECK(gs["dialog"].isObject());
+    CHECK(gs["dialog"].getStr("text") == "Olá, viajante!" && !gs["dialog"].getBool("last"));
+    // Jogo pausado durante o diálogo.
+    World* w = api.editor().play();
+    float x0 = firstOf(*w, "Herói")->x;
+    api.setInput("right", true);
+    for (int i = 0; i < 30; ++i) api.buildFrame(dl, 1.f / 60);
+    api.setInput("right", false);
+    CHECK_NEAR(firstOf(*w, "Herói")->x, x0, 0.01);
+    api.gameCommand(R"({"cmd":"dialog","choice":-1})");
+    gs = Json::parse(api.pollGame());
+    CHECK(gs["dialog"].getStr("text") == "Quer uma poção?" && gs["dialog"].getBool("last"));
+    CHECK(gs["dialog"]["choices"].size() == 2);
+    api.gameCommand(R"({"cmd":"dialog","choice":-1})");          // sem escolher não fecha
+    CHECK(Json::parse(api.pollGame())["dialog"].isObject());
+    api.gameCommand(R"({"cmd":"dialog","choice":0})");           // "Sim"
+    gs = Json::parse(api.pollGame());
+    CHECK(gs["dialog"].isNull());
+    CHECK(w->state.items["pocao"] == 1);
+    CHECK(w->state.globals["escolha_dlg_velho"] == 1);
+    CHECK(w->state.globals["recusou"] == 0);
+
+    // Salvar (ação), mudar o estado e carregar.
+    CHECK(!Json::parse(api.gameCommand(R"({"cmd":"hasSave"})")).getBool("ok"));
+    api.setInput("action2", true);
+    api.buildFrame(dl, 1.f / 60);
+    api.setInput("action2", false);
+    CHECK(Json::parse(api.gameCommand(R"({"cmd":"hasSave"})")).getBool("ok"));
+    w->state.items["pocao"] = 0;
+    w->state.globals["x"] = 5;
+    CHECK(Json::parse(api.gameCommand(R"({"cmd":"load"})")).getBool("ok"));
+    w = api.editor().play();
+    CHECK(w->state.items["pocao"] == 1);
+    CHECK(w->state.globals.count("x") == 0);
+
+    // Tela de fim e recomeçar.
+    Instance* h = firstOf(*w, "Herói");
+    h->x = 600;
+    api.buildFrame(dl, 1.f / 60);
+    api.buildFrame(dl, 1.f / 60);
+    gs = Json::parse(api.pollGame());
+    CHECK(gs.getBool("ended") && gs.getStr("endedText") == "Você venceu!");
+    api.gameCommand(R"({"cmd":"restart"})");
+    gs = Json::parse(api.pollGame());
+    CHECK(!gs.getBool("ended"));
+    CHECK(api.editor().play()->state.items.empty());
+    CHECK_NEAR(firstOf(*api.editor().play(), "Herói")->x, 100, 0.01);
+    api.stopPlay();
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -794,6 +1132,11 @@ int main(int argc, char** argv) {
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},
         {"Etapa 2: colisão por tile e tiles animados", testTileCollisionAndAnim},
         {"Etapa 2: copiar/colar e variáveis por instância", testCopyPasteAndInstanceVars},
+        {"Etapa 4: projéteis e inimigo atirador", testProjectiles},
+        {"Etapa 4: plataforma móvel e escada", testPlatformAndLadder},
+        {"Etapa 4: busca de caminho (A*)", testPathfinding},
+        {"Etapa 4: entrar em área, fim de animação, tremor", testAreaAnimEndShake},
+        {"Etapa 4: diálogo com escolhas, salvar/carregar, tela de fim", testDialogSaveEnd},
     };
     for (auto& t : tests) {
         int before = g_fail;

@@ -71,6 +71,31 @@ public class ItemsDialog extends EditDialog {
             }
         }));
         into.addView(Ui.hint(ctx, "Identificador: " + it.optString("id")));
+        into.addView(Ui.header(ctx, "Ícone (aparece no HUD)"));
+        into.addView(Proj.refChoice(ctx, project, "Imagem", "sheet", it.optString("sheet"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(it, "sheet", v);
+                Proj.put(it, "frame", 0);
+                select(selected);
+            }
+        }));
+        JSONObject sheet = Proj.findById(Proj.list(project, "sheets"), it.optString("sheet"));
+        if (sheet != null) {
+            final SheetView sv = new SheetView(ctx);
+            sv.setSheet(act.absPath(sheet.optString("file")), sheet.optInt("frameW"), sheet.optInt("frameH"));
+            sv.setSelected(it.optInt("frame"));
+            sv.setOnFrameTap(new Ui.Callback<Integer>() {
+                @Override
+                public void on(Integer f) {
+                    Proj.put(it, "frame", f);
+                    sv.setSelected(f);
+                }
+            });
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(ctx);
+            hs.addView(sv);
+            into.addView(hs);
+        }
         into.addView(Ui.header(ctx, "Equipamento (opcional)"));
         into.addView(Ui.textField(ctx, "Encaixe (ex.: arma, armadura)", it.optString("slot"), new Ui.Callback<String>() {
             @Override
