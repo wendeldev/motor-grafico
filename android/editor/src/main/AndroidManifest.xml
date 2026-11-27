@@ -3,6 +3,9 @@
 
     <!-- Projetos ficam na pasta do app (Android/data/...): nenhuma permissão de armazenamento é necessária.
          Imagens e sons são importados pelo seletor de arquivos do sistema. -->
+    <!-- Abrir o instalador do Android para o APK exportado. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
         android:allowBackup="true"
         android:hasFragileUserData="true"
@@ -27,5 +30,10 @@
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustPan"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|smallestScreenSize|density|uiMode" />
+        <provider
+            android:name=".ExportProvider"
+            android:authorities="com.motorgrafico.editor.exports"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

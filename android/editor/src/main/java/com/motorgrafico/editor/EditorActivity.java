@@ -42,6 +42,7 @@ import java.util.Map;
 public class EditorActivity extends Activity {
     public static final String EXTRA_DIR = "dir";
     private static final int REQ_PICK = 42;
+    private static final int REQ_CREATE = 43;
 
     private String dir;
     private GameView gameView;
@@ -142,6 +143,7 @@ public class EditorActivity extends Activity {
         addMenu("Itens", new Runnable() { @Override public void run() { new ItemsDialog(EditorActivity.this).show(); } });
         addMenu("Missões", new Runnable() { @Override public void run() { new QuestsDialog(EditorActivity.this).show(); } });
         addMenu("Controles", new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } });
+        addMenu("Exportar APK", new Runnable() { @Override public void run() { new ExportDialog(EditorActivity.this).show(); } });
         HorizontalScrollView ts = new HorizontalScrollView(this);
         ts.addView(topBar);
         topScroll = ts;
@@ -719,10 +721,25 @@ public class EditorActivity extends Activity {
         startActivityForResult(i, REQ_PICK);
     }
 
+    /** Pede ao usuário onde salvar um arquivo novo (seletor do sistema). */
+    void createDocument(String name, String mime, Ui.Callback<Uri> cb) {
+        pickCallback = cb;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(mime);
+        i.putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(i, REQ_CREATE);
+    }
+
+    String projectDir() {
+        return dir;
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null && pickCallback != null) {
+        if ((req == REQ_PICK || req == REQ_CREATE) && res == RESULT_OK && data != null && data.getData() != null
+                && pickCallback != null) {
             pickCallback.on(data.getData());
         }
         pickCallback = null;

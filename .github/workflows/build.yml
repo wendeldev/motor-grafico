@@ -34,12 +34,33 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Ferramentas do teste de exportação
+        run: sudo apt-get update && sudo apt-get install -y libgles-dev libegl-dev libegl-mesa0 cmake g++ zip
       - name: NDK e CMake do Android
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" "cmake;3.22.1" "platforms;android-35" "build-tools;35.0.0" > /dev/null
       - uses: gradle/actions/setup-gradle@v4
       - name: Compilar APKs
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
+      - name: Exportação de ponta a ponta com o APK modelo real
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          MODELO=$(ls android/player/build/outputs/apk/template/release/*.apk)
+          unzip -l android/editor/build/outputs/apk/debug/editor-debug.apk | grep -q assets/export/player-modelo.apk
+          echo "modelo embutido no editor: ok"
+          W=$RUNNER_TEMP/exp; mkdir -p $W/proj $W/cls
+          cp -r android/editor/src/main/assets/demo/images android/editor/src/main/assets/demo/sounds $W/proj/
+          echo '{"name":"teste de exportação"}' > $W/proj/project.json
+          javac -encoding UTF-8 -cp "$BT/lib/apksigner.jar" -d $W/cls \
+            android/editor/src/main/java/com/motorgrafico/export/*.java engine/tests/export/ExportTest.java
+          java -cp "$W/cls:$BT/lib/apksigner.jar" ExportTest "$MODELO" $W/proj $W/out
+          "$BT/apksigner" verify --verbose $W/out/aventura.apk
+          "$BT/aapt2" dump badging $W/out/aventura.apk | head -5
+          cp $W/out/aventura.apk android/jogo-exportado-teste.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jogo-exportado-teste-apk
+          path: android/jogo-exportado-teste.apk
       - uses: actions/upload-artifact@v4
         with:
           name: motor-grafico-editor-apk
@@ -47,4 +68,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: motor-grafico-player-apk
-          path: android/player/build/outputs/apk/debug/*.apk
+          path: android/player/build/outputs/apk/standalone/debug/*.apk

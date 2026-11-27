@@ -13,6 +13,24 @@ android {
         versionCode 1
         versionName '0.1.0'
     }
+    // standalone: o app "player" normal (para testes).
+    // template: APK modelo embutido no editor. Os textos abaixo são "reservas" que o exportador
+    // (com.motorgrafico.export.ApkExporter) troca pelo identificador, nome e versão do jogo.
+    // NÃO altere sem alterar as constantes do ApkExporter.
+    flavorDimensions 'tipo'
+    productFlavors {
+        standalone {
+            dimension 'tipo'
+            applicationId 'com.motorgrafico.player'
+            manifestPlaceholders = [playerLabel: 'Meu Jogo']
+        }
+        template {
+            dimension 'tipo'
+            applicationId 'com.motorgrafico.jogo.pzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'
+            versionName '0.0.0-modelo________'
+            manifestPlaceholders = [playerLabel: 'MGJOGO_____________________________________________________']
+        }
+    }
     signingConfigs {
         // Chave fixa de DEPURAÇÃO (senha pública "android"), para que cada APK novo do CI
         // instale por cima do anterior sem apagar os projetos. Não use para publicar na loja.

@@ -38,6 +38,14 @@ toques, jogar, HUD, salvar e reabrir.
 
 **Código Java do app**: compila contra `android.jar` (verificação de tipos e APIs).
 
+**Exportação de APK** (`engine/tests/export/ExportTest.java`): numa JVM, exporta um projeto a partir de um
+APK modelo e confere assinatura v1+v2 com apksig, certificado da chave pessoal, identificador/nome com
+acento/versão trocados, `project.json`, imagens e sons embutidos, ícone trocado, `resources.arsc` sem
+compressão e alinhado, `.so` alinhada em página, atualização com a mesma chave e validação dos campos.
+Conferido também com ferramentas independentes: `apksigner verify` e `aapt dump badging`.
+Localmente o modelo é gerado com o `aapt`; no **CI o teste roda com o APK modelo real** gerado pelo
+Gradle, e o jogo exportado vira o artifact `jogo-exportado-teste-apk`, que pode ser instalado no tablet.
+
 ## Ainda depende de teste no tablet
 
 Não havia tablet nem emulador Android neste ambiente, e o SDK/NDK completo não pôde ser baixado aqui;
@@ -53,6 +61,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Salvamento automático ao trocar de app / girar a tela; reabrir projeto após fechar o app.
 - [ ] Backup e importação .zip.
 - [ ] App `player` com um projeto copiado manualmente para `assets/game`.
+- [ ] Etapa 3: gerar o APK no tablet (tempo, memória), instalar pelo botão Instalar, abrir o jogo
+      exportado, atualizar com versão maior, backup e restauração da chave, Compartilhar / Salvar em.
 - [ ] Etapa 2: novas ferramentas na barra lateral (rolagem), modos do painel Sprites, miniaturas animadas,
       arrastar botões na pré-visualização dos controles, painel de variáveis por instância.
 

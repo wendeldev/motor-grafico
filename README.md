@@ -8,7 +8,7 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 
 *Captura gerada pelo próprio renderer OpenGL ES 2.0 da engine num teste automático (sem tablet).*
 
-## O que já funciona (etapas 1 e 2)
+## O que já funciona (etapas 1, 2 e 3)
 
 | Recurso | Situação |
 |---|---|
@@ -33,7 +33,7 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 | Jogar dentro do editor, salvar, reabrir e continuar editando | pronto |
 | HUD do jogo (vida, itens, missões, mensagens) | pronto (layout fixo) |
 | Editor de interface do jogo (HUD personalizável) | planejado |
-| Exportar APK independente do jogo | planejado — ver [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Exportar APK independente do jogo, no próprio tablet (nome, identificador, versão, ícone, chave pessoal) | pronto (etapa 3) |
 | Cenários realmente 3D | planejado (etapa posterior) |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

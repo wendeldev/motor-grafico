@@ -40,4 +40,19 @@ android {
 
 dependencies {
     implementation project(':runtime')
+    // Assinatura de APK em Java puro (a mesma do apksigner), usada na exportação no tablet.
+    implementation 'com.android.tools.build:apksig:8.7.3'
 }
+
+// O APK modelo do player (flavor "template") vai dentro do editor, em assets/export/.
+def modeloDir = layout.buildDirectory.dir('generated/modeloPlayer')
+def copyPlayerTemplate = tasks.register('copyPlayerTemplate', Copy) {
+    dependsOn ':player:assembleTemplateRelease'
+    from(rootProject.layout.projectDirectory.dir('player/build/outputs/apk/template/release')) {
+        include '*.apk'
+        rename { 'player-modelo.apk' }
+    }
+    into(modeloDir.map { it.dir('export') })
+}
+android.sourceSets.main.assets.srcDir(modeloDir)
+tasks.named('preBuild') { dependsOn copyPlayerTemplate }

@@ -80,6 +80,20 @@ mostra os botões: toque para selecionar e arraste para posicionar. Os comportam
 Esquerda/Direita/Pular (plataforma), Cima/Baixo (visto de cima), Atacar (ataque corpo a corpo).
 Ação 1 e Ação 2 servem para regras ("Quando apertar o botão").
 
+## Exportar o jogo como APK (etapa 3)
+
+**Exportar APK** (barra de cima) gera um app só com o seu jogo, sem o editor, direto no tablet:
+
+1. Preencha o **nome** que aparece na tela inicial e o **identificador** (ex.: `com.meunome.meujogo`).
+   Não mude o identificador depois de instalar: é por ele que o Android reconhece as atualizações.
+2. Escolha a imagem e toque no quadro que vira o **ícone**.
+3. **Gerar APK** → **Instalar** (o Android pode pedir para permitir "instalar apps desconhecidos" do
+   Motor Gráfico), **Compartilhar** ou **Salvar em…**.
+4. O **número da versão** aumenta sozinho a cada exportação, então o novo APK instala por cima do antigo.
+
+**Faça o backup da chave** ("Backup da chave…"). Ela assina os seus jogos; se o editor for
+desinstalado sem backup, os jogos já instalados não aceitarão atualizações (será preciso desinstalá-los).
+
 ## Backup
 
 Na tela inicial, **Backup .zip** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

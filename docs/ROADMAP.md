@@ -21,26 +21,26 @@ Ver [TESTES.md](TESTES.md) para o que foi verificado e o que falta testar no tab
 
 Ficou para depois: pincel circular, seleção de área para copiar trechos do mapa, copiar regras entre projetos.
 
-## Etapa 3 — exportação para APK independente
+## Etapa 3 — exportação para APK independente ✅
 
-**Onde compila:** no próprio tablet, **sem compilar código**. O jogo é só dados (`project.json`, imagens,
-sons); o código já existe pronto no app `player`. A exportação será:
+**Onde compila:** no próprio tablet, **sem internet e sem compilar código**. O jogo é só dados
+(`project.json`, imagens, sons); o código já existe pronto no app `player`. Como funciona:
 
-1. O CI gera um **APK modelo** do `player` (sem jogo), embutido no app do editor.
-2. No tablet, o editor copia o modelo e insere os arquivos do projeto em `assets/game/` (é um zip).
-3. Troca o identificador do pacote (`com.motorgrafico.player` → `com.seunome.meujogo`), o nome e o ícone.
-   O nome do pacote fica no `AndroidManifest.xml` binário; o modelo é gerado com um identificador
-   "reserva" de tamanho fixo para a troca ser uma substituição de bytes do mesmo tamanho.
-4. Assina o APK com a biblioteca **apksig** (Java puro, roda no Android) usando uma chave do usuário.
-5. Abre o instalador do Android (permissão `REQUEST_INSTALL_PACKAGES`).
+1. O build gera o `player` no flavor **template** (APK modelo) e o embute no editor em `assets/export/`.
+   O modelo tem textos "reserva" longos no manifesto: identificador, nome e versão.
+2. No tablet, **Exportar APK** copia o modelo, troca os textos reserva no `AndroidManifest.xml` binário
+   (mesmo espaço, nenhum deslocamento muda), troca o ícone pelo quadro escolhido e coloca o projeto em
+   `assets/game/` (`android/editor/.../export/`).
+3. Assina com **apksig** (esquemas v1 + v2) usando uma **chave pessoal** gerada no tablet (RSA 2048,
+   certificado próprio de 30 anos), com backup/restauração em .zip.
+4. Abre o instalador do Android, compartilha ou salva o APK onde você escolher.
 
-Riscos conhecidos e alternativa: se a troca de identificador no manifesto binário se mostrar frágil, a
-alternativa é um **serviço externo**: o editor envia o .zip do projeto para um workflow do GitHub Actions
-(o mesmo que já compila os APKs), que gera o APK/AAB e o deixa para baixar. Isso exige conta no GitHub e
-internet, mas também é o caminho necessário para publicar na Play Store (AAB + chave de upload).
+Cada exportação aumenta sozinha o número da versão, para o jogo instalado aceitar a atualização.
 
-A estrutura já prevê isso desde agora: módulo `player` separado, núcleo compartilhado no `runtime`,
-jogo lido de uma pasta comum, e o `PlayerActivity` já roda um projeto colocado em `assets/game`.
+Limites conhecidos: identificador de até 64 caracteres; nome de até 59 bytes (acentos contam 2);
+o ícone é um PNG único (o Android redimensiona); jogos exportados levam as bibliotecas de todas as
+arquiteturas (~5 MB). Para a **Play Store** ainda será preciso um AAB e uma chave de upload, que pode
+ser feito por um serviço externo (GitHub Actions) numa etapa futura.
 
 ## Etapa 4 — interface do jogo e conteúdo
 
