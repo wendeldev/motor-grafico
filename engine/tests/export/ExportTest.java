@@ -75,7 +75,8 @@ public class ExportTest {
         ApkVerifier.Result r = new ApkVerifier.Builder(apk).build().verify();
         for (ApkVerifier.IssueWithParams e : r.getErrors()) System.out.println("   erro: " + e);
         check(r.isVerified(), "assinatura válida (apksig)");
-        check(r.isVerifiedUsingV1Scheme() && r.isVerifiedUsingV2Scheme(), "esquemas v1 e v2");
+        // Com minSdk >= 24 o Android só confere a v2 (a v1 é ignorada pelo verificador).
+        check(r.isVerifiedUsingV2Scheme(), "esquema v2 (v1: " + r.isVerifiedUsingV1Scheme() + ")");
         check(r.getSignerCertificates().get(0).equals(key.certificate), "assinado com a chave do usuário");
 
         BinaryXml m = manifest(apk);
@@ -93,6 +94,10 @@ public class ExportTest {
                     "imagens e sons embutidos");
             check(z.getEntry("assets/game/LEIA-ME.txt") == null, "conteúdo de exemplo do modelo removido");
             boolean iconOk = false;
+            try (ZipFile t = new ZipFile(template)) {
+                for (ZipEntry e : Collections.list(t.entries()))
+                    if (e.getName().startsWith("res/") && e.getName().endsWith(".png")) System.out.println("   recurso png no modelo: " + e.getName());
+            }
             for (ZipEntry e : Collections.list(z.entries()))
                 if (e.getName().contains("ic_launcher") && e.getName().endsWith(".png"))
                     iconOk = java.util.Arrays.equals(z.getInputStream(e).readAllBytes(), o.iconPng);

@@ -35,6 +35,9 @@ if(ANDROID)
     # Biblioteca carregada por System.loadLibrary("motorgrafico").
     add_library(motorgrafico SHARED src/api/EngineApi.cpp src/api/JniBridge.cpp src/render/GLRenderer.cpp)
     target_link_libraries(motorgrafico mgcore GLESv2 log android)
+    # Release sem símbolos de depuração: jogos exportados bem menores.
+    target_link_options(motorgrafico PRIVATE $<$<CONFIG:Release>:-s>)
+    target_compile_options(mgcore PRIVATE $<$<CONFIG:Release>:-Os>)
     return()
 endif()
 

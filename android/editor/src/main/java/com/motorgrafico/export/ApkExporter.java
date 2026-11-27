@@ -74,6 +74,7 @@ public final class ApkExporter {
         try (ZipFile zip = new ZipFile(template); ZipWriter w = new ZipWriter(unsigned.getPath())) {
             List<? extends ZipEntry> entries = Collections.list((Enumeration<? extends ZipEntry>) zip.entries());
             boolean manifestDone = false;
+            int icons = 0;
             for (ZipEntry e : entries) {
                 String name = e.getName();
                 if (e.isDirectory() || name.startsWith("META-INF/") || name.startsWith("assets/game/")) continue;
@@ -85,10 +86,12 @@ public final class ApkExporter {
                 } else if (o.iconPng != null && name.startsWith("res/") && name.contains("ic_launcher") && name.endsWith(".png")) {
                     content = o.iconPng;
                     compress = false;
+                    icons++;
                 }
                 w.add(name, content, compress);
             }
             if (!manifestDone) throw new IOException("APK modelo sem AndroidManifest.xml");
+            if (o.iconPng != null && icons == 0) progress.on("Aviso: ícone do modelo não encontrado; usando o padrão.");
             progress.on("Adicionando o jogo…");
             addDir(w, projectDir, "assets/game/");
         }
