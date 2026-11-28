@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 987 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1002 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -60,6 +60,9 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   caixa atinge a caixa (sem ela, o mesmo pixel cai no chão atrás); a borracha apaga e desfazer devolve;
   tocar no meio de uma árvore 3D a seleciona e arrastar a leva para o leste; arrastar no vazio desseleciona
   e gira a câmera; colocar põe o objeto no ponto tocado; pinça aproxima sem pintar nada.
+- **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
+  substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
+  e o vértice de cima do modelo sobe na cena 3D.
 
 **Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1822 triângulos, 9 chamadas de desenho contando a passada de sombra e o céu)
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.
@@ -113,6 +116,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Morph targets: um .glb seu com shape keys (Blender) e a ação nas regras.
 - [ ] Céu e neblina: aparência no tablet (faixas no degradê?), FPS igual com neblina.
 - [ ] Iluminação: sombras na Fase 4 sem "serrilhado" ou manchas no tablet; FPS com sombras ligadas e desligadas.
 - [ ] Etapa 6: Fase 4 (3D) jogando (FPS, botão ⟳), "Ver em 3D" com um dedo e pinça, sprites e sombras.

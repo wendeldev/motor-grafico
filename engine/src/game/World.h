@@ -148,6 +148,9 @@ struct Instance {
     float prevStateTime = 0;        // tempo em que o estado anterior estava ao trocar
     float blendTime = 1e9f;         // tempo desde a troca de estado
     float vz = 0;                   // fases 3D: velocidade vertical (z para cima)
+    // Deformações do modelo 3D (morph targets) pedidas pelas regras: valor atual, alvo e velocidade.
+    struct Morph { float value = 0, target = 0, rate = 0; };
+    std::map<std::string, Morph> morphs;
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };

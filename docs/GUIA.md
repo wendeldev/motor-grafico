@@ -163,6 +163,10 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   estado do objeto. Nomes comuns são reconhecidos: *Idle* (parado), *Walk*/*Run* (andando), *Jump*,
   *Attack*/*Punch*, *Hit* (levando dano), *Climb*. Se o seu modelo usa outros nomes, escolha em
   **Objetos → Modelo 3D → Animação do modelo em cada estado**. O painel Modelos 3D lista as animações.
+- **Deformações (morph targets)**: modelos .glb com *shape keys* (Blender) — expressões como sorriso ou
+  piscar — mostram os nomes no painel Modelos 3D. Animações do arquivo que mexem nesses pesos tocam
+  sozinhas; nas regras, a ação **Deformação do modelo 3D** liga uma pelo nome (intensidade 0 a 1, com
+  transição), ex.: sorrir ao pegar uma moeda e voltar a 0 depois.
 - **Transição**: ao trocar de estado (parado → andando), as animações se misturam por um instante
   (padrão 0,18 s; ajuste em *Transição entre animações*; 0 = troca imediata).
 

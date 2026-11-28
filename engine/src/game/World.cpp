@@ -926,6 +926,12 @@ void World::updateCamera(float dt) {
             break;
         }
     }
+    // Deformações dos modelos 3D indo até o valor pedido.
+    for (Instance& in : instances)
+        for (auto& kv : in.morphs) {
+            Instance::Morph& m = kv.second;
+            if (m.value != m.target) m.value = m.rate > 0 ? approach(m.value, m.target, m.rate * dt) : m.target;
+        }
     // Zoom suave (ação "Zoom da câmera"), mantendo o centro da visão.
     float oldScale = camera.scale;
     if (zoomRate > 0 && zoom != zoomTarget) zoom = approach(zoom, zoomTarget, zoomRate * dt);
@@ -1134,6 +1140,16 @@ void World::runAction(const Json& a, int self, int other) {
         cam3d.yaw = std::fmod(cam3d.yaw + (float)a.getNum("turn", 0) + 360.f, 360.f);
         if (a.getNum("pitch", 0) > 0) cam3d.pitch = clampf((float)a.getNum("pitch"), 5, 89);
         if (a.getNum("distance", 0) > 0) cam3d.distance = (float)a.getNum("distance") * tileSize;
+    } else if (ty == "modelMorph") {
+        int t = target();
+        std::string name = a.getStr("morph");
+        if (t >= 0 && !name.empty()) {
+            Instance::Morph& m = instances[(size_t)t].morphs[name];
+            m.target = clampf((float)a.getNum("weight", 1), 0.f, 1.f);
+            float secs = (float)a.getNum("seconds", 0.3);
+            m.rate = secs > 0.001f ? std::fabs(m.target - m.value) / secs : 0;
+            if (m.rate <= 0) m.value = m.target;
+        }
     } else if (ty == "cameraZoom") {
         zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
         float secs = (float)a.getNum("seconds", 0.5);

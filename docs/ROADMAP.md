@@ -129,7 +129,12 @@ silhueta em pé (vence o mais perto da câmera); dois dedos giram e aproximam; d
 **Céu e neblina ✅**: céu em degradê (alto → horizonte) com o horizonte calculado pela câmera (some ao
 olhar para baixo); neblina linear por distância da câmera, na cor do horizonte (ou do fundo sem céu).
 
-**Ainda não incluído (próximas partes da etapa 6):** morph targets, materiais PBR completos.
+**Morph targets ✅**: alvos de deformação do glTF (posição e normal), pesos padrão da malha e do nó, nomes
+(`extras.targetNames`), animação de pesos ("weights", linear/degrau/cúbica), aplicados antes do esqueleto;
+ação *Deformação do modelo 3D* (nome, intensidade, transição) por objeto; nomes listados no editor.
+
+**Ainda não incluído:** materiais PBR completos (metal/rugosidade, mapas de normais), sombras de sprites em
+pé, mais de 8 luzes pontuais simultâneas.
 
 ## O que não será prometido
 

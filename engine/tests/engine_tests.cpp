@@ -1924,6 +1924,88 @@ static void testEdit3D() {
     CHECK(count(3) == c3);
 }
 
+static void testMorphTargets() {
+    std::string dir = prepareDemoDir("morph");
+    clearModelCache();
+    // Triângulo com dois alvos: "Sorriso" sobe o 3º vértice 1 unidade; "Piscar" leva o 1º vértice +1 em X.
+    std::vector<float> data = {0, 0, 0, 1, 0, 0, 0, 1, 0,     // posições
+                               0, 0, 0, 0, 0, 0, 0, 1, 0,     // alvo 0 (Sorriso)
+                               1, 0, 0, 0, 0, 0, 0, 0, 0,     // alvo 1 (Piscar)
+                               0, 1,                          // tempos
+                               0, 0, 1, 0};                   // pesos: t=0 [0,0]; t=1 [1,0]
+    std::vector<unsigned char> bytes((const unsigned char*)data.data(), (const unsigned char*)data.data() + data.size() * 4);
+    Json g = Json::parse(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+      "meshes":[{"weights":[0,0.5],"extras":{"targetNames":["Sorriso","Piscar"]},
+                 "primitives":[{"attributes":{"POSITION":0},"targets":[{"POSITION":1},{"POSITION":2}]}]}],
+      "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+                   {"bufferView":0,"byteOffset":36,"componentType":5126,"count":3,"type":"VEC3"},
+                   {"bufferView":0,"byteOffset":72,"componentType":5126,"count":3,"type":"VEC3"},
+                   {"bufferView":0,"byteOffset":108,"componentType":5126,"count":2,"type":"SCALAR"},
+                   {"bufferView":0,"byteOffset":116,"componentType":5126,"count":4,"type":"SCALAR"}],
+      "animations":[{"name":"Falar","samplers":[{"input":3,"output":4}],"channels":[{"sampler":0,"target":{"node":0,"path":"weights"}}]}],
+      "bufferViews":[{"buffer":0,"byteLength":132}],"buffers":[{"byteLength":132}]})");
+    g["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64(bytes);
+    std::string path = dir + "/models/rosto.gltf";
+    writeTextFile(path, g.dump());
+    auto m = loadModel(path);
+    CHECK(m->ok() && m->hasMorphs());
+    auto names = m->morphTargetNames();
+    CHECK(names.size() == 2 && names[0] == "Sorriso" && names[1] == "Piscar");
+    CHECK(m->animations.size() == 1 && m->animations[0].channels.size() == 1 && m->animations[0].channels[0].comps == 2);
+    // Repouso: pesos padrão da malha (Piscar 0,5).
+    CHECK_NEAR(m->parts[0].verts[0].pos.x, 0.5, 1e-5);
+    CHECK_NEAR(m->parts[0].verts[2].pos.y, 1, 1e-5);
+    // Pesos pedidos por nome substituem os da malha.
+    std::vector<ModelPart> q;
+    std::map<std::string, float> smile = {{"Sorriso", 1.f}, {"Piscar", 0.f}};
+    m->pose(-1, 0, false, q, &smile);
+    CHECK_NEAR(q[0].verts[2].pos.y, 2, 1e-5);
+    CHECK_NEAR(q[0].verts[0].pos.x, 0, 1e-5);
+    // Animação de pesos: no meio, Sorriso 0,5 e Piscar 0 (a animação substitui o padrão).
+    m->pose(0, 0.5f, false, q);
+    CHECK_NEAR(q[0].verts[2].pos.y, 1.5, 1e-5);
+    CHECK_NEAR(q[0].verts[0].pos.x, 0, 1e-5);
+    m->pose(0, 1.f, false, q);
+    CHECK_NEAR(q[0].verts[2].pos.y, 2, 1e-5);
+    // No jogo: a ação "Deformação do modelo 3D" leva o peso de 0 a 1 em 0,5 s.
+    TestGame tg(false);
+    tg.p["scenes"][0]["projection"] = "3d";
+    Json md = Json::object();
+    md["id"] = "model_rosto"; md["name"] = "Rosto"; md["file"] = path;
+    tg.p["models"].push(md);
+    std::string hero = tg.add("topdownPlayer", "Herói");
+    tg.type(hero)["model"] = "model_rosto";
+    tg.place(hero, 5.5 * 32, 5.5 * 32);
+    tg.rule(blk("button", {{"input", "action1"}}), {},
+            {blk("modelMorph", {{"target", "player"}, {"morph", "Sorriso"}, {"weight", 1.0}, {"seconds", 0.5}})});
+    World w;
+    tg.start(w);
+    View3D v = makeView3D(World::to3D(5.5f * 32, 5.5f * 32, 0), 0, 50, 300, 60, 1280, 800);
+    auto topZ = [&]() {
+        DrawList3D d;
+        buildScene3D(w, v, d);
+        float z = -1e9f;
+        for (auto& b : d.batches) if (b.tex < 0 && !b.translucent) for (auto& vx : b.verts) z = std::max(z, vx.z);
+        return z;
+    };
+    float z0 = topZ();
+    w.setInput(In_Action1, true);
+    w.step(1.f / 60);
+    w.setInput(In_Action1, false);
+    for (int i = 0; i < 14; ++i) w.step(1.f / 60);   // 0,25 s
+    Instance* h = firstOf(w, "Herói");
+    CHECK(h && h->morphs.count("Sorriso"));
+    if (!h) return;
+    CHECK_NEAR(h->morphs["Sorriso"].value, 0.5, 0.05);
+    float zMid = topZ();
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);
+    CHECK_NEAR(h->morphs["Sorriso"].value, 1, 1e-5);
+    float z1 = topZ();
+    CHECK(zMid > z0 + 1 && z1 > zMid + 1);           // o vértice de cima sobe com o peso
+    // Catálogo: a ação está pronta.
+    CHECK(catalogEntry("actions", "modelMorph") && catalogEntry("actions", "modelMorph")->getStr("status") == "pronto");
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1942,6 +2024,7 @@ int main(int argc, char** argv) {
         {"Renderização e paralaxe", testRenderAndParallax},
         {"Iluminação 3D: sol, sombras, luzes", testLighting3D},
         {"Editar direto na vista 3D", testEdit3D},
+        {"Morph targets (deformações)", testMorphTargets},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

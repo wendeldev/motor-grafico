@@ -1,5 +1,7 @@
 #include "Scene3D.h"
 
+#include <map>
+
 #include <algorithm>
 #include <cmath>
 
@@ -105,13 +107,22 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
     // Animação do estado atual (ou repouso). Parado/andando/escada repetem; pulo, ataque e dano tocam uma vez.
     const std::vector<ModelPart>* parts = &m.parts;
     static thread_local std::vector<ModelPart> posed;
+    // Deformações pedidas pelas regras (morph targets), por nome.
+    static thread_local std::map<std::string, float> morphs;
+    morphs.clear();
+    for (auto& kv : in.morphs) morphs[kv.first] = kv.second.value;
+    const std::map<std::string, float>* mo = morphs.empty() ? nullptr : &morphs;
+    if (mo && m.hasMorphs()) {
+        m.pose(-1, 0, false, posed, mo);
+        parts = &posed;
+    }
     if (!m.animations.empty()) {
         std::string state = w.previewClock ? "idle" : animStateName(in.state);
         auto ch = t.modelAnims.find(state);
         int anim = m.animationForState(state, ch == t.modelAnims.end() ? "" : ch->second);
         auto loops = [](const std::string& st) { return st == "idle" || st == "walk" || st == "climb"; };
         if (anim >= 0) {
-            m.pose(anim, w.previewClock ? w.time : in.stateTime, loops(state), posed);
+            m.pose(anim, w.previewClock ? w.time : in.stateTime, loops(state), posed, mo);
             parts = &posed;
             // Transição suave: nos primeiros instantes do estado novo, mistura com a animação anterior.
             if (!w.previewClock && t.modelBlend > 0 && in.blendTime < t.modelBlend && in.prevState != in.state) {
@@ -120,7 +131,7 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
                 int pa = m.animationForState(prev, pc == t.modelAnims.end() ? "" : pc->second);
                 if (pa >= 0 && pa != anim) {
                     static thread_local std::vector<ModelPart> from, mixed;
-                    m.pose(pa, in.prevStateTime + in.blendTime, loops(prev), from);
+                    m.pose(pa, in.prevStateTime + in.blendTime, loops(prev), from, mo);
                     blendPoses(from, posed, in.blendTime / t.modelBlend, mixed);
                     parts = &mixed;
                 }

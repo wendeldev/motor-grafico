@@ -245,7 +245,7 @@ void slerp(const float* a, const float* b, float t, float* out) {
 
 // Valor do canal no instante t (3 componentes; 4 para rotação).
 void sampleChannel(const ModelAnimChannel& c, float t, float* out) {
-    int n = c.path == 1 ? 4 : 3;
+    int n = c.comps;
     size_t keys = c.times.size();
     if (!keys) return;
     // Cúbica: os valores vêm em trincas (tangente de entrada, valor, tangente de saída); usamos o valor.
@@ -258,10 +258,10 @@ void sampleChannel(const ModelAnimChannel& c, float t, float* out) {
     float t0 = c.times[k], t1 = c.times[k + 1];
     float f = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
     if (c.interp == 1) f = 0;   // degrau
-    float a[4], b[4];
-    for (int i = 0; i < n; ++i) { a[i] = val(k, i); b[i] = val(k + 1, i); }
-    if (n == 4) slerp(a, b, f, out);
-    else for (int i = 0; i < n; ++i) out[i] = a[i] + (b[i] - a[i]) * f;
+    float a[4] = {0, 0, 0, 1}, b[4] = {0, 0, 0, 1};
+    if (c.path == 1) for (int i = 0; i < 4; ++i) { a[i] = val(k, i); b[i] = val(k + 1, i); }
+    if (c.path == 1) { slerp(a, b, f, out); return; }
+    for (int i = 0; i < n; ++i) out[i] = val(k, i) + (val(k + 1, i) - val(k, i)) * f;
 }
 
 } // namespace
@@ -289,7 +289,22 @@ int Model3D::animationForState(const std::string& state, const std::string& chos
     return animationForState("idle", "");   // sem animação própria: usa a de parado
 }
 
-void Model3D::pose(int anim, float time, bool loop, std::vector<ModelPart>& out) const {
+bool Model3D::hasMorphs() const {
+    for (auto& rp : raw) if (!rp.morphPos.empty()) return true;
+    return false;
+}
+
+std::vector<std::string> Model3D::morphTargetNames() const {
+    std::vector<std::string> names;
+    for (auto& rp : raw)
+        for (size_t k = 0; k < rp.morphPos.size(); ++k) {
+            std::string n = k < rp.morphNames.size() && !rp.morphNames[k].empty() ? rp.morphNames[k] : "alvo " + std::to_string(k + 1);
+            if (std::find(names.begin(), names.end(), n) == names.end()) names.push_back(n);
+        }
+    return names;
+}
+
+void Model3D::pose(int anim, float time, bool loop, std::vector<ModelPart>& out, const std::map<std::string, float>* morphs) const {
     // 1) Transformações locais (com a animação aplicada) e globais de cada nó.
     std::vector<Vec3> T(nodes.size()), S(nodes.size());
     std::vector<std::array<float, 4>> R(nodes.size());
@@ -299,15 +314,22 @@ void Model3D::pose(int anim, float time, bool loop, std::vector<ModelPart>& out)
         for (int k = 0; k < 4; ++k) R[i][(size_t)k] = nodes[i].r[k];
     }
     std::vector<char> animated(nodes.size(), 0);
+    std::vector<std::vector<float>> MW(nodes.size());   // pesos de morph por nó
+    for (size_t i = 0; i < nodes.size(); ++i) MW[i] = nodes[i].weights;
     if (anim >= 0 && anim < (int)animations.size()) {
         const ModelAnimation& a = animations[(size_t)anim];
         float t = time;
         if (a.duration > 0) t = loop ? std::fmod(std::max(0.f, time), a.duration) : std::min(std::max(0.f, time), a.duration);
         for (const ModelAnimChannel& c : a.channels) {
             if (c.node < 0 || c.node >= (int)nodes.size()) continue;
+            size_t n = (size_t)c.node;
+            if (c.path == 3) {
+                MW[n].assign((size_t)c.comps, 0.f);
+                sampleChannel(c, t, MW[n].data());
+                continue;
+            }
             float v[4] = {0, 0, 0, 1};
             sampleChannel(c, t, v);
-            size_t n = (size_t)c.node;
             if (c.path == 0) T[n] = Vec3(v[0], v[1], v[2]);
             else if (c.path == 1) for (int k = 0; k < 4; ++k) R[n][(size_t)k] = v[k];
             else S[n] = Vec3(v[0], v[1], v[2]);
@@ -348,8 +370,33 @@ void Model3D::pose(int anim, float time, bool loop, std::vector<ModelPart>& out)
             }
         }
         Mat4 nodeM = rp.node >= 0 && rp.node < (int)world.size() ? world[(size_t)rp.node] : Mat4::identity();
+        // Pesos de morph desta malha: animação/nó > padrão da malha; os nomeados em "morphs" substituem.
+        std::vector<float> mw;
+        if (!rp.morphPos.empty()) {
+            mw = rp.morphDefault;
+            if (rp.node >= 0 && rp.node < (int)MW.size() && MW[(size_t)rp.node].size() == rp.morphPos.size()) mw = MW[(size_t)rp.node];
+            mw.resize(rp.morphPos.size(), 0.f);
+            if (morphs)
+                for (size_t k = 0; k < rp.morphNames.size() && k < mw.size(); ++k) {
+                    auto it = morphs->find(rp.morphNames[k]);
+                    if (it != morphs->end()) mw[k] = it->second;
+                }
+        }
+        bool anyMorph = false;
+        for (float x : mw) anyMorph = anyMorph || x != 0;
         for (size_t v = 0; v < rp.part.verts.size(); ++v) {
-            const ModelVertex& src = rp.part.verts[v];
+            ModelVertex morphed;
+            if (anyMorph) {
+                morphed = rp.part.verts[v];
+                Vec3 dn(0, 0, 0);
+                for (size_t k = 0; k < mw.size(); ++k) {
+                    if (mw[k] == 0) continue;
+                    if (v < rp.morphPos[k].size()) morphed.pos = morphed.pos + rp.morphPos[k][v] * mw[k];
+                    if (k < rp.morphNrm.size() && v < rp.morphNrm[k].size()) dn = dn + rp.morphNrm[k][v] * mw[k];
+                }
+                if (dn.length() > 0) morphed.normal = (morphed.normal + dn).normalized();
+            }
+            const ModelVertex& src = anyMorph ? morphed : rp.part.verts[v];
             Mat4 M = nodeM;
             if (sk && rp.joints.size() >= (v + 1) * 4) {
                 Mat4 acc{};
@@ -491,6 +538,7 @@ struct Gltf {
             if (r.size() == 4) for (int k = 0; k < 4; ++k) d.r[k] = (float)r[(size_t)k].num();
             const Json& sc = n.get("scale");
             if (sc.size() == 3) d.s = Vec3((float)sc[0].num(), (float)sc[1].num(), (float)sc[2].num());
+            for (auto& wv : n.get("weights").items()) d.weights.push_back((float)wv.num());
         }
         for (size_t i = 0; i < nodes.size(); ++i)
             for (auto& c : nodes[i].get("children").items())
@@ -520,17 +568,24 @@ struct Gltf {
             for (auto& ch : an.get("channels").items()) {
                 const Json& target = ch.get("target");
                 std::string path = target.getStr("path");
-                if (path != "translation" && path != "rotation" && path != "scale") continue;   // pesos (morph): não
+                if (path != "translation" && path != "rotation" && path != "scale" && path != "weights") continue;
                 int si = ch.getInt("sampler", -1);
                 if (si < 0 || si >= (int)samplers.size()) continue;
                 const Json& smp = samplers[(size_t)si];
                 ModelAnimChannel c;
                 c.node = target.getInt("node", -1);
-                c.path = path == "translation" ? 0 : path == "rotation" ? 1 : 2;
+                c.path = path == "translation" ? 0 : path == "rotation" ? 1 : path == "scale" ? 2 : 3;
                 std::string in = smp.getStr("interpolation", "LINEAR");
                 c.interp = in == "STEP" ? 1 : in == "CUBICSPLINE" ? 2 : 0;
                 int n1 = 0, n2 = 0;
                 if (!accessor(smp.getInt("input"), c.times, n1) || !accessor(smp.getInt("output"), c.values, n2)) continue;
+                c.comps = c.path == 1 ? 4 : 3;
+                if (c.path == 3) {
+                    size_t stride = c.interp == 2 ? 3 : 1;
+                    if (c.times.empty() || c.values.size() % (c.times.size() * stride) != 0) continue;
+                    c.comps = (int)(c.values.size() / (c.times.size() * stride));
+                    if (c.comps <= 0) continue;
+                }
                 if (!c.times.empty()) a.duration = std::max(a.duration, c.times.back());
                 a.channels.push_back(std::move(c));
             }
@@ -563,6 +618,26 @@ struct Gltf {
             ModelRawPart rp;
             rp.node = nodeIndex;
             rp.skin = J.empty() ? -1 : skin;
+            // Morph targets: deslocamentos (no espaço da malha) de posição e normal por alvo.
+            std::vector<std::vector<float>> TP, TN;
+            for (auto& tg : prim.get("targets").items()) {
+                std::vector<float> dp, dn;
+                int c1 = 0, c2 = 0;
+                if (tg.has("POSITION") && (!accessor(tg.getInt("POSITION"), dp, c1) || c1 != 3)) dp.clear();
+                if (tg.has("NORMAL") && (!accessor(tg.getInt("NORMAL"), dn, c2) || c2 != 3)) dn.clear();
+                dp.resize(P.size(), 0.f);
+                if (!dn.empty()) dn.resize(P.size(), 0.f);
+                TP.push_back(std::move(dp));
+                TN.push_back(std::move(dn));
+            }
+            err.clear();
+            rp.morphPos.resize(TP.size());
+            rp.morphNrm.resize(TP.size());
+            for (auto& wv : mesh.get("weights").items()) rp.morphDefault.push_back((float)wv.num());
+            rp.morphDefault.resize(TP.size(), 0.f);
+            for (auto& nm : mesh.get("extras").get("targetNames").items()) rp.morphNames.push_back(nm.str());
+            for (size_t k = rp.morphNames.size(); k < TP.size(); ++k) rp.morphNames.push_back("alvo " + std::to_string(k + 1));
+            rp.morphNames.resize(TP.size());
             ModelPart part;
             if (prim.has("material")) {
                 const Json& mat = doc.get("materials")[(size_t)prim.getInt("material")];
@@ -592,6 +667,17 @@ struct Gltf {
             };
             auto emit = [&](size_t k) {
                 part.verts.push_back(vertex(k));
+                for (size_t t = 0; t < TP.size(); ++t) {
+                    // Deslocamentos são direções: só a parte de rotação/escala da matriz.
+                    auto dir = [&](const std::vector<float>& src) {
+                        Vec3 d(src[k * 3], src[k * 3 + 1], src[k * 3 + 2]);
+                        return Vec3(world.m[0] * d.x + world.m[4] * d.y + world.m[8] * d.z,
+                                    world.m[1] * d.x + world.m[5] * d.y + world.m[9] * d.z,
+                                    world.m[2] * d.x + world.m[6] * d.y + world.m[10] * d.z);
+                    };
+                    rp.morphPos[t].push_back(dir(TP[t]));
+                    if (!TN[t].empty()) rp.morphNrm[t].push_back(dir(TN[t]));
+                }
                 if (!J.empty())
                     for (int e = 0; e < 4; ++e) {
                         rp.joints.push_back((int)J[k * 4 + (size_t)e]);

@@ -898,6 +898,9 @@ Json Editor::command(const Json& c) {
         }
         r["animations"] = anims;
         r["skinned"] = !m->skins.empty();
+        Json morphs = Json::array();
+        for (auto& n : m->morphTargetNames()) morphs.push(n);
+        r["morphs"] = morphs;
     } else if (cmd == "selectUid") {
         selected_ = instanceJson(c.getInt("uid")) ? c.getInt("uid") : -1;
         ++changes_;

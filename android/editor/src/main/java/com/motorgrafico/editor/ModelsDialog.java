@@ -121,6 +121,16 @@ public class ModelsDialog extends EditDialog {
             } else {
                 into.addView(Ui.hint(ctx, "Sem animações (modelo estático)."));
             }
+            JSONArray morphs = info.optJSONArray("morphs");
+            if (morphs != null && morphs.length() > 0) {
+                StringBuilder sb = new StringBuilder("Deformações (morph targets): ");
+                for (int i = 0; i < morphs.length(); i++) {
+                    if (i > 0) sb.append(", ");
+                    sb.append(morphs.optString(i));
+                }
+                into.addView(Ui.hint(ctx, sb.toString() + ". Use a ação \"Deformação do modelo 3D\" nas regras com um "
+                        + "desses nomes (ex.: sorrir ao pegar uma moeda); animações do arquivo que mexem nos pesos tocam sozinhas."));
+            }
             if (info.optInt("triangles") > 20000)
                 into.addView(Ui.hint(ctx, "Atenção: modelo pesado. Prefira modelos low-poly (até alguns milhares de triângulos)."));
         } else {

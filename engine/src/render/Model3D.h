@@ -3,11 +3,14 @@
 // Suporte: malhas de triângulos, hierarquia de nós (matriz ou posição/rotação/escala), material com
 // cor base e textura base (embutida no .glb, em data: URI ou arquivo ao lado), animações do glTF
 // (nós e esqueleto/skin; interpolação linear, degrau e cúbica aproximada).
-// Ainda não: morph targets, materiais PBR completos, mistura entre animações.
+// Morph targets (deformações, ex.: expressões faciais): deslocamentos por alvo, pesos padrão da malha,
+// nomes (extras.targetNames) e animação de pesos ("weights"); aplicados antes do esqueleto.
+// Ainda não: materiais PBR completos.
 //
 // Os vértices são guardados no sistema do arquivo (Y para cima, frente em +Z, padrão do glTF);
 // quem desenha converte para o mundo do jogo (Z para cima).
 #pragma once
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -34,6 +37,7 @@ struct ModelNode {
     Mat4 matrix = Mat4::identity();
     Vec3 t{0, 0, 0}, s{1, 1, 1};
     float r[4] = {0, 0, 0, 1};        // quaternion x, y, z, w
+    std::vector<float> weights;       // pesos de morph do nó (vazio = os da malha)
 };
 
 struct ModelSkin {
@@ -43,7 +47,8 @@ struct ModelSkin {
 
 struct ModelAnimChannel {
     int node = -1;
-    int path = 0;                     // 0 translação, 1 rotação, 2 escala
+    int path = 0;                     // 0 translação, 1 rotação, 2 escala, 3 pesos de morph
+    int comps = 3;                    // valores por chave (3, 4 na rotação, nº de alvos nos pesos)
     int interp = 0;                   // 0 linear, 1 degrau, 2 cúbica (aproximada pelos valores)
     std::vector<float> times, values;
 };
@@ -61,6 +66,10 @@ struct ModelRawPart {
     int skin = -1;
     std::vector<int> joints;          // 4 por vértice (índices em ModelSkin::joints)
     std::vector<float> weights;       // 4 por vértice
+    // Morph targets: deslocamento de posição/normal por alvo e por vértice; pesos padrão; nomes.
+    std::vector<std::vector<Vec3>> morphPos, morphNrm;
+    std::vector<float> morphDefault;
+    std::vector<std::string> morphNames;
 };
 
 struct Model3D {
@@ -78,7 +87,11 @@ struct Model3D {
     // reconhecimento automático por nomes comuns (Idle, Walk/Run, Jump, Attack/Punch, Hit, Climb).
     int animationForState(const std::string& state, const std::string& chosen) const;
     // Posa o modelo: anim = -1 para repouso; time em segundos; loop repete a animação.
-    void pose(int anim, float time, bool loop, std::vector<ModelPart>& out) const;
+    // morphs: pesos por nome de alvo que substituem os da animação/malha (ex.: {"Sorriso", 1}).
+    void pose(int anim, float time, bool loop, std::vector<ModelPart>& out,
+              const std::map<std::string, float>* morphs = nullptr) const;
+    bool hasMorphs() const;
+    std::vector<std::string> morphTargetNames() const;   // nomes (ou "alvo N"), sem repetir
 };
 
 // Mistura duas poses do mesmo modelo: k = 0 -> a, k = 1 -> b (posições e normais interpoladas).

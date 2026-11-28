@@ -246,6 +246,10 @@ Json buildCatalog() {
     a.push(entry("camera3d", "Câmera 3D", "pronto", "Só em fases 3D. Girar soma graus; altura e distância 0 = não mudar.",
                  {pNum("turn", "Girar (graus)", 90, -360, 360, 15), pNum("pitch", "Inclinação (graus)", 0, 0, 89, 5),
                   pNum("distance", "Distância (tiles)", 0, 0, 100, 1)}));
+    a.push(entry("modelMorph", "Deformação do modelo 3D (expressão)", "pronto",
+                 "Morph target do modelo (ex.: Sorriso, Piscar): 0 = sem, 1 = completo. Os nomes aparecem em Modelos 3D.",
+                 {pTarget(), pText("morph", "Nome da deformação", "Sorriso"), pNum("weight", "Intensidade (0 a 1)", 1, 0, 1, 0.1),
+                  pNum("seconds", "Transição (s)", 0.3, 0, 10, 0.05)}));
     a.push(entry("setAnimation", "Trocar animação manualmente", "planejado", "Ainda não implementado.", {}));
 
     // ------------------------------------------------------------ botões / ações de entrada
