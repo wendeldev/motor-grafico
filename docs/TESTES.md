@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1585 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1601 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -118,6 +118,8 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   0, 1 e 2; derrotar dá 40 EXP (nível 2 com 6 de sobra), 5 de ouro, dispara "subir de nível" e enche a vida; MP
   recupera 2% por segundo; Dar EXP sobe vários níveis; Trocar classe; progresso salvo com classe e nível; inimigo
   numa fase de nível 10 com vida, ataque e EXP pela curva; contato machuca pela fórmula.
+- **Chefes**: pancada mostra o aviso (chefe parado, sem dano) e depois acerta; barra do chefe; fúria abaixo de 50%;
+  rajada de 3 tiros chega ao jogador longe; invocar cria 2 ajudantes; investida avança e machuca.
 - **Poderes**: corte gasta MP, entra em recarga e só acerta o de perto (dano pela fórmula); em recarga não repete;
   3 projéteis em leque atravessam e acertam o de longe; bloqueado pelo nível até o 5; cura metade da vida; sem MP
   não usa; escudo reduz o dano a 30%; atordoado não usa poder; fúria dobra; investida avança ~120 px invencível;

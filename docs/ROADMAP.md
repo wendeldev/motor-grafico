@@ -226,6 +226,12 @@ ignorado sem vibrador).
 - progresso salvo com classe, nível, EXP e MP;
 - HUD com nível, barras de MP e EXP e números de dano; editor "RPG".
 
+**Chefes ✅**:
+- habilidades de inimigo com aviso (pancada, investida, rajada de tiros, invocar);
+- várias por inimigo, recargas desencontradas;
+- fúria abaixo de 50%;
+- barra de vida do chefe no alto da tela.
+
 **Poderes ✅**:
 - 8 efeitos (corte, investida, projéteis, área, chuva, cura, escudo, fúria) com MP, recarga, nível para liberar,
   acertos múltiplos, atravessar e animação;

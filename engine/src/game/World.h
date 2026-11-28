@@ -121,6 +121,10 @@ struct SkillFx {
     int hitsLeft = 1, anim = -1;
     float scale = 1;
     bool flip = false, projectile = false, pierce = false, follow = false, damaging = true;
+    bool hostile = false;                 // de um inimigo: acerta o jogador
+    float atk = 0;                        // ataque de quem lançou (inimigo com RPG)
+    int ownerUid = -1;                    // segue este objeto (investida do chefe)
+    bool warn = false;                    // só o aviso (círculo vermelho), não machuca
     std::vector<int> hit;                 // uids já acertados neste golpe
 };
 struct RpgConfig {
@@ -133,7 +137,15 @@ struct RpgConfig {
     std::string goldItem = "ouro";
     float mpRegen = 0.02f;                   // fração do MP máximo por segundo
 };
-struct RpgEnemyP { float hp = 30, atk = 6, def = 1, exp = 8, gold = 4; };
+struct RpgEnemyP { float hp = 30, atk = 6, def = 1, exp = 8, gold = 4; bool boss = false; bool enrage = false; };
+// Habilidade especial de inimigo (chefes): aviso (windup) e depois o golpe. Pode haver várias no mesmo tipo.
+enum class AbilityKind { Slam, Charge, Shoot, Summon };
+struct AbilityP {
+    AbilityKind kind = AbilityKind::Slam;
+    float cooldown = 6, windup = 0.8f, dmgMul = 1.5f, radius = 80, speed = 400, spread = 0.3f, range = 300;
+    int count = 3, summonType = -1, fxAnim = -1;
+    float fxScale = 1;
+};
 struct RpgStats { float maxHp = 0, maxMp = 0, atk = 0, def = 0, crit = 0; };
 struct CameraP { float smoothing, offsetY; };
 
@@ -182,6 +194,8 @@ struct TypeRT {
     bool lightFlicker = false, lightShadows = true;
     struct Emitter { ParticlePreset preset = ParticlePreset::Fire; EmitMode mode = EmitMode::Continuous; ParticleSpec spec; };
     std::vector<Emitter> emitters;   // comportamentos "Partículas" (pode haver vários: poeira ao pular e ao aterrissar)
+    std::vector<AbilityP> abilities; // comportamentos "Habilidade de inimigo" (chefes)
+    std::vector<std::string> abSummonIds;   // tipo invocado de cada habilidade (resolvido depois)
     std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
     bool modelCollision = true;     // sólido com modelo em 3D: colide pela forma (pegada) do modelo, não pela caixa
     float modelScale = 1, modelYaw = 0;
@@ -287,6 +301,11 @@ struct Instance {
     float rpgAtk = 0, rpgDef = 0, rpgExp = 0, rpgGold = 0;
     float dashTime = 0, dashVx = 0;   // investida de um poder
     int lookType = -1;                // aparência de outro tipo (ação "Usar a aparência de"); -1 = a própria
+    // Habilidades: recarga de cada uma, a que está sendo preparada (aviso) e o tempo que falta.
+    std::vector<float> abCd;
+    int abActive = -1;
+    float abWind = 0;
+    bool enraged = false;
     int comboStep = 0;
     float comboTimer = 0;
     bool lastHitCrit = false;
@@ -595,6 +614,9 @@ public:
     bool skillLocked(const SkillDef& s) const { return state.level < s.unlock; }
     bool useSkill(int slot);                       // gasta MP e começa o efeito; false se não pode
     void updateSkills(float dt);
+    void updateAbilities(Instance& in, const TypeRT& t, int target, float dt);
+    // Chefe mais perto do jogador (barra de vida no HUD), ou -1.
+    int bossIndex() const;
 private:
     void smEnter(int idx, int state);
     bool smCond(const Instance& in, const TypeRT& t, const SMTrans& tr, int target, float dt);

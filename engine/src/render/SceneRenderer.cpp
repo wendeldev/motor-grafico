@@ -254,6 +254,14 @@ void drawSkillFx(Ctx& c, float ex, float ey) {
     for (const SkillFx& f : w.skillFx) {
         if (f.delay > 0) continue;
         Vec2 pp = w.project(f.x, f.y);
+        if (f.warn) {   // aviso do golpe de um chefe: círculo vermelho pulsando no chão
+            int tex = c.out.texture(kBuiltinShadow);
+            float k = f.maxLife > 0 ? 1.f - f.life / f.maxLife : 1.f;
+            float r = f.radius * (0.6f + 0.4f * k), a = 0.35f + 0.25f * std::sin(w.time * 18.f);
+            c.out.quads.push_back(Quad{tex, (pp.x - r - ex) * s, (pp.y - r * 0.35f - ey) * s, (pp.x + r - ex) * s,
+                                       (pp.y + r * 0.35f - ey) * s, 0, 0, 1, 1, Color(1, 0.15f, 0.1f, a), true});
+            continue;
+        }
         if (f.anim >= 0 && f.anim < (int)w.anims.size()) {
             const AnimRT& an = w.anims[(size_t)f.anim];
             if (an.frames.empty() || an.sheet < 0) continue;

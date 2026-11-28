@@ -4379,6 +4379,96 @@ static void testSkills() {
     CHECK(firstOf(w, "Herói")->lookType == -1);
 }
 
+// Chefes: habilidades com aviso (pancada, tiros, invocar, investida), fúria e barra de vida.
+static void testBossAbilities() {
+    auto setup = [](TestGame& g, Json ab, std::string& boss, std::string& minion) {
+        g.p["rpg"] = Json::parse(R"J({"enabled":true,"classes":[{"id":"g","name":"G","hp":500,"mp":10,"atk":10,"def":0,"crit":0,
+          "hpLv":0,"mpLv":0,"atkLv":0,"defLv":0}]})J");
+        std::string hero = g.add("platformPlayer", "Herói");
+        g.type(hero)["behaviors"][1]["invulnTime"] = 0.05;
+        minion = g.add("enemy", "Lacaio");
+        g.type(minion)["behaviors"][0]["mode"] = "idle";
+        g.type(minion)["behaviors"][0]["contactDamage"] = 0;
+        boss = g.add("enemy", "Rei");
+        g.type(boss)["behaviors"][0]["mode"] = "idle";
+        g.type(boss)["behaviors"][0]["contactDamage"] = 0;
+        g.behavior(boss, blk("rpgEnemy", {{"hp", 400}, {"atk", 20}, {"def", 0}, {"exp", 0}, {"gold", 0}, {"boss", true}, {"enrage", true}}));
+        if (ab.getStr("kind") == "summon") ab["summon"] = minion;
+        g.behavior(boss, ab);
+        g.place(hero, 200, 320);
+        g.place(boss, 260, 320);
+    };
+    // Pancada: aviso (círculo) primeiro, parado; depois acerta o jogador perto.
+    {
+        TestGame g;
+        std::string boss, minion;
+        setup(g, blk("enemyAbility", {{"kind", "slam"}, {"cooldown", 3}, {"windup", 0.5}, {"damageMul", 1}, {"radius", 90}}), boss, minion);
+        World w;
+        g.start(w);
+        float hp0 = firstOf(w, "Herói")->hp;
+        bool warned = false;
+        for (int i = 0; i < 120 && !warned; ++i) {
+            w.step(1.f / 60);
+            for (auto& f : w.skillFx) if (f.warn) warned = true;
+        }
+        CHECK(warned);
+        CHECK(firstOf(w, "Rei")->abActive >= 0);
+        CHECK(firstOf(w, "Herói")->hp == hp0);      // o aviso não machuca
+        stepN(w, 40);
+        CHECK(firstOf(w, "Herói")->hp < hp0);
+        CHECK(w.bossIndex() >= 0 && w.types[(size_t)w.instances[(size_t)w.bossIndex()].type].name == "Rei");
+        // Fúria abaixo de 50%.
+        Instance* b = firstOf(w, "Rei");
+        b->hp = b->maxHp * 0.4f;
+        w.step(1.f / 60);
+        CHECK(firstOf(w, "Rei")->enraged);
+    }
+    // Rajada: 3 tiros vão até o jogador longe e acertam.
+    {
+        TestGame g;
+        std::string boss, minion;
+        setup(g, blk("enemyAbility", {{"kind", "shoot"}, {"cooldown", 4}, {"windup", 0.3}, {"damageMul", 1}, {"count", 3},
+                                      {"speed", 300}, {"range", 400}, {"radius", 8}}), boss, minion);
+        World w;
+        g.start(w);
+        firstOf(w, "Herói")->x = 60;
+        float hp0 = firstOf(w, "Herói")->hp;
+        size_t maxProj = 0;
+        for (int i = 0; i < 150; ++i) {
+            w.step(1.f / 60);
+            size_t n = 0;
+            for (auto& f : w.skillFx) if (f.projectile && f.hostile) ++n;
+            maxProj = std::max(maxProj, n);
+        }
+        CHECK(maxProj == 3);
+        CHECK(firstOf(w, "Herói")->hp < hp0);
+    }
+    // Invocar: aparecem 2 lacaios.
+    {
+        TestGame g;
+        std::string boss, minion;
+        setup(g, blk("enemyAbility", {{"kind", "summon"}, {"cooldown", 10}, {"windup", 0.2}, {"count", 2}}), boss, minion);
+        World w;
+        g.start(w);
+        stepN(w, 60 * 5);                           // espera inicial = 40% da recarga (4 s)
+        CHECK(countType(w, "Lacaio") == 2);
+    }
+    // Investida: o chefe avança até o jogador e machuca.
+    {
+        TestGame g;
+        std::string boss, minion;
+        setup(g, blk("enemyAbility", {{"kind", "charge"}, {"cooldown", 5}, {"windup", 0.3}, {"damageMul", 1}, {"speed", 500},
+                                      {"range", 260}}), boss, minion);
+        World w;
+        g.start(w);
+        firstOf(w, "Herói")->x = 60;
+        float x0 = firstOf(w, "Rei")->x, hp0 = firstOf(w, "Herói")->hp;
+        stepN(w, 60 * 3);
+        CHECK(firstOf(w, "Rei")->x < x0 - 100);
+        CHECK(firstOf(w, "Herói")->hp < hp0);
+    }
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4425,6 +4515,7 @@ int main(int argc, char** argv) {
         {"Subir degrau andando (rampas em escadinha)", testStepUp},
         {"RPG: atributos, dano, nível e EXP", testRpgCore},
         {"Poderes (MP, recarga e efeitos)", testSkills},
+        {"Chefes: habilidades com aviso, fúria e barra", testBossAbilities},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

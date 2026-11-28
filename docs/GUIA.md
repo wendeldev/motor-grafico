@@ -348,6 +348,18 @@ Menu **RPG → Ligar o RPG**. Com ele desligado (o padrão), nada muda nos jogos
 - **HUD**: novos elementos **Nível e classe**, **Barra de MP** e **Barra de EXP**. Os números de dano sobem dos
   inimigos (amarelos no crítico, vermelhos no jogador).
 
+## Chefes
+
+- No inimigo, **Atributos de RPG**:
+  - **Chefe** mostra uma barra de vida com o nome no alto da tela;
+  - **Fúria** deixa o chefe mais rápido e com habilidades mais frequentes abaixo de 50% de vida.
+- **Habilidade de inimigo** (pode adicionar várias):
+  - **pancada no chão** (área em volta) e **investida**;
+  - **rajada de tiros** em leque, mirando o jogador;
+  - **invocar ajudantes** de um tipo escolhido.
+- Toda habilidade tem **aviso antes**: um círculo vermelho e o chefe parado. Dá tempo de fugir, como no Illusia.
+- Cada uma tem recarga, força (× ataque), raio, alcance, velocidade, quantidade e uma animação opcional.
+
 ## Poderes
 
 Menu **Poderes**: cada poder tem custo de MP, recarga, nível para liberar e um efeito:

@@ -119,7 +119,20 @@ Json buildCatalog() {
                  "Com o RPG ligado (Configurações do RPG): vida, ataque, defesa, EXP e ouro no nível 1. A fase define o "
                  "nível dos monstros e eles ficam mais fortes a cada nível. Substitui a vida do comportamento Vida.",
                  {pNum("hp", "Vida (nível 1)", 30, 1, 1e6, 5), pNum("atk", "Ataque", 6, 0, 1e5, 1),
-                  pNum("def", "Defesa", 1, 0, 1e5, 1), pNum("exp", "EXP", 8, 0, 1e6, 1), pNum("gold", "Ouro", 4, 0, 1e6, 1)}));
+                  pNum("def", "Defesa", 1, 0, 1e5, 1), pNum("exp", "EXP", 8, 0, 1e6, 1), pNum("gold", "Ouro", 4, 0, 1e6, 1),
+                  pBool("boss", "Chefe (barra de vida no alto da tela)", false),
+                  pBool("enrage", "Fúria abaixo de 50% de vida (mais rápido)", false)}));
+    b.push(entry("enemyAbility", "Habilidade de inimigo (chefe)", "pronto",
+                 "Golpe especial com aviso antes (círculo vermelho): pancada em volta, investida, rajada de tiros ou "
+                 "invocar ajudantes. Adicione várias ao mesmo inimigo. Usa o ataque do inimigo (RPG) ou o dano ao encostar.",
+                 {pChoice("kind", "Tipo", {{"slam", "Pancada no chão (área em volta)"}, {"charge", "Investida"},
+                                           {"shoot", "Rajada de tiros"}, {"summon", "Invocar ajudantes"}}, "slam"),
+                  pNum("cooldown", "Recarga (s)", 6, 0.2, 120, 0.5), pNum("windup", "Aviso antes (s)", 0.8, 0, 5, 0.1),
+                  pNum("damageMul", "Força (× ataque)", 1.5, 0, 50, 0.1), pNum("radius", "Raio (px)", 80, 4, 1000, 4),
+                  pNum("speed", "Velocidade (investida / tiros)", 400, 20, 3000, 20),
+                  pNum("range", "Alcance (px)", 300, 20, 3000, 20), pNum("count", "Quantidade (tiros / ajudantes)", 3, 1, 30, 1),
+                  pNum("spread", "Abertura dos tiros (rad)", 0.3, 0, 3, 0.05), pRef("summon", "Ajudante (invocar)", "type"),
+                  pRef("fx", "Animação do golpe", "anim"), pNum("fxScale", "Tamanho da animação", 1, 0.1, 10, 0.1)}));
     b.push(entry("cameraFollow", "Câmera segue este objeto", "pronto",
                  "A câmera do jogo acompanha este objeto, sem sair dos limites da fase.",
                  {pNum("smoothing", "Suavidade (maior = mais rápido)", 8, 0.5, 60, 0.5),

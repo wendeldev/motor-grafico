@@ -177,6 +177,19 @@ std::string EngineApi::pollGame() {
         hud["crit"] = std::round(s.crit * 1000) / 10;
         hud["className"] = c ? c->name : std::string();
     }
+    // Chefe por perto: nome e vida (barra no alto da tela).
+    {
+        int bi = w->bossIndex();
+        if (bi >= 0) {
+            const Instance& b = w->instances[(size_t)bi];
+            Json bj = Json::object();
+            bj["name"] = w->types[(size_t)b.type].name;
+            bj["hp"] = std::max(0.f, std::ceil(b.hp));
+            bj["max"] = b.maxHp;
+            bj["enraged"] = b.enraged;
+            hud["boss"] = bj;
+        }
+    }
     // Poderes nos botões Poder 1..4: recarga (0..1 restante), pronto, bloqueado pelo nível.
     {
         Json sk = Json::array();

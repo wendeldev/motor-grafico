@@ -85,6 +85,7 @@ com textura embutida).*
 | Subir degrau andando (rampas em escadinha) | pronto |
 | RPG: classes, nível e EXP, atributos, fórmula de dano, combo, inimigos por nível | pronto |
 | Poderes (8 efeitos, MP, recarga, botões com recarga) | pronto |
+| Chefes (habilidades com aviso, fúria, barra de vida) | pronto |
 | Illusia convertido (91 fases, inimigos, missões, NPCs, loja, RPG com 3 classes e 24 poderes) — `exemplos/` | etapas 1 a 3 prontas |
 | Corte automático de spritesheet (quadros e animações por linha) | pronto |
 | Editor de pixel art (sprites e tiles, quadros, pele de cebola) | pronto |

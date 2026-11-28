@@ -354,9 +354,26 @@ public class HudView extends View {
         }
     }
 
+    /** Barra de vida do chefe no alto da tela (pollGame.hud.boss). */
+    private void drawBoss(Canvas c) {
+        JSONObject b = data.optJSONObject("boss");
+        if (b == null) return;
+        float w = getWidth() * 0.5f, h = 12 * density, x = (getWidth() - w) / 2, y = 14 * density;
+        float frac = (float) Math.max(0, Math.min(1, b.optDouble("hp") / Math.max(1, b.optDouble("max", 1))));
+        fill.setColor(0xAA000000);
+        c.drawRect(x - 3 * density, y - 3 * density, x + w + 3 * density, y + h + 3 * density, fill);
+        fill.setColor(b.optBoolean("enraged") ? 0xFFFF3030 : 0xFFD0303A);
+        c.drawRect(x, y, x + w * frac, y + h, fill);
+        text.setTextSize(13 * density);
+        text.setColor(Color.WHITE);
+        float tw = text.measureText(b.optString("name"));
+        c.drawText(b.optString("name"), (getWidth() - tw) / 2, y + h + 15 * density, text);
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         drawPops(c);
+        drawBoss(c);
         for (int i = 0; i < elements.length(); i++) {
             JSONObject e = elements.optJSONObject(i);
             if (e == null) continue;
