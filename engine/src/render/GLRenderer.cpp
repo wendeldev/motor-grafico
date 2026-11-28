@@ -98,6 +98,20 @@ static const char* kFS3 =
     "uniform vec3 u_lightColor[8];\n"
     "uniform float u_lightRadius[8];\n"
     "uniform int u_lightCount;\n"
+    "uniform float u_lightShadow[8];\n"
+    "uniform float u_shadowPush;\n"
+    "#if POINT_SHADOWS > 0\n"
+    "uniform samplerCube u_cube0;\n"
+    "#endif\n"
+    "#if POINT_SHADOWS > 1\n"
+    "uniform samplerCube u_cube1;\n"
+    "#endif\n"
+    "#if POINT_SHADOWS > 2\n"
+    "uniform samplerCube u_cube2;\n"
+    "#endif\n"
+    "#if POINT_SHADOWS > 3\n"
+    "uniform samplerCube u_cube3;\n"
+    "#endif\n"
     "uniform vec3 u_fogColor;\n"
     "uniform float u_fogStart;\n"
     "uniform float u_fogEnd;\n"
@@ -111,6 +125,33 @@ static const char* kFS3 =
     "float unpackDepth(vec4 c) { return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)); }\n"
     "float lit(vec2 uv, float d) { return d - 0.004 > unpackDepth(texture2D(u_shadowMap, uv)) ? 0.0 : 1.0; }\n"
     "vec2 sub(vec4 r) { return r.xy + clamp(v_raw, 0.0, 1.0) * r.zw; }\n"
+    // Sombra de luz pontual: distância até a luz (÷ alcance) guardada num cubo; 4 amostras.
+    "float cubeLit(samplerCube c, vec3 d, float far) {\n"
+    "  float cur = length(d) / far - 0.015;\n"
+    "  float o = length(d) * 0.012;\n"
+    "  float s = 0.0;\n"
+    "  s += cur > unpackDepth(textureCube(c, d + vec3(o, o, 0.0))) ? 0.0 : 1.0;\n"
+    "  s += cur > unpackDepth(textureCube(c, d + vec3(-o, 0.0, o))) ? 0.0 : 1.0;\n"
+    "  s += cur > unpackDepth(textureCube(c, d + vec3(0.0, -o, -o))) ? 0.0 : 1.0;\n"
+    "  s += cur > unpackDepth(textureCube(c, d + vec3(o, -o, o))) ? 0.0 : 1.0;\n"
+    "  return s * 0.25;\n"
+    "}\n"
+    "float pointShadow(float slot, vec3 d, float far) {\n"
+    "  if (slot < -0.5) return 1.0;\n"
+    "#if POINT_SHADOWS > 0\n"
+    "  if (slot < 0.5) return cubeLit(u_cube0, d, far);\n"
+    "#endif\n"
+    "#if POINT_SHADOWS > 1\n"
+    "  if (slot < 1.5) return cubeLit(u_cube1, d, far);\n"
+    "#endif\n"
+    "#if POINT_SHADOWS > 2\n"
+    "  if (slot < 2.5) return cubeLit(u_cube2, d, far);\n"
+    "#endif\n"
+    "#if POINT_SHADOWS > 3\n"
+    "  if (slot < 3.5) return cubeLit(u_cube3, d, far);\n"
+    "#endif\n"
+    "  return 1.0;\n"
+    "}\n"
     // Resposta de uma luz (direção L, cor c já atenuada): difusa (Lambert) ou PBR.
     "vec3 shade(vec3 n, vec3 v, vec3 l, vec3 c, vec3 albedo, float metal, float rough) {\n"
     "  float nl = max(dot(n, l), 0.0);\n"
@@ -138,7 +179,7 @@ static const char* kFS3 =
     "    vec3 v = normalize(toEye);\n"
     "    vec3 n = normalize(v_normal);\n"
     "    float flip = dot(n, toEye) < 0.0 ? -1.0 : 1.0;\n"
-    "    n *= flip;\n"
+    "    n *= flip;\n"    "    vec3 ng = n;\n"
     "    if (u_hasNrm > 0.5) {\n"
     "      vec3 t = normalize(v_tangent.xyz * flip - n * dot(n, v_tangent.xyz * flip));\n"
     "      vec3 b = cross(n, t) * v_tangent.w;\n"
@@ -181,6 +222,12 @@ static const char* kFS3 =
     "      vec3 l = d / max(dist, 0.001);\n"
     // Luz pontual: um pouco de luz mesmo em faces de lado (como uma tocha iluminando o ambiente).
     "      vec3 lc = u_lightColor[i] * att * att;\n"
+    "      float sl = u_lightShadow[i];\n"
+    "      if (sl > -0.5 && att > 0.0) {\n"
+    // Consulta um pouco à frente da superfície (normal) e, nos sprites, deslocada para a luz.
+    "        vec3 pw = v_world + ng * 1.5 + l * u_shadowPush;\n"
+    "        lc *= pointShadow(sl, pw - u_lightPos[i], u_lightRadius[i]);\n"
+    "      }\n"
     "      outc += 0.65 * shade(n, v, l, lc, albedo, metal, rough) + 0.35 * albedo * lc * (1.0 - metal);\n"
     "    }\n"
     "    rgb = outc;\n"
@@ -193,6 +240,34 @@ static const char* kFS3 =
     "    rgb = mix(rgb, u_fogColor, f);\n"
     "  }\n"
     "  gl_FragColor = vec4(rgb, c.a);\n"
+    "}\n";
+
+// Sombra das luzes pontuais: distância até a luz (÷ alcance) em RGBA, numa face do cubo por vez.
+static const char* kVSCube =
+    "attribute vec3 a_pos;\n"
+    "attribute vec2 a_uv;\n"
+    "uniform mat4 u_mvp;\n"
+    "varying vec2 v_uv;\n"
+    "varying vec3 v_world;\n"
+    "void main() { v_uv = a_uv; v_world = a_pos; gl_Position = u_mvp * vec4(a_pos, 1.0); }\n";
+static const char* kFSCube =
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+    "precision highp float;\n"
+    "#else\n"
+    "precision mediump float;\n"
+    "#endif\n"
+    "uniform sampler2D u_tex;\n"
+    "uniform vec3 u_lightPos;\n"
+    "uniform float u_far;\n"
+    "varying vec2 v_uv;\n"
+    "varying vec3 v_world;\n"
+    "vec4 packDepth(float d) {\n"
+    "  vec4 e = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * d);\n"
+    "  return e - e.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);\n"
+    "}\n"
+    "void main() {\n"
+    "  if (texture2D(u_tex, v_uv).a < 0.5) discard;\n"
+    "  gl_FragColor = packDepth(clamp(length(v_world - u_lightPos) / u_far, 0.0, 0.9999));\n"
     "}\n";
 
 // Passada de sombra: profundidade vista do sol, guardada em RGBA (funciona em qualquer GLES2).
@@ -256,7 +331,11 @@ bool GLRenderer::init(std::string& err) {
     program_ = 0;
     program3d_ = 0;
     programShadow_ = 0;
+    programCube_ = 0;
     shadowFbo_ = shadowTex_ = shadowDepth_ = 0;
+    cubeFbo_ = cubeDepth_ = casterVbo_ = 0;
+    for (auto& c : cubeTex_) c = 0;
+    cubeOk_ = true;
     GLuint vs = compile(GL_VERTEX_SHADER, kVS, err);
     if (!vs) return false;
     GLuint fs = compile(GL_FRAGMENT_SHADER, kFS, err);
@@ -310,7 +389,13 @@ bool GLRenderer::init(std::string& err) {
             out = p3;
             return true;
         };
-        if (!link(kVS3, kFS3, program3d_) || !link(kVSShadow, kFSShadow, programShadow_)) return false;
+        // Sombras de luzes pontuais: um cubo por luz, nas unidades de textura 5.. (0-4 já usadas).
+        GLint units = 8;
+        glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
+        cubeSlots_ = std::max(0, std::min(4, (int)units - 5));
+        std::string fs3 = "#define POINT_SHADOWS " + std::to_string(cubeSlots_) + "\n" + kFS3;
+        if (!link(kVS3, fs3.c_str(), program3d_) || !link(kVSShadow, kFSShadow, programShadow_)) return false;
+        if (!link(kVSCube, kFSCube, programCube_)) { programCube_ = 0; cubeSlots_ = 0; err.clear(); }
     }
     glGenBuffers(1, &vbo_);
     const unsigned char white[4] = {255, 255, 255, 255};
@@ -464,6 +549,35 @@ void GLRenderer::ensureShadowTarget() {
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) shadowOk_ = false;
 }
 
+bool GLRenderer::ensureCube(int k) {
+    if (!cubeOk_) return false;
+    if (!cubeFbo_) {
+        glGenFramebuffers(1, &cubeFbo_);
+        glGenRenderbuffers(1, &cubeDepth_);
+        glBindRenderbuffer(GL_RENDERBUFFER, cubeDepth_);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, cubeSize_, cubeSize_);
+        glBindFramebuffer(GL_FRAMEBUFFER, cubeFbo_);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, cubeDepth_);
+    }
+    if (!cubeTex_[k]) {
+        glGenTextures(1, &cubeTex_[k]);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, cubeTex_[k]);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        for (int f = 0; f < 6; ++f)
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + (GLenum)f, 0, GL_RGBA, cubeSize_, cubeSize_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindFramebuffer(GL_FRAMEBUFFER, cubeFbo_);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X, cubeTex_[k], 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            cubeOk_ = false;   // aparelho não desenha em cubo: segue sem sombras de luzes pontuais
+            return false;
+        }
+    }
+    return true;
+}
+
 void GLRenderer::uploadBatch(const Batch3D& b, const Entry* e) {
     float du = e->u1 - e->u0, dv = e->v1 - e->v0;
     verts_.clear();
@@ -495,15 +609,43 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
 
-    // 1) Mapa de sombras (do ponto de vista do sol): blocos e modelos.
+    // Quem projeta sombra (blocos, modelos, silhuetas de sprites): enviado uma vez para a GPU e
+    // reaproveitado pela passada do sol e pelas 6 faces de cada luz pontual com sombra.
     bool shadows = L.shadows && shadowOk_;
     if (shadows) {
         ensureShadowTarget();
         shadows = shadowOk_;
     }
-    if (shadows) {
-        glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
-        glViewport(0, 0, shadowSize_, shadowSize_);
+    int cubes = programCube_ && cubeOk_ ? std::min(cubeSlots_, (int)L.shadowLights.size()) : 0;
+    struct Range { GLint first; GLsizei count; GLuint tex; Vec3 lo, hi; };
+    std::vector<Range> ranges;
+    if (shadows || cubes > 0) {
+        casterVerts_.clear();
+        for (const Batch3D& b : list.batches) {
+            if (b.translucent || !b.caster || b.verts.empty()) continue;   // inclui as silhuetas (shadowOnly)
+            const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
+            Range r{(GLint)(casterVerts_.size() / 18), (GLsizei)b.verts.size(), e->tex, Vec3(1e30f, 1e30f, 1e30f),
+                    Vec3(-1e30f, -1e30f, -1e30f)};
+            float du = e->u1 - e->u0, dv = e->v1 - e->v0;
+            for (const Vertex3D& v : b.verts) {
+                casterVerts_.insert(casterVerts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a,
+                                                         v.nx, v.ny, v.nz, v.u, v.v, v.tx, v.ty, v.tz, v.tw});
+                r.lo = Vec3(std::min(r.lo.x, v.x), std::min(r.lo.y, v.y), std::min(r.lo.z, v.z));
+                r.hi = Vec3(std::max(r.hi.x, v.x), std::max(r.hi.y, v.y), std::max(r.hi.z, v.z));
+            }
+            ranges.push_back(r);
+        }
+        if (!casterVbo_) glGenBuffers(1, &casterVbo_);
+        glBindBuffer(GL_ARRAY_BUFFER, casterVbo_);
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(casterVerts_.size() * sizeof(float)), casterVerts_.data(), GL_STREAM_DRAW);
+        const GLsizei stride = 18 * sizeof(float);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
+        for (GLuint a = 2; a < 6; ++a) glDisableVertexAttribArray(a);
+    }
+    auto beginDepthPass = [&](GLuint fbo, int size) {
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glViewport(0, 0, size, size);
         glClearColor(1, 1, 1, 1);
         glClearDepthf(1.f);
         glDepthMask(GL_TRUE);
@@ -511,20 +653,53 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
         glDisable(GL_BLEND);
+        glActiveTexture(GL_TEXTURE0);
+    };
+
+    // 1) Mapa de sombras do sol.
+    if (shadows) {
+        beginDepthPass(shadowFbo_, shadowSize_);
         glUseProgram(programShadow_);
         glUniformMatrix4fv(glGetUniformLocation(programShadow_, "u_lightMvp"), 1, GL_FALSE, L.lightViewProj.m);
         glUniform1i(glGetUniformLocation(programShadow_, "u_tex"), 0);
-        glActiveTexture(GL_TEXTURE0);
-        for (const Batch3D& b : list.batches) {
-            if (b.translucent || !b.caster || b.verts.empty()) continue;   // inclui as silhuetas de sprites (shadowOnly)
-            const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
-            glBindTexture(GL_TEXTURE_2D, e->tex);
-            uploadBatch(b, e);
-            glDrawArrays(GL_TRIANGLES, 0, (GLsizei)b.verts.size());
+        for (const Range& r : ranges) {
+            glBindTexture(GL_TEXTURE_2D, r.tex);
+            glDrawArrays(GL_TRIANGLES, r.first, r.count);
             ++drawCalls_;
         }
-        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
     }
+
+    // 1b) Sombras das luzes pontuais: 6 faces (90°) por luz; só o que está no alcance da luz.
+    std::vector<int> cubeOfLight(L.lights.size(), -1);
+    for (int k = 0; k < cubes; ++k) {
+        int li = L.shadowLights[(size_t)k];
+        if (li < 0 || li >= (int)L.lights.size() || !ensureCube(k)) continue;
+        const PointLight3D& pl = L.lights[(size_t)li];
+        cubeOfLight[(size_t)li] = k;
+        glUseProgram(programCube_);
+        glUniform1i(glGetUniformLocation(programCube_, "u_tex"), 0);
+        glUniform3f(glGetUniformLocation(programCube_, "u_lightPos"), pl.pos.x, pl.pos.y, pl.pos.z);
+        glUniform1f(glGetUniformLocation(programCube_, "u_far"), pl.radius);
+        GLint uMvp = glGetUniformLocation(programCube_, "u_mvp");
+        static const Vec3 dirs[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        static const Vec3 ups[6] = {{0, -1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, -1, 0}};
+        Mat4 proj = Mat4::perspective(3.14159265f * 0.5f, 1.f, 1.f, std::max(2.f, pl.radius));
+        for (int f = 0; f < 6; ++f) {
+            glBindFramebuffer(GL_FRAMEBUFFER, cubeFbo_);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + (GLenum)f, cubeTex_[k], 0);
+            beginDepthPass(cubeFbo_, cubeSize_);
+            Mat4 vp = proj * Mat4::lookAt(pl.pos, pl.pos + dirs[f], ups[f]);
+            glUniformMatrix4fv(uMvp, 1, GL_FALSE, vp.m);
+            for (const Range& r : ranges) {
+                Vec3 q(clampf(pl.pos.x, r.lo.x, r.hi.x), clampf(pl.pos.y, r.lo.y, r.hi.y), clampf(pl.pos.z, r.lo.z, r.hi.z));
+                if ((q - pl.pos).length() >= pl.radius) continue;
+                glBindTexture(GL_TEXTURE_2D, r.tex);
+                glDrawArrays(GL_TRIANGLES, r.first, r.count);
+                ++drawCalls_;
+            }
+        }
+    }
+    if (shadows || cubes > 0) glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
 
     // 2) Céu (degradê) e cena.
     glViewport(0, 0, w, h);
@@ -557,7 +732,16 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     }
     // Luzes pontuais: cada lote manda as suas (até 8); só reenvia quando a lista muda.
     GLint uLP = glGetUniformLocation(program3d_, "u_lightPos"), uLC = glGetUniformLocation(program3d_, "u_lightColor"),
-          uLR = glGetUniformLocation(program3d_, "u_lightRadius"), uLN = glGetUniformLocation(program3d_, "u_lightCount");
+          uLR = glGetUniformLocation(program3d_, "u_lightRadius"), uLN = glGetUniformLocation(program3d_, "u_lightCount"),
+          uLS = glGetUniformLocation(program3d_, "u_lightShadow");
+    // Cubos de sombra nas unidades 5..
+    for (int k = 0; k < cubeSlots_; ++k) {
+        std::string nm = "u_cube" + std::to_string(k);
+        glUniform1i(glGetUniformLocation(program3d_, nm.c_str()), 5 + k);
+        glActiveTexture(GL_TEXTURE5 + (GLenum)k);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, cubeTex_[k]);
+    }
+    glActiveTexture(GL_TEXTURE0);
     std::vector<int> sentLights;
     bool lightsSent = false;
     auto sendLights = [&](const Batch3D& b) {
@@ -579,6 +763,13 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         glUniform3fv(uLC, 8, lc);
         glUniform1fv(uLR, 8, lr);
         glUniform1i(uLN, n);
+        float ls[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+        n = 0;
+        for (int idx : want) {
+            if (n >= 8 || idx < 0 || idx >= (int)L.lights.size()) continue;
+            ls[n++] = (float)cubeOfLight[(size_t)idx];
+        }
+        glUniform1fv(uLS, 8, ls);
         sentLights = want;
         lightsSent = true;
     };

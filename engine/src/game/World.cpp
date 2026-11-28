@@ -138,6 +138,7 @@ void World::compileType(const Json& t, TypeRT& o) {
             o.lightRadius = std::max(8.f, f(bb, "radius", 5) * (float)tileSize);
             o.lightIntensity = std::max(0.f, f(bb, "intensity", 1.2f));
             o.lightFlicker = bb.getBool("flicker", false);
+            o.lightShadows = bb.getBool("shadows", true);
         } else if (ty == "ladder") {
             o.ladder = true;
             o.lad = {std::max(10.f, f(bb, "climbSpeed", 100))};
@@ -300,6 +301,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
         light3d.sunColor = Color::fromHex(lj.getStr("sunColor", "#fff5e0").c_str(), light3d.sunColor);
         light3d.ambientColor = Color::fromHex(lj.getStr("ambientColor", "#f2f7ff").c_str(), light3d.ambientColor);
         light3d.shadows = lj.getBool("shadows", true);
+        light3d.pointShadows = lj.getBool("pointShadows", true);
         light3d.sky = lj.getBool("sky", true);
         light3d.skyTop = Color::fromHex(lj.getStr("skyTop", "#5a9af2").c_str(), light3d.skyTop);
         light3d.skyHorizon = Color::fromHex(lj.getStr("skyHorizon", "#c0def9").c_str(), light3d.skyHorizon);

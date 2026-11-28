@@ -71,7 +71,7 @@ struct TypeRT {
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
     float lightRadius = 160, lightIntensity = 1;
-    bool lightFlicker = false;
+    bool lightFlicker = false, lightShadows = true;
     std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
     float modelScale = 1, modelYaw = 0;
     std::map<std::string, std::string> modelAnims;   // estado -> nome da animação do modelo ("" = automático)
@@ -254,6 +254,7 @@ public:
         float sunIntensity = 0.65f, ambient = 0.5f;
         Color sunColor{1, 0.96f, 0.88f, 1}, ambientColor{0.95f, 0.97f, 1, 1};
         bool shadows = true;
+        bool pointShadows = true;           // luzes pontuais (comportamento Luz) projetam sombra
         // Céu e neblina
         bool sky = true;
         Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};

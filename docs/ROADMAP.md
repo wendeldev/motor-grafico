@@ -144,7 +144,11 @@ sombras; o sprite visível não é escurecido pela própria silhueta.
 **Mais de 8 luzes ✅**: até 64 luzes pontuais na cena; lotes alcançados por mais de 8 são divididos em pedaços
 de 4×4 tiles e cada pedaço recebe as 8 que mais o alcançam.
 
-**Ainda não incluído:** sombras das luzes pontuais (só o sol projeta sombra), mapa de ambiente/reflexos reais,
+**Sombras das luzes pontuais ✅**: mapa de sombras em cubo (6 faces de 256², distância até a luz em RGBA,
+4 amostras) para até 4 luzes com sombra perto da câmera (3 se o aparelho tiver só 8 unidades de textura);
+cada face desenha só o que está no alcance da luz; opção por luz e por fase; sprites usam a silhueta.
+
+**Ainda não incluído:** mapa de ambiente/reflexos reais,
 oclusão de ambiente, transparência parcial em modelos (alfa misturado).
 
 ## O que não será prometido

@@ -186,7 +186,7 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         float baseZ = mover ? in.z : gz + in.z;
         float above = baseZ - gz;
         // Com sombras reais, modelos e sprites projetam a própria sombra: sem a sombra redonda.
-        bool realShadow = out.lighting.shadows;
+        bool realShadow = out.lighting.shadows || !out.lighting.shadowLights.empty();
         if (t.shadow && !realShadow) {
             if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
             float sw = std::max(8.f, t.w * 1.4f) * t.shadowScale / (1.f + std::max(0.f, above) / 48.f);
@@ -226,7 +226,16 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         if (realShadow) {
             Batch3D& vis = out.batch(tex, false, false);
             vis.shadowPush = std::max(vis.shadowPush, sw * 0.55f + 2.f);
+            // Silhueta virada para o sol; sem sol com sombra, para a luz com sombra mais próxima.
             Vec3 sh(out.lighting.sunDir.x, out.lighting.sunDir.y, 0);
+            if (!out.lighting.shadows) {
+                float best = 1e30f;
+                for (int li : out.lighting.shadowLights) {
+                    Vec3 d = out.lighting.lights[(size_t)li].pos - base;
+                    d.z = 0;
+                    if (d.length() < best) { best = d.length(); sh = d; }
+                }
+            }
             Vec3 across = sh.length() > 0.05f ? Vec3(-sh.y, sh.x, 0).normalized() : right;
             Vec3 sl = base - across * (sw * 0.5f), sr = base + across * (sw * 0.5f);
             out.quad(tex, false, sl, sr, sr + up, sl + up, u0, v0, u1, v1, col, Vec3(0, 0, 1), true, true);
@@ -284,10 +293,14 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         if (t.lightFlicker) k *= 0.85f + 0.15f * std::sin(w.time * 13.f + in.uid * 1.7f) * std::sin(w.time * 7.3f + in.uid);
         pl.color = Color(t.lightColor.r * k, t.lightColor.g * k, t.lightColor.b * k, 1);
         pl.radius = t.lightRadius;
+        pl.shadow = t.lightShadows && w.light3d.pointShadows;
         lights.push_back({(pl.pos - view.target).length(), pl});
     }
     std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-    for (size_t i = 0; i < lights.size() && i < kMaxSceneLights; ++i) lt.lights.push_back(lights[i].second);
+    for (size_t i = 0; i < lights.size() && i < kMaxSceneLights; ++i) {
+        lt.lights.push_back(lights[i].second);
+        if (lights[i].second.shadow && lt.shadowLights.size() < kMaxShadowLights) lt.shadowLights.push_back((int)i);
+    }
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
         if (!l.visible) continue;

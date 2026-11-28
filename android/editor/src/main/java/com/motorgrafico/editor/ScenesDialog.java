@@ -166,6 +166,13 @@ public class ScenesDialog extends EditDialog {
                     Proj.put(li, "shadows", v);
                 }
             }));
+            into.addView(Ui.check(ctx, "Sombras das luzes (tochas, lampiões: até 4 perto da câmera)",
+                    li.optBoolean("pointShadows", true), new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(li, "pointShadows", v);
+                        }
+                    }));
             // Céu e neblina.
             into.addView(Ui.check(ctx, "Céu em degradê (desligado: cor de fundo da fase)", li.optBoolean("sky", true),
                     new Ui.Callback<Boolean>() {

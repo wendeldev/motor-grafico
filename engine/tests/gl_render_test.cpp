@@ -508,6 +508,75 @@ int main(int argc, char** argv) {
         std::printf("%s Mais de 8 luzes pontuais\n", okMany ? "[ok]   " : "[FALHA]");
         ok = ok && okSpr && okMany;
     }
+    // Sombras de luz pontual: lampião no centro, pilares a leste, oeste, norte e sul.
+    {
+        auto scene = [&](bool pointShadows, std::vector<uint8_t>& img, View3D& v, DrawList3D& d) {
+            Json p = newProject("tochas");
+            Json& sc = p["scenes"][0];
+            sc["cols"] = 15; sc["rows"] = 15; sc["projection"] = "3d";
+            normalizeProject(p);
+            Json& L = sc["lighting"];
+            L["sunIntensity"] = 0.0; L["ambient"] = 0.04; L["shadows"] = false; L["sky"] = false;
+            L["pointShadows"] = pointShadows;
+            Json floor = sc["layers"][1];
+            floor["solid"] = false; floor["height3d"] = 0.0;
+            for (int i = 0; i < 225; ++i) floor["tiles"][(size_t)i] = 0;
+            Json pillars = floor;
+            pillars["id"] = "pilares"; pillars["solid"] = true; pillars["height3d"] = 3.0;
+            for (int i = 0; i < 225; ++i) pillars["tiles"][(size_t)i] = -1;
+            for (auto cr : {std::make_pair(9, 7), std::make_pair(5, 7), std::make_pair(7, 5), std::make_pair(7, 9)})
+                pillars["tiles"][(size_t)(cr.second * 15 + cr.first)] = 0;
+            Json layers = Json::array();
+            layers.push(sc["layers"][0]); layers.push(floor); layers.push(pillars); layers.push(sc["layers"][2]);
+            sc["layers"] = layers;
+            std::string lamp = addPresetType(p, "decoration", "Lampião", "", 0);
+            Json& lt = *findById(p["objectTypes"], lamp);
+            lt["w"] = 2; lt["h"] = 2;
+            Json b = Json::object();
+            b["type"] = "light"; b["radius"] = 7.0; b["intensity"] = 2.0; b["color"] = "#ffffff";
+            applyCatalogDefaults("behaviors", b);
+            lt["behaviors"].push(b);
+            Json in = Json::object();
+            in["uid"] = 1; in["type"] = lamp; in["layer"] = sc["layers"][3].getStr("id"); in["x"] = 7.5 * 32; in["y"] = 7.5 * 32;
+            sc["instances"].push(in);
+            normalizeProject(p);
+            World w;
+            std::string e;
+            w.init(p, "", true, e);
+            w.loadScene(sc.getStr("id"), e);
+            // Câmera quase de cima para ver o chão atrás de todos os pilares.
+            v = makeView3D(World::to3D(7.5f * 32, 7.5f * 32, 0), 0, 80, 520, 60, W, H);
+            d = DrawList3D();
+            buildScene3D(w, v, d);
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        auto lum = [&](const std::vector<uint8_t>& img, const View3D& v, float tx, float ty) {
+            float sx, sy, dd;
+            v.toScreen(World::to3D(tx * 32, ty * 32, 0), sx, sy, dd);
+            const uint8_t* px = &img[((size_t)sy * W + (size_t)sx) * 4];
+            return (px[0] + px[1] + px[2]) / 3.f;
+        };
+        std::vector<uint8_t> img;
+        View3D v;
+        DrawList3D d;
+        scene(true, img, v, d);
+        writePng(out + "/screenshot_tochas.png", W, H, img.data());
+        // Atrás de cada pilar (vista do lampião) x a mesma distância na diagonal (sem pilar).
+        float behind[4] = {lum(img, v, 11.f, 7.5f), lum(img, v, 4.f, 7.5f), lum(img, v, 7.5f, 4.f), lum(img, v, 7.5f, 11.f)};
+        float open[4] = {lum(img, v, 10.f, 10.f), lum(img, v, 5.f, 5.f), lum(img, v, 10.f, 5.f), lum(img, v, 5.f, 10.f)};
+        bool okc = d.lighting.shadowLights.size() == 1;
+        for (int i = 0; i < 4; ++i) okc = okc && behind[i] < open[i] * 0.5f;
+        std::printf("sombras do lampião: atrás L %.0f O %.0f N %.0f S %.0f; livre %.0f %.0f %.0f %.0f\n", behind[0], behind[1],
+                    behind[2], behind[3], open[0], open[1], open[2], open[3]);
+        float nearLamp = lum(img, v, 7.5f, 6.6f);
+        scene(false, img, v, d);
+        float behindOff = lum(img, v, 11.f, 7.5f);
+        okc = okc && behindOff > behind[0] * 2.f && d.lighting.shadowLights.empty() && nearLamp > 80;
+        std::printf("sem sombras de luzes: atrás do pilar leste %.0f; perto do lampião %.0f\n", behindOff, nearLamp);
+        std::printf("%s Sombras de luzes pontuais\n", okc ? "[ok]   " : "[FALHA]");
+        ok = ok && okc;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

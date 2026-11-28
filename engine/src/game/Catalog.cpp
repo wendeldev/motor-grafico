@@ -140,13 +140,15 @@ Json buildCatalog() {
                   pNum("dy", "Deslocamento Y", 0, -10000, 10000, 16),
                   pNum("speed", "Velocidade", 50, 1, 2000, 5)}));
     b.push(entry("light", "Luz (fases 3D)", "pronto",
-                 "Ilumina em volta do objeto em fases 3D (tocha, lâmpada, cristal). Até 8 luzes perto da câmera.",
+                 "Ilumina em volta do objeto em fases 3D (tocha, lâmpada, cristal). Até 64 luzes; 8 por pedaço do mapa. "
+                 "Sombras: as 4 luzes com sombra mais perto da câmera.",
                  {pChoice("color", "Cor", {{"#ffc070", "Tocha (laranja)"}, {"#fff4d6", "Lâmpada (branca)"},
                                            {"#80b0ff", "Azul"}, {"#90ff90", "Verde"}, {"#ff6060", "Vermelha"},
                                            {"#d090ff", "Roxa"}}, "#ffc070"),
                   pNum("radius", "Alcance (tiles)", 5, 0.5, 50, 0.5),
                   pNum("intensity", "Intensidade", 1.2, 0, 5, 0.1),
-                  pBool("flicker", "Tremeluzir (fogo)", false)}));
+                  pBool("flicker", "Tremeluzir (fogo)", false),
+                  pBool("shadows", "Projeta sombras", true)}));
     b.push(entry("ladder", "Escada (área para subir)", "pronto",
                  "O personagem de plataforma que tocar nesta área sobe e desce com Cima/Baixo; Pular sai da escada.",
                  {pNum("climbSpeed", "Velocidade para subir", 100, 10, 2000, 10)}));

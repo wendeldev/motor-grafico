@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1067 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1069 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -55,7 +55,8 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   das duas poses; depois da transição, só a nova; com 0 s, troca imediata.
 - **Iluminação 3D**: luz da fase lida do projeto; direção do sol (leste = +X); luz de um objeto com o
   comportamento *Luz* coletada na posição e alcance certos; normais para cima no chão e horizontais nos
-  muros; a matriz do sol enquadra a câmera; com sombras reais o modelo dispensa a sombra redonda.
+  muros; a matriz do sol enquadra a câmera; com sombras reais o modelo dispensa a sombra redonda; o lampião
+  entra na lista de luzes com sombra, e some dela com "Sombras das luzes" desligado na fase.
 - **Editar em 3D**: tocar no chão vazio com o pincel cria a caixa na célula certa; o toque no topo de uma
   caixa atinge a caixa (sem ela, o mesmo pixel cai no chão atrás); a borracha apaga e desfazer devolve;
   tocar no meio de uma árvore 3D a seleciona e arrastar a leva para o leste; arrastar no vazio desseleciona
@@ -78,7 +79,9 @@ alto e clareia perto do horizonte; olhando para baixo não há céu; sem céu, c
 ângulo de espelho, o chão liso reflete 255 contra 101 do áspero; metal fora do reflexo fica mais escuro (26
 contra 61); o mapa de normais inclinado para o sol clareia o chão (105 contra 42); emissivo brilha sem luz.
 **Sombra de sprite**: a placa em pé escurece o chão a oeste (75 contra 121) sem escurecer a si mesma.
-**12 luzes**: todas acendem o chão embaixo delas, com no máximo 8 por lote.
+**12 luzes**: todas acendem o chão embaixo delas, com no máximo 8 por lote. **Sombras de luz pontual**: lampião no
+centro com pilares nos quatro lados: o chão atrás de cada pilar fica escuro (6) e o chão livre à mesma
+distância, claro (33); sem sombras de luzes, atrás do pilar fica claro (34) — confirma as 6 faces do cubo.
 
 **Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
 desenho e 1 página, com a imagem igual à referência.
@@ -124,6 +127,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Sombras de tochas: FPS com 1 e com 4 luzes com sombra; serrilhado nas bordas.
 - [ ] PBR: um .glb seu com mapa de normais e metal; FPS da Fase 4 com sombras de sprites; muitas tochas.
 - [ ] Morph targets: um .glb seu com shape keys (Blender) e a ação nas regras.
 - [ ] Céu e neblina: aparência no tablet (faixas no degradê?), FPS igual com neblina.

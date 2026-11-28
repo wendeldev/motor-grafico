@@ -56,6 +56,9 @@ primeiro opacos (recorte de alfa) e depois translúcidos. Estado de framebuffer 
 Cada lote tem material (PBR ou difuso; texturas extras de normais, metal/rugosidade e emissivo nas unidades
 2–4, recortadas do atlas por uniform) e a sua lista de até 8 luzes (`assignLights` divide lotes grandes por
 pedaços do mapa). Lotes `shadowOnly` (silhuetas de sprites viradas para o sol) só entram no mapa de sombras.
+Sombras de luzes pontuais: os lotes que projetam sombra vão para a GPU uma vez por quadro (`casterVbo_`) e são
+redesenhados no mapa do sol e nas 6 faces do cubo de cada luz com sombra (unidades de textura 5–8; o shader é
+compilado com `POINT_SHADOWS` = quantos cubos cabem no aparelho).
 
 ## Formato do projeto
 

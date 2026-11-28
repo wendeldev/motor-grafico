@@ -47,6 +47,7 @@ struct PointLight3D {
     Vec3 pos;
     Color color;             // rgb já multiplicado pela intensidade
     float radius = 128;      // px
+    bool shadow = false;     // projeta sombra (mapa de sombras em cubo)
 };
 
 // Iluminação da cena 3D (sol direcional + ambiente + luzes pontuais) e sombras do sol.
@@ -58,6 +59,7 @@ struct Lighting3D {
     Mat4 lightViewProj = Mat4::identity();   // câmera do sol (mapa de sombras)
     Vec3 eye;                                // posição da câmera (luz dos dois lados)
     std::vector<PointLight3D> lights;        // todas as luzes da cena (cada lote usa até 8: Batch3D::lights)
+    std::vector<int> shadowLights;           // luzes com sombra, mais perto da câmera primeiro (o renderer usa até 4)
     // Neblina (item "céu e neblina"): linear entre start e end (px da câmera); end <= start = sem neblina.
     Color fog{0.7f, 0.8f, 0.9f, 1};
     float fogStart = 0, fogEnd = 0;

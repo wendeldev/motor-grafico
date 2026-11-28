@@ -1791,6 +1791,18 @@ static void testLighting3D() {
             CHECK(pl.color.r > pl.color.b);
         }
     CHECK(found);
+    // Sombras de luzes pontuais: o lampião projeta sombra (padrão); desligando na fase, nenhuma.
+    CHECK(L.shadowLights.size() == 1 && L.lights[(size_t)L.shadowLights[0]].shadow);
+    {
+        World w2;
+        Json p2 = p;
+        p2["scenes"][3]["lighting"]["pointShadows"] = false;
+        w2.init(p2, dir, true, err);
+        w2.loadScene(sc.getStr("id"), err);
+        DrawList3D d2;
+        buildScene3D(w2, v, d2);
+        CHECK(d2.lighting.shadowLights.empty() && !d2.lighting.lights.empty());
+    }
     // Normais: o chão aponta para cima; há faces laterais (muros) com normal horizontal.
     int up = 0, side = 0, casters = 0, nonCasters = 0;
     for (auto& bt : d.batches) {
@@ -1816,6 +1828,7 @@ static void testLighting3D() {
     };
     size_t withShadows = translucentTris(w);
     w.light3d.shadows = false;
+    w.light3d.pointShadows = false;          // sem nenhuma sombra real (sol nem luzes)
     CHECK(translucentTris(w) > withShadows);
 }
 

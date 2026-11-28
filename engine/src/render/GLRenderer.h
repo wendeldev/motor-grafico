@@ -34,7 +34,13 @@ private:
     struct Page { unsigned tex = 0; int size = 2048; int x = 0, y = 0, shelfH = 0; };
     const Entry& entryFor(const std::string& path);
     unsigned program_ = 0, vbo_ = 0, white_ = 0;
-    unsigned program3d_ = 0, programShadow_ = 0;
+    unsigned program3d_ = 0, programShadow_ = 0, programCube_ = 0;
+    // Sombras de luzes pontuais: um cubo (6 faces) por luz, até cubeSlots_ (4, ou menos se faltar unidade de textura).
+    unsigned cubeFbo_ = 0, cubeDepth_ = 0, cubeTex_[4] = {0, 0, 0, 0}, casterVbo_ = 0;
+    int cubeSize_ = 256, cubeSlots_ = 0;
+    bool cubeOk_ = true;
+    std::vector<float> casterVerts_;
+    bool ensureCube(int k);
     unsigned shadowFbo_ = 0, shadowTex_ = 0, shadowDepth_ = 0;
     int shadowSize_ = 0;
     bool shadowOk_ = true;
