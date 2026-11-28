@@ -126,8 +126,10 @@ ativa (ou na base dela) ou, numa camada de objetos, na altura do que há na cél
 retângulo, conta-gotas, colocar e selecionar/arrastar funcionam na perspectiva; objetos são tocados pela
 silhueta em pé (vence o mais perto da câmera); dois dedos giram e aproximam; desfazer funciona igual.
 
-**Ainda não incluído (próximas partes da etapa 6):** morph targets, materiais PBR completos,
-céu/neblina configuráveis.
+**Céu e neblina ✅**: céu em degradê (alto → horizonte) com o horizonte calculado pela câmera (some ao
+olhar para baixo); neblina linear por distância da câmera, na cor do horizonte (ou do fundo sem céu).
+
+**Ainda não incluído (próximas partes da etapa 6):** morph targets, materiais PBR completos.
 
 ## O que não será prometido
 

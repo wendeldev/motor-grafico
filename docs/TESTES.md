@@ -65,7 +65,9 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.
 **Sombra real**: com o sol a leste, o chão a oeste de um pilar fica escuro (52 contra 118) e, sem sombras,
 os dois lados ficam iguais. **Luz pontual**: numa fase escura, o chão perto de um lampião fica claro (129)
-e longe, escuro (22).
+e longe, escuro (22). **Céu**: com a câmera baixa o horizonte fica a 32% da altura, o topo tem a cor do
+alto e clareia perto do horizonte; olhando para baixo não há céu; sem céu, cor de fundo. **Neblina**: o chão
+16 tiles ao norte fica com a cor do horizonte e o chão perto da câmera não muda.
 
 **Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
 desenho e 1 página, com a imagem igual à referência.
@@ -111,6 +113,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Céu e neblina: aparência no tablet (faixas no degradê?), FPS igual com neblina.
 - [ ] Iluminação: sombras na Fase 4 sem "serrilhado" ou manchas no tablet; FPS com sombras ligadas e desligadas.
 - [ ] Etapa 6: Fase 4 (3D) jogando (FPS, botão ⟳), "Ver em 3D" com um dedo e pinça, sprites e sombras.
 - [ ] Etapa 5: fase isométrica (toques nos losangos, botões ▲ ▼), sombras, FPS real no tablet com o

@@ -57,7 +57,8 @@ com textura embutida).*
 | Pulo/altura do chão em 3D, mistura suave entre animações | pronto (etapa 6) |
 | Iluminação dinâmica (sol, ambiente, até 8 luzes pontuais) e sombras reais | pronto (etapa 6) |
 | Editar direto na vista 3D (pintar, apagar, colocar, selecionar e arrastar tocando na perspectiva) | pronto (etapa 6) |
-| Céu/neblina configuráveis, morph targets | planejado |
+| Céu em degradê e neblina configuráveis | pronto (etapa 6) |
+| Morph targets (deformação: expressões faciais) | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

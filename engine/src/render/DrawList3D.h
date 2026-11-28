@@ -45,6 +45,7 @@ struct Lighting3D {
     // Céu: degradê do horizonte ao topo, desenhado como fundo.
     bool sky = false;
     Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
+    float horizonY = 0.6f;                   // altura do horizonte na tela (0 = topo, 1 = base)
 };
 
 struct DrawList3D {

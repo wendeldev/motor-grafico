@@ -166,6 +166,33 @@ public class ScenesDialog extends EditDialog {
                     Proj.put(li, "shadows", v);
                 }
             }));
+            // Céu e neblina.
+            into.addView(Ui.check(ctx, "Céu em degradê (desligado: cor de fundo da fase)", li.optBoolean("sky", true),
+                    new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(li, "sky", v);
+                        }
+                    }));
+            into.addView(Ui.textField(ctx, "Céu: cor do alto (#rrggbb)", li.optString("skyTop", "#5a9af2"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(li, "skyTop", v.trim());
+                }
+            }));
+            into.addView(Ui.textField(ctx, "Céu: cor do horizonte e da neblina (#rrggbb)", li.optString("skyHorizon", "#c0def9"),
+                    new Ui.Callback<String>() {
+                        @Override
+                        public void on(String v) {
+                            Proj.put(li, "skyHorizon", v.trim());
+                        }
+                    }));
+            into.addView(Ui.hint(ctx, "Neblina: começa a aparecer a 'início' tiles da câmera e cobre tudo a partir de 'fim'. "
+                    + "Fim 0 = sem neblina."));
+            into.addView(Ui.stepper(ctx, "Neblina: início (tiles)", li.optDouble("fogStart", 0), 0, 500, 1,
+                    ObjectTypesDialog.setter(li, "fogStart")));
+            into.addView(Ui.stepper(ctx, "Neblina: fim (tiles; 0 = sem)", li.optDouble("fogEnd", 0), 0, 500, 1,
+                    ObjectTypesDialog.setter(li, "fogEnd")));
         }
         into.addView(Ui.hint(ctx, "Isométrica: use tilesets com o losango na base do quadro (quadro com o dobro da "
                 + "largura do tile) e o modelo 'Personagem visto de cima'. Física e colisões continuam na grade normal."));

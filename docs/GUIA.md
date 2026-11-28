@@ -145,6 +145,10 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   **luz ambiente** (baixe para fazer noite) e **Sombras reais** (muros, caixas e modelos 3D projetam sombra
   conforme a posição do sol; sprites em pé usam a sombra redonda). Para tochas e lampiões, dê a um objeto o
   comportamento **Luz** (cor, alcance em tiles, força, tremular); até 8 luzes mais próximas da câmera acendem.
+- **Céu e neblina**: no mesmo lugar, *Céu em degradê* (cor do alto e do horizonte; o horizonte acompanha a
+  inclinação da câmera) e a **neblina** (início e fim em tiles a partir da câmera; fim 0 = sem). A neblina
+  usa a cor do horizonte, então o que está longe se funde ao céu. Para noite: céu escuro, ambiente baixo e
+  luzes nos objetos.
 
 ### Modelos 3D
 

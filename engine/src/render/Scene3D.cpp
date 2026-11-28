@@ -220,7 +220,17 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     lt.sky = L.sky;
     lt.skyTop = L.skyTop;
     lt.skyHorizon = L.skyHorizon;
-    lt.fog = L.skyHorizon;
+    // A neblina tem a cor do horizonte (ou do fundo sem céu): objetos distantes "somem" no céu.
+    lt.fog = L.sky ? L.skyHorizon : w.bgColor;
+    {
+        // Horizonte: ponto bem distante à frente, na altura dos olhos.
+        Vec3 f = view.target - view.eye;
+        f.z = 0;
+        float sx, sy, dd;
+        if (f.length() < 1e-4f) lt.horizonY = -1.f;   // olhando reto para baixo: céu fora da tela
+        else if (view.toScreen(view.eye + f.normalized() * 1e5f, sx, sy, dd)) lt.horizonY = sy / (float)view.vh;
+        else lt.horizonY = -1.f;
+    }
     lt.fogStart = L.fogStart * w.tileSize;
     lt.fogEnd = L.fogEnd * w.tileSize;
     {

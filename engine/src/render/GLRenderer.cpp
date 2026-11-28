@@ -450,7 +450,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     glDepthMask(GL_TRUE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     if (L.sky && program_) {
-        renderSkyGradient(L.skyTop, L.skyHorizon, w, h);
+        renderSkyGradient(L.skyTop, L.skyHorizon, L.horizonY, w, h);
     }
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     for (GLuint a = 0; a < 4; ++a) glEnableVertexAttribArray(a);
@@ -515,8 +515,9 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     for (GLuint a = 0; a < 4; ++a) glDisableVertexAttribArray(a);
 }
 
-void GLRenderer::renderSkyGradient(Color top, Color horizon, int w, int h) {
-    // Dois quads com cores por vértice no programa 2D: alto -> horizonte -> horizonte.
+void GLRenderer::renderSkyGradient(Color top, Color horizon, float horizonY, int w, int h) {
+    // Degradê do alto da tela até o horizonte (que acompanha a inclinação da câmera); abaixo, cor do
+    // horizonte (o chão cobre o resto). Dois quads com cores por vértice no programa 2D.
     glUseProgram(program_);
     glUniform2f(uScreen_, (float)w, (float)h);
     glUniform1i(uTex_, 0);
@@ -524,7 +525,11 @@ void GLRenderer::renderSkyGradient(Color top, Color horizon, int w, int h) {
     glBindTexture(GL_TEXTURE_2D, white_);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
-    float W = (float)w, H = (float)h, m = H * 0.6f;
+    float W = (float)w, H = (float)h;
+    float m = std::max(0.f, std::min(H, horizonY * H));
+    // Cor do alto da tela: se o horizonte está baixo, o topo mostra o céu mais alto (cor cheia);
+    // se o horizonte sai por cima, a tela inteira é horizonte.
+    if (horizonY <= 0) top = horizon;
     const float v[] = {
         0, 0, 0, 0, top.r, top.g, top.b, 1,  W, 0, 0, 0, top.r, top.g, top.b, 1,  W, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,
         0, 0, 0, 0, top.r, top.g, top.b, 1,  W, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,  0, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,

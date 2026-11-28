@@ -287,6 +287,66 @@ int main(int argc, char** argv) {
         std::printf("%s Luz pontual\n", okl ? "[ok]   " : "[FALHA]");
         ok = ok && oks && okl;
     }
+    // Céu em degradê e neblina.
+    {
+        auto scene = [&](bool sky, double fogStart, double fogEnd, float pitch, std::vector<uint8_t>& img, View3D& v) {
+            Json p = newProject("ceu");
+            Json& sc = p["scenes"][0];
+            sc["cols"] = 40; sc["rows"] = 40; sc["projection"] = "3d";
+            sc["bgColor"] = "#000000";
+            normalizeProject(p);
+            Json& L = sc["lighting"];
+            L["sky"] = sky; L["skyTop"] = "#2040c0"; L["skyHorizon"] = "#f0e0a0";
+            L["fogStart"] = fogStart; L["fogEnd"] = fogEnd; L["shadows"] = false;
+            Json& floor = sc["layers"][1];
+            floor["solid"] = false;
+            floor["height3d"] = 0.0;
+            for (int i = 0; i < 1600; ++i) floor["tiles"][(size_t)i] = 0;
+            World w;
+            std::string e;
+            w.init(p, "", true, e);
+            w.loadScene(sc.getStr("id"), e);
+            // Câmera ao sul do mapa, baixa, olhando para o norte: o horizonte aparece.
+            v = makeView3D(World::to3D(20 * 32, 36 * 32, 0), 0, pitch, 160, 60, W, H);
+            DrawList3D d;
+            buildScene3D(w, v, d);
+            gl.render3D(d, W, H);
+            readback(img);
+            return d.lighting.horizonY;
+        };
+        auto px = [&](const std::vector<uint8_t>& img, int x, int y) { return &img[((size_t)y * W + x) * 4]; };
+        auto near = [](const uint8_t* p, int r, int g, int b, int tol) {
+            return std::abs(p[0] - r) <= tol && std::abs(p[1] - g) <= tol && std::abs(p[2] - b) <= tol;
+        };
+        std::vector<uint8_t> img;
+        View3D v;
+        float hy = scene(true, 0, 0, 12, img, v);
+        const uint8_t* top = px(img, W / 2, 2);
+        bool okSky = hy > 0.1f && hy < 0.9f && near(top, 0x20, 0x40, 0xc0, 40) &&
+                     px(img, W / 2, (int)(hy * H) - 30)[2] < top[2];   // perto do horizonte fica mais claro/amarelado
+        std::printf("céu: horizonte em %.0f%% da altura; topo %d,%d,%d\n", hy * 100, top[0], top[1], top[2]);
+        float hySteep = scene(true, 0, 0, 89, img, v);
+        okSky = okSky && hySteep < 0;                                  // olhando para baixo: sem céu
+        scene(false, 0, 0, 12, img, v);
+        okSky = okSky && near(px(img, W / 2, 2), 0, 0, 0, 2);          // sem céu: cor de fundo
+        std::printf("%s Céu em degradê\n", okSky ? "[ok]   " : "[FALHA]");
+        // Neblina: o chão distante (pouco abaixo do horizonte) fica com a cor do horizonte.
+        hy = scene(true, 0, 0, 12, img, v);
+        float fx, fy, fd;
+        v.toScreen(World::to3D(20 * 32, 20 * 32, 0), fx, fy, fd);   // chão 16 tiles ao norte do alvo
+        int yFar = (int)fy, yNear = H - 10;
+        uint8_t farNo[3], nearNo[3];
+        for (int k = 0; k < 3; ++k) { farNo[k] = px(img, W / 2, yFar)[k]; nearNo[k] = px(img, W / 2, yNear)[k]; }
+        scene(true, 4, 14, 12, img, v);
+        const uint8_t* farFog = px(img, W / 2, yFar);
+        const uint8_t* nearFog = px(img, W / 2, yNear);
+        bool okFog = near(farFog, 0xf0, 0xe0, 0xa0, 25) && !near(farNo, 0xf0, 0xe0, 0xa0, 25) &&
+                     near(nearFog, nearNo[0], nearNo[1], nearNo[2], 6);
+        std::printf("neblina: longe %d,%d,%d (sem: %d,%d,%d); perto %d,%d,%d (sem: %d,%d,%d)\n", farFog[0], farFog[1], farFog[2],
+                    farNo[0], farNo[1], farNo[2], nearFog[0], nearFog[1], nearFog[2], nearNo[0], nearNo[1], nearNo[2]);
+        std::printf("%s Neblina\n", okFog ? "[ok]   " : "[FALHA]");
+        ok = ok && okSky && okFog;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;
