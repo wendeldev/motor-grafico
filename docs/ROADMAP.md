@@ -226,6 +226,13 @@ ignorado sem vibrador).
 - progresso salvo com classe, nível, EXP e MP;
 - HUD com nível, barras de MP e EXP e números de dano; editor "RPG".
 
+**Poderes ✅**:
+- 8 efeitos (corte, investida, projéteis, área, chuva, cura, escudo, fúria) com MP, recarga, nível para liberar,
+  acertos múltiplos, atravessar e animação;
+- 4 entradas novas (Poder 1..4) e poderes por classe;
+- botões com recarga, falta de MP e bloqueio; teclado K, L, I, O e gatilhos do controle;
+- editor "Poderes".
+
 **Subir degrau ✅**: personagem de plataforma sobe degraus baixos (sólidos ou de mão única) andando e desce colado
 nas rampas em escadinha (opção em px; 0 = desligado).
 

@@ -90,6 +90,8 @@ public class InputMapperTest {
         check(events.equals(List.of("right+", "right-")), "teclado solta");
         check(m.takeUsed() && !m.takeUsed(), "uso do controle detectado (para esconder os botões de toque)");
         check(InputMapper.actionFor(4) == null, "outras teclas (voltar) não são do jogo");
+        check("skill1".equals(InputMapper.actionFor(InputMapper.KEYCODE_K)) && "skill4".equals(InputMapper.actionFor(InputMapper.KEYCODE_O))
+              && "skill2".equals(InputMapper.actionFor(InputMapper.KEYCODE_BUTTON_R2)), "poderes: K, L, I, O e gatilhos do controle");
         System.out.println(failures == 0 ? "CONTROLE: tudo ok" : "CONTROLE: " + failures + " falha(s)");
         System.exit(failures == 0 ? 0 : 1);
     }

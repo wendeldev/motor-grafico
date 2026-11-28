@@ -376,7 +376,8 @@ Json buildCatalog() {
     // ------------------------------------------------------------ botões / ações de entrada
     Json& in = c["inputs"] = Json::array();
     const char* inputs[][2] = {{"left", "Esquerda"}, {"right", "Direita"}, {"up", "Cima"}, {"down", "Baixo"},
-                               {"jump", "Pular"}, {"attack", "Atacar"}, {"action1", "Ação 1"}, {"action2", "Ação 2"}};
+                               {"jump", "Pular"}, {"attack", "Atacar"}, {"action1", "Ação 1"}, {"action2", "Ação 2"},
+                               {"skill1", "Poder 1"}, {"skill2", "Poder 2"}, {"skill3", "Poder 3"}, {"skill4", "Poder 4"}};
     for (auto& i : inputs) {
         Json e = Json::object();
         e["value"] = i[0]; e["label"] = i[1];

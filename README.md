@@ -84,6 +84,7 @@ com textura embutida).*
 | Scripts em Lua opcionais (funções chamadas pelas regras, seguros) | pronto |
 | Subir degrau andando (rampas em escadinha) | pronto |
 | RPG: classes, nível e EXP, atributos, fórmula de dano, combo, inimigos por nível | pronto |
+| Poderes (8 efeitos, MP, recarga, botões com recarga) | pronto |
 | Illusia convertido (91 fases, inimigos, missões, NPCs, loja, itens) — `exemplos/` | etapas 1 e 2 prontas |
 | Corte automático de spritesheet (quadros e animações por linha) | pronto |
 | Editor de pixel art (sprites e tiles, quadros, pele de cebola) | pronto |

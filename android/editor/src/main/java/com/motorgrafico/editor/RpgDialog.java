@@ -80,6 +80,25 @@ public class RpgDialog {
                     for (String[] k : f)
                         cb.addView(Ui.stepper(act, k[1], c.optDouble(k[0]), 0, 100000, Double.parseDouble(k[2]),
                                 ObjectTypesDialog.setter(c, k[0])));
+                    // Poderes nos botões Poder 1..4 desta classe.
+                    JSONArray sk = Proj.list(project, "skills");
+                    final List<String> sIds = new ArrayList<>(), sNames = new ArrayList<>();
+                    sIds.add(""); sNames.add("(nenhum)");
+                    for (int k = 0; k < sk.length(); k++) {
+                        sIds.add(sk.optJSONObject(k).optString("id"));
+                        sNames.add(sk.optJSONObject(k).optString("name"));
+                    }
+                    final JSONArray slots = Proj.list(c, "slots");
+                    for (int sl = 0; sl < 4; sl++) {
+                        final int si = sl;
+                        cb.addView(Ui.choice(act, "Poder " + (sl + 1), sIds, sNames, slots.optString(sl, ""), new Ui.Callback<String>() {
+                            @Override
+                            public void on(String v) {
+                                while (slots.length() <= si) slots.put("");
+                                Proj.put(slots, si, v);
+                            }
+                        }));
+                    }
                     LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
                     lp.topMargin = Ui.dp(act, 6);
                     box.addView(cb, lp);

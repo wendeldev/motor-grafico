@@ -18,7 +18,8 @@
 
 namespace mg {
 
-enum Input { In_Left, In_Right, In_Up, In_Down, In_Jump, In_Attack, In_Action1, In_Action2, In_Count };
+enum Input { In_Left, In_Right, In_Up, In_Down, In_Jump, In_Attack, In_Action1, In_Action2,
+             In_Skill1, In_Skill2, In_Skill3, In_Skill4, In_Count };
 int inputFromName(const std::string& name);
 const char* inputName(int input);
 
@@ -97,6 +98,28 @@ struct RpgClass {
     std::string id, name;
     float hp = 100, mp = 40, atk = 10, def = 3, crit = 0.05f;      // nível 1
     float hpLv = 11, mpLv = 4, atkLv = 1.5f, defLv = 0.5f;        // ganho por nível
+    std::vector<std::string> slots;                                // poderes nos botões Poder 1..4 (ids)
+};
+// Poder (project.skills): custo, recarga, nível para liberar e efeito.
+enum class SkillKind { Slash, Dash, Projectile, Area, Rain, Heal, Shield, Fury };
+struct SkillDef {
+    std::string id, name, cls;
+    SkillKind kind = SkillKind::Slash;
+    float mp = 10, cooldown = 3, dmgMul = 1.5f, range = 60, radius = 30, speed = 300, duration = 0.4f;
+    float heal = 0.3f, knock = 160, spread = 0.3f, fxScale = 1;
+    int unlock = 1, count = 1, hits = 1;
+    int fxAnim = -1;     // animação do efeito (sprite)
+    bool pierce = false;
+};
+// Efeito de poder em andamento: área, corte, projétil (com animação) que acerta inimigos.
+struct SkillFx {
+    float x = 0, y = 0, vx = 0, vy = 0, life = 0, maxLife = 0, delay = 0;
+    float radius = 20, w = 0, h = 0;     // w/h > 0: retângulo (corte); senão círculo
+    float mul = 1, knock = 0, tick = 0, tickT = 0;
+    int hitsLeft = 1, anim = -1;
+    float scale = 1;
+    bool flip = false, projectile = false, pierce = false, follow = false, damaging = true;
+    std::vector<int> hit;                 // uids já acertados neste golpe
 };
 struct RpgConfig {
     bool enabled = false;
@@ -260,6 +283,7 @@ struct Instance {
     float look = 1, rot = 0, alpha = 1;
     // RPG: inimigo com atributos no nível da fase; combo do golpe.
     float rpgAtk = 0, rpgDef = 0, rpgExp = 0, rpgGold = 0;
+    float dashTime = 0, dashVx = 0;   // investida de um poder
     int comboStep = 0;
     float comboTimer = 0;
     bool lastHitCrit = false;
@@ -555,6 +579,15 @@ public:
     float attackDamage(int attacker, int target, float base, float mul, bool playerSide);
     struct DmgPop { float x, y; int value; bool crit, onPlayer; };
     std::vector<DmgPop> popups;
+    // ---- Poderes
+    std::vector<SkillDef> skills;
+    std::map<std::string, float> skillCd;     // recarga restante (s) por poder
+    std::vector<SkillFx> skillFx;
+    float shieldTime = 0, furyTime = 0, furyMul = 1;
+    const SkillDef* skillInSlot(int slot) const;   // slot 0..3 da classe atual (nullptr se vazio)
+    bool skillLocked(const SkillDef& s) const { return state.level < s.unlock; }
+    bool useSkill(int slot);                       // gasta MP e começa o efeito; false se não pode
+    void updateSkills(float dt);
 private:
     void smEnter(int idx, int state);
     bool smCond(const Instance& in, const TypeRT& t, const SMTrans& tr, int target, float dt);

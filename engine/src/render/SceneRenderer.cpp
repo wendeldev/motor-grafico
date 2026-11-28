@@ -247,6 +247,37 @@ void drawParticles(Ctx& c, int layerIdx, bool weather, float ex, float ey) {
 
 } // namespace
 
+// Efeitos dos poderes (animação centrada no ponto do efeito; os que acabaram somem).
+void drawSkillFx(Ctx& c, float ex, float ey) {
+    const World& w = c.w;
+    float s = c.cam.scale;
+    for (const SkillFx& f : w.skillFx) {
+        if (f.delay > 0) continue;
+        Vec2 pp = w.project(f.x, f.y);
+        if (f.anim >= 0 && f.anim < (int)w.anims.size()) {
+            const AnimRT& an = w.anims[(size_t)f.anim];
+            if (an.frames.empty() || an.sheet < 0) continue;
+            float t = f.maxLife - f.life;
+            int k = std::min((int)an.frames.size() - 1, (int)(t * an.fps));
+            if (an.loop) k = (int)(t * an.fps) % (int)an.frames.size();
+            const SheetRT& sh = w.sheets[(size_t)an.sheet];
+            int tex = sheetTex(c, an.sheet);
+            if (tex < 0) continue;
+            float fw = sh.frameW * f.scale, fh = sh.frameH * f.scale;
+            float x0 = (pp.x - fw * 0.5f - ex) * s, y0 = (pp.y - fh * 0.5f - ey) * s;
+            if (offscreen(c, x0, y0, x0 + fw * s, y0 + fh * s)) continue;
+            addSprite(c, tex, sh, an.frames[(size_t)k], x0, y0, x0 + fw * s, y0 + fh * s, f.flip, Color(1, 1, 1, 1));
+        } else {
+            // Sem animação: um brilho redondo do tamanho da área.
+            int tex = c.out.texture(kBuiltinShadow);
+            float r = (f.w > 0 ? f.w * 0.5f : f.radius);
+            float k = f.maxLife > 0 ? f.life / f.maxLife : 0;
+            c.out.quads.push_back(Quad{tex, (pp.x - r - ex) * s, (pp.y - r - ey) * s, (pp.x + r - ex) * s, (pp.y + r - ey) * s,
+                                       0, 0, 1, 1, Color(1, 0.85f, 0.4f, 0.6f * k), true});
+        }
+    }
+}
+
 void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, const RenderOptions& opt, DrawList& out) {
     out.clearAll();
     out.clear = w.bgColor;
@@ -263,6 +294,10 @@ void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, con
             case LayerKind::Objects:
                 drawObjects(c, (int)i, l, ex, ey, alpha, opt);
                 drawParticles(c, (int)i, false, ex, ey);
+                {   // poderes: por cima da camada do jogador
+                    int pi = w.playerIndex();
+                    if (pi >= 0 && w.instances[(size_t)pi].layer == (int)i) drawSkillFx(c, ex, ey);
+                }
                 break;
         }
     }

@@ -4263,6 +4263,104 @@ static void testRpgCore() {
     (void)cond;
 }
 
+// Poderes: MP e recarga, bloqueio por nível, corte, investida, projéteis, área, chuva, cura, escudo e fúria.
+static void testSkills() {
+    TestGame g;
+    g.p["rpg"] = Json::parse(R"J({"enabled":true,"mpRegen":0,"classes":[{"id":"g","name":"G","hp":100,"mp":200,"atk":10,"def":3,
+      "crit":0,"hpLv":0,"mpLv":0,"atkLv":0,"defLv":0,"slots":["corte","bola","cura","raio"]}]})J");
+    g.p["skills"] = Json::parse(R"J([
+      {"id":"corte","name":"Corte","kind":"slash","mp":10,"cooldown":2,"damageMul":2,"range":70,"radius":30,"duration":0.2},
+      {"id":"bola","name":"Bola","kind":"projectile","mp":15,"cooldown":1,"damageMul":1.5,"count":3,"spread":0.2,"speed":400,"range":300,"radius":10,"pierce":true},
+      {"id":"cura","name":"Cura","kind":"heal","mp":20,"cooldown":5,"heal":0.5},
+      {"id":"raio","name":"Raio","kind":"area","mp":5,"cooldown":1,"damageMul":1,"radius":40,"unlockLevel":5},
+      {"id":"invest","name":"Investida","kind":"dash","mp":5,"cooldown":1,"damageMul":1,"range":120,"speed":600},
+      {"id":"escudo","name":"Escudo","kind":"shield","mp":5,"cooldown":1,"duration":3},
+      {"id":"furia","name":"Fúria","kind":"fury","mp":5,"cooldown":1,"damageMul":2,"duration":3},
+      {"id":"chuva","name":"Chuva","kind":"rain","mp":5,"cooldown":1,"damageMul":1,"count":4,"range":200,"radius":30}])J");
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string en = g.add("enemy", "Alvo");
+    g.type(en)["behaviors"][0]["mode"] = "idle";
+    g.type(en)["behaviors"][0]["contactDamage"] = 0;
+    g.behavior(en, blk("rpgEnemy", {{"hp", 1000}, {"atk", 6}, {"def", 0}, {"exp", 0}, {"gold", 0}}));
+    g.place(hero, 100, 320);
+    int near = g.place(en, 150, 320);
+    int far = g.place(en, 330, 320);
+    World w;
+    g.start(w);
+    w.step(1.f / 60);
+    auto press = [&](Input in) { w.setInput(in, true); w.step(1.f / 60); w.setInput(in, false); };
+    // Corte: gasta MP, entra em recarga e acerta só o de perto.
+    float mp0 = w.state.mp;
+    press(In_Skill1);
+    stepN(w, 3);
+    CHECK_NEAR(w.state.mp, mp0 - 10, 0.01);
+    CHECK(w.skillCd["corte"] > 1.8f);
+    CHECK(w.findInstance(near)->hp < 1000 && w.findInstance(far)->hp == 1000);
+    float d1 = 1000 - w.findInstance(near)->hp;
+    CHECK(d1 >= std::floor(20 * 20 / 20.f * 0.9f));            // atk 10 × 2 contra defesa 0 = 20 (±10%)
+    float hpNear = w.findInstance(near)->hp;
+    press(In_Skill1);                                          // em recarga: nada
+    stepN(w, 3);
+    CHECK(w.findInstance(near)->hp == hpNear);
+    // Projéteis: 3 em leque que atravessam; o de longe também é acertado.
+    press(In_Skill2);
+    CHECK(w.skillFx.size() >= 3);
+    stepN(w, 50);
+    CHECK(w.findInstance(far)->hp < 1000);
+    // Bloqueado pelo nível (raio só no nível 5).
+    float mpB = w.state.mp;
+    CHECK(!w.useSkill(3) && w.state.mp == mpB);
+    w.state.level = 5;
+    CHECK(w.useSkill(3));
+    // Cura: metade da vida máxima.
+    Instance* h = firstOf(w, "Herói");
+    h->hp = 20;
+    press(In_Skill3);
+    CHECK_NEAR(firstOf(w, "Herói")->hp, 70, 0.01);
+    // Sem MP suficiente: não usa.
+    w.state.mp = 3;
+    w.skillCd.clear();
+    CHECK(!w.useSkill(0));
+    w.state.mp = 200;
+    // Escudo: dano ao jogador cai para 30%; fúria: golpes do jogador ×2.
+    w.rpg.classes[0].slots = {"escudo", "furia", "invest", "chuva"};
+    CHECK(w.useSkill(0));
+    h = firstOf(w, "Herói");
+    float hp0 = h->hp;
+    w.runAction(blk("damage", {{"target", "player"}, {"amount", 10}}), -1, -1);
+    CHECK_NEAR(hp0 - firstOf(w, "Herói")->hp, 3, 0.01);
+    CHECK(!w.useSkill(1));                                     // atordoado pelo dano: espera
+    stepN(w, 20);
+    CHECK(w.useSkill(1) && w.furyMul == 2);
+    // Investida: avança ~120 px em ~0,2 s, invencível.
+    stepN(w, 60);
+    h = firstOf(w, "Herói");
+    float x0 = h->x;
+    CHECK(w.useSkill(2));
+    CHECK(firstOf(w, "Herói")->invuln > 0);
+    stepN(w, 14);
+    CHECK(firstOf(w, "Herói")->x > x0 + 90);
+    // Chuva: 4 explosões com atraso entre elas.
+    size_t before = w.skillFx.size();
+    CHECK(w.useSkill(3));
+    CHECK(w.skillFx.size() == before + 4);
+    int delayed = 0;
+    for (auto& f : w.skillFx) if (f.delay > 0) ++delayed;
+    CHECK(delayed >= 3);
+    // Sem RPG: poder usa o dano do golpe × multiplicador e não gasta MP.
+    g.p["rpg"]["enabled"] = false;
+    g.type(en)["behaviors"][1]["max"] = 50;
+    World w2;
+    g.start(w2);
+    w2.step(1.f / 60);
+    Instance* n2 = w2.findInstance(near);
+    float hpn = n2->hp;
+    w2.rpg.classes[0].slots = {"corte"};
+    CHECK(w2.useSkill(0));
+    stepN(w2, 3);
+    CHECK_NEAR(hpn - w2.findInstance(near)->hp, 2, 0.01);    // golpe 1 × 2
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4308,6 +4406,7 @@ int main(int argc, char** argv) {
         {"Scripts Lua opcionais", testLuaScripts},
         {"Subir degrau andando (rampas em escadinha)", testStepUp},
         {"RPG: atributos, dano, nível e EXP", testRpgCore},
+        {"Poderes (MP, recarga e efeitos)", testSkills},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

@@ -61,6 +61,25 @@ public class TouchControlsView extends View {
         return new float[] {x, y};
     }
 
+    // Poderes: recarga (0..1 restante) e se está pronto, por ação ("skill1"...).
+    private final java.util.Map<String, float[]> skillState = new java.util.HashMap<>();
+    private final Paint cdPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** pollGame.hud.skills: [{action, cd, ready, locked, unlock}] — desenha a recarga nos botões de poder. */
+    public void setSkillState(JSONArray list) {
+        boolean changed = false;
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null) continue;
+            float[] v = {(float) o.optDouble("cd", 0), o.optBoolean("ready", true) ? 1 : 0, o.optBoolean("locked") ? 1 : 0,
+                    o.optString("id").isEmpty() ? 1 : 0, o.optInt("unlock", 1)};
+            float[] old = skillState.get(o.optString("action"));
+            if (old == null || old[0] != v[0] || old[1] != v[1] || old[2] != v[2] || old[3] != v[3]) changed = true;
+            skillState.put(o.optString("action"), v);
+        }
+        if (changed) invalidate();
+    }
+
     /** Lê os botões do JSON do projeto. */
     public void setControls(JSONArray controls) {
         releaseAll();
@@ -115,7 +134,24 @@ public class TouchControlsView extends View {
             c.drawCircle(b.px, b.py, b.pr, fill);
             c.drawCircle(b.px, b.py, b.pr, stroke);
             text.setTextSize(b.pr * 0.8f);
+            float[] st = skillState.get(b.action);
+            if (st != null && st[3] > 0) text.setAlpha(70);   // botão sem poder
             c.drawText(b.label, b.px, b.py + b.pr * 0.28f, text);
+            text.setAlpha(255);
+            if (st != null && st[3] == 0) {
+                if (st[2] > 0) {          // bloqueado pelo nível: escuro com o nível
+                    cdPaint.setColor(0xAA000000);
+                    c.drawCircle(b.px, b.py, b.pr, cdPaint);
+                    text.setTextSize(b.pr * 0.45f);
+                    c.drawText("Nv " + (int) st[4], b.px, b.py + b.pr * 0.75f, text);
+                } else if (st[0] > 0) {   // recarga: fatia escura que diminui
+                    cdPaint.setColor(0x99000000);
+                    c.drawArc(b.px - b.pr, b.py - b.pr, b.px + b.pr, b.py + b.pr, -90, 360 * st[0], true, cdPaint);
+                } else if (st[1] == 0) {  // sem MP
+                    cdPaint.setColor(0x663050FF);
+                    c.drawCircle(b.px, b.py, b.pr, cdPaint);
+                }
+            }
         }
     }
 

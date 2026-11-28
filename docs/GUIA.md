@@ -348,6 +348,26 @@ Menu **RPG → Ligar o RPG**. Com ele desligado (o padrão), nada muda nos jogos
 - **HUD**: novos elementos **Nível e classe**, **Barra de MP** e **Barra de EXP**. Os números de dano sobem dos
   inimigos (amarelos no crítico, vermelhos no jogador).
 
+## Poderes
+
+Menu **Poderes**: cada poder tem custo de MP, recarga, nível para liberar e um efeito:
+- **Corte**: área na frente, com um ou vários acertos.
+- **Investida**: avança batendo em quem estiver no caminho, invencível.
+- **Projétil**: um ou vários, em leque, podendo atravessar.
+- **Área**: em volta ou à frente.
+- **Chuva**: várias explosões à frente, uma depois da outra.
+- **Cura**: parte da vida máxima.
+- **Escudo**: o dano recebido cai para 30%.
+- **Fúria**: ataque multiplicado por um tempo.
+
+O dano é o ataque do jogador × o multiplicador do poder, contra a defesa do inimigo (sem RPG: o dano do golpe
+× multiplicador). A animação do efeito vem de uma animação do projeto.
+
+Em **RPG → Classes**, escolha os 4 **poderes nos botões** de cada classe. Para os botões na tela, adicione em
+**Controles** botões com a ação **Poder 1** a **Poder 4**. O botão mostra a recarga (fatia escura), a falta de MP
+(azulado) e o nível que libera (escuro com "Nv N"). Teclado: K, L, I, O. Controle: L2, R2 e os botões dos
+analógicos.
+
 ## Subir degrau (rampas em escadinha)
 
 No comportamento **Personagem de plataforma**, a opção **Subir degrau andando (px)** faz o personagem subir

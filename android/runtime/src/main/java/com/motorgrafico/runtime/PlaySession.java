@@ -773,6 +773,8 @@ public class PlaySession {
         hud.setData(g.optJSONObject("hud"));
         hud.setMinimap(g.optJSONObject("minimap"));
         hud.addPops(g.optJSONArray("pops"));
+        JSONObject hj = g.optJSONObject("hud");
+        if (hj != null) controls.setSkillState(hj.optJSONArray("skills"));
         if (g.optJSONObject("hud") != null) lastHud = g.optJSONObject("hud");
         // Cutscene: sem botões de toque (o jogador não controla), "Pular" se puder; escurecer a tela.
         boolean cs = g.optBoolean("cutscene");

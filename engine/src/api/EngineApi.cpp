@@ -177,6 +177,29 @@ std::string EngineApi::pollGame() {
         hud["crit"] = std::round(s.crit * 1000) / 10;
         hud["className"] = c ? c->name : std::string();
     }
+    // Poderes nos botões Poder 1..4: recarga (0..1 restante), pronto, bloqueado pelo nível.
+    {
+        Json sk = Json::array();
+        for (int s = 0; s < 4; ++s) {
+            const SkillDef* d = w->skillInSlot(s);
+            Json o = Json::object();
+            o["action"] = "skill" + std::to_string(s + 1);
+            if (d) {
+                auto it = w->skillCd.find(d->id);
+                float cd = it == w->skillCd.end() ? 0.f : it->second;
+                o["id"] = d->id;
+                o["name"] = d->name;
+                o["cd"] = d->cooldown > 0 ? std::round(cd / d->cooldown * 100) / 100 : 0;
+                o["locked"] = w->skillLocked(*d);
+                o["unlock"] = d->unlock;
+                o["ready"] = cd <= 0 && !w->skillLocked(*d) && (!w->rpg.enabled || w->state.mp >= d->mp);
+            } else {
+                o["id"] = "";
+            }
+            sk.push(o);
+        }
+        hud["skills"] = sk;
+    }
     // Números de dano desde a última consulta (posição na tela, fração 0..1).
     {
         Json pops = Json::array();

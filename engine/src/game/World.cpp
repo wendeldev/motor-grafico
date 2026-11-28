@@ -17,13 +17,15 @@ namespace mg {
 static const float kStep = 1.0f / 60.0f;
 
 int inputFromName(const std::string& n) {
-    static const char* names[] = {"left", "right", "up", "down", "jump", "attack", "action1", "action2"};
+    static const char* names[] = {"left", "right", "up", "down", "jump", "attack", "action1", "action2",
+                                  "skill1", "skill2", "skill3", "skill4"};
     for (int i = 0; i < In_Count; ++i)
         if (n == names[i]) return i;
     return -1;
 }
 const char* inputName(int i) {
-    static const char* names[] = {"left", "right", "up", "down", "jump", "attack", "action1", "action2"};
+    static const char* names[] = {"left", "right", "up", "down", "jump", "attack", "action1", "action2",
+                                  "skill1", "skill2", "skill3", "skill4"};
     return i >= 0 && i < In_Count ? names[i] : "";
 }
 const char* animStateName(AnimState s) {
@@ -313,6 +315,7 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
             c.hp = f(cj, "hp", 100); c.mp = f(cj, "mp", 40); c.atk = f(cj, "atk", 10); c.def = f(cj, "def", 3);
             c.crit = f(cj, "crit", 0.05f); c.hpLv = f(cj, "hpLv", 11); c.mpLv = f(cj, "mpLv", 4);
             c.atkLv = f(cj, "atkLv", 1.5f); c.defLv = f(cj, "defLv", 0.5f);
+            for (auto& sl : cj.get("slots").items()) c.slots.push_back(sl.str());
             rpg.classes.push_back(c);
         }
         if (rpg.classes.empty()) rpg.classes.push_back(RpgClass{"padrao", "Aventureiro"});
@@ -324,6 +327,24 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         rpg.goldPow = f(rj, "enemyGoldPow", 1); rpg.goldItem = rj.getStr("goldItem", "ouro");
         rpg.mpRegen = f(rj, "mpRegen", 0.02f);
         if (state.cls.empty()) state.cls = rj.getStr("startClass", rpg.classes[0].id);
+    }
+    // Poderes.
+    skills.clear();
+    for (auto& sj : p.get("skills").items()) {
+        SkillDef s;
+        s.id = sj.getStr("id"); s.name = sj.getStr("name", s.id); s.cls = sj.getStr("class");
+        std::string k = sj.getStr("kind", "slash");
+        s.kind = k == "dash" ? SkillKind::Dash : k == "projectile" ? SkillKind::Projectile : k == "area" ? SkillKind::Area
+               : k == "rain" ? SkillKind::Rain : k == "heal" ? SkillKind::Heal : k == "shield" ? SkillKind::Shield
+               : k == "fury" ? SkillKind::Fury : SkillKind::Slash;
+        s.mp = f(sj, "mp", 10); s.cooldown = f(sj, "cooldown", 3); s.dmgMul = f(sj, "damageMul", 1.5f);
+        s.range = f(sj, "range", 60); s.radius = f(sj, "radius", 30); s.speed = f(sj, "speed", 300);
+        s.duration = f(sj, "duration", 0.4f); s.heal = f(sj, "heal", 0.3f); s.knock = f(sj, "knockback", 160);
+        s.spread = f(sj, "spread", 0.3f); s.fxScale = f(sj, "fxScale", 1);
+        s.unlock = std::max(1, sj.getInt("unlockLevel", 1)); s.count = std::max(1, sj.getInt("count", 1));
+        s.hits = std::max(1, sj.getInt("hits", 1)); s.pierce = sj.getBool("pierce", false);
+        s.fxAnim = animIndex(sj.getStr("fx"));
+        skills.push_back(s);
     }
     // Raio revelado pelo minimapa "só o explorado" (elemento do HUD).
     for (auto& e : p.get("hud").get("elements").items())
@@ -438,6 +459,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
     tweens.clear();
     explored.clear();
     ++exploredRev;
+    skillFx.clear();
     for (auto& pa : proj_->get("paths").items()) {
         if (!pa.getStr("scene").empty() && pa.getStr("scene") != id) continue;
         PathRT pr;
@@ -701,6 +723,168 @@ void World::gainExp(double amount) {
         if (messages.size() > 4) messages.erase(messages.begin());
         for (auto& r : rules_) if (r.kind == TriggerKind::LevelUp) runRule(r, p, -1);
     }
+}
+
+// ------------------------------------------------------------------ poderes
+
+const SkillDef* World::skillInSlot(int slot) const {
+    const RpgClass* c = rpgClass();
+    if (!c || slot < 0 || slot >= (int)c->slots.size()) return nullptr;
+    for (auto& s : skills) if (s.id == c->slots[(size_t)slot]) return &s;
+    return nullptr;
+}
+
+bool World::useSkill(int slot) {
+    const SkillDef* sk = skillInSlot(slot);
+    int p = playerIndex();
+    if (!sk || p < 0 || skillLocked(*sk)) return false;
+    if (skillCd[sk->id] > 0) return false;
+    if (rpg.enabled && state.mp < sk->mp) return false;
+    Instance& pl = instances[(size_t)p];
+    const TypeRT& pt = types[(size_t)pl.type];
+    if (pl.hurtTimer > 0) return false;
+    if (rpg.enabled) state.mp -= sk->mp;
+    skillCd[sk->id] = sk->cooldown;
+    float dir = pl.facingLeft ? -1.f : 1.f;
+    float cy = pl.y - pt.h * 0.5f;
+    auto fx = [&](float x, float y) {
+        SkillFx f;
+        f.x = x; f.y = y; f.mul = sk->dmgMul; f.knock = sk->knock; f.anim = sk->fxAnim; f.scale = sk->fxScale;
+        f.flip = dir < 0; f.radius = sk->radius; f.hitsLeft = sk->hits;
+        f.life = f.maxLife = std::max(0.05f, sk->duration);
+        f.tick = sk->hits > 1 ? f.life / sk->hits : 0;
+        return f;
+    };
+    switch (sk->kind) {
+        case SkillKind::Slash: {
+            SkillFx f = fx(pl.x + dir * sk->range * 0.5f, cy);
+            f.w = sk->range; f.h = sk->radius * 2;
+            skillFx.push_back(f);
+            pl.attackTimer = std::max(pl.attackTimer, 0.25f);
+            break;
+        }
+        case SkillKind::Dash: {
+            pl.dashTime = sk->range / std::max(1.f, sk->speed);
+            pl.dashVx = dir * sk->speed;
+            pl.invuln = std::max(pl.invuln, pl.dashTime + 0.1f);
+            SkillFx f = fx(pl.x, cy);
+            f.follow = true; f.life = f.maxLife = pl.dashTime + 0.05f; f.radius = std::max(sk->radius, pt.w);
+            f.hitsLeft = 1; f.tick = 0;
+            skillFx.push_back(f);
+            break;
+        }
+        case SkillKind::Projectile: {
+            for (int k = 0; k < sk->count; ++k) {
+                float a = sk->count > 1 ? (k / (float)(sk->count - 1) - 0.5f) * 2 * sk->spread : 0.f;
+                SkillFx f = fx(pl.x + dir * pt.w * 0.6f, cy);
+                f.projectile = true; f.pierce = sk->pierce;
+                f.vx = dir * sk->speed * std::cos(a); f.vy = sk->speed * std::sin(a);
+                f.life = f.maxLife = sk->range / std::max(1.f, sk->speed);
+                f.hitsLeft = 1; f.tick = 0;
+                skillFx.push_back(f);
+            }
+            break;
+        }
+        case SkillKind::Area: {
+            skillFx.push_back(fx(pl.x + dir * (sk->range > sk->radius ? sk->range - sk->radius : 0.f), cy));
+            break;
+        }
+        case SkillKind::Rain: {
+            for (int k = 0; k < sk->count; ++k) {
+                rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
+                float off = 30 + (rng_ % 1000) / 1000.f * std::max(10.f, sk->range - 30);
+                SkillFx f = fx(pl.x + dir * off, pl.y - sk->radius);
+                f.delay = k * 0.12f;
+                skillFx.push_back(f);
+            }
+            break;
+        }
+        case SkillKind::Heal: {
+            float mx = effectiveMaxHp(pl);
+            pl.hp = std::min(mx, pl.hp + mx * sk->heal);
+            SkillFx f = fx(pl.x, cy);
+            f.damaging = false; f.follow = true;
+            skillFx.push_back(f);
+            break;
+        }
+        case SkillKind::Shield: {
+            shieldTime = sk->duration;
+            SkillFx f = fx(pl.x, cy);
+            f.damaging = false; f.follow = true;
+            skillFx.push_back(f);
+            break;
+        }
+        case SkillKind::Fury: {
+            furyTime = sk->duration;
+            furyMul = std::max(1.f, sk->dmgMul);
+            SkillFx f = fx(pl.x, cy);
+            f.damaging = false; f.follow = true; f.life = f.maxLife = std::min(sk->duration, 0.8f);
+            skillFx.push_back(f);
+            break;
+        }
+    }
+    return true;
+}
+
+void World::updateSkills(float dt) {
+    for (auto& kv : skillCd) kv.second = std::max(0.f, kv.second - dt);
+    shieldTime = std::max(0.f, shieldTime - dt);
+    furyTime = std::max(0.f, furyTime - dt);
+    if (furyTime <= 0) furyMul = 1;
+    int p = playerIndex();
+    for (int s = 0; s < 4; ++s)
+        if (pressed_[In_Skill1 + s]) useSkill(s);
+    float base = 1;
+    if (p >= 0) {
+        const TypeRT& pt = types[(size_t)instances[(size_t)p].type];
+        if (pt.melee) base = pt.mel.damage;
+    }
+    for (SkillFx& f : skillFx) {
+        if (f.delay > 0) { f.delay -= dt; continue; }
+        f.life -= dt;
+        if (f.follow && p >= 0) {
+            const Instance& pl = instances[(size_t)p];
+            f.x = pl.x;
+            f.y = pl.y - types[(size_t)pl.type].h * 0.5f;
+        }
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        if (f.projectile && tileSolidAt((int)std::floor(f.x / tileSize), (int)std::floor(f.y / tileSize), nullptr)) f.life = 0;
+        if (!f.damaging || f.life <= 0 || f.hitsLeft <= 0) continue;
+        // Vários acertos ao longo do efeito (ex.: redemoinho): a cada "tick" o mesmo inimigo pode levar de novo.
+        if (f.tick > 0) {
+            f.tickT -= dt;
+            if (f.tickT > 0) continue;
+            f.tickT = f.tick;
+            f.hit.clear();
+            --f.hitsLeft;
+        }
+        bool any = false;
+        for (size_t i = 0; i < instances.size(); ++i) {
+            Instance& o = instances[i];
+            const TypeRT& ot = types[(size_t)o.type];
+            if (o.dead || !ot.health || ot.hp.team == Team::Player || ot.hp.team == Team::Neutral) continue;
+            if (std::find(f.hit.begin(), f.hit.end(), o.uid) != f.hit.end()) continue;
+            Rect b = o.box(ot);
+            bool in;
+            if (f.w > 0) in = b.overlaps(Rect(f.x - f.w * 0.5f, f.y - f.h * 0.5f, f.w, f.h));
+            else {
+                float nx = clampf(f.x, b.x, b.right()), ny = clampf(f.y, b.y, b.bottom());
+                in = (nx - f.x) * (nx - f.x) + (ny - f.y) * (ny - f.y) <= f.radius * f.radius;
+            }
+            if (!in) continue;
+            f.hit.push_back(o.uid);
+            any = true;
+            o.invuln = 0;   // poderes acertam mesmo durante a piscada do golpe anterior
+            damage((int)i, attackDamage(-1, (int)i, base, f.mul * furyMul, true), f.x - (f.flip ? -1.f : 1.f) * 8);
+            if (f.knock > 0 && !o.dead) o.vx = (o.x >= f.x ? 1.f : -1.f) * f.knock;
+            if (f.projectile && !f.pierce) { f.life = 0; break; }
+        }
+        if (f.tick <= 0 && !f.projectile && any) f.hitsLeft = 0;   // golpe único: acerta todos de uma vez
+        if (f.tick <= 0 && !f.projectile && !any && f.life < f.maxLife * 0.5f) f.hitsLeft = 0;
+    }
+    skillFx.erase(std::remove_if(skillFx.begin(), skillFx.end(), [](const SkillFx& f) { return f.life <= 0 && f.delay <= 0; }),
+                  skillFx.end());
 }
 
 float World::effectiveMaxHp(const Instance& in) const {
@@ -1275,7 +1459,7 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
         if (!hit.overlaps(o.box(ot))) continue;
         in.hitThisSwing.push_back(o.uid);
         if (o.invuln > 0) continue;
-        damage((int)i, attackDamage(selfIdx, (int)i, dmg, mul, t.isPlayer()), in.x);
+        damage((int)i, attackDamage(selfIdx, (int)i, dmg, t.isPlayer() ? mul * furyMul : mul, t.isPlayer()), in.x);
     }
 }
 
@@ -1284,6 +1468,7 @@ void World::damage(int idx, float amount, float fromX) {
     Instance& o = instances[(size_t)idx];
     const TypeRT& t = types[(size_t)o.type];
     if (!t.health || o.dead || o.deathFired || o.invuln > 0 || amount <= 0) return;
+    if (shieldTime > 0 && t.isPlayer()) amount = std::max(1.f, std::ceil(amount * 0.3f));   // escudo de um poder
     o.hp -= amount;
     o.invuln = t.hp.invulnTime;
     o.hurtTimer = 0.25f;
@@ -2931,6 +3116,7 @@ void World::step(float dt) {
     updateExplored();
 
     updatePlatforms(dt);
+    updateSkills(dt);
     updateTweens(dt);   // antes dos obstáculos: uma porta animada já colide na posição nova
 
     // Obstáculos sólidos formados por objetos.
@@ -2958,6 +3144,11 @@ void World::step(float dt) {
         in.hurtTimer = std::max(0.f, in.hurtTimer - dt);
         if (t.platformer) controlPlatformer(in, t, dt);
         else if (t.topdown) controlTopdown(in, t, dt);
+        if (in.dashTime > 0) {   // investida de um poder
+            in.dashTime -= dt;
+            in.vx = in.dashVx;
+            if (t.gravity() > 0 && in.vy > 0) in.vy = 0;
+        }
         else if (t.ai) controlAI(in, t, dt);
         if (t.moves()) {
             moveAndCollide(instances[i], t, dt);

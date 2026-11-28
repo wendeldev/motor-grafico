@@ -26,6 +26,10 @@ public class InputMapper {
     public static final int KEYCODE_BUTTON_SELECT = 109;
     public static final int KEYCODE_W = 51, KEYCODE_A = 29, KEYCODE_S = 47, KEYCODE_D = 32;
     public static final int KEYCODE_Z = 54, KEYCODE_X = 52, KEYCODE_C = 31, KEYCODE_V = 50;
+    // Poderes 1-4: K, L, I, O (como no Illusia) e gatilhos L2/R2 do controle.
+    public static final int KEYCODE_K = 39, KEYCODE_L = 40, KEYCODE_I = 37, KEYCODE_O = 43;
+    public static final int KEYCODE_BUTTON_L2 = 104, KEYCODE_BUTTON_R2 = 105, KEYCODE_BUTTON_THUMBL = 106,
+            KEYCODE_BUTTON_THUMBR = 107;
 
     /** Zona morta do direcional "hat" (digital). */
     public static final float DEAD_ZONE = 0.4f;
@@ -53,6 +57,10 @@ public class InputMapper {
             case KEYCODE_BUTTON_B: case KEYCODE_X: return "attack";
             case KEYCODE_BUTTON_X: case KEYCODE_BUTTON_L1: case KEYCODE_C: return "action1";
             case KEYCODE_BUTTON_Y: case KEYCODE_BUTTON_R1: case KEYCODE_V: return "action2";
+            case KEYCODE_K: case KEYCODE_BUTTON_L2: return "skill1";
+            case KEYCODE_L: case KEYCODE_BUTTON_R2: return "skill2";
+            case KEYCODE_I: case KEYCODE_BUTTON_THUMBL: return "skill3";
+            case KEYCODE_O: case KEYCODE_BUTTON_THUMBR: return "skill4";
             case KEYCODE_BUTTON_START: case KEYCODE_ESCAPE: case KEYCODE_BUTTON_SELECT: return "pause";
             default: return null;
         }
