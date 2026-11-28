@@ -36,6 +36,12 @@ void SoftRenderer::render(const DrawList& list, int w, int h, std::vector<uint8_
                 }
                 if (a <= 0) continue;
                 uint8_t* d = &px[((size_t)y * w + x) * 4];
+                if (q.additive) {   // brilho: soma
+                    d[0] = (uint8_t)std::min(255L, std::lround(r * 255 * a + d[0]));
+                    d[1] = (uint8_t)std::min(255L, std::lround(g * 255 * a + d[1]));
+                    d[2] = (uint8_t)std::min(255L, std::lround(b * 255 * a + d[2]));
+                    continue;
+                }
                 d[0] = (uint8_t)std::lround(r * 255 * a + d[0] * (1 - a));
                 d[1] = (uint8_t)std::lround(g * 255 * a + d[1] * (1 - a));
                 d[2] = (uint8_t)std::lround(b * 255 * a + d[2] * (1 - a));

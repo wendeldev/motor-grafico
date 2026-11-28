@@ -68,6 +68,7 @@ com textura embutida).*
 | Qualidade gráfica ajustável no jogo (baixa, média, alta) | pronto (etapa 6) |
 | Linha de visão (condição e inimigo) e troca manual de animação | pronto |
 | Profundidade da água e cáusticas | pronto (etapa 6) |
+| Partículas (fogo, fumaça, poeira, faíscas, chuva, neve, personalizadas) | pronto |
 | Qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

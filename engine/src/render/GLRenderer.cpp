@@ -565,13 +565,14 @@ void GLRenderer::render(const DrawList& list, int w, int h) {
     while (i < n) {
         const Entry* e0 = list.quads[i].tex >= 0 ? ents[(size_t)list.quads[i].tex] : &whiteEntry;
         GLuint tex = e0->tex;
+        bool additive = list.quads[i].additive;
         verts_.clear();
         size_t j = i;
-        // Agrupa quads consecutivos da mesma textura/página (ordem de desenho preservada).
+        // Agrupa quads consecutivos da mesma textura/página e do mesmo modo de mistura (ordem preservada).
         while (j < n && (j - i) < 8000) {
             const Quad& q = list.quads[j];
             const Entry* e = q.tex >= 0 ? ents[(size_t)q.tex] : &whiteEntry;
-            if (e->tex != tex) break;
+            if (e->tex != tex || q.additive != additive) break;
             float du = e->u1 - e->u0, dv = e->v1 - e->v0;
             float u0 = e->u0 + q.u0 * du, u1 = e->u0 + q.u1 * du;
             float v0 = e->v0 + q.v0 * dv, v1 = e->v0 + q.v1 * dv;
@@ -583,6 +584,7 @@ void GLRenderer::render(const DrawList& list, int w, int h) {
             ++j;
         }
         glBindTexture(GL_TEXTURE_2D, tex);
+        glBlendFunc(GL_SRC_ALPHA, additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
         glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts_.size() * sizeof(float)), verts_.data(), GL_STREAM_DRAW);
         glVertexAttribPointer((GLuint)aPos_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)0);
         glVertexAttribPointer((GLuint)aUv_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(2 * sizeof(float)));
@@ -969,7 +971,10 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
                 if (b.translucent != translucent || b.shadowOnly || b.verts.empty()) continue;
                 sendMaterial(b);
                 // Transparentes iluminados (vidro, água) recebem luz; sombras redondas não.
-                if (translucent) glUniform1f(uLit, b.mat.blend ? 1.f : 0.f);
+                if (translucent) {
+                    glUniform1f(uLit, b.mat.blend ? 1.f : 0.f);
+                    glBlendFunc(GL_SRC_ALPHA, b.mat.additive ? GL_ONE : GL_ONE_MINUS_SRC_ALPHA);
+                }
                 else glUniform1f(uCut, b.mat.cutoff >= 0 ? b.mat.cutoff : 0.5f);
                 if (!translucent || b.mat.blend) sendLights(b);
                 const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;

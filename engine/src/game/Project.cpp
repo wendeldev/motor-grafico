@@ -474,6 +474,13 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         Json& pl = *findById(types, tPlayer);
         pl["anims"]["idle"] = pIdle; pl["anims"]["walk"] = pWalk; pl["anims"]["jump"] = pJump;
         pl["anims"]["fall"] = pJump; pl["anims"]["attack"] = pAtk;
+        // Poeira ao pular e ao aterrissar.
+        for (const char* mode : {"onJump", "onLand"}) {
+            Json d = behavior("particles");
+            d["preset"] = "dust";
+            d["mode"] = mode;
+            pl["behaviors"].push(d);
+        }
         Json& sl = *findById(types, tSlime);
         sl["anims"]["idle"] = sWalk; sl["anims"]["walk"] = sWalk; sl["anims"]["hurt"] = sHurt;
         sl["anims"]["attack"] = sAtk;
@@ -766,6 +773,20 @@ bool createDemoProject(const std::string& dir, std::string& err) {
             addInstance(s4, tGem, ol, (g[0] + 0.5) * 32, (g[1] + 0.5) * 32);
             s4["instances"][s4["instances"].size() - 1]["z"] = 10;
         }
+        // Fogueira: pedras com fogo e fumaça (dois comportamentos Partículas).
+        {
+            std::string tFire = addPresetType(p, "decoration", "Fogueira", "", 0);
+            Json& ft = *findById(p["objectTypes"], tFire);
+            ft["model"] = p["models"][2].getStr("id");
+            ft["modelScale"] = 0.6;
+            ft["w"] = 20; ft["h"] = 14;
+            for (const char* pr : {"fire", "smoke"}) {
+                Json b = behavior("particles");
+                b["preset"] = pr;
+                ft["behaviors"].push(b);
+            }
+            addInstance(s4, tFire, ol, 8.5 * 32, 7.5 * 32);
+        }
         p["scenes"].push(s4);
         std::string s4id = p["scenes"][3].getStr("id");
         Json r = Json::object();
@@ -798,6 +819,7 @@ bool createDemoProject(const std::string& dir, std::string& err) {
                  s1id));
     ev.push(rule(p, "Pegar moeda", block("collision", {{"a", tPlayer}, {"b", tCoin}}), {},
                  {block("addItem", {{"item", "moeda"}, {"amount", 1}}), block("playSound", {{"sound", sndIds[0]}}),
+                  block("emitParticles", {{"target", "other"}, {"preset", "sparks"}, {"count", 16}}),
                   block("destroy", {{"target", "other"}})}));
     ev.push(rule(p, "Todas as moedas", block("everyFrame", {}),
                  {block("count", {{"object", tCoin}, {"op", "=="}, {"value", 0}}),

@@ -21,6 +21,18 @@ bool makeBuiltin(const std::string& name, Image& out) {
             }
         return true;
     }
+    if (name == "particle") {
+        out.w = out.h = 32;
+        out.rgba.assign(32 * 32 * 4, 255);
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x) {
+                float dx = (x + 0.5f) / 16.f - 1.f, dy = (y + 0.5f) / 16.f - 1.f;
+                float d2 = dx * dx + dy * dy;
+                float a = d2 >= 1 ? 0.f : std::exp(-d2 * 3.5f) * (1.f - d2);
+                out.rgba[(size_t)(y * 32 + x) * 4 + 3] = (uint8_t)(std::min(1.f, a * 1.25f) * 255);
+            }
+        return true;
+    }
     if (name == "diamond" || name == "diamondfill") {
         bool fill = name == "diamondfill";
         out.w = 64;

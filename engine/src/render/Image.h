@@ -22,6 +22,7 @@ bool loadImage(const std::string& path, Image& out);
 //   builtin:diamondfill - losango preenchido (seleção de área isométrica)
 bool makeBuiltin(const std::string& name, Image& out);
 constexpr const char* kBuiltinShadow = "builtin:shadow";
+constexpr const char* kBuiltinParticle = "builtin:particle";   // ponto branco com borda suave (partículas)
 constexpr const char* kBuiltinDiamond = "builtin:diamond";
 constexpr const char* kBuiltinDiamondFill = "builtin:diamondfill";
 bool writePng(const std::string& path, int w, int h, const uint8_t* rgba);

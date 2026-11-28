@@ -60,6 +60,29 @@ struct HealthP { float max; Team team; float invulnTime; bool destroyOnDeath; };
 struct MeleeP { float damage, range, duration, cooldown; };
 struct CameraP { float smoothing, offsetY; };
 
+// Partículas: fogo, fumaça, poeira, faíscas, chuva, neve (ou personalizadas).
+// Coordenadas do mapa (x, y) e altura z acima do chão (z para cima em todas as projeções: no 2D de lado,
+// z sobe na tela), como os objetos.
+struct Particle {
+    float x, y, z, vx, vy, vz;
+    float age = 0, life = 1, size0 = 4, size1 = 4, az = 0, drag = 0, wobble = 0;
+    Color c0, c1;
+    bool additive = false, streak = false, weather = false, dieOnGround = false;
+    int layer = -1;
+};
+
+enum class ParticlePreset { Fire, Smoke, Dust, Sparks, Rain, Snow, Custom };
+enum class EmitMode { Continuous, OnJump, OnLand, OnWalk };
+
+struct ParticleSpec {
+    float rate = 20, lifeMin = 0.5f, lifeMax = 1, speedMin = 20, speedMax = 40, spread = 30;   // graus em volta de "para cima"
+    float size0 = 6, size1 = 2, az = 0, drag = 0, wobble = 0, offset = 0;   // offset: altura de saída (fração da altura do objeto)
+    Color c0{1, 1, 1, 1}, c1{1, 1, 1, 0};
+    bool additive = false, streak = false, weather = false, horizontal = false, dieOnGround = false;
+    int burst = 12;
+};
+ParticleSpec particlePreset(ParticlePreset p);
+
 struct TypeRT {
     std::string id, name;
     int sheet = -1, frame = 0;
@@ -72,6 +95,8 @@ struct TypeRT {
     Color lightColor{1, 0.75f, 0.45f, 1};
     float lightRadius = 160, lightIntensity = 1;
     bool lightFlicker = false, lightShadows = true;
+    struct Emitter { ParticlePreset preset = ParticlePreset::Fire; EmitMode mode = EmitMode::Continuous; ParticleSpec spec; };
+    std::vector<Emitter> emitters;   // comportamentos "Partículas" (pode haver vários: poeira ao pular e ao aterrissar)
     std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
     float modelScale = 1, modelYaw = 0;
     std::map<std::string, std::string> modelAnims;   // estado -> nome da animação do modelo ("" = automático)
@@ -156,6 +181,8 @@ struct Instance {
     struct Morph { float value = 0, target = 0, rate = 0; };
     std::map<std::string, Morph> morphs;
     // Animação manual (ação "Trocar animação manualmente"): toca por cima da automática enquanto ativa.
+    bool wasGrounded = true;        // partículas "ao pular"/"ao aterrissar"
+    float emitAcc[4] = {0, 0, 0, 0};   // partículas contínuas: fração acumulada (por emissor)
     bool manualActive = false;
     int manualAnim = -1;            // animação de sprite (índice em World::anims) ou -1
     std::string manualModelAnim;    // animação do modelo 3D (nome) ou vazio
@@ -299,6 +326,10 @@ public:
     std::vector<TypeRT> types;
     std::vector<LayerRT> layers;
     std::vector<Instance> instances;
+    std::vector<Particle> particles;   // ativas (no máximo kMaxParticles)
+    static constexpr size_t kMaxParticles = 2500;
+    // Emite n partículas do modelo dado a partir de um objeto (ação "Emitir partículas", modos ao pular etc.).
+    void emitParticles(const Instance& in, const ParticleSpec& s, int n);
     std::string sceneId, sceneName;
     int cols = 0, rows = 0, tileSize = 32;
     Color bgColor;
@@ -336,6 +367,9 @@ private:
     void runRule(RuleRT& r, int self, int other);
     // self/other podem ser preenchidos pela condição (ex.: linha de visão por tipo: quem enxergou vira "o próprio").
     bool evalCondition(const Json& c, int& self, int& other);
+    void updateParticles(float dt);
+    void spawnParticle(const ParticleSpec& s, float x, float y, float z, int layer);
+    bool sideView_ = false;   // 2D de lado: partículas não se espalham em y (profundidade)
     void runAction(const Json& a, int self, int other);
     int resolveTarget(const std::string& t, int self, int other) const;
 

@@ -194,6 +194,11 @@ vira profundidade; absorção exponencial (Beer-Lambert) escurece a cor para a d
 chão embaixo da água recebe cáusticas animadas (padrão procedural de ondas cruzadas) proporcionais ao sol e à
 sombra. Limite: a profundidade é visual (o chão continua plano embaixo), não a distância real até o fundo.
 
+**Partículas ✅**: comportamento com 6 tipos prontos e personalizado, modos sempre/ao pular/ao aterrissar/ao
+andar, vários por objeto; chuva e neve na área da câmera; ação de rajada; simulação no World (gravidade, arrasto,
+vento da neve, morrem no chão), até 2500; desenho 2D/iso (quads, brilho aditivo) e 3D (de frente para a câmera,
+chuva em riscos), menos partículas nas qualidades menores.
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido

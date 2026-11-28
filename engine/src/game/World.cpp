@@ -1,5 +1,6 @@
 #include "World.h"
 #include "../render/Model3D.h"
+#include "../render/Scene3D.h"
 
 #include <algorithm>
 #include <chrono>
@@ -140,6 +141,44 @@ void World::compileType(const Json& t, TypeRT& o) {
             o.lightIntensity = std::max(0.f, f(bb, "intensity", 1.2f));
             o.lightFlicker = bb.getBool("flicker", false);
             o.lightShadows = bb.getBool("shadows", true);
+        } else if (ty == "particles") {
+            TypeRT::Emitter em;
+            std::string pr = bb.getStr("preset", "fire");
+            em.preset = pr == "smoke" ? ParticlePreset::Smoke : pr == "dust" ? ParticlePreset::Dust
+                         : pr == "sparks" ? ParticlePreset::Sparks : pr == "rain" ? ParticlePreset::Rain
+                         : pr == "snow" ? ParticlePreset::Snow : pr == "custom" ? ParticlePreset::Custom : ParticlePreset::Fire;
+            std::string md = bb.getStr("mode", "continuous");
+            em.mode = md == "onJump" ? EmitMode::OnJump : md == "onLand" ? EmitMode::OnLand
+                       : md == "onWalk" ? EmitMode::OnWalk : EmitMode::Continuous;
+            ParticleSpec s = particlePreset(em.preset);
+            float amount = std::max(0.f, f(bb, "amount", 1));
+            s.rate *= amount;
+            s.burst = std::max(1, (int)std::lround(s.burst * amount));
+            float sz = std::max(0.05f, f(bb, "size", 1));
+            s.size0 *= sz;
+            s.size1 *= sz;
+            if (em.preset == ParticlePreset::Custom) {
+                s.c0 = Color::fromHex(bb.getStr("color", "#ffffff").c_str(), s.c0);
+                s.c1 = Color::fromHex(bb.getStr("colorEnd", "#ffffff").c_str(), s.c1);
+                s.c0.a = f(bb, "alpha", 1);
+                s.c1.a = f(bb, "alphaEnd", 0);
+                s.speedMin = f(bb, "speed", 40) * 0.6f;
+                s.speedMax = f(bb, "speed", 40) * 1.4f;
+                s.spread = f(bb, "spread", 30);
+                s.lifeMin = std::max(0.05f, f(bb, "lifetime", 1) * 0.7f);
+                s.lifeMax = std::max(0.05f, f(bb, "lifetime", 1) * 1.3f);
+                s.az = -f(bb, "gravity", 0);
+                s.size0 = f(bb, "sizeStart", 6) * sz;
+                s.size1 = f(bb, "sizeEnd", 2) * sz;
+                s.additive = bb.getBool("glow", false);
+                s.rate = f(bb, "rate", 20) * amount;
+            } else if (!bb.getStr("color").empty()) {
+                Color c = Color::fromHex(bb.getStr("color").c_str(), s.c0);
+                s.c0 = Color(c.r, c.g, c.b, s.c0.a);
+                s.c1 = Color(c.r * 0.8f, c.g * 0.8f, c.b * 0.8f, s.c1.a);
+            }
+            em.spec = s;
+            o.emitters.push_back(em);
         } else if (ty == "ladder") {
             o.ladder = true;
             o.lad = {std::max(10.f, f(bb, "climbSpeed", 100))};
@@ -275,6 +314,7 @@ Instance World::makeInstance(const Json& j) {
 }
 
 bool World::loadScene(const std::string& id, std::string& err) {
+    particles.clear();
     const Json* s = findById(proj_->get("scenes"), id);
     if (!s) { err = "Fase não encontrada: " + id; return false; }
     sceneId = id;
@@ -1242,6 +1282,16 @@ void World::runAction(const Json& a, int self, int other) {
         cam3d.yaw = std::fmod(cam3d.yaw + (float)a.getNum("turn", 0) + 360.f, 360.f);
         if (a.getNum("pitch", 0) > 0) cam3d.pitch = clampf((float)a.getNum("pitch"), 5, 89);
         if (a.getNum("distance", 0) > 0) cam3d.distance = (float)a.getNum("distance") * tileSize;
+    } else if (ty == "emitParticles") {
+        int t = target();
+        if (t >= 0) {
+            std::string pr = a.getStr("preset", "sparks");
+            ParticlePreset p = pr == "smoke" ? ParticlePreset::Smoke : pr == "dust" ? ParticlePreset::Dust
+                             : pr == "fire" ? ParticlePreset::Fire : pr == "rain" ? ParticlePreset::Rain
+                             : pr == "snow" ? ParticlePreset::Snow : ParticlePreset::Sparks;
+            ParticleSpec s = particlePreset(p);
+            emitParticles(instances[(size_t)t], s, std::max(1, std::min(500, a.getInt("count", s.burst))));
+        }
     } else if (ty == "setAnimation") {
         int t = target();
         if (t >= 0) {
@@ -1781,6 +1831,169 @@ void World::step(float dt) {
 
     applySceneChange();
     updateCamera(dt);
+    updateParticles(dt);
+}
+
+// ---------------------------------------------------------------------------- partículas
+
+ParticleSpec particlePreset(ParticlePreset p) {
+    ParticleSpec s;
+    switch (p) {
+        case ParticlePreset::Fire:
+            s.rate = 60; s.lifeMin = 0.45f; s.lifeMax = 0.8f; s.speedMin = 45; s.speedMax = 85; s.spread = 12;
+            s.size0 = 18; s.size1 = 3; s.az = 40; s.drag = 0.3f; s.c0 = Color(1, 0.55f, 0.12f, 0.75f); s.c1 = Color(0.8f, 0.08f, 0, 0);
+            s.additive = true; s.burst = 20;
+            break;
+        case ParticlePreset::Smoke:
+            s.rate = 14; s.lifeMin = 1.8f; s.lifeMax = 2.8f; s.speedMin = 20; s.speedMax = 38; s.spread = 22;
+            s.size0 = 14; s.size1 = 44; s.az = 6; s.drag = 0.4f; s.c0 = Color(0.38f, 0.38f, 0.4f, 0.7f);
+            s.c1 = Color(0.6f, 0.6f, 0.62f, 0); s.offset = 1.4f; s.burst = 8;
+            break;
+        case ParticlePreset::Dust:
+            s.rate = 25; s.lifeMin = 0.35f; s.lifeMax = 0.7f; s.speedMin = 30; s.speedMax = 70; s.spread = 80;
+            s.size0 = 5; s.size1 = 11; s.az = -60; s.drag = 2.5f; s.c0 = Color(0.78f, 0.7f, 0.55f, 0.65f);
+            s.c1 = Color(0.82f, 0.75f, 0.6f, 0); s.horizontal = true; s.burst = 12;
+            break;
+        case ParticlePreset::Sparks:
+            s.rate = 30; s.lifeMin = 0.3f; s.lifeMax = 0.6f; s.speedMin = 90; s.speedMax = 170; s.spread = 70;
+            s.size0 = 3.5f; s.size1 = 1; s.az = -350; s.c0 = Color(1, 0.95f, 0.5f, 1); s.c1 = Color(1, 0.4f, 0.1f, 0);
+            s.additive = true; s.offset = 0.5f; s.burst = 24;
+            break;
+        case ParticlePreset::Rain:
+            s.rate = 160; s.lifeMin = s.lifeMax = 3; s.speedMin = 520; s.speedMax = 600; s.spread = 0;
+            s.size0 = s.size1 = 2.5f; s.c0 = Color(0.75f, 0.85f, 1, 0.55f); s.c1 = Color(0.75f, 0.85f, 1, 0.45f);
+            s.streak = true; s.weather = true; s.dieOnGround = true; s.burst = 80;
+            break;
+        case ParticlePreset::Snow:
+            s.rate = 60; s.lifeMin = s.lifeMax = 12; s.speedMin = 35; s.speedMax = 55; s.spread = 0;
+            s.size0 = s.size1 = 4; s.wobble = 18; s.c0 = Color(1, 1, 1, 0.9f); s.c1 = Color(1, 1, 1, 0.8f);
+            s.weather = true; s.dieOnGround = true; s.burst = 40;
+            break;
+        case ParticlePreset::Custom:
+            break;
+    }
+    return s;
+}
+
+static float frand(unsigned& seed, float a, float b) {
+    seed = seed * 1664525u + 1013904223u;
+    return a + (b - a) * (float)((seed >> 8) & 0xffffff) / 16777215.f;
+}
+
+void World::spawnParticle(const ParticleSpec& s, float x, float y, float z, int layer) {
+    if (particles.size() >= kMaxParticles) return;
+    static unsigned seed = 2463534242u;
+    Particle p;
+    p.x = x; p.y = y; p.z = z;
+    p.life = frand(seed, s.lifeMin, s.lifeMax);
+    p.size0 = s.size0; p.size1 = s.size1; p.az = s.az; p.drag = s.drag; p.wobble = s.wobble;
+    p.c0 = s.c0; p.c1 = s.c1; p.additive = s.additive; p.streak = s.streak; p.weather = s.weather;
+    p.dieOnGround = s.dieOnGround; p.layer = layer;
+    float speed = frand(seed, s.speedMin, s.speedMax);
+    if (s.weather) {   // chuva/neve: caem
+        p.vx = frand(seed, -10, 10); p.vy = 0; p.vz = -speed;
+    } else {
+        // Direção: "para cima" com abertura spread (poeira: espalha no chão, para os lados).
+        float az = frand(seed, 0, 6.2831853f);
+        float tilt = (s.horizontal ? frand(seed, 55, 85) : frand(seed, 0, s.spread)) * 0.0174533f;
+        float h = std::sin(tilt) * speed;
+        p.vx = std::cos(az) * h;
+        p.vy = sideView_ ? 0.f : std::sin(az) * h;
+        p.vz = std::cos(tilt) * speed;
+        if (sideView_ && s.horizontal) p.vx = (frand(seed, 0, 1) < 0.5f ? -1.f : 1.f) * h;
+    }
+    particles.push_back(p);
+}
+
+void World::emitParticles(const Instance& in, const ParticleSpec& s, int n) {
+    // 2D de lado (há personagem de plataforma): partículas não se espalham em profundidade.
+    sideView_ = false;
+    if (!is3d && !iso)
+        for (auto& o : instances) if (types[(size_t)o.type].platformer) { sideView_ = true; break; }
+    const TypeRT& t = types[(size_t)in.type];
+    static unsigned seed = 88172645u;
+    for (int k = 0; k < n; ++k) {
+        float x = in.x, y = in.y, z = in.z + t.h * s.offset;
+        if (s.weather) {
+            // Chuva/neve: cobrem a área vista pela câmera, caindo de cima.
+            if (is3d || iso || !sideView_) {
+                float rad = is3d ? std::max(200.f, cam3d.distance * 1.3f) : std::max(viewW_, viewH_) / std::max(0.05f, camera.scale) * 0.7f;
+                Vec3 c = is3d ? Vec3(cam3d.target.x, -cam3d.target.y, 0)
+                              : Vec3(camera.x + viewW_ * 0.5f / std::max(0.05f, camera.scale),
+                                     camera.y + viewH_ * 0.5f / std::max(0.05f, camera.scale), 0);
+                if (iso) { Vec2 m = unproject(c.x, c.y); c = Vec3(m.x, m.y, 0); }
+                x = c.x + frand(seed, -rad, rad);
+                y = c.y + frand(seed, -rad, rad);
+                z = is3d ? frand(seed, 250, 450) : frand(seed, 150, 300);
+            } else {
+                float vw = viewW_ / std::max(0.05f, camera.scale), vh = viewH_ / std::max(0.05f, camera.scale);
+                x = camera.x + frand(seed, -0.1f * vw, 1.1f * vw);
+                y = camera.y + vh;                    // base da tela; z sobe até o alto da tela
+                z = frand(seed, vh, vh * 1.25f);
+            }
+        } else {
+            x += frand(seed, -t.w * 0.3f, t.w * 0.3f);
+            if (!sideView_) y += frand(seed, -t.w * 0.2f, t.w * 0.2f);
+        }
+        spawnParticle(s, x, y, z, in.layer);
+    }
+}
+
+void World::updateParticles(float dt) {
+    // Qualidade gráfica: menos partículas nas qualidades menores.
+    int q = graphicsQuality();
+    float qscale = q >= 2 ? 1.f : q == 1 ? 0.7f : 0.35f;
+    for (auto& in : instances) {
+        if (in.dead) continue;
+        const TypeRT& t = types[(size_t)in.type];
+        bool grounded = is3d ? !in.airborne : (t.gravity() > 0 ? in.onGround : true);
+        for (size_t e = 0; e < t.emitters.size(); ++e) {
+            const ParticleSpec& s = t.emitters[e].spec;
+            float& acc = in.emitAcc[std::min<size_t>(e, 3)];
+            switch (t.emitters[e].mode) {
+                case EmitMode::Continuous: {
+                    acc += s.rate * qscale * dt;
+                    int n = (int)acc;
+                    acc -= (float)n;
+                    if (n > 0) emitParticles(in, s, n);
+                    break;
+                }
+                case EmitMode::OnWalk: {
+                    bool walking = grounded && (std::fabs(in.vx) + std::fabs(in.vy) > 20);
+                    if (walking) {
+                        acc += s.rate * qscale * dt;
+                        int n = (int)acc;
+                        acc -= (float)n;
+                        if (n > 0) emitParticles(in, s, n);
+                    }
+                    break;
+                }
+                case EmitMode::OnJump:
+                    if (in.wasGrounded && !grounded) emitParticles(in, s, std::max(1, (int)(s.burst * qscale)));
+                    break;
+                case EmitMode::OnLand:
+                    if (!in.wasGrounded && grounded) emitParticles(in, s, std::max(1, (int)(s.burst * qscale)));
+                    break;
+            }
+        }
+        in.wasGrounded = grounded;
+    }
+    for (Particle& p : particles) {
+        p.age += dt;
+        float k = std::max(0.f, 1.f - p.drag * dt);
+        p.vx *= k; p.vy *= k;
+        p.vz = p.vz * (p.weather ? 1.f : k) + p.az * dt;
+        float wob = p.wobble > 0 ? std::sin(p.age * 2.1f + p.x * 0.05f) * p.wobble : 0.f;
+        p.x += (p.vx + wob) * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        if (p.dieOnGround) {
+            float g = is3d ? cellTopAt(p.x, p.y) : 0.f;
+            if (p.z <= g) p.age = p.life;
+        }
+    }
+    particles.erase(std::remove_if(particles.begin(), particles.end(), [](const Particle& p) { return p.age >= p.life; }),
+                    particles.end());
 }
 
 } // namespace mg

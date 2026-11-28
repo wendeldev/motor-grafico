@@ -14,6 +14,7 @@ struct Quad {
     float x0, y0, x1, y1;         // pixels de tela
     float u0, v0, u1, v1;         // coordenadas normalizadas da textura
     Color color;
+    bool additive = false;        // soma luz (fogo, faíscas) em vez de cobrir
 };
 
 struct DrawList {

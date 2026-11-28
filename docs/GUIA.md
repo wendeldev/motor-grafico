@@ -200,6 +200,19 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - **Transição**: ao trocar de estado (parado → andando), as animações se misturam por um instante
   (padrão 0,18 s; ajuste em *Transição entre animações*; 0 = troca imediata).
 
+## Partículas
+
+- Dê a um tipo de objeto o comportamento **Partículas** e escolha o **tipo**: *Fogo*, *Fumaça*, *Poeira*,
+  *Faíscas*, *Chuva*, *Neve* ou *Personalizado* (cores, velocidade, abertura, duração, gravidade, tamanhos,
+  brilho). **Quando**: *Sempre*, *Ao pular*, *Ao aterrissar* ou *Ao andar*. *Quantidade* e *Tamanho*
+  multiplicam o padrão do tipo.
+- Um objeto pode ter vários (ex.: fogo + fumaça numa fogueira; poeira ao pular + ao aterrissar no herói).
+- **Chuva** e **neve** cobrem a tela inteira: ponha o comportamento em qualquer objeto da fase.
+- Ação **Emitir partículas**: uma rajada saindo do alvo (ex.: faíscas ao pegar uma moeda).
+- Funciona em 2D, isométrico e 3D. Fogo e faíscas *somam luz* (brilham). Na qualidade gráfica média saem
+  70% das partículas; na baixa, 35%. Limite de 2500 ao mesmo tempo.
+- No exemplo: poeira no pulo e no pouso do herói (fase 1), faíscas ao pegar moedas e uma fogueira na Fase 4.
+
 ## Linha de visão e animação manual
 
 - **Condição "Tem linha de visão"**: verdadeira se nada sólido estiver entre quem olha e o alvo (plataformas

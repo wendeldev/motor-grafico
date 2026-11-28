@@ -2608,6 +2608,124 @@ static void testWaterDepthCaustics() {
     setGraphicsQuality(2);
 }
 
+static void testParticles() {
+    CHECK(catalogEntry("behaviors", "particles") && catalogEntry("behaviors", "particles")->getStr("status") == "pronto");
+    CHECK(catalogEntry("actions", "emitParticles") && catalogEntry("actions", "emitParticles")->getStr("status") == "pronto");
+    // Fogueira (fogo contínuo, 40/s) e herói com poeira ao pular e ao aterrissar, numa fase 2D de lado.
+    TestGame g;
+    std::string fire = g.add("decoration", "Fogueira");
+    Json fb = Json::object();
+    fb["type"] = "particles"; fb["preset"] = "fire";
+    g.behavior(fire, fb);
+    std::string hero = g.add("platformPlayer", "Herói");
+    for (const char* m : {"onJump", "onLand"}) {
+        Json d = Json::object();
+        d["type"] = "particles"; d["preset"] = "dust"; d["mode"] = m;
+        g.behavior(hero, d);
+    }
+    g.place(fire, 300, 320);
+    g.place(hero, 100, 320);
+    World w;
+    g.start(w);
+    CHECK(w.types[(size_t)firstOf(w, "Herói")->type].emitters.size() == 2);
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    size_t n = w.particles.size();
+    CHECK(n >= 20 && n <= 45);                                 // ~40/s vivendo 0,5-0,9 s
+    int rising = 0, glow = 0;
+    for (auto& p2 : w.particles) { rising += p2.vz > 0; glow += p2.additive; }
+    CHECK(rising == (int)n && glow == (int)n);                 // fogo sobe e brilha
+    for (auto& p2 : w.particles) CHECK(p2.vy == 0);            // 2D de lado: sem espalhar em profundidade
+    // Pulo: rajada de poeira (12) ao sair do chão; ao aterrissar, outra.
+    auto dustCount = [&]() { int c = 0; for (auto& p2 : w.particles) c += !p2.additive; return c; };
+    CHECK(dustCount() == 0);
+    w.setInput(In_Jump, true);
+    w.step(1.f / 60);
+    w.step(1.f / 60);
+    w.setInput(In_Jump, false);
+    int afterJump = dustCount();
+    CHECK(afterJump >= 10);
+    for (int i = 0; i < 90; ++i) w.step(1.f / 60);
+    Instance* h = firstOf(w, "Herói");
+    CHECK(h && h->onGround);
+    // Poeira do pulo já sumiu (0,7 s); a do pouso aparece logo depois de tocar o chão.
+    w.particles.erase(std::remove_if(w.particles.begin(), w.particles.end(), [](const Particle& p2) { return !p2.additive; }), w.particles.end());
+    w.setInput(In_Jump, true);
+    w.step(1.f / 60);
+    w.setInput(In_Jump, false);
+    int landed = 0;
+    for (int i = 0; i < 120 && !landed; ++i) {
+        bool was = firstOf(w, "Herói")->onGround;
+        w.step(1.f / 60);
+        if (!was && firstOf(w, "Herói")->onGround) landed = dustCount();
+    }
+    CHECK(landed >= 20);                                       // poeira do pulo + do pouso
+    // Desenho 2D: quads com a textura de partícula, os de fogo com brilho aditivo.
+    DrawList dl;
+    RenderOptions ro;
+    buildSceneDrawList(w, w.camera, 960, 540, ro, dl);
+    int ptex = -1;
+    for (size_t i = 0; i < dl.textures.size(); ++i) if (dl.textures[i] == kBuiltinParticle) ptex = (int)i;
+    int pq = 0, add = 0;
+    for (auto& q : dl.quads) if (q.tex == ptex) { ++pq; add += q.additive; }
+    CHECK(ptex >= 0 && pq > 10 && add > 5 && add < pq);
+    // Ação "Emitir partículas": rajada de faíscas.
+    size_t before = w.particles.size();
+    Json r = Json::object();
+    TestGame g2;
+    std::string coin = g2.add("collectible", "Moeda");
+    std::string hero2 = g2.add("platformPlayer", "Herói");
+    g2.place(coin, 200, 320);
+    g2.place(hero2, 100, 320);
+    g2.rule(blk("button", {{"input", "action1"}}), {}, {blk("emitParticles", {{"target", "player"}, {"preset", "sparks"}, {"count", 30}})});
+    World w2;
+    g2.start(w2);
+    w2.setInput(In_Action1, true);
+    w2.step(1.f / 60);
+    w2.setInput(In_Action1, false);
+    CHECK(w2.particles.size() >= 29 && w2.particles.size() <= 30);
+    (void)before; (void)r;
+    // Chuva em 3D: cai, some no chão, e o total nunca passa do limite (10× chuva por 4 s).
+    TestGame g3(false);
+    g3.p["scenes"][0]["projection"] = "3d";
+    std::string cloud = g3.add("decoration", "Nuvem");
+    Json rb = Json::object();
+    rb["type"] = "particles"; rb["preset"] = "rain"; rb["amount"] = 10.0;
+    g3.behavior(cloud, rb);
+    g3.place(cloud, 300, 300);
+    World w3;
+    g3.start(w3);
+    size_t peak = 0;
+    for (int i = 0; i < 240; ++i) { w3.step(1.f / 60); peak = std::max(peak, w3.particles.size()); }
+    CHECK(peak <= World::kMaxParticles && peak > 1000);
+    int falling = 0;
+    for (auto& p2 : w3.particles) falling += p2.vz < 0 && p2.z > 0 && p2.weather;
+    CHECK(falling == (int)w3.particles.size());
+    View3D v = makeView3D(w3.cam3d.target, 0, 50, 300, 60, 1280, 800);
+    DrawList3D d3;
+    buildScene3D(w3, v, d3);
+    size_t pverts = 0;
+    for (auto& b : d3.batches) if (b.translucent && !b.mat.blend && !b.caster) pverts += b.verts.size();
+    CHECK(pverts >= w3.particles.size() * 6);
+    // Qualidade baixa: bem menos partículas.
+    setGraphicsQuality(0);
+    World w4;
+    g.start(w4);
+    for (int i = 0; i < 60; ++i) w4.step(1.f / 60);
+    setGraphicsQuality(2);
+    CHECK(w4.particles.size() < n * 0.6f);
+    // Exemplo: herói da fase 1 com poeira; pegar moeda solta faíscas.
+    std::string dir = prepareDemoDir("particulas"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    World w5;
+    w5.init(p, dir, true, err);
+    w5.loadScene(p["scenes"][0].getStr("id"), err);
+    CHECK(w5.types[(size_t)firstOf(w5, "Herói")->type].emitters.size() == 2);
+    bool sparksRule = p.dump().find("\"emitParticles\"") != std::string::npos;
+    CHECK(sparksRule);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2634,6 +2752,7 @@ int main(int argc, char** argv) {
         {"Linha de visão", testLineOfSight},
         {"Trocar animação manualmente", testManualAnimation},
         {"Profundidade da água e cáusticas", testWaterDepthCaustics},
+        {"Partículas", testParticles},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

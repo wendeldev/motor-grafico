@@ -886,6 +886,52 @@ int main(int argc, char** argv) {
         std::printf("%s Cáusticas e profundidade da água\n", okc && okd ? "[ok]   " : "[FALHA]");
         ok = ok && okc && okd;
     }
+    // Partículas: fogueira da Fase 4 (fogo com brilho e fumaça) depois de 1 s de jogo.
+    {
+        Json pf;
+        std::string e;
+        loadProject(dir, pf, e);
+        World wf;
+        wf.init(pf, dir, true, e);
+        wf.loadScene(pf["scenes"][3].getStr("id"), e);
+        for (int i = 0; i < 60; ++i) wf.step(1.f / 60);
+        const Instance* fogo = nullptr;
+        for (auto& in : wf.instances) if (wf.types[(size_t)in.type].name == "Fogueira") fogo = &in;
+        size_t alive = wf.particles.size();
+        bool okp = fogo != nullptr && alive > 30;
+        float lit = 0, plain = 0;
+        if (okp) {
+            View3D v = makeView3D(World::to3D(fogo->x, fogo->y, 0), 0, 35, 200, 60, W, H);
+            float sx, sy, dd;
+            v.toScreen(World::to3D(fogo->x, fogo->y, 14), sx, sy, dd);   // logo acima das pedras, onde o fogo sobe
+            std::vector<uint8_t> img;
+            auto lumAround = [&]() {
+                float sum = 0;
+                for (int dy = -6; dy <= 6; ++dy)
+                    for (int dx = -6; dx <= 6; ++dx) {
+                        const uint8_t* px = &img[((size_t)(sy + dy) * W + (size_t)(sx + dx)) * 4];
+                        sum += px[0] + px[1] * 0.5f;
+                    }
+                return sum / 169.f;
+            };
+            DrawList3D d;
+            buildScene3D(wf, v, d);
+            gl.render3D(d, W, H);
+            readback(img);
+            writePng(out + "/screenshot_fogueira.png", W, H, img.data());
+            lit = lumAround();
+            wf.particles.clear();
+            DrawList3D d2;
+            buildScene3D(wf, v, d2);
+            gl.render3D(d2, W, H);
+            readback(img);
+            plain = lumAround();
+            okp = lit > plain + 40;
+        }
+        std::printf("fogueira: %zu partículas; brilho acima das pedras %.0f (sem partículas: %.0f)\n", alive, lit, plain);
+        std::printf("%s Partículas (fogo e fumaça)\n", okp ? "[ok]   " : "[FALHA]");
+        ok = ok && okp;
+    }
     // Maratona: todas as fases do exemplo, nas 3 qualidades, com botões aleatórios (sequência fixa),
     // diálogos respondidos, fim de jogo reiniciado, salvar/carregar; cada quadro desenhado é conferido.
     {

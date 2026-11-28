@@ -214,6 +214,28 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
     }
 }
 
+// Partículas de uma camada (weather = chuva/neve, desenhadas por cima de tudo).
+void drawParticles(Ctx& c, int layerIdx, bool weather, float ex, float ey) {
+    const World& w = c.w;
+    if (w.particles.empty()) return;
+    float s = c.cam.scale;
+    int tex = c.out.texture(kBuiltinParticle);
+    for (const Particle& p : w.particles) {
+        if (p.weather != weather || (!weather && p.layer != layerIdx)) continue;
+        float k = p.life > 0 ? std::min(1.f, p.age / p.life) : 1.f;
+        float size = p.size0 + (p.size1 - p.size0) * k;
+        Color col(p.c0.r + (p.c1.r - p.c0.r) * k, p.c0.g + (p.c1.g - p.c0.g) * k, p.c0.b + (p.c1.b - p.c0.b) * k,
+                  p.c0.a + (p.c1.a - p.c0.a) * k);
+        Vec2 at = w.project(p.x, p.y);
+        float hw = size * 0.5f, hh = p.streak ? size * 3.f : size * 0.5f;
+        float x0 = (at.x - hw - ex) * s, y0 = (at.y - p.z - hh - ey) * s, x1 = (at.x + hw - ex) * s, y1 = (at.y - p.z + hh - ey) * s;
+        if (offscreen(c, x0, y0, x1, y1)) continue;
+        Quad q{tex, x0, y0, x1, y1, 0, 0, 1, 1, col};
+        q.additive = p.additive;
+        c.out.quads.push_back(q);
+    }
+}
+
 } // namespace
 
 void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, const RenderOptions& opt, DrawList& out) {
@@ -229,9 +251,13 @@ void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, con
         switch (l.kind) {
             case LayerKind::Tiles: drawTiles(c, l, ex, ey, alpha); break;
             case LayerKind::Image: drawImage(c, l, ex, ey, alpha); break;
-            case LayerKind::Objects: drawObjects(c, (int)i, l, ex, ey, alpha, opt); break;
+            case LayerKind::Objects:
+                drawObjects(c, (int)i, l, ex, ey, alpha, opt);
+                drawParticles(c, (int)i, false, ex, ey);
+                break;
         }
     }
+    drawParticles(c, -1, true, cam.x, cam.y);   // chuva e neve por cima de todas as camadas
     if (opt.editor) {
         float s = cam.scale;
         if (w.iso) {

@@ -33,9 +33,10 @@ struct Material3D {
     float cutoff = -1, waves = 0;
     float refract = 0;                       // refração: distorce o que está atrás (água, vidro com transmissão)
     float caustics = 0;                      // fundo de água: luz do sol dançando (0 = não)
+    bool additive = false;                   // partículas de brilho (fogo, faíscas): somam luz
     bool operator==(const Material3D& o) const {
         return pbr == o.pbr && metallic == o.metallic && roughness == o.roughness && normalScale == o.normalScale &&
-               aoTex == o.aoTex && aoStrength == o.aoStrength && blend == o.blend && cutoff == o.cutoff && waves == o.waves && refract == o.refract && caustics == o.caustics &&
+               aoTex == o.aoTex && aoStrength == o.aoStrength && blend == o.blend && cutoff == o.cutoff && waves == o.waves && refract == o.refract && caustics == o.caustics && additive == o.additive &&
                emissive.r == o.emissive.r && emissive.g == o.emissive.g && emissive.b == o.emissive.b &&
                normalTex == o.normalTex && mrTex == o.mrTex && emissiveTex == o.emissiveTex;
     }

@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1136 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1183 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -87,6 +87,10 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Profundidade e cáusticas**: lago 5x5: canto no meio mais opaco e mais escuro que o da margem; profundidade
   0 = tudo igual; só os 25 tiles de chão embaixo da água recebem cáusticas; cáusticas desligadas na camada ou
   qualidade baixa = nenhuma.
+- **Partículas**: fogueira (~40/s) com 20-45 vivas, todas subindo e com brilho; no 2D de lado não se espalham em
+  profundidade; poeira ao pular (≥10) e ao aterrissar; quads de partícula no desenho 2D, só os de fogo aditivos;
+  ação de rajada solta 30; chuva 10× em 3D chega a mais de 1000 sem passar de 2500, todas caindo, e aparece na
+  cena 3D; qualidade baixa reduz; no exemplo o herói tem 2 emissores e pegar moeda solta faíscas.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -115,6 +119,8 @@ vidro liso. **Qualidade gráfica**: a Fase 4 jogando sai com 11 chamadas de dese
 média e 30 na alta, sem erros de GL ao trocar (os mapas de sombra são refeitos no tamanho novo). Na ponte JNI,
 o comando `graphics` responde o nível aplicado. **Cáusticas**: o fundo do lago ganha linhas claras (variação de brilho 46 contra 0) que se movem com o
 tempo; **profundidade**: o meio do lago fica mais escuro que a margem (62 contra 149) e, rasa, tudo igual.
+**Partículas**: a fogueira da Fase 4 depois de 1 s de jogo deixa o ar acima das pedras bem mais claro
+(fogo aditivo) do que sem partículas.
 **Maratona do jogo**: as 4 fases do exemplo nas 3 qualidades,
 com botões aleatórios (sequência fixa), diálogos respondidos, salvar e carregar no meio: 1080 quadros
 desenhados, 0 erros de GL, 0 vértices inválidos, sem erros de memória (AddressSanitizer). **Maratona do
@@ -165,6 +171,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Partículas: fogueira da Fase 4, poeira do herói na fase 1, faíscas das moedas; FPS com chuva forte.
 - [ ] Lago da Fase 4: cáusticas no fundo, meio mais escuro; FPS com e sem cáusticas.
 - [ ] Linha de visão e animação manual: um guarda que só persegue vendo; uma regra que faz o herói acenar.
 - [ ] Qualidade gráfica: FPS da Fase 4 em baixa, média e alta; toques certos com a resolução reduzida (editor em 3D).

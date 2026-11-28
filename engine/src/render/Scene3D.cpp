@@ -478,6 +478,23 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         if (l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, aoStrength, waterInfo, out);
         else if (l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
     }
+    // Partículas: quadrados virados para a câmera (chuva: riscos em pé), translúcidas, sem luz.
+    if (!w.particles.empty()) {
+        int ptex = out.texture(kBuiltinParticle);
+        Material3D glow;
+        glow.additive = true;
+        for (const Particle& p : w.particles) {
+            float k = p.life > 0 ? std::min(1.f, p.age / p.life) : 1.f;
+            float size = p.size0 + (p.size1 - p.size0) * k;
+            Color col(p.c0.r + (p.c1.r - p.c0.r) * k, p.c0.g + (p.c1.g - p.c0.g) * k, p.c0.b + (p.c1.b - p.c0.b) * k,
+                      p.c0.a + (p.c1.a - p.c0.a) * k);
+            Vec3 c3 = World::to3D(p.x, p.y, p.z);
+            Vec3 r = view.right * (size * 0.5f);
+            Vec3 u = p.streak ? Vec3(0, 0, size * 3.f) : view.up * (size * 0.5f);
+            out.quad(ptex, true, c3 - r - u, c3 + r - u, c3 + r + u, c3 - r + u, 0, 0, 1, 1, col, Vec3(0, 0, 1), false, false,
+                     nullptr, p.additive ? &glow : nullptr);
+        }
+    }
     assignLights(out, 4.f * w.tileSize);
     sortTranslucent(out, view.eye);
 }

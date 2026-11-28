@@ -150,6 +150,27 @@ Json buildCatalog() {
                   pNum("intensity", "Intensidade", 1.2, 0, 5, 0.1),
                   pBool("flicker", "Tremeluzir (fogo)", false),
                   pBool("shadows", "Projeta sombras", true)}));
+    b.push(entry("particles", "Partículas", "pronto",
+                 "Fogo, fumaça, poeira, faíscas, chuva ou neve saindo do objeto. Chuva e neve cobrem a tela inteira "
+                 "(ponha num objeto qualquer da fase). Poeira 'ao pular'/'ao aterrissar' fica ótima no personagem.",
+                 {pChoice("preset", "Tipo", {{"fire", "Fogo"}, {"smoke", "Fumaça"}, {"dust", "Poeira"}, {"sparks", "Faíscas"},
+                                             {"rain", "Chuva"}, {"snow", "Neve"}, {"custom", "Personalizado"}}, "fire"),
+                  pChoice("mode", "Quando", {{"continuous", "Sempre"}, {"onJump", "Ao pular"}, {"onLand", "Ao aterrissar"},
+                                             {"onWalk", "Ao andar"}}, "continuous"),
+                  pNum("amount", "Quantidade (×)", 1, 0, 10, 0.25),
+                  pNum("size", "Tamanho (×)", 1, 0.1, 10, 0.25),
+                  pText("color", "Cor (#rrggbb; vazio = do tipo)", ""),
+                  pText("colorEnd", "Personalizado: cor final", "#ffffff"),
+                  pNum("alpha", "Personalizado: opacidade inicial", 1, 0, 1, 0.1),
+                  pNum("alphaEnd", "Personalizado: opacidade final", 0, 0, 1, 0.1),
+                  pNum("rate", "Personalizado: por segundo", 20, 0, 1000, 5),
+                  pNum("speed", "Personalizado: velocidade", 40, 0, 2000, 5),
+                  pNum("spread", "Personalizado: abertura (graus)", 30, 0, 180, 5),
+                  pNum("lifetime", "Personalizado: duração (s)", 1, 0.05, 30, 0.1),
+                  pNum("gravity", "Personalizado: gravidade (negativo sobe)", 0, -2000, 2000, 10),
+                  pNum("sizeStart", "Personalizado: tamanho inicial", 6, 0, 200, 1),
+                  pNum("sizeEnd", "Personalizado: tamanho final", 2, 0, 200, 1),
+                  pBool("glow", "Personalizado: brilho (soma luz)", false)}));
     b.push(entry("ladder", "Escada (área para subir)", "pronto",
                  "O personagem de plataforma que tocar nesta área sobe e desce com Cima/Baixo; Pular sai da escada.",
                  {pNum("climbSpeed", "Velocidade para subir", 100, 10, 2000, 10)}));
@@ -259,6 +280,10 @@ Json buildCatalog() {
                  "Morph target do modelo (ex.: Sorriso, Piscar): 0 = sem, 1 = completo. Os nomes aparecem em Modelos 3D.",
                  {pTarget(), pText("morph", "Nome da deformação", "Sorriso"), pNum("weight", "Intensidade (0 a 1)", 1, 0, 1, 0.1),
                   pNum("seconds", "Transição (s)", 0.3, 0, 10, 0.05)}));
+    a.push(entry("emitParticles", "Emitir partículas", "pronto", "Uma rajada saindo do alvo (ex.: faíscas ao pegar moeda).",
+                 {pTarget(), pChoice("preset", "Tipo", {{"sparks", "Faíscas"}, {"dust", "Poeira"}, {"smoke", "Fumaça"},
+                                                        {"fire", "Fogo"}}, "sparks"),
+                  pNum("count", "Quantidade", 24, 1, 500, 1)}));
     a.push(entry("setAnimation", "Trocar animação manualmente", "pronto",
                  "Toca uma animação por cima da automática (ex.: acenar, dançar) e depois volta ao normal. "
                  "Modelo 3D: nome da animação do arquivo (vazio = mesmo nome da animação de sprite).",
