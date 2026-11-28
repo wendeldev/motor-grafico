@@ -217,6 +217,10 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Terreno automático (auto-tile) ✅**: terrenos por tileset (3×3 ou 16 por máscara de 4 vizinhos), pincel,
+linha, retângulo, balde e borracha acertam a célula e os vizinhos; borda do mapa opcionalmente conectada;
+refazer a camada ao mudar as peças; exemplo com "Chão (grama e terra)".
+
 **Animação suave (tweens) ✅**: mover (x, y, altura), girar, tamanho e transparência por instância; sete
 curvas; uma vez, ida e volta ou recomeçar; esperar antes; parar; condição *Está animando*; aplicadas antes dos
 obstáculos (porta sólida colide na posição nova); quads girados no GLES2 e no desenho por software;

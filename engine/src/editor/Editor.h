@@ -21,6 +21,10 @@ enum class Tool { Select, Paint, Erase, Place, Pan, Fill, Rect, Pick, Path, Scul
 
 enum TouchAction { Touch_Down = 0, Touch_Move = 1, Touch_Up = 2, Touch_Cancel = 3 };
 
+// Terreno automático: tile escolhido pela máscara dos vizinhos (1 = cima, 2 = direita, 4 = baixo, 8 = esquerda).
+// kind "3x3": 9 tiles (linha a linha: cantos, bordas e centro); "16": um tile por máscara.
+int autoTilePick(const std::string& kind, const Json& tiles, int mask);
+
 class Editor {
 public:
     Editor();
@@ -108,6 +112,10 @@ private:
     std::string sceneId_;
     int layer_ = 0;
     int tile_ = 0;
+    std::string terrain_;   // terreno automático escolhido na paleta ("" = tile a tile)
+    const Json* terrainDef();
+    bool terrainMember(const Json& def, int tile) const;
+    void retile(int c, int r, const Json& def);
     std::string placeType_;
     Tool tool_ = Tool::Select;
     int selected_ = -1;

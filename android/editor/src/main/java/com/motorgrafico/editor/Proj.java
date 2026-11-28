@@ -60,6 +60,14 @@ public final class Proj {
         }
     }
 
+    public static void put(JSONArray a, int index, Object value) {
+        try {
+            a.put(index, value);
+        } catch (JSONException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     public static String nextId(JSONObject project, String prefix) {
         int n = project.optInt("nextId", 1);
         put(project, "nextId", n + 1);

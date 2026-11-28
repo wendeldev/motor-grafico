@@ -215,6 +215,55 @@ int Editor::hitInstance(float wx, float wy) {
     return -1;
 }
 
+// ------------------------------------------------------------ terrenos automáticos (auto-tile)
+// A folha do tileset guarda "autotiles": [{id, name, kind: "3x3" | "16", tiles: [...]}]. Uma célula é do
+// terreno quando o tile dela está na lista; o tile certo sai dos 4 vizinhos (cima, direita, baixo, esquerda).
+
+int autoTilePick(const std::string& kind, const Json& tiles, int mask) {
+    if (kind == "16") return tiles[(size_t)(mask & 15)].integer(-1);
+    // 3x3: linha pelo vizinho de cima/baixo, coluna pelo da esquerda/direita.
+    bool n = mask & 1, e = mask & 2, s = mask & 4, w = mask & 8;
+    int row = !n ? 0 : !s ? 2 : 1;
+    int col = !w ? 0 : !e ? 2 : 1;
+    return tiles[(size_t)(row * 3 + col)].integer(-1);
+}
+
+const Json* Editor::terrainDef() {
+    if (terrain_.empty()) return nullptr;
+    Json* l = layerJson();
+    if (!l || l->getStr("kind") != "tiles") return nullptr;
+    const Json* sh = findById(proj_.get("sheets"), l->getStr("tileset"));
+    return sh ? findById(sh->get("autotiles"), terrain_) : nullptr;
+}
+
+bool Editor::terrainMember(const Json& def, int tile) const {
+    if (tile < 0) return false;
+    for (auto& t : def.get("tiles").items()) if (t.integer(-1) == tile) return true;
+    return false;
+}
+
+// Escolhe o tile da célula pelos vizinhos do mesmo terreno (só se a célula for do terreno).
+void Editor::retile(int c, int r, const Json& def) {
+    Json* s = sceneJson();
+    Json* l = layerJson();
+    int cols = s->getInt("cols"), rows = s->getInt("rows");
+    if (c < 0 || r < 0 || c >= cols || r >= rows) return;
+    Json& tiles = (*l)["tiles"];
+    auto member = [&](int cc, int rr) {
+        if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) return def.getBool("edgesConnect", true);   // borda do mapa
+        return terrainMember(def, tiles[(size_t)(rr * cols + cc)].integer(-1));
+    };
+    if (!member(c, r)) return;
+    int mask = (member(c, r - 1) ? 1 : 0) | (member(c + 1, r) ? 2 : 0) | (member(c, r + 1) ? 4 : 0) | (member(c - 1, r) ? 8 : 0);
+    int v = autoTilePick(def.getStr("kind", "3x3"), def.get("tiles"), mask);
+    if (v < 0) return;
+    Json& t = tiles[(size_t)(r * cols + c)];
+    if (t.integer(-1) == v) return;
+    t = v;
+    if (!previewDirty_ && layer_ < (int)preview_.layers.size()) preview_.layers[(size_t)layer_].tiles[(size_t)(r * cols + c)] = v;
+    ++changes_;
+}
+
 bool Editor::paintAt(float wx, float wy, int value) {
     Json* s = sceneJson();
     Json* l = layerJson();
@@ -222,6 +271,21 @@ bool Editor::paintAt(float wx, float wy, int value) {
     int ts = s->getInt("tileSize", 32), cols = s->getInt("cols"), rows = s->getInt("rows");
     int c = (int)std::floor(wx / ts), r = (int)std::floor(wy / ts);
     if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
+    if (const Json* def = terrainDef()) {
+        // Terreno: pinta (ou apaga) a célula e acerta ela e os 4 vizinhos.
+        Json& t = (*l)["tiles"][(size_t)(r * cols + c)];
+        bool was = terrainMember(*def, t.integer(-1));
+        if (value >= 0 && was) return false;
+        if (value < 0 && t.integer(-1) < 0) return false;
+        int first = def->get("tiles")[(size_t)0].integer(-1);
+        t = value >= 0 ? first : -1;
+        if (!previewDirty_ && layer_ < (int)preview_.layers.size())
+            preview_.layers[(size_t)layer_].tiles[(size_t)(r * cols + c)] = t.integer(-1);
+        ++changes_;
+        const int nb[5][2] = {{0, 0}, {0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (auto& d : nb) retile(c + d[0], r + d[1], *def);
+        return true;
+    }
     Json& t = (*l)["tiles"][(size_t)(r * cols + c)];
     if (t.integer(-1) == value) return false;
     t = value;
@@ -286,6 +350,15 @@ bool Editor::fillAt(float wx, float wy) {
         if (c < cols - 1) stack.push_back(i + 1);
         if (r > 0) stack.push_back(i - cols);
         if (r < rows - 1) stack.push_back(i + cols);
+    }
+    // Terreno: acerta as bordas da região preenchida (e o contorno em volta).
+    if (const Json* def = changed ? terrainDef() : nullptr) {
+        for (size_t i = 0; i < seen.size(); ++i) {
+            if (!seen[i]) continue;
+            int c = (int)i % cols, r = (int)i / cols;
+            const int nb[5][2] = {{0, 0}, {0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+            for (auto& d : nb) retile(c + d[0], r + d[1], *def);
+        }
     }
     if (changed) markChanged();
     return changed > 0;
@@ -890,6 +963,7 @@ Json Editor::state() const {
     Json* l = self->layerJson();
     s["layerKind"] = l ? l->getStr("kind") : "";
     s["tile"] = tile_;
+    s["terrain"] = terrain_;
     s["placeType"] = placeType_;
     s["canUndo"] = !undo_.empty();
     s["canRedo"] = !redo_.empty();
@@ -978,6 +1052,23 @@ Json Editor::command(const Json& c) {
         ++changes_;
     } else if (cmd == "setTile") {
         tile_ = c.getInt("tile");
+        terrain_.clear();
+    } else if (cmd == "setTerrain") {
+        terrain_ = c.getStr("terrain");
+        if (const Json* def = terrainDef()) tile_ = def->get("tiles")[(size_t)0].integer(0);
+    } else if (cmd == "retileTerrain") {
+        // Refaz a camada inteira com o terreno (depois de mudar os tiles do terreno).
+        std::string old = terrain_;
+        if (c.has("terrain")) terrain_ = c.getStr("terrain");
+        const Json* def = terrainDef();
+        Json* s = sceneJson();
+        if (def && s) {
+            pushUndo(proj_.dump());
+            for (int r = 0; r < s->getInt("rows"); ++r)
+                for (int cc = 0; cc < s->getInt("cols"); ++cc) retile(cc, r, *def);
+            markChanged();
+        }
+        terrain_ = old;
     } else if (cmd == "setPlaceType") {
         placeType_ = c.getStr("type");
     } else if (cmd == "undo") {

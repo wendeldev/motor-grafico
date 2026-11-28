@@ -185,6 +185,7 @@ void normalizeProject(Json& p) {
         if (!s.get("tileCollision").isObject()) s["tileCollision"] = Json::object();
         // Tiles animados: {"<tile>": {"frames":[...], "fps":n}}
         if (!s.get("tileAnims").isObject()) s["tileAnims"] = Json::object();
+        if (!s.get("autotiles").isArray()) s["autotiles"] = Json::array();   // terrenos automáticos
     }
     for (auto& a : p["animations"].items()) {
         setDefault(a, "name", a.getStr("id"));
@@ -466,6 +467,14 @@ bool createDemoProject(const std::string& dir, std::string& err) {
     Json shSlime = sheet(p, "Slime", "images/slime.png", 128, 32, 32, 32);
     Json shCoin = sheet(p, "Moeda", "images/coin.png", 64, 16, 16, 16);
     Json shTiles = sheet(p, "Tiles", "images/tiles.png", 128, 64, 32, 32);
+    {   // Terreno automático "Chão": grama em cima, terra no resto (pintar o chão já sai com a grama certa).
+        Json at = Json::object();
+        at["id"] = "terreno_chao"; at["name"] = "Chão (grama e terra)"; at["kind"] = "3x3";
+        at["tiles"] = Json::parse("[0,0,0,1,1,1,1,1,1]");
+        at["edgesConnect"] = true;
+        Json* sh = findById(p["sheets"], shTiles.getStr("id"));
+        if (sh) { (*sh)["autotiles"] = Json::array(); (*sh)["autotiles"].push(at); }
+    }
     Json shBg = sheet(p, "Céu", "images/background.png", 384, 216, 384, 216);
     Json shHills = sheet(p, "Colinas", "images/hills.png", 384, 216, 384, 216);
 

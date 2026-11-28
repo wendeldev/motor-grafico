@@ -327,6 +327,22 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Terreno automático (bordas e cantos sozinhos)
+
+- Na **paleta de tiles**, em **Terreno automático**, escolha um terreno e pinte normalmente com pincel, linha,
+  retângulo, balde ou borracha. O editor escolhe a peça certa (topo, lados, cantos, centro) olhando os vizinhos,
+  e acerta os vizinhos também.
+- O exemplo já traz o terreno **Chão (grama e terra)**: pintando um bloco, a linha de cima sai com grama e o
+  resto com terra. Pinte um degrau em cima e a grama de baixo vira terra.
+- **+ Novo terreno**: escolha o formato.
+  - **9 tiles (3×3)**: cantos, bordas e centro. É o mais comum.
+  - **16 tiles**: uma peça para cada combinação de vizinhos.
+  - Desenhe as peças em bloco no tileset (linha a linha), selecione o tile do canto de cima à esquerda e toque
+    em **Preencher em bloco**. Também dá para ajustar cada posição.
+- *A borda do mapa conta como terreno*: o chão que vai até a borda não ganha contorno nela.
+- Mudou as peças de um terreno? Ao concluir, o mapa já pintado é refeito com as peças novas (dá para desfazer).
+- Para voltar a pintar tile a tile, toque num tile da paleta.
+
 ## Animação suave (portas, elevadores, itens flutuando)
 
 Ações **Animar: mover / girar / tamanho / transparência** nas regras (e como passos de cutscene):

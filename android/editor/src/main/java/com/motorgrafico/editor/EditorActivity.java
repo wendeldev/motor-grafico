@@ -347,6 +347,15 @@ public class EditorActivity extends Activity {
         return true;
     }
 
+    int currentTile() {
+        return state.optInt("tile");
+    }
+
+    /** Refaz o painel da direita (depois de um diálogo mudar algo). */
+    void refreshPanel() {
+        refreshState(true);
+    }
+
     void setPendingScene(String id) {
         pendingScene = id;
     }
@@ -644,13 +653,52 @@ public class EditorActivity extends Activity {
         sv.setOnFrameTap(new Ui.Callback<Integer>() {
             @Override
             public void on(Integer f) {
+                boolean hadTerrain = !state.optString("terrain").isEmpty();
                 cmd("{\"cmd\":\"setTile\",\"tile\":" + f + "}");
                 sv.setSelected(f);
+                if (hadTerrain) refreshState(true);   // tira a marca do terreno
             }
         });
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.addView(sv);
         rightPanel.addView(hs);
+        // Terrenos automáticos: pintar com bordas e cantos escolhidos sozinhos pelos vizinhos.
+        rightPanel.addView(Ui.header(this, "Terreno automático"));
+        final String sheetId = sheet.optString("id");
+        final String curTerrain = state.optString("terrain");
+        JSONArray terrains = Proj.list(sheet, "autotiles");
+        if (terrains.length() == 0)
+            rightPanel.addView(Ui.hint(this, "Pinte o chão sem se preocupar com bordas: crie um terreno com as peças "
+                    + "(cantos, bordas, centro) e o editor escolhe a certa sozinho."));
+        for (int i = 0; i < terrains.length(); i++) {
+            final JSONObject t = terrains.optJSONObject(i);
+            LinearLayout row = Ui.hbox(this);
+            Button b = Ui.button(this, (t.optString("id").equals(curTerrain) ? "● " : "") + t.optString("name"), new Runnable() {
+                @Override
+                public void run() {
+                    cmd("{\"cmd\":\"setTerrain\",\"terrain\":" + JSONObject.quote(t.optString("id")) + "}");
+                    refreshState(true);
+                }
+            });
+            Ui.setActive(b, t.optString("id").equals(curTerrain));
+            row.addView(b, Ui.weight(1));
+            row.addView(Ui.button(this, "Editar", new Runnable() {
+                @Override
+                public void run() {
+                    TerrainDialog.show(EditorActivity.this, sheetId, t.optString("id"));
+                }
+            }));
+            rightPanel.addView(row);
+        }
+        rightPanel.addView(Ui.button(this, "+ Novo terreno", new Runnable() {
+            @Override
+            public void run() {
+                TerrainDialog.show(EditorActivity.this, sheetId, null);
+            }
+        }));
+        if (!curTerrain.isEmpty())
+            rightPanel.addView(Ui.hint(this, "Pintando com o terreno (pincel, retângulo, balde e borracha). "
+                    + "Toque num tile da paleta para voltar a pintar tile a tile."));
         rightPanel.addView(Ui.hint(this, "Camada " + (layer.optBoolean("solid") ? "sólida" : "decorativa (não colide)")
                 + (layer.optBoolean("oneWay") ? ", mão única" : "") + ". Altere em Gerenciar camadas."));
     }

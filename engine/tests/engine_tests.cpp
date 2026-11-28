@@ -3580,6 +3580,94 @@ static void testTweens() {
     CHECK(at(50, 23) == 255);        // ponta de cima do losango passa do quadrado original
 }
 
+// Terrenos automáticos (auto-tile): escolha pelos vizinhos, 3x3 e 16, pincel, borracha, balde, refazer, exemplo.
+static void testAutoTile() {
+    // Escolha pura.
+    Json t9 = Json::parse("[10,11,12,13,14,15,16,17,18]");
+    CHECK(autoTilePick("3x3", t9, 0) == 10);           // sozinho: canto de cima à esquerda
+    CHECK(autoTilePick("3x3", t9, 2 | 4 | 8) == 11);   // sem nada em cima: topo do meio
+    CHECK(autoTilePick("3x3", t9, 15) == 14);          // cercado: centro
+    CHECK(autoTilePick("3x3", t9, 1 | 8) == 18);       // em cima e à esquerda: canto de baixo à direita
+    Json t16 = Json::array();
+    for (int i = 0; i < 16; ++i) t16.push(100 + i);
+    CHECK(autoTilePick("16", t16, 9) == 109);
+
+    std::string dir = g_out + "/autotile", err;
+    std::system(("rm -rf '" + dir + "'").c_str());
+    Editor ed;
+    ed.setViewport(1280, 800, 2);
+    CHECK(ed.createProject(dir, "Auto", err));
+    // Folha de mentira 4x4 (16 tiles) com um terreno "16" (tile = máscara) e um "3x3".
+    Json p = ed.project();
+    Json sh = Json::object();
+    sh["id"] = "sh_a"; sh["name"] = "a"; sh["file"] = ""; sh["imgW"] = 160; sh["imgH"] = 128; sh["frameW"] = 32; sh["frameH"] = 32;
+    Json at = Json::object();
+    at["id"] = "t16"; at["name"] = "Muro"; at["kind"] = "16"; at["tiles"] = Json::array();
+    for (int i = 0; i < 16; ++i) at["tiles"].push(i);
+    at["edgesConnect"] = false;
+    sh["autotiles"] = Json::array();
+    sh["autotiles"].push(at);
+    Json at9 = Json::object();
+    at9["id"] = "t9"; at9["name"] = "Chão"; at9["kind"] = "3x3"; at9["tiles"] = Json::parse("[0,0,0,1,1,1,1,1,1]");
+    sh["autotiles"].push(at9);
+    p["sheets"].push(sh);
+    p["scenes"][0]["layers"][1]["tileset"] = "sh_a";
+    CHECK(ed.setProjectJson(p.dump(), err));
+    cmdJ(ed, R"({"cmd":"setLayer","layer":1})");
+    cmdJ(ed, R"({"cmd":"centerView"})");
+    cmdJ(ed, R"({"cmd":"setTool","tool":"paint"})");
+    CHECK(cmdJ(ed, R"({"cmd":"setTerrain","terrain":"t16"})")["state"].getStr("terrain") == "t16");
+    // Pinta uma linha de 3 na horizontal: pontas com 1 vizinho, meio com 2.
+    for (int c = 5; c <= 7; ++c) tap(ed, c * 32 + 16, 5 * 32 + 16);
+    CHECK(tileOf(ed, 1, 5, 5) == 2);       // só à direita (E)
+    CHECK(tileOf(ed, 1, 6, 5) == 10);      // E + W
+    CHECK(tileOf(ed, 1, 7, 5) == 8);       // só à esquerda (W)
+    // Um em cima do meio: o meio ganha N, o novo só S.
+    tap(ed, 6 * 32 + 16, 4 * 32 + 16);
+    CHECK(tileOf(ed, 1, 6, 5) == 11 && tileOf(ed, 1, 6, 4) == 4);
+    // Borracha com o terreno: apaga e acerta os vizinhos.
+    cmdJ(ed, R"({"cmd":"setTool","tool":"erase"})");
+    tap(ed, 6 * 32 + 16, 5 * 32 + 16);
+    CHECK(tileOf(ed, 1, 6, 5) == -1 && tileOf(ed, 1, 5, 5) == 0 && tileOf(ed, 1, 7, 5) == 0 && tileOf(ed, 1, 6, 4) == 0);
+    cmdJ(ed, R"({"cmd":"undo"})");
+    CHECK(tileOf(ed, 1, 6, 5) == 11);
+    // Tile a tile de novo: escolher um tile desliga o terreno.
+    CHECK(cmdJ(ed, R"({"cmd":"setTile","tile":3})")["state"].getStr("terrain").empty());
+    // Chão 3x3 com o balde: topo vira grama (0), o resto terra (1); a borda do mapa conta como chão.
+    cmdJ(ed, R"({"cmd":"setTerrain","terrain":"t9"})");
+    cmdJ(ed, R"({"cmd":"setTool","tool":"rect"})");
+    const Json& sc = ed.project().get("scenes")[0];
+    int rows = sc.getInt("rows");
+    Vec2 a = scr(ed, 20 * 32 + 5, (rows - 3) * 32 + 5), b = scr(ed, 26 * 32 + 5, (rows - 1) * 32 + 5);
+    ed.touch(Touch_Down, 0, a.x, a.y);
+    ed.touch(Touch_Move, 0, b.x, b.y);
+    ed.touch(Touch_Up, 0, b.x, b.y);
+    CHECK(tileOf(ed, 1, 23, rows - 3) == 0);   // topo: grama
+    CHECK(tileOf(ed, 1, 23, rows - 2) == 1 && tileOf(ed, 1, 23, rows - 1) == 1);
+    CHECK(tileOf(ed, 1, 20, rows - 3) == 0 && tileOf(ed, 1, 26, rows - 1) == 1);
+    // Pintar um degrau em cima: o tile embaixo dele deixa de ser grama.
+    cmdJ(ed, R"({"cmd":"setTool","tool":"paint"})");
+    tap(ed, 23 * 32 + 16, (rows - 4) * 32 + 16);
+    CHECK(tileOf(ed, 1, 23, rows - 4) == 0 && tileOf(ed, 1, 23, rows - 3) == 1);
+    // Refazer a camada inteira depois de mudar a lista do terreno (centro vira 2).
+    Json p2 = ed.project();
+    p2["sheets"][p2["sheets"].size() - 1]["autotiles"][1]["tiles"] = Json::parse("[0,0,0,1,2,1,1,1,1]");
+    CHECK(ed.setProjectJson(p2.dump(), err));
+    cmdJ(ed, R"({"cmd":"retileTerrain","terrain":"t9"})");
+    CHECK(tileOf(ed, 1, 23, rows - 2) == 2);
+    cmdJ(ed, R"({"cmd":"undo"})");
+    CHECK(tileOf(ed, 1, 23, rows - 2) == 1);
+
+    // Exemplo: o tileset já traz o terreno "Chão" (grama em cima, terra embaixo).
+    std::string ddir = prepareDemoDir("autotile_demo");
+    createDemoProject(ddir, err);
+    Json dp;
+    loadProject(ddir, dp, err);
+    const Json* dsh = nullptr;
+    for (auto& s : dp["sheets"].items()) if (s.getStr("name") == "Tiles") dsh = &s;
+    CHECK(dsh && dsh->get("autotiles").size() >= 1 && dsh->get("autotiles")[0].getStr("kind") == "3x3");
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3617,6 +3705,7 @@ int main(int argc, char** argv) {
         {"Câmera lenta, congelar, vibrar e tremor", testGameFeel},
         {"Transições entre fases", testScreenTransitions},
         {"Animação suave (tweens)", testTweens},
+        {"Terrenos automáticos (auto-tile)", testAutoTile},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},
