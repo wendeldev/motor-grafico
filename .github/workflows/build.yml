@@ -42,6 +42,19 @@ jobs:
       - name: Compilar APKs
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
+      - name: Bibliotecas prontas para páginas de 16 KB (Android 15+)
+        run: |
+          READELF=$(ls "$ANDROID_HOME"/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf)
+          FAIL=0
+          for apk in android/editor/build/outputs/apk/debug/editor-debug.apk android/player/build/outputs/apk/template/release/*.apk; do
+            rm -rf /tmp/libs && mkdir /tmp/libs && unzip -q -o "$apk" 'lib/arm64-v8a/*.so' -d /tmp/libs
+            for so in /tmp/libs/lib/arm64-v8a/*.so; do
+              ALIGN=$("$READELF" -lW "$so" | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')
+              echo "$(basename $apk) $(basename $so): alinhamento LOAD = $ALIGN"
+              for a in $ALIGN; do [ $((a)) -ge 16384 ] || FAIL=1; done
+            done
+          done
+          exit $FAIL
       - name: Exportação de ponta a ponta com o APK modelo real
         run: |
           BT="$ANDROID_HOME/build-tools/35.0.0"
