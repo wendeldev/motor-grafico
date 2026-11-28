@@ -368,6 +368,45 @@ void Editor::moveSelectedTo(float wx, float wy) {
 
 // ------------------------------------------------------------------ gestos
 
+// Relevo: muda as alturas dos cantos em volta do toque (queda suave até a borda do pincel).
+void Editor::sculptAt(float wx, float wy) {
+    Json* sc = sceneJson();
+    if (!sc) return;
+    int cols = sc->getInt("cols"), rows = sc->getInt("rows");
+    float ts = (float)sc->getInt("tileSize", 32);
+    size_t n = (size_t)((cols + 1) * (rows + 1));
+    Json& terr = (*sc)["terrain"];
+    if (!terr.isObject()) terr = Json::object();
+    Json& hs = terr["heights"];
+    if (!hs.isArray() || hs.size() != n) {
+        hs = Json::array();
+        for (size_t i = 0; i < n; ++i) hs.push(0.0);
+    }
+    float R = sculptRadius_;
+    float cx = wx / ts, cy = wy / ts;
+    auto H = [&](int c, int r) { c = std::max(0, std::min(cols, c)); r = std::max(0, std::min(rows, r)); return (float)hs[(size_t)(r * (cols + 1) + c)].num(); };
+    std::vector<std::pair<size_t, float>> changes;
+    for (int r = std::max(0, (int)std::floor(cy - R)); r <= std::min(rows, (int)std::ceil(cy + R)); ++r)
+        for (int c = std::max(0, (int)std::floor(cx - R)); c <= std::min(cols, (int)std::ceil(cx + R)); ++c) {
+            float d = std::sqrt((c - cx) * (c - cx) + (r - cy) * (r - cy));
+            if (d > R) continue;
+            float f = (1 - d / R) * (1 - d / R);
+            float h = H(c, r), nh = h;
+            switch (sculptMode_) {
+                case 0: nh = h + sculptStrength_ * f; break;
+                case 1: nh = h - sculptStrength_ * f; break;
+                case 2: nh = h + ((H(c - 1, r) + H(c + 1, r) + H(c, r - 1) + H(c, r + 1)) * 0.25f - h) * 0.5f * f; break;
+                default: nh = h + (flattenTo_ - h) * 0.5f * f; break;
+            }
+            changes.push_back({(size_t)(r * (cols + 1) + c), clampf(nh, -20.f, 50.f)});
+        }
+    for (auto& ch : changes) hs[ch.first] = (double)ch.second;
+    if (!changes.empty()) {
+        strokeModified_ = true;
+        previewDirty_ = true;
+    }
+}
+
 Json* Editor::pathJson() {
     if (pathId_.empty()) return nullptr;
     Json* pa = findById(proj_["paths"], pathId_);
@@ -447,6 +486,16 @@ void Editor::beginStroke(float x, float y) {
         case Tool::Erase:
             if (eraseAt(w.x, w.y)) strokeModified_ = true;
             break;
+        case Tool::Sculpt: {
+            // Nivelar: usa a altura do primeiro toque como alvo de todo o traço.
+            Json* sc = sceneJson();
+            float ts = (float)sc->getInt("tileSize", 32);
+            World& pw = preview();
+            float th = 0;
+            flattenTo_ = pw.terrainAt(w.x, w.y, th) ? th / ts : 0.f;
+            sculptAt(w.x, w.y);
+            break;
+        }
         case Tool::Path: {
             // Caminho: tocar perto de um ponto o arrasta; longe, adiciona um ponto novo no fim.
             Json* pa = pathJson();
@@ -498,6 +547,10 @@ void Editor::continueStroke(float x, float y) {
         cam_.x -= pl.x - lastPX_;
         cam_.y -= pl.y - lastPY_;
         // Depois de mover a câmera, o mesmo ponto da tela corresponde ao ponto anterior do mundo.
+        return;
+    }
+    if (tool_ == Tool::Sculpt) {
+        sculptAt(w.x, w.y);
         return;
     }
     if (tool_ == Tool::Path && dragPoint_ >= 0) {
@@ -677,6 +730,10 @@ Vec2 Editor::pick3D(float sx, float sy) {
     auto surface = [&](float gx, float gy) -> float {
         int c = (int)std::floor(gx / ts), r = (int)std::floor(gy / ts);
         bool inside = c >= 0 && r >= 0 && c < w.cols && r < w.rows;
+        if (tl && tl->terrain) {   // relevo: a superfície é o terreno
+            float th;
+            return w.terrainAt(gx, gy, th) ? th + tl->elevation3d : tl->elevation3d;
+        }
         if (tl) {
             if (inside && tl->height3d > 0 && tl->tiles[(size_t)(r * w.cols + c)] >= 0) return tl->elevation3d + tl->height3d;
             return tl->elevation3d;
@@ -693,7 +750,9 @@ Vec2 Editor::pick3D(float sx, float sy) {
     };
     if (d.z > -1e-4f) return planeHit(base);
     // Marcha ao longo do raio até ficar abaixo da superfície; depois refina por bisseção.
-    float maxT = (o.z - std::min(0.f, base) + 1.f) / -d.z;   // chega à altura mais baixa
+    float lowest = std::min(0.f, base);
+    if (w.hasTerrain) for (float hh : w.terrainH) lowest = std::min(lowest, hh);   // vales do relevo
+    float maxT = (o.z - lowest + 1.f) / -d.z;   // chega à altura mais baixa
     float step = ts * 0.25f, prev = 0;
     for (float t = step; t <= maxT + step; t += step) {
         float tt = std::min(t, maxT);
@@ -817,6 +876,7 @@ static const char* toolName(Tool t) {
         case Tool::Rect: return "rect";
         case Tool::Pick: return "pick";
         case Tool::Path: return "path";
+        case Tool::Sculpt: return "sculpt";
     }
     return "select";
 }
@@ -842,6 +902,9 @@ Json Editor::state() const {
     s["dim"] = dim_;
     s["brush"] = brush_;
     s["path"] = pathId_;
+    s["sculptMode"] = sculptMode_;
+    s["sculptRadius"] = sculptRadius_;
+    s["sculptStrength"] = sculptStrength_;
     s["view3d"] = view3d_;
     Json* sj = self->sceneJson();
     s["is3dScene"] = sj && sj->getStr("projection") == "3d";
@@ -867,7 +930,7 @@ Json Editor::command(const Json& c) {
         std::string t = c.getStr("tool");
         tool_ = t == "paint" ? Tool::Paint : t == "erase" ? Tool::Erase : t == "place" ? Tool::Place
               : t == "pan" ? Tool::Pan : t == "fill" ? Tool::Fill : t == "rect" ? Tool::Rect
-              : t == "pick" ? Tool::Pick : t == "path" ? Tool::Path : Tool::Select;
+              : t == "pick" ? Tool::Pick : t == "path" ? Tool::Path : t == "sculpt" ? Tool::Sculpt : Tool::Select;
     } else if (cmd == "setScene") {
         if (findById(proj_["scenes"], c.getStr("scene"))) {
             sceneId_ = c.getStr("scene");
@@ -899,6 +962,17 @@ Json Editor::command(const Json& c) {
             rows.push(a);
         }
         r["frames"] = rows;
+    } else if (cmd == "setSculpt") {
+        sculptMode_ = std::max(0, std::min(3, c.getInt("mode", sculptMode_)));
+        sculptRadius_ = clampf((float)c.getNum("radius", sculptRadius_), 0.5f, 12.f);
+        sculptStrength_ = clampf((float)c.getNum("strength", sculptStrength_), 0.01f, 2.f);
+        ++changes_;
+    } else if (cmd == "resetTerrain") {
+        if (Json* sc = sceneJson()) {
+            pushUndo(proj_.dump());
+            (*sc)["terrain"] = Json::object();
+            markChanged();
+        }
     } else if (cmd == "setPath") {
         pathId_ = c.getStr("path");
         ++changes_;
@@ -1075,6 +1149,19 @@ void Editor::buildDrawList(DrawList& out) {
     opt.activePath = pathId_;
     opt.showPaths = true;
     buildSceneDrawList(w, cam_, vw_, vh_, opt, out);
+    if (tool_ == Tool::Sculpt && !w.iso && !w.terrainH.empty()) {
+        // Alturas do relevo na vista de cima: azul = vale, verde = plano, vermelho = morro.
+        float s = cam_.scale, ts = (float)w.tileSize, r = std::max(2.f, 3 * density_);
+        for (int rr = 0; rr <= w.rows; ++rr)
+            for (int cc = 0; cc <= w.cols; ++cc) {
+                float h = w.terrainCorner(cc, rr) / ts;
+                if (std::fabs(h) < 0.02f) continue;
+                float k = clampf(h / 3.f, -1.f, 1.f);
+                Color col = k >= 0 ? Color(0.3f + 0.7f * k, 0.8f - 0.6f * k, 0.2f, 0.85f) : Color(0.2f, 0.6f + 0.2f * k, 1, 0.85f);
+                float x = (cc * ts - cam_.x) * s, y = (rr * ts - cam_.y) * s;
+                out.rect(x - r, y - r, 2 * r, 2 * r, col);
+            }
+    }
     if (rectActive_ && w.iso) {
         int d = out.texture("builtin:diamondfill");
         int n = 0;

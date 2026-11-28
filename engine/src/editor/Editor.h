@@ -17,7 +17,7 @@
 
 namespace mg {
 
-enum class Tool { Select, Paint, Erase, Place, Pan, Fill, Rect, Pick, Path };
+enum class Tool { Select, Paint, Erase, Place, Pan, Fill, Rect, Pick, Path, Sculpt };
 
 enum TouchAction { Touch_Down = 0, Touch_Move = 1, Touch_Up = 2, Touch_Cancel = 3 };
 
@@ -123,6 +123,10 @@ private:
     Json clipboard_;                      // objeto copiado
     std::string pathId_;                  // caminho ativo (ferramenta Caminho)
     int dragPoint_ = -1;                  // ponto do caminho sendo arrastado
+    // Relevo: 0 subir, 1 descer, 2 suavizar, 3 nivelar; raio (tiles) e força (tiles por toque).
+    int sculptMode_ = 0;
+    float sculptRadius_ = 2.5f, sculptStrength_ = 0.15f, flattenTo_ = 0;
+    void sculptAt(float wx, float wy);
     Json* pathJson();
     int pathPointNear(float sx, float sy, Vec2 world);
     std::chrono::steady_clock::time_point t0_ = std::chrono::steady_clock::now();

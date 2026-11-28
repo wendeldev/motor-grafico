@@ -1,5 +1,7 @@
 #include "Project.h"
 
+#include <cmath>
+
 #include <sys/stat.h>
 #include <algorithm>
 #include <cerrno>
@@ -79,6 +81,7 @@ static void normalizeLayer(Json& l, int cols, int rows) {
         setDefault(l, "height3d", l.getBool("solid", false) ? 1.0 : 0.0);
         setDefault(l, "elevation3d", 0.0);
         setDefault(l, "water", false);
+        setDefault(l, "terrain", false);
         setDefault(l, "waterDepth", 1.5);
         setDefault(l, "waterColor", "#10384f");
         setDefault(l, "caustics", true);
@@ -871,6 +874,56 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         p["events"].push(rot);
         Json rb = Json::object(); rb["label"] = "⟳"; rb["action"] = "action1"; rb["x"] = 0.93; rb["y"] = 0.12; rb["r"] = 0.06;
         p["touchControls"].push(rb);
+
+        // Fase 5 (relevo): morros e um vale com lago, árvores nos morros, o herói andando pelo terreno.
+        {
+            const int m = 24;
+            Json s5 = newScene(p, "Fase 5 (relevo)", m, m, 32);
+            s5["projection"] = "3d";
+            s5["bgColor"] = "#8ec9f0";
+            s5["camera3d"] = Json::object();
+            s5["camera3d"]["yaw"] = 0.0; s5["camera3d"]["pitch"] = 50.0; s5["camera3d"]["distance"] = 8.0; s5["camera3d"]["fov"] = 60.0;
+            Json& l5 = s5["layers"];
+            l5[1]["name"] = "Chão (relevo)";
+            l5[1]["tileset"] = shB.getStr("id");
+            l5[1]["solid"] = false;
+            l5[1]["height3d"] = 0.0;
+            l5[1]["terrain"] = true;
+            auto hAt = [](int c, int r) {
+                auto bump = [&](double cx, double cy, double h, double s) {
+                    double d2 = (c - cx) * (c - cx) + (r - cy) * (r - cy);
+                    return h * std::exp(-d2 / s);
+                };
+                return bump(6, 7, 2.8, 18) + bump(18, 16, 2.0, 14) - bump(15, 6, 1.6, 10) + 0.35 * std::sin(c * 0.5) * std::cos(r * 0.4);
+            };
+            Json hs = Json::array();
+            for (int r = 0; r <= m; ++r) for (int c = 0; c <= m; ++c) hs.push(std::round(hAt(c, r) * 100) / 100);
+            s5["terrain"] = Json::object();
+            s5["terrain"]["heights"] = hs;
+            for (int r = 0; r < m; ++r)
+                for (int c = 0; c < m; ++c) {
+                    double hc = (hAt(c, r) + hAt(c + 1, r) + hAt(c, r + 1) + hAt(c + 1, r + 1)) / 4;
+                    l5[1]["tiles"][(size_t)(r * m + c)] = hc < -0.4 ? 4 : 0;   // fundo do vale: pedras
+                }
+            Json lake = newLayer(p, "tiles", "Lago");
+            normalizeLayer(lake, m, m);
+            lake["tileset"] = shB.getStr("id");
+            lake["water"] = true;
+            lake["opacity"] = 0.7;
+            lake["elevation3d"] = -0.6;
+            lake["waterDepth"] = 1.2;
+            for (int r = 0; r < m; ++r)
+                for (int c = 0; c < m; ++c) {
+                    double lo = std::min(std::min(hAt(c, r), hAt(c + 1, r)), std::min(hAt(c, r + 1), hAt(c + 1, r + 1)));
+                    if (lo < -0.6) lake["tiles"][(size_t)(r * m + c)] = 3;
+                }
+            l5.insert(2, lake);
+            std::string ol5 = l5[3].getStr("id");
+            addInstance(s5, tWalker, ol5, 3.5 * 32, 19.5 * 32);
+            const int trees5[][2] = {{5, 6}, {7, 8}, {19, 15}, {17, 17}, {3, 3}, {21, 5}};
+            for (auto& tr : trees5) addInstance(s5, modelType[0], ol5, (tr[0] + 0.5) * 32, (tr[1] + 1) * 32);
+            p["scenes"].push(s5);
+        }
     }
 
     std::string s1id = p["scenes"][0].getStr("id"), s2id = p["scenes"][1].getStr("id");

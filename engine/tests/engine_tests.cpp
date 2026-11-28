@@ -3085,6 +3085,109 @@ static void testCutscenes() {
     }
 }
 
+static void testTerrain() {
+    // Fase 3D 12x12 com chão de relevo: rampa em x (altura = 0,5 tile por coluna) e um paredão na coluna 10.
+    TestGame g(false);
+    Json& sc = g.p["scenes"][0];
+    sc["cols"] = 12; sc["rows"] = 12; sc["projection"] = "3d";
+    normalizeProject(g.p);
+    Json& fl = sc["layers"][1];
+    fl["solid"] = false; fl["height3d"] = 0.0; fl["terrain"] = true;
+    for (int i = 0; i < 144; ++i) fl["tiles"][(size_t)i] = 0;
+    Json hs = Json::array();
+    for (int r = 0; r <= 12; ++r)
+        for (int c = 0; c <= 12; ++c) hs.push(c <= 8 ? c * 0.25 : (c == 9 ? 2.0 : 6.0));
+    sc["terrain"] = Json::object();
+    sc["terrain"]["heights"] = hs;
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string tree = g.add("decoration", "Árvore");
+    g.place(hero, 1.5 * 32, 6.5 * 32);
+    g.place(tree, 4.5 * 32, 3.5 * 32);
+    World w;
+    g.start(w);
+    CHECK(w.hasTerrain);
+    float th = -1;
+    CHECK(w.terrainAt(2.5f * 32, 5 * 32, th) && std::fabs(th - 2.5f * 0.25f * 32) < 0.01f);   // interpolação no meio
+    CHECK(std::fabs(w.cellTopAt(4.5f * 32, 3.5f * 32) - 4.5f * 8) < 0.01f);
+    // A árvore (parada) fica apoiada na encosta.
+    DrawList3D d;
+    View3D v = makeView3D(World::to3D(6 * 32, 6 * 32, 0), 0, 50, 500, 60, 1280, 800);
+    buildScene3D(w, v, d);
+    bool sloped = false;
+    for (auto& b : d.batches)
+        for (auto& vx : b.verts)
+            if (!b.translucent && std::fabs(vx.x - 4 * 32) < 0.01f && std::fabs(vx.z - 4 * 8) < 0.01f && vx.nx < -0.1f) sloped = true;
+    CHECK(sloped);   // vértice do relevo na altura certa e normal inclinada (rampa sobe para leste)
+    // Herói sobe a rampa andando: z acompanha o terreno sem ficar no ar.
+    for (int i = 0; i < 20; ++i) w.step(1.f / 60);
+    w.setInput(In_Right, true);
+    int airborneFrames = 0;
+    float maxErr = 0;
+    for (int i = 0; i < 70; ++i) {
+        w.step(1.f / 60);
+        Instance* h = firstOf(w, "Herói");
+        airborneFrames += h->airborne;
+        float t2;
+        if (w.terrainAt(h->x, h->y - w.types[(size_t)h->type].h * 0.5f, t2)) maxErr = std::max(maxErr, std::fabs(h->z - t2));
+    }
+    Instance* h = firstOf(w, "Herói");
+    CHECK(h->x > 5 * 32 && h->z > 32);                         // subiu
+    CHECK(airborneFrames == 0 && maxErr < 3);
+    // Paredão (de 2 para 6 tiles entre as colunas 9 e 10): barra a passagem.
+    for (int i = 0; i < 120; ++i) w.step(1.f / 60);
+    h = firstOf(w, "Herói");
+    CHECK(h->x < 10 * 32 && h->z < 2.5f * 32);
+    // Descida: volta para a esquerda sem "voar" na ladeira.
+    w.setInput(In_Right, false);
+    w.setInput(In_Left, true);
+    airborneFrames = 0;
+    for (int i = 0; i < 90; ++i) { w.step(1.f / 60); airborneFrames += firstOf(w, "Herói")->airborne; }
+    CHECK(airborneFrames == 0 && firstOf(w, "Herói")->x < 6 * 32);
+    // Editor: ferramenta Relevo sobe, desce, suaviza, nivela e desfaz.
+    std::string dir = prepareDemoDir("relevo"), err;
+    Editor ed;
+    ed.setViewport(1280, 800, 1);
+    CHECK(ed.createDemo(dir, err));
+    Json c = Json::object();
+    c["cmd"] = "setScene"; c["scene"] = ed.project().get("scenes")[4].getStr("id");
+    ed.command(c);
+    CHECK(ed.project().get("scenes")[4].getStr("name") == "Fase 5 (relevo)");
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"sculpt"})"));
+    ed.command(Json::parse(R"({"cmd":"setSculpt","mode":0,"radius":2,"strength":0.5})"));
+    CHECK(ed.state().getStr("tool") == "sculpt" && ed.state().getInt("sculptMode") == 0);
+    auto H = [&](int cc, int rr) {
+        const Json& sc5 = ed.project().get("scenes")[4];
+        return sc5.get("terrain").get("heights")[(size_t)(rr * (sc5.getInt("cols") + 1) + cc)].num();
+    };
+    auto tapAt = [&](float wx, float wy) {
+        float sx = (wx - ed.camera().x) * ed.camera().scale, sy = (wy - ed.camera().y) * ed.camera().scale;
+        ed.touch(Touch_Down, 0, sx, sy);
+        ed.touch(Touch_Up, 0, sx, sy);
+    };
+    double h0 = H(12, 20), far0 = H(2, 2);
+    tapAt(12 * 32, 20 * 32);
+    CHECK(std::fabs(H(12, 20) - (h0 + 0.5)) < 1e-3);          // centro sobe a força toda
+    CHECK(H(13, 20) > H(13, 20) - 1 && H(2, 2) == far0);      // longe não muda
+    ed.command(Json::parse(R"({"cmd":"setSculpt","mode":1})"));
+    tapAt(12 * 32, 20 * 32);
+    tapAt(12 * 32, 20 * 32);
+    CHECK(std::fabs(H(12, 20) - (h0 - 0.5)) < 1e-3);          // desceu duas vezes
+    ed.command(Json::parse(R"({"cmd":"setSculpt","mode":2,"strength":1})"));
+    double peak = H(12, 20);
+    tapAt(12 * 32, 20 * 32);
+    CHECK(H(12, 20) > peak);                                   // suavizar tira o buraco
+    ed.command(Json::parse(R"({"cmd":"undo"})"));
+    CHECK(std::fabs(H(12, 20) - peak) < 1e-6);                 // desfazer
+    // Toque na vista 3D acerta o morro (topo do morro em (6,7) da Fase 5).
+    ed.command(Json::parse(R"({"cmd":"setOption","view3d":true})"));
+    World& pw = ed.preview();
+    float topH = pw.terrainCorner(6, 7);
+    float sx, sy, dd;
+    CHECK(ed.editView3D().toScreen(World::to3D(6 * 32, 7 * 32, topH), sx, sy, dd));
+    Vec2 hit = ed.pick3D(sx, sy);
+    CHECK(std::fabs(hit.x - 6 * 32) < 12 && std::fabs(hit.y - 7 * 32) < 12);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3116,6 +3219,7 @@ int main(int argc, char** argv) {
         {"Pausa e inventário", testPauseInventory},
         {"Corte automático de spritesheet", testSheetSlicing},
         {"Cutscenes", testCutscenes},
+        {"Terreno com relevo", testTerrain},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

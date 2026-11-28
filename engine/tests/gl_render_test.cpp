@@ -932,6 +932,33 @@ int main(int argc, char** argv) {
         std::printf("%s Partículas (fogo e fumaça)\n", okp ? "[ok]   " : "[FALHA]");
         ok = ok && okp;
     }
+    // Relevo: Fase 5 (morros, vale com lago) vista de longe.
+    {
+        Json pr;
+        std::string e;
+        loadProject(dir, pr, e);
+        World wr;
+        wr.init(pr, dir, true, e);
+        bool okr = pr["scenes"].size() >= 5 && wr.loadScene(pr["scenes"][4].getStr("id"), e) && wr.hasTerrain;
+        if (okr) {
+            for (int i = 0; i < 10; ++i) wr.step(1.f / 60);
+            View3D v = makeView3D(World::to3D(12 * 32, 12 * 32, 0), 20, 35, 900, 60, W, H);
+            DrawList3D d;
+            buildScene3D(wr, v, d);
+            gl.render3D(d, W, H);
+            std::vector<uint8_t> img;
+            readback(img);
+            writePng(out + "/screenshot_relevo.png", W, H, img.data());
+            // O topo do morro (6,7) aparece acima (na tela) do chão plano ao lado.
+            float sx0, sy0, sx1, sy1, dd;
+            v.toScreen(World::to3D(6 * 32, 7 * 32, wr.terrainCorner(6, 7)), sx0, sy0, dd);
+            v.toScreen(World::to3D(6 * 32, 7 * 32, 0), sx1, sy1, dd);
+            okr = wr.terrainCorner(6, 7) > 64 && sy0 < sy1 - 20 && glGetError() == GL_NO_ERROR;
+            std::printf("relevo: topo do morro %.0f px; na tela %.0f px acima do plano\n", wr.terrainCorner(6, 7), sy1 - sy0);
+        }
+        std::printf("%s Relevo (Fase 5)\n", okr ? "[ok]   " : "[FALHA]");
+        ok = ok && okr;
+    }
     // Maratona: todas as fases do exemplo, nas 3 qualidades, com botões aleatórios (sequência fixa),
     // diálogos respondidos, fim de jogo reiniciado, salvar/carregar; cada quadro desenhado é conferido.
     {

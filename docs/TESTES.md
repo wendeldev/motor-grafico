@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1261 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1279 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -106,6 +106,10 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Cutscenes**: durante a cena segurar "direita" não move o herói; a câmera chega ao guarda; o guarda anda 2
   tiles; a cena espera o diálogo; escurece e clareia; a ação do meio roda; no fim o controle volta; pular termina
   na hora sem abrir o diálogo, roda a ação e põe o guarda no destino; encostar na fogueira do exemplo toca a cena.
+- **Relevo**: altura interpolada no meio da célula; vértice da malha na altura certa com a normal inclinada;
+  árvore apoiada na encosta; herói sobe a rampa sem ficar no ar (erro < 3 px); paredão barra; descida sem "voar";
+  ferramenta Relevo sobe o centro com a força toda e não mexe longe, desce, suaviza, desfaz; toque na vista 3D acerta
+  o topo do morro da Fase 5.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -136,8 +140,9 @@ o comando `graphics` responde o nível aplicado. **Cáusticas**: o fundo do lago
 tempo; **profundidade**: o meio do lago fica mais escuro que a margem (62 contra 149) e, rasa, tudo igual.
 **Partículas**: a fogueira da Fase 4 depois de 1 s de jogo deixa o ar acima das pedras bem mais claro
 (fogo aditivo) do que sem partículas.
-**Maratona do jogo**: as 4 fases do exemplo nas 3 qualidades,
-com botões aleatórios (sequência fixa), diálogos respondidos, salvar e carregar no meio: 1080 quadros
+**Relevo**: a Fase 5 desenhada (morros, vale com lago, árvores); o topo do morro aparece acima do plano.
+**Maratona do jogo**: as 5 fases do exemplo nas 3 qualidades,
+com botões aleatórios (sequência fixa), diálogos respondidos, salvar e carregar no meio: 1350 quadros
 desenhados, 0 erros de GL, 0 vértices inválidos, sem erros de memória (AddressSanitizer). **Maratona do
 editor**: 480 movimentos de toque com todas as ferramentas, em 2D e na vista 3D, com pinça; desfazer tudo
 devolve o projeto idêntico ao original e refazer volta tudo.
@@ -195,6 +200,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Relevo: andar pelos morros da Fase 5; esculpir um morro novo em "Ver em 3D".
 - [ ] Cutscenes: encostar na fogueira da Fase 4; criar uma cutscene de abertura numa fase sua.
 - [ ] Pixel art: desenhar um personagem de 4 quadros, prévia, salvar e usar num objeto.
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.

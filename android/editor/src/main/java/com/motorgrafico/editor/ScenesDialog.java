@@ -366,6 +366,13 @@ public class ScenesDialog extends EditDialog {
                         0, 20, 0.25, ObjectTypesDialog.setter(l, "height3d")));
                 box.addView(Ui.stepper(ctx, "3D: elevação da base (tiles)", l.optDouble("elevation3d", 0), 0, 20, 0.25,
                         ObjectTypesDialog.setter(l, "elevation3d")));
+                box.addView(Ui.check(ctx, "3D: relevo (morros e vales; esculpa com a ferramenta Relevo)", l.optBoolean("terrain", false),
+                        new Ui.Callback<Boolean>() {
+                            @Override
+                            public void on(Boolean v) {
+                                Proj.put(l, "terrain", v);
+                            }
+                        }));
                 box.addView(Ui.check(ctx, "3D: água (transparente, reflete e ondula; use opacidade < 1 e elevação ~0,05)",
                         l.optBoolean("water", false), new Ui.Callback<Boolean>() {
                             @Override

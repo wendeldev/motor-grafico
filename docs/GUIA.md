@@ -226,6 +226,16 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
     Inimigos com gravidade (de plataforma) seguem só a posição horizontal dos pontos.
 - No exemplo, a Fase 4 tem um **Guarda** fazendo a ronda num retângulo, que só persegue o herói se o enxergar.
 
+## Terreno com relevo (3D)
+
+- Em **Fases/Camadas**, marque **3D: relevo** na camada do chão. Depois use a ferramenta **Relevo** (barra da
+  esquerda) — de preferência em **Ver em 3D** — e arraste para esculpir: **Subir**, **Descer**, **Suavizar** e
+  **Nivelar** (iguala à altura onde o traço começou), com **raio** e **força**. *Zerar relevo* volta ao plano.
+- Quem anda segue o terreno (sobe e desce ladeiras sem "voar"); paredões mais íngremes que ~55° barram; árvores e
+  objetos parados ficam apoiados na encosta. Vales podem ficar abaixo do chão: ponha uma camada de **água** com
+  elevação negativa para fazer lagos.
+- O exemplo tem a **Fase 5 (relevo)**, com morros, um vale com lago e árvores.
+
 ## Desenhar em pixel art
 
 - Em **Sprites**, **+ Desenhar (pixel art)…**: escolha o tamanho do quadro (16 a 64 px) e um nome; abre o editor em

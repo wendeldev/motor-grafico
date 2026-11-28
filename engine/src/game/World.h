@@ -142,6 +142,7 @@ struct LayerRT {
     // Modo 3D: altura dos blocos (0 = chão plano) e elevação da base, em pixels do mundo.
     float height3d = 0, elevation3d = 0;
     bool water = false;             // 3D: água (transparente, reflete, ondula; não serve de chão)
+    bool terrain = false;           // 3D: relevo (o chão segue as alturas da fase: morros e vales)
     float waterDepth = 1.5f;        // profundidade visual (tiles): rasa na margem, funda no meio
     Color waterColor{0.06f, 0.22f, 0.32f, 1};   // cor da água funda
     bool caustics = true;           // luz dançando no fundo
@@ -339,6 +340,16 @@ public:
     // Chão sob a caixa de colisão de quem está à altura z: maior topo que não está acima de z + degrau.
     float groundUnder(const Rect& footprint, float z) const;
     float cellTopAt(float x, float y) const;
+    // Relevo: alturas nos cantos dos tiles ((cols+1) × (rows+1), px; podem ser negativas = vales).
+    std::vector<float> terrainH;
+    std::vector<char> terrainCell, flatCell;   // células com relevo / com algum tile que não é relevo
+    bool hasTerrain = false;
+    float terrainCorner(int c, int r) const {
+        c = std::max(0, std::min(cols, c)); r = std::max(0, std::min(rows, r));
+        return terrainH.empty() ? 0.f : terrainH[(size_t)(r * (cols + 1) + c)];
+    }
+    // Altura do relevo no ponto (interpolação entre os 4 cantos); false se a célula não tem relevo.
+    bool terrainAt(float x, float y, float& h) const;
     // Direções no chão (coordenadas do mapa) para a frente e para a direita da câmera.
     void groundAxes(float& fx, float& fy, float& rx, float& ry) const {
         float yr = cam3d.yaw * 3.14159265f / 180.f;

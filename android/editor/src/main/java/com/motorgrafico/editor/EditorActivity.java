@@ -173,6 +173,7 @@ public class EditorActivity extends Activity {
         addTool("erase", "Apagar");
         addTool("place", "Colocar");
         addTool("path", "Caminho");
+        addTool("sculpt", "Relevo");
         addTool("pan", "Mover visão");
         leftBar.addView(Ui.divider(this));
         leftBar.addView(Ui.toolButton(this, "Zoom +", new Runnable() {
@@ -448,6 +449,9 @@ public class EditorActivity extends Activity {
             case "path":
                 buildPathPanel(project);
                 break;
+            case "sculpt":
+                buildSculptPanel();
+                break;
             case "erase":
                 rightPanel.addView(Ui.hint(this, "Apagar: arraste sobre os tiles da camada selecionada, ou toque num objeto para removê-lo."));
                 rightPanel.addView(brushStepper());
@@ -455,6 +459,54 @@ public class EditorActivity extends Activity {
             default:
                 rightPanel.addView(Ui.hint(this, "Arraste com um dedo para mover a visão. Use dois dedos (pinça) para zoom em qualquer ferramenta."));
         }
+    }
+
+    /** Ferramenta Relevo: subir, descer, suavizar, nivelar; raio e força; zerar. */
+    private void buildSculptPanel() {
+        rightPanel.addView(Ui.hint(this, "Arraste no mapa (melhor em \"Ver em 3D\") para esculpir morros e vales. A camada do "
+                + "chão precisa estar marcada como \"3D: relevo\" em Fases/Camadas. Na vista de cima, os pontos mostram as "
+                + "alturas: azul = vale, vermelho = morro."));
+        String[] modes = {"Subir", "Descer", "Suavizar", "Nivelar"};
+        int cur = state.optInt("sculptMode");
+        LinearLayout row = Ui.hbox(this);
+        for (int i = 0; i < modes.length; i++) {
+            final int m = i;
+            Button b = Ui.button(this, modes[i], new Runnable() {
+                @Override
+                public void run() {
+                    cmd("{\"cmd\":\"setSculpt\",\"mode\":" + m + "}");
+                    refreshState(true);
+                }
+            });
+            Ui.setActive(b, i == cur);
+            row.addView(b, Ui.weight(1));
+        }
+        rightPanel.addView(row);
+        rightPanel.addView(Ui.stepper(this, "Raio (tiles)", state.optDouble("sculptRadius", 2.5), 0.5, 12, 0.5, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                cmd("{\"cmd\":\"setSculpt\",\"radius\":" + v + "}");
+            }
+        }));
+        rightPanel.addView(Ui.stepper(this, "Força (tiles por toque)", state.optDouble("sculptStrength", 0.15), 0.05, 2, 0.05,
+                new Ui.Callback<Double>() {
+                    @Override
+                    public void on(Double v) {
+                        cmd("{\"cmd\":\"setSculpt\",\"strength\":" + v + "}");
+                    }
+                }));
+        rightPanel.addView(Ui.button(this, "Zerar relevo desta fase", new Runnable() {
+            @Override
+            public void run() {
+                Ui.confirm(EditorActivity.this, "Zerar relevo", "Deixar o chão desta fase todo plano de novo?", new Runnable() {
+                    @Override
+                    public void run() {
+                        cmd("{\"cmd\":\"resetTerrain\"}");
+                        refreshState(true);
+                    }
+                });
+            }
+        }));
     }
 
     /** Ferramenta Caminho: caminhos de patrulha desta fase (criar, escolher, fechar, apagar ponto, excluir). */

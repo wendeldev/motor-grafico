@@ -212,6 +212,34 @@ void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStre
             }
         }
     };
+    // Relevo: cada tile vira um quadrado inclinado pelas alturas dos 4 cantos, com normais suaves.
+    if (l.terrain) {
+        auto H = [&](int c, int r) { return w.terrainCorner(c, r); };
+        auto normalAt = [&](int c, int r) {
+            float dx = (H(c + 1, r) - H(c - 1, r)) / (2 * ts), dy = (H(c, r + 1) - H(c, r - 1)) / (2 * ts);
+            Vec3 n = Vec3(-dx, -dy, 1).normalized();   // mapa (y para o sul)
+            return Vec3(n.x, -n.y, n.z);              // 3D
+        };
+        Batch3D& b = out.batch(tex, false, true);
+        for (int r = 0; r < w.rows; ++r)
+            for (int c = 0; c < w.cols; ++c) {
+                int v = at(c, r);
+                if (v < 0) continue;
+                float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+                if (sh && tex >= 0) frameUV(*sh, sh->animatedTile(v, w.time), u0, v0, u1, v1);
+                Color base = tex >= 0 ? Color(1, 1, 1, l.opacity) : Color(0.8f, 0.2f, 0.8f, l.opacity);
+                auto vert = [&](int cc, int rr, float u, float vv) {
+                    Vec3 p = World::to3D(cc * ts, rr * ts, l.elevation3d + H(cc, rr));
+                    Vec3 n = normalAt(cc, rr);
+                    return Vertex3D{p.x, p.y, p.z, u, vv, base.r, base.g, base.b, base.a, n.x, n.y, n.z};
+                };
+                Vertex3D a = vert(c, r + 1, u0, v1), bb = vert(c + 1, r + 1, u1, v1), cc2 = vert(c + 1, r, u1, v0), d = vert(c, r, u0, v0);
+                // Diagonal que acompanha melhor a curva (a mais "reta" entre os cantos opostos).
+                if (std::fabs(a.z - cc2.z) <= std::fabs(bb.z - d.z)) b.verts.insert(b.verts.end(), {a, bb, cc2, a, cc2, d});
+                else b.verts.insert(b.verts.end(), {a, bb, d, bb, cc2, d});
+            }
+        return;
+    }
     for (int r = 0; r < w.rows; ++r) {
         for (int c = 0; c < w.cols; ++c) {
             int v = at(c, r);

@@ -396,6 +396,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
             r.height3d = f(l, "height3d", r.solid ? 1.f : 0.f) * tileSize;
             r.elevation3d = f(l, "elevation3d", 0) * tileSize;
             r.water = l.getBool("water", false);
+            r.terrain = l.getBool("terrain", false);
             r.waterDepth = std::max(0.f, f(l, "waterDepth", 1.5f));
             r.waterColor = Color::fromHex(l.getStr("waterColor", "#10384f").c_str(), r.waterColor);
             r.caustics = l.getBool("caustics", true);
@@ -427,13 +428,28 @@ bool World::loadScene(const std::string& id, std::string& err) {
     solidTop3d.assign((size_t)(cols * rows), 0.f);
     solidBottom3d.assign((size_t)(cols * rows), 0.f);
     stepUp3d = tileSize * 0.34f;
+    // Relevo: alturas dos cantos (em tiles no projeto) e células cobertas por camadas de relevo.
+    terrainH.assign((size_t)((cols + 1) * (rows + 1)), 0.f);
+    terrainCell.assign((size_t)(cols * rows), 0);
+    flatCell.assign((size_t)(cols * rows), 0);
+    hasTerrain = false;
+    {
+        const Json& th = s->get("terrain").get("heights");
+        if (th.size() == terrainH.size())
+            for (size_t i = 0; i < terrainH.size(); ++i) terrainH[i] = (float)th[i].num() * tileSize;
+    }
     if (is3d) {
         for (auto& l : layers) {
-            if (l.kind != LayerKind::Tiles || l.water) continue;   // água: quem anda passa por dentro (molha os pés)
+            if (l.kind != LayerKind::Tiles || !l.terrain) continue;
+            for (size_t i = 0; i < l.tiles.size(); ++i) if (l.tiles[i] >= 0) { terrainCell[i] = 1; hasTerrain = true; }
+        }
+        for (auto& l : layers) {
+            if (l.kind != LayerKind::Tiles || l.water || l.terrain) continue;   // água: quem anda passa por dentro (molha os pés)
             for (size_t i = 0; i < l.tiles.size(); ++i) {
                 if (l.tiles[i] < 0) continue;
                 float top = l.elevation3d + std::max(0.f, l.height3d);
-                cellTop3d[i] = std::max(cellTop3d[i], top);
+                cellTop3d[i] = flatCell[i] ? std::max(cellTop3d[i], top) : top;
+                flatCell[i] = 1;
                 if (l.solid && l.height3d > 0 && top > solidTop3d[i]) { solidTop3d[i] = top; solidBottom3d[i] = l.elevation3d; }
             }
         }
@@ -587,10 +603,23 @@ bool World::tileSolidAt(int c, int r, bool* oneWay) const {
 
 // Retorna true se o retângulo encosta em algo sólido. Plataformas de mão única só contam
 // quando o objeto desce e estava acima do topo do tile no passo anterior.
+bool World::terrainAt(float x, float y, float& h) const {
+    if (!hasTerrain) return false;
+    int c = (int)std::floor(x / tileSize), r = (int)std::floor(y / tileSize);
+    if (c < 0 || r < 0 || c >= cols || r >= rows || !terrainCell[(size_t)(r * cols + c)]) return false;
+    float fx = x / tileSize - (float)c, fy = y / tileSize - (float)r;
+    float a = terrainCorner(c, r), b = terrainCorner(c + 1, r), cc = terrainCorner(c, r + 1), d = terrainCorner(c + 1, r + 1);
+    h = (a * (1 - fx) + b * fx) * (1 - fy) + (cc * (1 - fx) + d * fx) * fy;
+    return true;
+}
+
 float World::cellTopAt(float x, float y) const {
     int c = (int)std::floor(x / tileSize), r = (int)std::floor(y / tileSize);
     if (c < 0 || r < 0 || c >= cols || r >= rows || cellTop3d.empty()) return 0;
-    return cellTop3d[(size_t)(r * cols + c)];
+    size_t i = (size_t)(r * cols + c);
+    float th;
+    if (terrainAt(x, y, th)) return flatCell[i] ? std::max(th, cellTop3d[i]) : th;
+    return cellTop3d[i];
 }
 
 float World::groundUnder(const Rect& fp, float z) const {
@@ -598,6 +627,17 @@ float World::groundUnder(const Rect& fp, float z) const {
     int c0 = std::max(0, (int)std::floor(fp.x / tileSize)), c1 = std::min(cols - 1, (int)std::floor((fp.right() - 0.001f) / tileSize));
     int r0 = std::max(0, (int)std::floor(fp.y / tileSize)), r1 = std::min(rows - 1, (int)std::floor((fp.bottom() - 0.001f) / tileSize));
     float g = 0;
+    // Relevo: o chão é a altura do terreno no centro da pegada (pode ser abaixo de 0, num vale).
+    float th;
+    if (terrainAt(fp.x + fp.w * 0.5f, fp.y + fp.h * 0.5f, th)) {
+        g = th;
+        for (int r = r0; r <= r1; ++r)
+            for (int c = c0; c <= c1; ++c) {
+                size_t i = (size_t)(r * cols + c);
+                if (flatCell[i] && cellTop3d[i] <= z + stepUp3d && cellTop3d[i] > g) g = cellTop3d[i];
+            }
+        return g;
+    }
     for (int r = r0; r <= r1; ++r)
         for (int c = c0; c <= c1; ++c) {
             float top = cellTop3d[(size_t)(r * cols + c)];
@@ -611,6 +651,20 @@ bool World::overlapsSolid(const Rect& r, bool movingDown, float prevBottom, cons
     int r0 = (int)std::floor(r.y / tileSize), r1 = (int)std::floor((r.bottom() - 0.001f) / tileSize);
     // 3D: um bloco só barra quem está abaixo do topo (menos o degrau) e acima da base (passar por baixo de pontes).
     float z = self ? self->z : 0, h = self ? types[(size_t)self->type].h : 0;
+    // Relevo: mais alto que um degrau acima dos pés, ou íngreme demais (mais de ~55°) para subir, barra como parede.
+    if (is3d && hasTerrain && self) {
+        float cx = r.x + r.w * 0.5f, cy = r.y + r.h * 0.5f, th;
+        if (terrainAt(cx, cy, th)) {
+            if (th > z + stepUp3d) return true;
+            float hx0, hx1, hy0, hy1;
+            const float e = 4;
+            if (th > z + 0.05f && terrainAt(cx - e, cy, hx0) && terrainAt(cx + e, cy, hx1) && terrainAt(cx, cy - e, hy0) &&
+                terrainAt(cx, cy + e, hy1)) {
+                float gx = (hx1 - hx0) / (2 * e), gy = (hy1 - hy0) / (2 * e);
+                if (std::sqrt(gx * gx + gy * gy) > 1.45f) return true;
+            }
+        }
+    }
     for (int row = std::max(0, r0); row <= std::min(rows - 1, r1); ++row) {
         for (int c = std::max(0, c0); c <= std::min(cols - 1, c1); ++c) {
             if (is3d && !solidTop3d.empty()) {
@@ -1877,6 +1931,8 @@ void World::step(float dt) {
                 // Altura em 3D: gravidade, pouso no topo do que está embaixo e queda ao sair da beirada.
                 float g = groundUnder(mv.box(t), mv.z);
                 float grav = t.topdown ? t.td.gravity3d : 900.f;
+                // Descida suave (ladeira): continua no chão em vez de "voar" um pouquinho a cada passo.
+                if (!mv.airborne && g < mv.z && mv.z - g <= stepUp3d * 0.5f && mv.vz <= 0) mv.z = g;
                 if (mv.airborne || g < mv.z - 0.5f) {
                     mv.airborne = true;
                     mv.vz -= grav * dt;

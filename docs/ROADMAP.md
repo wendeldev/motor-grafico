@@ -228,6 +228,12 @@ qualquer ação; ação "Tocar cutscene"; controle do jogador bloqueado, câmera
 movimentos com animação de andar, escurecimento com cor, pular (termina tudo na hora); painel no editor com os
 mesmos formulários das regras.
 
+**Terreno com relevo ✅**: alturas nos cantos dos tiles por fase (podem ser negativas); camada marcada como
+relevo vira uma malha suave (normais pelas diferenças de altura, diagonal escolhida pela curva) que projeta e
+recebe sombra; quem anda segue a altura interpolada, gruda nas descidas suaves e é barrado por degraus altos ou
+inclinação > ~55°; objetos parados apoiados; ferramenta Relevo (subir, descer, suavizar, nivelar, raio, força,
+desfazer; toque na vista 3D acerta o terreno; alturas coloridas na vista de cima). Exemplo: Fase 5.
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido
