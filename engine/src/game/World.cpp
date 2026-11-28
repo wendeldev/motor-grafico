@@ -315,7 +315,12 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
             c.hp = f(cj, "hp", 100); c.mp = f(cj, "mp", 40); c.atk = f(cj, "atk", 10); c.def = f(cj, "def", 3);
             c.crit = f(cj, "crit", 0.05f); c.hpLv = f(cj, "hpLv", 11); c.mpLv = f(cj, "mpLv", 4);
             c.atkLv = f(cj, "atkLv", 1.5f); c.defLv = f(cj, "defLv", 0.5f);
-            for (auto& sl : cj.get("slots").items()) c.slots.push_back(sl.str());
+            for (auto& sl : cj.get("slots").items()) {
+                std::vector<std::string> chain;
+                if (sl.isArray()) for (auto& x : sl.items()) chain.push_back(x.str());
+                else if (!sl.str().empty()) chain.push_back(sl.str());
+                c.slots.push_back(chain);
+            }
             rpg.classes.push_back(c);
         }
         if (rpg.classes.empty()) rpg.classes.push_back(RpgClass{"padrao", "Aventureiro"});
@@ -730,8 +735,11 @@ void World::gainExp(double amount) {
 const SkillDef* World::skillInSlot(int slot) const {
     const RpgClass* c = rpgClass();
     if (!c || slot < 0 || slot >= (int)c->slots.size()) return nullptr;
-    for (auto& s : skills) if (s.id == c->slots[(size_t)slot]) return &s;
-    return nullptr;
+    const SkillDef* pick = nullptr;
+    for (const std::string& id : c->slots[(size_t)slot])
+        for (auto& s : skills)
+            if (s.id == id && (!pick || !skillLocked(s))) pick = &s;   // o último liberado (ou o 1º, bloqueado)
+    return pick;
 }
 
 bool World::useSkill(int slot) {
@@ -921,8 +929,10 @@ int World::currentFrame(const Instance& in, int* sheetOut) const {
             return a.frames[(size_t)i];
         }
     }
-    *sheetOut = t.sheet;
-    return t.frame;
+    const TypeRT& lk = lookOf(in);
+    *sheetOut = lk.sheet;
+    return lk.frame;
+    (void)t;
 }
 
 bool World::lineOfSight(const Instance& a, const Instance& b, float range, bool front) const {
@@ -1598,6 +1608,7 @@ void World::moveAndCollide(Instance& in, const TypeRT& t, float dt) {
 }
 
 void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
+    const TypeRT& lk = lookOf(in);   // aparência (animações) — pode ser de outro tipo
     if (in.manualActive) {
         in.manualTime += dt;
         // Fim: duração pedida; sem duração, quando a animação (de sprite, ou a do modelo) termina uma vez.
@@ -1623,12 +1634,12 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
     else if (is3d && in.airborne) s = in.vz > 0 ? AnimState::Jump : AnimState::Fall;
     else if (std::fabs(in.vx) > 5 || (!gravityBody && std::fabs(in.vy) > 5)) s = AnimState::Walk;
     // Cadeia de substituição quando o estado não tem animação.
-    int a = t.anims[(int)s];
-    if (s == AnimState::Attack && in.comboStep > 0 && in.comboStep <= 2 && t.comboAnims[in.comboStep - 1] >= 0)
-        a = t.comboAnims[in.comboStep - 1];
-    if (a < 0 && s == AnimState::Fall) a = t.anims[(int)AnimState::Jump];
-    if (a < 0 && s == AnimState::Climb) a = t.anims[(int)AnimState::Walk];
-    if (a < 0) a = t.anims[(int)AnimState::Idle];
+    int a = lk.anims[(int)s];
+    if (s == AnimState::Attack && in.comboStep > 0 && in.comboStep <= 2 && lk.comboAnims[in.comboStep - 1] >= 0)
+        a = lk.comboAnims[in.comboStep - 1];
+    if (a < 0 && s == AnimState::Fall) a = lk.anims[(int)AnimState::Jump];
+    if (a < 0 && s == AnimState::Climb) a = lk.anims[(int)AnimState::Walk];
+    if (a < 0) a = lk.anims[(int)AnimState::Idle];
     if (s != in.state) {
         in.prevState = in.state;
         in.prevStateTime = in.stateTime;
@@ -2251,6 +2262,14 @@ void World::runAction(const Json& a, int self, int other) {
             } else {
                 addTween(in.uid, Tween::Alpha, in.alpha, clampf((float)a.getNum("opacity", 0), 0.f, 1.f), secs, ease, loop, delay);
             }
+        }
+    } else if (ty == "copyLook") {
+        int t = target();
+        if (t >= 0) {
+            Instance& in = instances[(size_t)t];
+            int lt = typeIndex(a.getStr("object"));
+            in.lookType = lt == in.type ? -1 : lt;
+            in.curAnim = -1;   // escolhe a animação da aparência nova no próximo passo
         }
     } else if (ty == "addExp") {
         gainExp(a.getNum("amount", 10));

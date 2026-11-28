@@ -270,6 +270,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
       e as barras de MP e EXP; combo de 3 golpes.
 - [ ] Illusia: Importar .zip com `exemplos/illusia-cronicas-de-lumen.zip`.
   - Andar pela vila, aceitar a missão da Ivy, comprar poção da Brida, curar com o Taro.
+  - Trocar de classe com a Ivy (Maga, Assassino) e testar os poderes ①②③④; subir de nível.
   - Vencer a 1-1 (todos os monstros) e passar pelo portal.
   - Subir as rampas andando, ver as outras regiões.
   - Desempenho nas fases mais longas e com muitos inimigos.

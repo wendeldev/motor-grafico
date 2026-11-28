@@ -52,7 +52,7 @@ class Project:
         self.next = 1
         self.p = {'format': 1, 'name': name, 'nextId': 1, 'sheets': [], 'animations': [], 'sounds': [],
                   'objectTypes': [], 'items': [], 'quests': [], 'events': [], 'scenes': [], 'settings': {},
-                  'scripts': [], 'dialogs': [], 'models': [], 'paths': [], 'cutscenes': []}
+                  'scripts': [], 'dialogs': [], 'models': [], 'paths': [], 'cutscenes': [], 'skills': []}
 
     def id(self, prefix):
         self.next += 1
@@ -202,13 +202,18 @@ class Converter:
         return sh
 
     # ------------------------------------------------------------------ herói
-    def hero(self):
+    CLASS_INFO = {'warrior': ('Guerreiro', 'guerreiro', 'weapon_sword_comum'),
+                  'mage': ('Maga', 'maga', 'weapon_staff_comum'),
+                  'assassin': ('Assassino', 'assassino', 'weapon_dagger_comum')}
+
+    def hero_look(self, cls):
+        """Folha e animações da classe (camadas compostas com o equipamento inicial)."""
         lay = json.load(open(os.path.join(self.repo, 'spritesheets/layers.json'), encoding='utf-8'))
-        files = set(lay['files']['warrior'])
-        # Guerreiro com o equipamento inicial (o personagem sempre veste o que está equipado).
+        name, slug, weapon = self.CLASS_INFO[cls]
+        files = set(lay['files'][cls])
+        # O personagem sempre veste o que está equipado: corpo + roupa comum + arma da classe.
         start = {'cape': None, 'body': 'body', 'face': 'face', 'hair': 'hair', 'pants': 'pants_comum',
-                 'boots': 'boots_comum', 'armor': 'armor_comum', 'gloves': 'gloves_comum',
-                 'weapon': 'weapon_sword_comum', 'halo': None}
+                 'boots': 'boots_comum', 'armor': 'armor_comum', 'gloves': 'gloves_comum', 'weapon': weapon, 'halo': None}
         fw, fh = lay['frame']
         cols = lay['columns']
         feet_y = lay['feet'][1]
@@ -217,7 +222,7 @@ class Converter:
             f = start.get(part)
             if not f or f not in files:
                 continue
-            im = Image.open(os.path.join(self.repo, 'spritesheets/warrior', f + '.png')).convert('RGBA')
+            im = Image.open(os.path.join(self.repo, 'spritesheets', cls, f + '.png')).convert('RGBA')
             base = im if base is None else Image.alpha_composite(base, im)
         rows = base.height // fh
         # Corta cada quadro na linha dos pés (o motor apoia a base do quadro no chão) e tira o vazio de cima.
@@ -233,29 +238,42 @@ class Converter:
         for r in range(rows):
             for c in range(cols):
                 sheet.alpha_composite(base.crop((c * fw, r * fh + top_cut, (c + 1) * fw, r * fh + feet_y)), (c * fw, r * nh))
-        rel = self.save(sheet, 'images/heroes/guerreiro.png')
-        sh = self.proj.sheet('Guerreiro', rel, sheet.width, sheet.height, fw, nh)
+        rel = self.save(sheet, f'images/heroes/{slug}.png')
+        sh = self.proj.sheet(name, rel, sheet.width, sheet.height, fw, nh)
         # altura do corpo no 1º quadro -> escala para 56 px na tela (DOLL_H do Illusia)
         bb = sheet.crop((0, 0, fw, nh)).getbbox()
-        body_h = bb[3] - bb[1]
-        scale = 56.0 / body_h
+        scale = 56.0 / (bb[3] - bb[1])
         anims = {}
-        names = {'idle': 'idle', 'walk': 'run', 'jump': 'jump', 'fall': 'fall', 'attack': 'atk1', 'hurt': 'hurt'}
+        names = {'idle': 'idle', 'walk': 'run', 'jump': 'jump', 'fall': 'fall', 'attack': 'atk1', 'attack2': 'atk2',
+                 'attack3': 'atk3', 'hurt': 'hurt'}
         by_name = {a['name']: a for a in lay['animations']}
         for state, an in names.items():
             a = by_name[an]
-            anims[state] = self.proj.anim('guerreiro ' + an, sh, [a['row'] * cols + i for i in range(a['frames'])],
-                                          a['fps'], a['loop'])
+            anims[state] = self.proj.anim(f'{slug} {an}', sh, [a['row'] * cols + i for i in range(a['frames'])],
+                                          max(a['fps'], 18) if an.startswith('atk') else a['fps'], a['loop'])
+        return sh, scale, anims
+
+    def hero(self):
+        """Herói jogável (Guerreiro) e as aparências da Maga e do Assassino (para trocar de classe)."""
+        sh, scale, anims = self.hero_look('warrior')
         w = self.data['world']
         behaviors = [
             {'type': 'platformer', 'speed': 140, 'accel': 2400, 'decel': 3000, 'gravity': w['gravity'],
              'jumpSpeed': w['jumpSpeed'], 'maxFall': 900, 'airControl': 1, 'coyote': 0.08, 'controlled': True,
              'stepUp': 18},
             {'type': 'health', 'max': 111, 'team': 'player', 'invulnTime': 0.8, 'destroyOnDeath': False},
-            {'type': 'meleeAttack', 'damage': 8, 'range': 30, 'duration': 0.3, 'cooldown': 0.35},
+            # combo de 3 golpes (o último bate 1,6×), como o ataque básico do Illusia
+            {'type': 'meleeAttack', 'damage': 8, 'range': 30, 'duration': 0.3, 'cooldown': 0.12, 'combo': 3,
+             'comboWindow': 0.45, 'finisherMul': 1.6},
             {'type': 'cameraFollow', 'smoothing': 8, 'offsetY': -20},
         ]
-        return self.proj.otype('Guerreiro', sh, 0, scale, w=20, h=44, behaviors=behaviors, anims=anims, minimap='player')
+        hero = self.proj.otype('Guerreiro', sh, 0, scale, w=20, h=44, behaviors=behaviors, anims=anims, minimap='player')
+        self.class_looks = {'warrior': hero}
+        for cls in ('mage', 'assassin'):
+            s2, sc2, an2 = self.hero_look(cls)
+            self.class_looks[cls] = self.proj.otype(self.CLASS_INFO[cls][0] + ' (aparência)', s2, 0, sc2, w=20, h=44,
+                                                    anims=an2, minimap='hide')
+        return hero
 
     # ------------------------------------------------------------------ fases
     @staticmethod
@@ -392,6 +410,7 @@ class Converter:
         place(hero_t, st['spawn']['x'], gy(st['spawn']['x']))
 
         scene = {'id': sid, 'name': st['name'], 'cols': cols, 'rows': rows, 'tileSize': TS, 'bgColor': bg,
+                 'level': st.get('level', 1),
                  'viewHeight': 360, 'music': '', 'nextUid': uid[0] + 1, 'projection': 'ortho', 'layers': layers,
                  'instances': inst, '_enemies': scene_enemies}
         p.p['scenes'].append(scene)
@@ -493,6 +512,11 @@ class Converter:
             {'label': '▲', 'action': 'jump', 'x': 0.90, 'y': 0.78, 'r': 0.09},
             {'label': '⚔', 'action': 'attack', 'x': 0.77, 'y': 0.86, 'r': 0.075},
             {'label': '✋', 'action': 'action1', 'x': 0.90, 'y': 0.55, 'r': 0.065},
+            # poderes (com a recarga desenhada no botão)
+            {'label': '①', 'action': 'skill1', 'x': 0.66, 'y': 0.72, 'r': 0.055},
+            {'label': '②', 'action': 'skill2', 'x': 0.70, 'y': 0.56, 'r': 0.055},
+            {'label': '③', 'action': 'skill3', 'x': 0.79, 'y': 0.45, 'r': 0.055},
+            {'label': '④', 'action': 'skill4', 'x': 0.80, 'y': 0.64, 'r': 0.055},
         ]
         p.p['nextId'] = p.next + 1
         with open(os.path.join(self.out, 'project.json'), 'w', encoding='utf-8') as f:

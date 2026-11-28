@@ -98,7 +98,9 @@ struct RpgClass {
     std::string id, name;
     float hp = 100, mp = 40, atk = 10, def = 3, crit = 0.05f;      // nível 1
     float hpLv = 11, mpLv = 4, atkLv = 1.5f, defLv = 0.5f;        // ganho por nível
-    std::vector<std::string> slots;                                // poderes nos botões Poder 1..4 (ids)
+    // Poderes nos botões Poder 1..4. Cada botão é uma lista: vale o último já liberado pelo nível
+    // (o poder "evolui" no mesmo botão).
+    std::vector<std::vector<std::string>> slots;
 };
 // Poder (project.skills): custo, recarga, nível para liberar e efeito.
 enum class SkillKind { Slash, Dash, Projectile, Area, Rain, Heal, Shield, Fury };
@@ -284,6 +286,7 @@ struct Instance {
     // RPG: inimigo com atributos no nível da fase; combo do golpe.
     float rpgAtk = 0, rpgDef = 0, rpgExp = 0, rpgGold = 0;
     float dashTime = 0, dashVx = 0;   // investida de um poder
+    int lookType = -1;                // aparência de outro tipo (ação "Usar a aparência de"); -1 = a própria
     int comboStep = 0;
     float comboTimer = 0;
     bool lastHitCrit = false;
@@ -585,6 +588,10 @@ public:
     std::vector<SkillFx> skillFx;
     float shieldTime = 0, furyTime = 0, furyMul = 1;
     const SkillDef* skillInSlot(int slot) const;   // slot 0..3 da classe atual (nullptr se vazio)
+    // Tipo usado para desenhar a instância (aparência trocada) — animações, folha e escala.
+    const TypeRT& lookOf(const Instance& in) const {
+        return in.lookType >= 0 && in.lookType < (int)types.size() ? types[(size_t)in.lookType] : types[(size_t)in.type];
+    }
     bool skillLocked(const SkillDef& s) const { return state.level < s.unlock; }
     bool useSkill(int slot);                       // gasta MP e começa o efeito; false se não pode
     void updateSkills(float dt);

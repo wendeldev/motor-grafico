@@ -4323,7 +4323,7 @@ static void testSkills() {
     CHECK(!w.useSkill(0));
     w.state.mp = 200;
     // Escudo: dano ao jogador cai para 30%; fúria: golpes do jogador ×2.
-    w.rpg.classes[0].slots = {"escudo", "furia", "invest", "chuva"};
+    w.rpg.classes[0].slots = {{"escudo"}, {"furia"}, {"invest"}, {"chuva"}};
     CHECK(w.useSkill(0));
     h = firstOf(w, "Herói");
     float hp0 = h->hp;
@@ -4355,10 +4355,28 @@ static void testSkills() {
     w2.step(1.f / 60);
     Instance* n2 = w2.findInstance(near);
     float hpn = n2->hp;
-    w2.rpg.classes[0].slots = {"corte"};
+    w2.rpg.classes[0].slots = {{"corte"}};
     CHECK(w2.useSkill(0));
     stepN(w2, 3);
     CHECK_NEAR(hpn - w2.findInstance(near)->hp, 2, 0.01);    // golpe 1 × 2
+    // Botão com lista: vale o último poder já liberado (evolui com o nível).
+    w.rpg.classes[0].slots = {{"corte", "raio"}};
+    w.state.level = 1;
+    CHECK(w.skillInSlot(0)->id == "corte");
+    w.state.level = 5;
+    CHECK(w.skillInSlot(0)->id == "raio");
+    w.rpg.classes[0].slots = {{"raio"}};
+    w.state.level = 1;
+    CHECK(w.skillInSlot(0)->id == "raio" && w.skillLocked(*w.skillInSlot(0)));   // bloqueado aparece para mostrar o nível
+    // Usar a aparência de outro tipo: o herói passa a ser desenhado com o sprite do alvo.
+    Instance* hh = firstOf(w, "Herói");
+    for (size_t i = 0; i < w.instances.size(); ++i)
+        if (w.instances[i].uid == hh->uid) w.runAction(blk("copyLook", {{"target", "self"}, {"object", en}}), (int)i, -1);
+    hh = firstOf(w, "Herói");
+    CHECK(hh->lookType == w.typeIndex(en) && &w.lookOf(*hh) == &w.types[(size_t)w.typeIndex(en)]);
+    for (size_t i = 0; i < w.instances.size(); ++i)
+        if (w.instances[i].uid == hh->uid) w.runAction(blk("copyLook", {{"target", "self"}, {"object", ""}}), (int)i, -1);
+    CHECK(firstOf(w, "Herói")->lookType == -1);
 }
 
 int main(int argc, char** argv) {

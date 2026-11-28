@@ -123,11 +123,14 @@ int main(int argc, char** argv) {
             w.setInput(In_Right, dx > 12);
             w.setInput(In_Left, dx < -12);
             w.setInput(In_Attack, close && (f % 12) < 2);
+            w.setInput(In_Skill1, close && (f % 90) == 5);        // poder 1 de vez em quando
+            w.setInput(In_Skill3, std::fabs(dx) < 120 && (f % 240) == 7);
             stuck = std::fabs(h->x - lastX) < 0.2f ? stuck + 1 : 0;
             lastX = h->x;
             w.setInput(In_Jump, (stuck > 20 || (close && tg->y < h->y - 30)) && (f % 30) < 8);
             w.update(1.f / 60);
-            if (f == 200 || f == 900) {
+            bool fxShot = !w.skillFx.empty() && f > 100 && f < 2000 && (f % 25) == 0 && !getenv("NOFX");
+            if (f == 200 || f == 900 || (fxShot && f < 600)) {
                 w.setViewport(960, 540);
                 DrawList dl;
                 RenderOptions opt;
@@ -138,9 +141,10 @@ int main(int argc, char** argv) {
             }
             if ((h = w.findInstance(heroUid))) { minHp = std::min(minHp, h->hp); if (h->hp < 30) h->hp = 111; }
         }
-        std::printf("luta 1-1: inimigos %d, restam %d, ouro %d, exp %.0f, vida mínima %.0f\n", total,
-                    (int)w.state.globals["restam"], w.state.items["ouro"], w.state.globals["exp"], minHp);
-        if (w.state.globals["restam"] > 0 || w.state.items["ouro"] <= 0) ++bad;
+        std::printf("luta 1-1: inimigos %d, restam %d, ouro %d, nível %d (exp %.0f), MP %.0f, vida mínima %.0f, poderes usados: %s\n",
+                    total, (int)w.state.globals["restam"], w.state.items["ouro"], w.state.level, w.state.exp, w.state.mp, minHp,
+                    w.skillCd.empty() ? "não" : "sim");
+        if (w.state.globals["restam"] > 0 || w.state.items["ouro"] <= 0 || (w.rpg.enabled && w.state.level < 2)) ++bad;
         for (int i = 0; i < 5; ++i) w.update(1.f / 60);
         std::printf("fase vencida: %d, espada equipada: %s\n", (int)w.state.globals["venceu_s01"],
                     w.state.equipped.count("weapon") ? w.state.equipped["weapon"].c_str() : "-");
@@ -196,6 +200,18 @@ int main(int argc, char** argv) {
             w.dialogAdvance(0);
             std::printf("comprou: ouro %d, poção %d\n", w.state.items["ouro"], w.state.items["pot_hp"]);
             if (w.state.items["pot_hp"] != 1 || w.state.items["ouro"] != 40) ++bad;
+            // Trocar de classe com a Ivy: Maga.
+            w.startDialog("dlg_ivy");
+            for (int i = 0; i < 4; ++i) w.dialogAdvance(-1);
+            ch = w.dialogChoiceTexts();
+            for (size_t k = 0; k < ch.size(); ++k) if (ch[k] == "Trocar de classe") { w.dialogAdvance((int)k); break; }
+            w.dialogAdvance(1);   // Maga
+            const Instance* hh = nullptr;
+            for (auto& hi : w.instances) if (w.types[(size_t)hi.type].isPlayer()) hh = &hi;
+            std::printf("classe: %s, aparência: %s, poder 1: %s, classe=%g\n", w.state.cls.c_str(),
+                        hh ? w.lookOf(*hh).name.c_str() : "-", w.skillInSlot(0) ? w.skillInSlot(0)->name.c_str() : "-",
+                        w.state.globals["classe"]);
+            if (w.state.cls != "mage" || !hh || hh->lookType < 0) ++bad;
         }
     }
     // O editor abre o projeto (validação completa).

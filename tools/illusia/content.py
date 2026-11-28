@@ -75,6 +75,9 @@ class Content:
              'chaseRange': 220, 'gravity': 0 if flyer else 1500, 'turnAtLedges': True, 'targetType': '',
              'contactDamage': contact, 'knockback': 220, 'pathfinding': False, 'needSight': False},
             {'type': 'health', 'max': hp, 'team': 'enemy', 'invulnTime': 0.25, 'destroyOnDeath': True},
+            # RPG: atributos do Illusia no nível 1; a fase dá o nível (vida, ataque e EXP crescem pela curva do jogo)
+            {'type': 'rpgEnemy', 'hp': e['hp'], 'atk': e['atk'], 'def': e['def'], 'exp': round(e['exp'] * 1.2, 2),
+             'gold': e['gold']},
         ]
         t = self.p.otype(e['name'], sh, 0, scale, w=max(10, round(e['radius'] * 1.6)),
                          h=max(10, round(min(h0 * scale * 0.85, e['radius'] * 2.4))), behaviors=beh, anims=anims,
@@ -178,10 +181,9 @@ class Content:
 
         # Ouro, EXP e "restam" ao derrotar cada inimigo comum.
         for eid, t in self.enemy_types.items():
+            # EXP e ouro são do RPG (automáticos); a regra só conta os inimigos que faltam na fase.
             self.rule(f'Derrotou {t["name"]}', {'type': 'death', 'object': t['id']}, [],
-                      [{'type': 'addItem', 'item': 'ouro', 'amount': t['vars']['ouro']},
-                       {'type': 'addGlobal', 'name': 'exp', 'amount': t['vars']['exp']},
-                       {'type': 'addGlobal', 'name': 'restam', 'amount': -1}])
+                      [{'type': 'addGlobal', 'name': 'restam', 'amount': -1}])
             for dr in self.enemies[eid].get('drops') or []:
                 it = self.equip_item(dr['itemId']) or self.bag_item(dr['itemId'])
                 if it:
@@ -228,16 +230,122 @@ class Content:
                                                                'negate': False}],
                   [{'type': 'addItem', 'item': start_eq['id'], 'amount': 1}, {'type': 'equip', 'item': start_eq['id']}])
 
+        self.rpg()
         self.quests_and_npcs(scenes, stages)
         self.build_icon_sheet()
 
         # HUD: vida em barra, ouro, EXP, missões e minimapa.
         p.p['hud'] = {'elements': [
-            {'kind': 'health', 'style': 'bar', 'label': 'Vida', 'x': 0.02, 'y': 0.03, 'size': 1.1, 'color': '#ff5a6e'},
-            {'kind': 'item', 'item': 'ouro', 'label': 'Ouro', 'x': 0.02, 'y': 0.10, 'size': 0.95, 'color': '#ffd36b'},
-            {'kind': 'global', 'name': 'exp', 'label': 'EXP', 'x': 0.02, 'y': 0.16, 'size': 0.85, 'color': '#9fd3ff'},
+            {'kind': 'level', 'x': 0.02, 'y': 0.02, 'size': 0.9, 'color': '#ffffff'},
+            {'kind': 'health', 'style': 'bar', 'label': 'Vida', 'x': 0.02, 'y': 0.075, 'size': 1.1, 'color': '#ff5a6e'},
+            {'kind': 'mp', 'label': 'MP', 'x': 0.02, 'y': 0.125, 'size': 1.0, 'color': '#4f8dff'},
+            {'kind': 'exp', 'label': 'EXP', 'x': 0.02, 'y': 0.17, 'size': 0.8, 'color': '#9fe07a'},
+            {'kind': 'item', 'item': 'ouro', 'label': 'Ouro', 'x': 0.02, 'y': 0.215, 'size': 0.9, 'color': '#ffd36b'},
             {'kind': 'quests', 'x': 0.55, 'y': 0.03, 'size': 0.8, 'color': '#ffffff'},
             {'kind': 'minimap', 'x': 0.80, 'y': 0.12, 'size': 0.9, 'color': '#ffffff', 'explore': False, 'reveal': 6}]}
+
+    # ------------------------------------------------------------------ RPG: classes e poderes
+    KIND_MAP = {'melee': 'slash', 'dash': 'dash', 'projectile': 'projectile', 'aoe': 'area', 'blast': 'area',
+                'strike': 'area', 'erupt': 'rain', 'rain': 'rain', 'heal': 'heal', 'shield': 'shield', 'cloud': 'area',
+                'empower': 'fury'}
+    CLASS_NUM = {'warrior': 1, 'mage': 2, 'assassin': 3}
+
+    def starter_weapon(self, cls):
+        kind = self.d['classWeapon'][cls]
+        if cls == 'warrior':
+            return 'training_sword'
+        cands = [e for e in self.d['equipment'] if e['slot'] == 'weapon' and e.get('weaponKind') == kind
+                 and not e.get('dropOnly') and not e.get('passOnly') and e.get('price', 0) > 0]
+        cands.sort(key=lambda e: e['price'])
+        return cands[0]['id'] if cands else 'training_sword'
+
+    def rpg(self):
+        p = self.p
+        # Poderes: os 24 do Illusia, com o efeito mais parecido da engine e a animação do jogo (fx2_<id>).
+        for c in self.d['classes']:
+            for s in c['skills']:
+                kind = self.KIND_MAP.get(s['kind'], 'slash')
+                fx_anim, fw = '', 80
+                fxname = s.get('fx') or 'fx2_' + s['id']
+                if fxname in self.c.atlas:
+                    sh, n, fh, _ = self.c.sprite_sheet(fxname)
+                    fw = sh['frameW']
+                    fx_anim = p.anim(s['name'], sh, list(range(n)), 14, False)
+                r, rng = s.get('radius', 30), s.get('range', 80)
+                sk = {'id': s['id'], 'name': s['name'], 'class': c['id'], 'kind': kind, 'mp': s['mpCost'],
+                      'cooldown': s['cooldown'], 'damageMul': s.get('damageMul', 2), 'range': rng, 'radius': r,
+                      'knockback': s.get('knockback', 150), 'unlockLevel': s.get('unlockLevel', 1), 'fx': fx_anim,
+                      'speed': s.get('speed', 400), 'count': s.get('count', 1), 'pierce': bool(s.get('pierce')),
+                      'description': s.get('description', '')}
+                if kind == 'slash':
+                    sk['duration'] = 0.3
+                    sk['fxScale'] = round(max(0.6, rng / fw), 2)
+                elif kind == 'projectile':
+                    sk['spread'] = 0.12 if sk['count'] > 1 else 0
+                    sk['fxScale'] = round(max(0.35, r * 3 / fw), 2)
+                elif kind == 'area':
+                    sk['duration'] = 0.45
+                    sk['fxScale'] = round(max(0.6, r * 2 / fw), 2)
+                    if s['kind'] in ('blast', 'strike'):
+                        sk['range'] = rng          # à frente
+                    elif s['kind'] == 'cloud':
+                        sk['range'] = rng
+                        sk['duration'] = s.get('duration', 5)
+                        sk['hits'] = int(sk['duration'] * 2)
+                    else:
+                        sk['range'] = 0            # em volta
+                elif kind == 'rain':
+                    sk['count'] = s.get('count', 4)
+                    sk['duration'] = 0.45
+                    sk['fxScale'] = round(max(0.6, r * 2 / fw), 2)
+                elif kind == 'heal':
+                    sk['heal'] = 0.4
+                    sk['duration'] = 0.6
+                elif kind in ('shield', 'fury'):
+                    sk['duration'] = s.get('duration', 8)
+                    if kind == 'fury':
+                        sk['damageMul'] = 1.6
+                p.p['skills'].append(sk)
+        # Classes: atributos do Illusia (nível 1: 100 + 11/nível de vida etc., vezes os multiplicadores da classe).
+        classes = []
+        for c in self.d['classes']:
+            m = c['mods']
+            ids = [s['id'] for s in sorted(c['skills'], key=lambda s: s.get('unlockLevel', 1))]
+            # 4 botões; cada um evolui: 1º e 5º poder, 2º e 6º, 3º e 7º, 4º e 8º (pelo nível em que liberam)
+            slots = [[ids[k], ids[k + 4]] if k + 4 < len(ids) else [ids[k]] for k in range(min(4, len(ids)))]
+            classes.append({'id': c['id'], 'name': c['name'], 'hp': 100 * m['hp'], 'hpLv': 11 * m['hp'],
+                            'mp': 40 * m['mp'], 'mpLv': 4 * m['mp'], 'atk': 10 * m['atk'], 'atkLv': 1.5 * m['atk'],
+                            'def': 3 * m['def'], 'defLv': 0.5 * m['def'], 'crit': round(0.05 * m['crit'], 3),
+                            'slots': slots})
+        p.p['rpg'] = {'enabled': True, 'startClass': 'warrior', 'classes': classes, 'expBase': 34, 'expPow': 1.27,
+                      'maxLevel': 99, 'defWeight': 0.9, 'critMul': 2, 'enemyPerLevel': 0.105, 'enemyHpPow': 1.42,
+                      'enemyAtkPow': 1.32, 'enemyExpPow': 1.15, 'enemyGoldPow': 1, 'goldItem': 'ouro', 'mpRegen': 0.02}
+        # Classe escolhida: variável "classe" (1, 2, 3). Ao entrar em cada fase o herói veste a aparência dela.
+        self.rule('Classe inicial', {'type': 'start'}, [self.gvar('classe', '<', 1)],
+                  [{'type': 'setGlobal', 'name': 'classe', 'value': 1}])
+        hero = next(t for t in p.p['objectTypes'] if t['name'] == 'Guerreiro')
+        for cls, num in self.CLASS_NUM.items():
+            if cls == 'warrior':
+                continue
+            look = self.c.class_looks[cls]
+            self.rule(f'Aparência: {look["name"]}', {'type': 'start'}, [self.gvar('classe', '==', num)],
+                      [{'type': 'copyLook', 'target': 'player', 'object': look['id']}])
+
+    def class_choices(self):
+        """Escolhas de classe para o diálogo da Ivy (troca classe, aparência e arma inicial)."""
+        out = []
+        for c in self.d['classes']:
+            num = self.CLASS_NUM[c['id']]
+            look = self.c.class_looks[c['id']]
+            wpn = self.equip_item(self.starter_weapon(c['id']))
+            out.append({'text': f'{c["name"]}: {c["description"]}', 'goto': 'classe_ok',
+                        'set': [{'var': 'classe', 'op': 'set', 'value': num},
+                                {'var': 'item:' + wpn['id'], 'op': 'set', 'value': 1}],
+                        'actions': [{'type': 'setClass', 'class': c['id']},
+                                    {'type': 'copyLook', 'target': 'player', 'object': look['id']},
+                                    {'type': 'equip', 'item': wpn['id']}]})
+        out.append({'text': 'Voltar', 'goto': 'menu'})
+        return out
 
     # ------------------------------------------------------------------ missões e NPCs
     def goal_var(self, q):
@@ -274,7 +382,7 @@ class Content:
                 if q['reward'].get('gold'):
                     rewards.append({'type': 'addItem', 'item': 'ouro', 'amount': q['reward']['gold']})
                 if q['reward'].get('exp'):
-                    rewards.append({'type': 'addGlobal', 'name': 'exp', 'amount': q['reward']['exp']})
+                    rewards.append({'type': 'addExp', 'amount': q['reward']['exp']})
                 if q['reward'].get('item'):
                     it = self.equip_item(q['reward']['item']) or self.bag_item(q['reward']['item'])
                     if it:
@@ -337,6 +445,11 @@ class Content:
                 tail.append(ln)
         if quests:
             tail.append({'id': 'aceitou', 'speaker': who, 'text': 'Conto com você!', 'goto': 'menu'})
+        if npc['id'] == 'ivy':
+            menu['choices'].append({'text': 'Trocar de classe', 'goto': 'classe'})
+            tail.append({'id': 'classe', 'speaker': who, 'text': 'Qual caminho você quer seguir?', 'choices': self.class_choices()})
+            tail.append({'id': 'classe_ok', 'speaker': who, 'text': 'Boa escolha! Seus poderes mudaram (botões ①②③④).',
+                         'goto': 'menu'})
         if npc['action'] == 'heal':
             menu['choices'].append({'text': 'Cuidar das feridas', 'goto': 'cura'})
             tail.append({'id': 'cura', 'speaker': who, 'text': 'Pronto. Novo em folha!', 'goto': 'menu',
@@ -355,19 +468,27 @@ class Content:
             pots.append({'text': 'Voltar', 'goto': 'menu'})
             tail.append({'id': 'pocoes', 'speaker': who, 'text': 'Poções fresquinhas. Você tem {item:ouro} de ouro.',
                          'choices': pots})
-            arms = []
-            for eid in npc.get('shop') or []:
-                e = next((x for x in self.d['equipment'] if x['id'] == eid), None)
-                if not e or not e.get('price') or e.get('weaponKind') not in (None, 'sword'):
-                    continue
-                it = self.equip_item(eid)
-                arms.append({'text': f'{e["name"]} ({e["price"]} ouro)', 'goto': 'comprou',
-                             'if': {'var': 'item:ouro', 'op': '>=', 'value': e['price']},
-                             'set': [{'var': 'item:ouro', 'op': 'add', 'value': -e['price']},
-                                     {'var': 'item:' + it['id'], 'op': 'add', 'value': 1}]})
-            arms.append({'text': 'Voltar', 'goto': 'menu'})
-            tail.append({'id': 'armas', 'speaker': who, 'text': 'Lâminas e armaduras. Você tem {item:ouro} de ouro.',
-                         'choices': arms})
+            # Equipamentos: uma lista por classe (só a arma da classe), cada um checando o ouro.
+            for ci, kind in ((1, 'sword'), (2, 'staff'), (3, 'dagger')):
+                arms = []
+                for eid in npc.get('shop') or []:
+                    e = next((x for x in self.d['equipment'] if x['id'] == eid), None)
+                    if not e or not e.get('price'):
+                        continue
+                    wk = e.get('weaponKind') or ('sword' if e['slot'] == 'weapon' else None)
+                    if wk and wk != kind:
+                        continue
+                    it = self.equip_item(eid)
+                    arms.append({'text': f'{e["name"]} ({e["price"]} ouro)', 'goto': 'comprou',
+                                 'if': {'var': 'item:ouro', 'op': '>=', 'value': e['price']},
+                                 'set': [{'var': 'item:ouro', 'op': 'add', 'value': -e['price']},
+                                         {'var': 'item:' + it['id'], 'op': 'add', 'value': 1}]})
+                arms.append({'text': 'Voltar', 'goto': 'menu'})
+                ln = {'speaker': who, 'if': {'var': 'classe', 'op': '==', 'value': ci},
+                      'text': 'Lâminas, cajados e armaduras. Você tem {item:ouro} de ouro.', 'choices': arms}
+                if ci == 1:
+                    ln['id'] = 'armas'
+                tail.append(ln)
             tail.append({'id': 'comprou', 'speaker': who,
                          'text': 'Obrigada! Equipe no inventário (Pausa → Inventário).', 'goto': 'menu'})
         menu['choices'].append({'text': 'Até logo', 'goto': 'fim'})

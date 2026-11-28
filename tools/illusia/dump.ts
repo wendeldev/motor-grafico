@@ -9,6 +9,8 @@ import { QUESTS } from '@il/data/quests';
 import { BAG_ITEMS } from '@il/data/items';
 import { EQUIPMENT } from '@il/data/equipment';
 import { enemyScale, expToNext } from '@il/game/stats';
+import { CLASSES } from '@il/data/classes';
+import { CLASS_WEAPON } from '@il/data/gear';
 
 const out = {
   startStage: START_STAGE,
@@ -19,6 +21,8 @@ const out = {
   enemies: ENEMIES,
   quests: QUESTS,
   bagItems: BAG_ITEMS,
+  classes: CLASSES,
+  classWeapon: CLASS_WEAPON,
   equipment: EQUIPMENT,
   // atributos dos inimigos por nível (mesma conta do jogo) e EXP por nível do jogador
   enemyLevels: Object.fromEntries(ENEMIES.map((e) => [e.id, Array.from({ length: 100 }, (_, i) => enemyScale(e, i + 1))])),

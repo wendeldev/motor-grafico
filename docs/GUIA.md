@@ -383,7 +383,9 @@ Tem a vila e as 90 fases das 9 regiões: terreno, panoramas, construções, port
 - **NPCs da vila** (✋ perto): Ivy, Brida e Taro dão as 22 missões, com objetivos e recompensas. A Brida vende
   poções e equipamentos, o Taro cura.
 - **HUD** com vida, ouro, EXP, missões e minimapa.
-- Ainda não tem chefes, poderes, níveis nem mapa do mundo (próximas etapas). Detalhes e como converter de novo:
+- **RPG**: nível e EXP, 3 classes (troque com a Ivy), combo de 3 golpes e 4 botões de poder (①②③④) que evoluem
+  com o nível, nos 24 poderes do jogo.
+- Ainda não tem chefes nem mapa do mundo (próxima etapa). Detalhes e como converter de novo:
 `tools/illusia/LEIA-ME.md`.
 
 ## Scripts em Lua (opcional)

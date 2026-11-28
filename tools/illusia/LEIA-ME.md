@@ -50,9 +50,31 @@ Motor Gráfico. O resultado pronto está em `exemplos/illusia-cronicas-de-lumen.
   - Taro cura.
 - **HUD**: barra de vida, ouro, EXP, missões e minimapa.
 
+## Etapa 3 (feita): sistema de RPG
+
+Usa o RPG e os poderes da engine (recursos novos, servem para qualquer jogo):
+- **3 classes** com os atributos do Illusia (vida, MP, ataque, defesa e crítico, mais o ganho por nível, vezes os
+  multiplicadores de cada classe) e a curva de EXP do jogo (34 × nível^1,27).
+- **Inimigos** com os atributos base do jogo e o **nível de cada fase** (fases 1–5 = níveis 1–5, depois +2). Vida,
+  ataque e EXP crescem pelas curvas do Illusia. EXP e ouro são automáticos.
+- **Dano** pela fórmula do jogo (ataque² ÷ (ataque + 0,9 × defesa), ±10%, crítico ×2). Os equipamentos dão
+  ataque, defesa, vida, MP e crítico.
+- **Combo de 3 golpes** (o último bate 1,6×) com as animações atk1, atk2 e atk3.
+- **24 poderes** (8 por classe), com custo de MP, recarga, nível e a animação do jogo:
+  - corpo a corpo vira corte; investida e teleporte viram investida;
+  - projéteis, ondas e tornado viram projétil; redemoinho, explosões e círculo viram área;
+  - erupções e meteoros viram chuva; o veneno vira área com vários acertos;
+  - cura, escudo e clone viram cura, escudo e fúria.
+  - Os 4 botões ①②③④ evoluem com o nível: no nível 9 o Corte Horizontal vira Onda de Choque, e assim por diante.
+- **Trocar de classe** com a Ivy: Guerreiro, Maga ou Assassino. Muda a aparência (camadas da classe), os poderes, a
+  arma inicial e a loja da Brida (só a arma da classe).
+- **HUD**: nível e classe, barras de vida, MP e EXP, ouro e números de dano.
+- Simplificação: o ataque básico da Maga é corpo a corpo de curto alcance (no jogo é um disparo). Os poderes dela
+  são à distância.
+
 ## Próximas etapas
 
-3. Sistema de RPG na engine (classes, nível, MP, poderes, equipamentos, loot) e os poderes de cada classe.
+4. Sistema de RPG na engine (classes, nível, MP, poderes, equipamentos, loot) e os poderes de cada classe.
 4. Chefes, mapa do mundo e música.
 
 ## Rodar de novo (quando o Illusia mudar)
@@ -79,4 +101,4 @@ g++ -std=c++17 -Iengine/src -Iengine/third_party tools/illusia/preview.cpp build
 
 Resultado atual: 91 fases atravessadas e 181 portais funcionando. Também confere uma luta completa na 1-1 (todos
 os monstros derrotados, ouro e EXP, fase vencida), o portal trancado na 1-2, aceitar a 1ª missão da Ivy e comprar
-uma poção da Brida.
+uma poção da Brida. Na etapa 3 também confere subir de nível na 1-1 usando poderes e trocar para Maga com a Ivy.

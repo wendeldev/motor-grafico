@@ -188,7 +188,7 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
         if (tex >= 0) {
             const SheetRT& sh = w.sheets[(size_t)sheet];
             // Tamanho animado cresce a partir dos pés; o giro é em volta do centro do desenho.
-            float sw = sh.frameW * t.scale * ls, shh = sh.frameH * t.scale * ls;
+            float sw = sh.frameW * w.lookOf(*in).scale * ls, shh = sh.frameH * w.lookOf(*in).scale * ls;
             float x0 = (feet.x - sw * 0.5f - ex) * s, y0 = (feet.y - in->z - shh - ey) * s;
             if (!offscreen(c, x0 - shh * s, y0 - shh * s, x0 + (sw + shh) * s, y0 + shh * 2 * s)) {
                 addSprite(c, tex, sh, frame, x0, y0, x0 + sw * s, y0 + shh * s, in->facingLeft, Color(1, 1, 1, a));

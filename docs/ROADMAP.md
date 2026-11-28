@@ -248,7 +248,16 @@ portais conferidos.
 - diálogos dos NPCs com missões em sequência, loja e cura;
 - derrota leva de volta à vila.
 
-Próximas etapas: sistema de RPG (nível, MP, poderes, defesa e crítico); chefes, mapa e música.
+
+
+**Illusia, etapa 3 ✅**:
+- RPG ligado com as 3 classes, curvas e fórmula do jogo;
+- inimigos com nível por fase;
+- 24 poderes com as animações do jogo, em 4 botões que evoluem com o nível;
+- troca de classe (aparência, poderes, arma, loja);
+- HUD com nível, MP e EXP.
+
+Próxima etapa: chefes, mapa do mundo e música.
 
 **Scripts em Lua (opcional) ✅**: Lua 5.4.6 embutido (compilado como C++, só bibliotecas seguras, sem
 load/dofile/require); limite de instruções por chamada e de memória; funções chamadas pela ação *Rodar script* e

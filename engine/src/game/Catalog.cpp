@@ -329,6 +329,9 @@ Json buildCatalog() {
     a.push(entry("tweenFade", "Animar: transparência", "pronto", "0 = invisível, 1 = normal.",
                  {pTarget(), pNum("opacity", "Opacidade final", 0, 0, 1, 0.1), pNum("seconds", "Duração (s)", 0.5, 0, 60, 0.1),
                   pEase(), pLoop(), pNum("delay", "Esperar antes (s)", 0, 0, 60, 0.1)}));
+    a.push(entry("copyLook", "Usar a aparência de outro tipo", "pronto",
+                 "O alvo passa a ser desenhado com as animações e a imagem do tipo escolhido (ex.: trocar de classe). "
+                 "Vazio = volta à própria.", {pTarget(), pRef("object", "Tipo", "type")}));
     a.push(entry("addExp", "Dar EXP (RPG)", "pronto", "Pode subir de nível.", {pNum("amount", "EXP", 50, 0, 1e9, 10)}));
     a.push(entry("setClass", "Trocar classe (RPG)", "pronto", "Ex.: escolha de classe na vila.", {pText("class", "Classe (id)", "")}));
     a.push(entry("restoreMp", "Recuperar MP (RPG)", "pronto", "", {pNum("amount", "MP", 9999, 0, 1e9, 10)}));
