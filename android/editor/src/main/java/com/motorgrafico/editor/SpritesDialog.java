@@ -48,8 +48,69 @@ public class SpritesDialog extends EditDialog {
                 + "defina a largura e a altura de cada quadro e a grade aparece por cima.";
     }
 
+    /** Novo desenho em pixel art: escolhe o tamanho do quadro e abre o editor. */
+    private void newDrawing() {
+        final int[] sizes = {16, 24, 32, 48, 64};
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (int sz : sizes) labels.add(sz + " × " + sz + " (4 quadros)");
+        Ui.pick(ctx, "Tamanho do quadro", labels, null, new Ui.Callback<Integer>() {
+            @Override
+            public void on(final Integer i) {
+                Ui.prompt(ctx, "Nome do desenho", "desenho", new Ui.Callback<String>() {
+                    @Override
+                    public void on(String name) {
+                        String clean = name.trim().replaceAll("[^A-Za-z0-9_\\-]", "_");
+                        if (clean.isEmpty()) clean = "desenho";
+                        String rel = "images/" + clean + ".png";
+                        for (int n = 2; new File(act.absPath(rel)).exists(); n++) rel = "images/" + clean + "_" + n + ".png";
+                        final String relFinal = rel;
+                        final String nameFinal = name.trim().isEmpty() ? clean : name.trim();
+                        PixelArtEditor.open(ctx, new File(act.absPath(rel)), sizes[i], sizes[i], 4, new PixelArtEditor.OnSave() {
+                            @Override
+                            public void saved(File f, int w, int h, int fw, int fh, java.util.List<Integer> frames) {
+                                JSONObject s = new JSONObject();
+                                Proj.put(s, "id", Proj.nextId(project, "sheet"));
+                                Proj.put(s, "name", nameFinal);
+                                Proj.put(s, "file", relFinal);
+                                Proj.put(s, "imgW", w);
+                                Proj.put(s, "imgH", h);
+                                Proj.put(s, "frameW", fw);
+                                Proj.put(s, "frameH", fh);
+                                items().put(s);
+                                addAnimation(s, frames);
+                                SheetView.clearCache();
+                                select(items().length() - 1);
+                            }
+                        });
+                    }
+                });
+            }
+        });
+    }
+
+    /** Animação com os quadros desenhados (se houver mais de um). */
+    private void addAnimation(JSONObject sheet, java.util.List<Integer> frames) {
+        if (frames.size() < 2) return;
+        JSONObject a = new JSONObject();
+        Proj.put(a, "id", Proj.nextId(project, "anim"));
+        Proj.put(a, "name", sheet.optString("name"));
+        Proj.put(a, "sheet", sheet.optString("id"));
+        JSONArray fa = new JSONArray();
+        for (int f : frames) fa.put(f);
+        Proj.put(a, "frames", fa);
+        Proj.put(a, "fps", 8);
+        Proj.put(a, "loop", true);
+        Proj.list(project, "animations").put(a);
+    }
+
     @Override
     protected void buildListButtons(LinearLayout into) {
+        into.addView(Ui.button(ctx, "+ Desenhar (pixel art)…", new Runnable() {
+            @Override
+            public void run() {
+                newDrawing();
+            }
+        }));
         into.addView(Ui.button(ctx, "+ Importar imagem…", new Runnable() {
             @Override
             public void run() {
@@ -155,6 +216,23 @@ public class SpritesDialog extends EditDialog {
         HorizontalScrollView qs = new HorizontalScrollView(ctx);
         qs.addView(quick);
         into.addView(qs);
+        into.addView(Ui.button(ctx, "Editar desenho (pixel art)", new Runnable() {
+            @Override
+            public void run() {
+                PixelArtEditor.open(ctx, new File(act.absPath(s.optString("file"))), s.optInt("frameW", 32), s.optInt("frameH", 32), 1,
+                        new PixelArtEditor.OnSave() {
+                            @Override
+                            public void saved(File f, int w, int h, int fw, int fh, java.util.List<Integer> frames) {
+                                Proj.put(s, "imgW", w);
+                                Proj.put(s, "imgH", h);
+                                Proj.put(s, "frameW", fw);
+                                Proj.put(s, "frameH", fh);
+                                SheetView.clearCache();
+                                select(selected);
+                            }
+                        });
+            }
+        }));
         // Corte automático: acha o tamanho do quadro pelos espaços entre os desenhos (ou a regra da tira).
         LinearLayout auto = Ui.hbox(ctx);
         auto.addView(Ui.button(ctx, "Detectar quadros", new Runnable() {

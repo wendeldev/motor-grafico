@@ -33,6 +33,11 @@ javac -encoding UTF-8 -d build-jni/input \
   android/runtime/src/main/java/com/motorgrafico/runtime/InputMapper.java engine/tests/input/InputMapperTest.java
 java -cp build-jni/input InputMapperTest
 
+echo "== Editor de pixel art: desenho, quadros e desfazer"
+javac -encoding UTF-8 -d build-jni/pixel \
+  android/editor/src/main/java/com/motorgrafico/editor/PixelCanvas.java engine/tests/pixel/PixelCanvasTest.java
+java -cp build-jni/pixel PixelCanvasTest
+
 # apksig: pacote do Ubuntu (apksigner) ou o que vem no Android SDK (build-tools/*/lib/apksigner.jar).
 APKSIG="${APKSIG_JAR:-}"
 for c in /usr/share/java/apksig.jar "${ANDROID_HOME:-/nonexistent}"/build-tools/*/lib/apksigner.jar; do

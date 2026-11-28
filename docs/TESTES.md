@@ -146,6 +146,11 @@ desenho e 1 página, com a imagem igual à referência.
 B/X/Y nas ações certas, Start = pausa, zona morta do analógico, analógico e direcional juntos seguram a mesma
 direção até os dois soltarem, diagonal, teclado (setas e WASD), soltar tudo, uso do controle detectado.
 
+**Pixel art** (`engine/tests/pixel/PixelCanvasTest.java`, Java puro): linha, balde que para na linha e não sai
+do quadro, retângulo, desfazer/refazer, duplicar quadro (cópia certa, quadros seguintes empurrados), desenhar no
+quadro novo sem mexer no anterior, espelhar, excluir quadro e desfazer, folha em grade que cresce uma linha,
+coordenadas fora do quadro ignoradas.
+
 **Desempenho** (`engine_bench`, CPU do servidor, build otimizado): plataforma 300×40 com 800 objetos
 ≈ 1 ms de lógica por quadro (pior ≈ 2 ms); isométrico 64×64 com 200 inimigos usando A* ≈ 2,3 ms (pior ≈ 5 ms).
 O tablet é mais lento que o servidor: meça lá com **FPS ao jogar**.
@@ -187,6 +192,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Pixel art: desenhar um personagem de 4 quadros, prévia, salvar e usar num objeto.
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.
 - [ ] Controle bluetooth: parear um controle, jogar a fase 1, Start pausa e navegar no menu com o direcional + A.
 - [ ] Pausa e inventário: botão ⏸, voltar do Android no app exportado, usar a poção, equipar a espada.

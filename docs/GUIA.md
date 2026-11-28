@@ -226,6 +226,17 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
     Inimigos com gravidade (de plataforma) seguem só a posição horizontal dos pontos.
 - No exemplo, a Fase 4 tem um **Guarda** fazendo a ronda num retângulo, que só persegue o herói se o enxergar.
 
+## Desenhar em pixel art
+
+- Em **Sprites**, **+ Desenhar (pixel art)…**: escolha o tamanho do quadro (16 a 64 px) e um nome; abre o editor em
+  tela cheia. Num sprite que já existe, **Editar desenho (pixel art)**.
+- Ferramentas: **lápis**, **borracha**, **balde**, **conta-gotas**, **linha**, **retângulo** e **mover**. Toque numa
+  cor da paleta ou em **Cor** para digitar uma (#rrggbb). Dois dedos: aproximar/afastar e mover.
+- **Quadros**: ◀ ▶ para navegar, **+ Quadro**, **Duplicar** (bom para animar mexendo pouco), **Excluir quadro**,
+  **Espelhar**; **Pele de cebola** mostra o quadro anterior clarinho; **▶ Prévia** toca a animação (8/s).
+- **Desfazer/Refazer** por traço. **Salvar** grava o PNG em `images/` e, num desenho novo com mais de um quadro,
+  já cria a animação.
+
 ## Corte automático de spritesheet
 
 - Em **Sprites**, depois de importar uma folha de animação: **Detectar quadros** acha a largura e a altura do

@@ -218,6 +218,11 @@ entre os divisores da imagem em que nenhum desenho atravessa a borda e cada cél
 deixa menos células vazias); sem espaços, tira de quadros quadrados; células com desenho por linha; no editor,
 "Detectar quadros" e "Criar animações (uma por linha)".
 
+**Editor de pixel art ✅**: tela cheia com lápis, borracha, balde, conta-gotas, linha, retângulo; paleta e cor
+própria; zoom/mover com dois dedos; quadros (navegar, novo, duplicar, excluir, espelhar), pele de cebola, prévia;
+desfazer/refazer; salva PNG e cria a animação. Lógica de pixels em Java puro (PixelCanvas), testada fora do
+aparelho.
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido
