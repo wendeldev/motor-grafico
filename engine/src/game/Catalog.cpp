@@ -277,7 +277,13 @@ Json buildCatalog() {
     };
     a.push(entry("goToScene", "Ir para a fase", "pronto", "", {pRef("scene", "Fase", "scene"), pTrans()}));
     a.push(entry("restartScene", "Reiniciar a fase", "pronto", "Inventário e variáveis globais são mantidos.", {pTrans()}));
-    a.push(entry("playSound", "Tocar som", "pronto", "", {pRef("sound", "Som", "sound")}));
+    a.push(entry("playSound", "Tocar som", "pronto",
+                 "Com 'De onde vem', o som fica mais baixo longe do jogador e sai do lado certo (esquerda/direita; em 3D, "
+                 "pela câmera).",
+                 {pRef("sound", "Som", "sound"), pNum("volume", "Volume (0 a 1)", 1, 0, 1, 0.1),
+                  pChoice("from", "De onde vem", {{"none", "De todo lugar (normal)"}, {"self", "Do próprio objeto"},
+                                                  {"other", "Do outro objeto"}, {"player", "Do jogador"}}, "none"),
+                  pNum("range", "Alcance (tiles)", 12, 1, 200, 1)}));
     a.push(entry("message", "Mostrar mensagem na tela", "pronto", "",
                  {pText("text", "Texto", "Olá!"), pNum("seconds", "Duração (s)", 2, 0.2, 60, 0.5)}));
     a.push(entry("startQuest", "Iniciar missão", "pronto", "", {pRef("quest", "Missão", "quest")}));

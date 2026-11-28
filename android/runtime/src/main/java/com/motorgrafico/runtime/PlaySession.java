@@ -394,6 +394,7 @@ public class PlaySession {
         pad.releaseAll();
         hidePause(false);
         sound.stopMusic();
+        sound.stopLoops();
         NativeBridge.stopPlay();
         view.setEditorTouch(true);
     }
@@ -729,7 +730,12 @@ public class PlaySession {
         }
         if (!g.optBoolean("playing")) return;
         JSONArray sounds = g.optJSONArray("sounds");
-        if (sounds != null) for (int i = 0; i < sounds.length(); i++) sound.play(sounds.optString(i));
+        for (int i = 0; sounds != null && i < sounds.length(); i++) {
+            JSONObject so = sounds.optJSONObject(i);
+            if (so != null) sound.play(so.optString("file"), (float) so.optDouble("vol", 1), (float) so.optDouble("pan", 0));
+            else sound.play(sounds.optString(i));
+        }
+        sound.updateLoops(g.optJSONArray("loops"));
         JSONArray vib = g.optJSONArray("vibrate");
         if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
         sound.setMusic(g.optString("music", ""));

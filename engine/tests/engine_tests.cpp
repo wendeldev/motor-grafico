@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "api/EngineApi.h"
+#include "audio/Sfx.h"
 #include "editor/Editor.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
@@ -287,7 +288,7 @@ static void testEventsCoinsQuestsScenes() {
     CHECK(w.state.items["moeda"] == 1);
     CHECK(w.findInstance(coinUid) == nullptr);
     CHECK(countType(w, "Moeda") == 9);
-    CHECK(!w.soundQueue.empty() && w.soundQueue[0].find("coin.wav") != std::string::npos);
+    CHECK(!w.soundQueue.empty() && w.soundQueue[0].path.find("coin.wav") != std::string::npos);
     // Pega todas: missão concluída e espada equipada (+1 de dano).
     for (int guard = 0; guard < 20 && countType(w, "Moeda") > 0; ++guard) {
         Instance* c = firstOf(w, "Moeda");
@@ -3878,6 +3879,112 @@ static void testMinimap() {
     CHECK(goal == 1 && items == 10 && npc == 1);
 }
 
+// Efeitos sonoros gerados (sfxr) e som posicional (volume pela distância, lado pela posição, loops ambiente).
+static void testSfxAndSpatial() {
+    // Duração, volume e determinismo.
+    SfxParams coin = sfxPreset("coin");
+    auto a = sfxSynth(coin, 22050);
+    CHECK((int)a.size() == (int)((coin.attack + coin.sustain + coin.decay) * 22050));
+    int peak = 0;
+    for (auto v : a) peak = std::max(peak, std::abs((int)v));
+    CHECK(peak > 8000 && peak <= 32000);
+    CHECK(sfxSynth(coin, 22050) == a);
+    CHECK(sfxSynth(sfxPreset("explosion", 3), 22050) == sfxSynth(sfxPreset("explosion", 3), 22050));
+    // Variação: muda o som, mas a mesma semente dá o mesmo resultado.
+    SfxParams v1 = sfxPreset("jump", 7, 1), v2 = sfxPreset("jump", 7, 1), v3 = sfxPreset("jump", 8, 1);
+    CHECK(v1.freq == v2.freq && v1.freq != v3.freq && v1.freq != sfxPreset("jump").freq);
+    // Pulo: o tom sobe (mais cruzamentos por zero no fim que no começo).
+    auto j = sfxSynth(sfxPreset("jump"), 22050);
+    auto crossings = [&](const std::vector<int16_t>& s, size_t from, size_t n) {
+        int c = 0;
+        for (size_t i = from + 1; i < from + n && i < s.size(); ++i) if ((s[i - 1] < 0) != (s[i] < 0)) ++c;
+        return c;
+    };
+    size_t win = 22050 / 40;
+    CHECK(crossings(j, j.size() - 2 * win, win) > crossings(j, 0, win) * 1.5);
+    // JSON ida e volta, com limites.
+    Json pj = sfxToJson(coin);
+    pj["freq"] = 999999;
+    CHECK(sfxFromJson(pj).freq <= 12000 && sfxFromJson(sfxToJson(coin)).decay == coin.decay);
+    // WAV: cabeçalho e tamanho; pelo editor, dentro de sounds/ do projeto; caminho com ".." recusado.
+    std::string dir = g_out + "/sfx_proj", err;
+    std::system(("rm -rf '" + dir + "'").c_str());
+    Editor ed;
+    ed.setViewport(800, 600, 1);
+    CHECK(ed.createProject(dir, "Sons", err));
+    Json c = Json::object();
+    c["cmd"] = "sfxPreset"; c["preset"] = "powerup"; c["seed"] = 5; c["variation"] = 0.5;
+    Json pr = ed.command(c)["params"];
+    CHECK(pr.getNum("freq") > 0 && pr.getInt("wave") == 4);
+    Json rc = Json::object();
+    rc["cmd"] = "sfxRender"; rc["params"] = pr; rc["file"] = "sounds/snd1.wav";
+    Json rr = ed.command(rc);
+    CHECK(rr.getBool("ok") && rr.getNum("seconds") > 0.3);
+    std::string wav;
+    CHECK(readTextFile(dir + "/sounds/snd1.wav", wav) && wav.compare(0, 4, "RIFF") == 0 && wav.compare(8, 4, "WAVE") == 0);
+    CHECK((int)wav.size() == 44 + (int)std::lround(rr.getNum("seconds") * 22050) * 2);
+    rc["file"] = "../fora.wav";
+    CHECK(!ed.command(rc).getBool("ok"));
+
+    // Som posicional.
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string box = g.add("decoration", "Cachoeira");
+    Json snd = Json::object();
+    snd["id"] = "snd_agua"; snd["name"] = "água"; snd["file"] = "sounds/agua.wav";
+    g.p["sounds"].push(snd);
+    g.type(box)["ambientSound"] = "snd_agua";
+    g.type(box)["ambientRange"] = 6;
+    int heroUid = g.place(hero, 200, 320);
+    int boxUid = g.place(box, 200 + 4 * 32, 320);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("playSound", {{"sound", "snd_agua"}, {"from", "self"}, {"range", 12}})});
+    World w;
+    g.start(w);
+    float vol, pan;
+    w.spatial(200, 320, 12 * 32, vol, pan);
+    CHECK(vol > 0.99f && std::fabs(pan) < 0.01f);                 // no jogador: cheio, no meio
+    w.spatial(200 + 4 * 32, 320, 12 * 32, vol, pan);
+    CHECK(vol > 0.3f && vol < 0.6f && pan > 0.3f);                  // à direita, mais baixo
+    w.spatial(200 - 4 * 32, 320, 12 * 32, vol, pan);
+    CHECK(pan < -0.3f);
+    w.spatial(200 + 20 * 32, 320, 12 * 32, vol, pan);
+    CHECK(vol == 0);                                                // fora do alcance
+    // Ação com "de onde vem": vai para a fila com volume e lado.
+    for (size_t i = 0; i < w.instances.size(); ++i)
+        if (w.instances[i].uid == boxUid) w.runAction(blk("playSound", {{"sound", "snd_agua"}, {"from", "self"}, {"range", 12}}), (int)i, -1);
+    CHECK(w.soundQueue.size() == 1 && w.soundQueue[0].pan > 0.3f && w.soundQueue[0].vol < 0.6f);
+    w.soundQueue.clear();
+    w.runAction(blk("playSound", {{"sound", "snd_agua"}}), -1, -1);
+    CHECK(w.soundQueue.size() == 1 && w.soundQueue[0].vol == 1 && w.soundQueue[0].pan == 0);   // normal
+    // Som ambiente: perto toca, longe some.
+    auto loops = w.ambientLoops();
+    CHECK(loops.size() == 1 && loops[0].uid == boxUid && loops[0].vol > 0.1f && loops[0].pan > 0);
+    w.findInstance(heroUid)->x = 200 + 30 * 32;
+    CHECK(w.ambientLoops().empty());
+    // 3D: o lado segue a câmera (girada 180°, a direita vira esquerda).
+    TestGame g3;
+    g3.p["scenes"][0]["projection"] = "3d";
+    std::string h3 = g3.add("topdownPlayer", "Herói");
+    g3.place(h3, 200, 200);
+    World w3;
+    g3.start(w3);
+    w3.spatial(300, 200, 12 * 32, vol, pan);
+    float panA = pan;
+    w3.cam3d.yaw = 180;
+    w3.spatial(300, 200, 12 * 32, vol, pan);
+    CHECK(panA > 0.1f && pan < -0.1f);
+    // Exemplo: o som de fogo é gerado na criação e a fogueira tem som ambiente.
+    std::string dd = prepareDemoDir("sfx_demo");
+    createDemoProject(dd, err);
+    std::string fw;
+    CHECK(readTextFile(dd + "/sounds/fogo.wav", fw) && fw.size() > 44 + 22050 * 2);
+    Json dp;
+    loadProject(dd, dp, err);
+    bool fire = false;
+    for (auto& t : dp["objectTypes"].items()) if (t.getStr("name") == "Fogueira") fire = t.getStr("ambientSound") == "snd_fogo";
+    CHECK(fire);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3919,6 +4026,7 @@ int main(int argc, char** argv) {
         {"Máquina de estados dos inimigos", testStateMachine},
         {"Diálogos com ramos e missões com objetivos", testBranchingDialogQuests},
         {"Minimapa", testMinimap},
+        {"Efeitos sonoros gerados e som posicional", testSfxAndSpatial},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

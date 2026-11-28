@@ -280,8 +280,24 @@ std::string EngineApi::pollGame() {
     for (auto& m : w->messages) msgs.push(m.text);
     r["messages"] = msgs;
     Json snd = Json::array();
-    for (auto& s : w->soundQueue) snd.push(s);
+    for (auto& s : w->soundQueue) {
+        Json o = Json::object();
+        o["file"] = s.path;
+        o["vol"] = std::round(s.vol * 100) / 100;
+        o["pan"] = std::round(s.pan * 100) / 100;
+        snd.push(o);
+    }
     w->soundQueue.clear();
+    Json loops = Json::array();
+    for (auto& lc : w->ambientLoops()) {
+        Json o = Json::object();
+        o["id"] = lc.uid;
+        o["file"] = lc.path;
+        o["vol"] = std::round(lc.vol * 100) / 100;
+        o["pan"] = std::round(lc.pan * 100) / 100;
+        loops.push(o);
+    }
+    r["loops"] = loops;
     r["sounds"] = snd;
     Json vib = Json::array();
     for (int ms : w->vibrateQueue) vib.push(ms);

@@ -1,4 +1,5 @@
 #include "Project.h"
+#include "../audio/Sfx.h"
 
 #include <cmath>
 
@@ -501,6 +502,15 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         s["id"] = sndIds[i]; s["name"] = sounds[i][0]; s["file"] = sounds[i][1];
         snd.push(s);
     }
+    {   // Som de fogo gerado pelo editor de efeitos sonoros (ruído grave em loop) para a fogueira da Fase 4.
+        Json s = Json::object();
+        s["id"] = "snd_fogo"; s["name"] = "fogo (gerado)"; s["file"] = "sounds/fogo.wav";
+        SfxParams fp = sfxPreset("explosion");
+        fp.freq = 260; fp.freqEnd = 180; fp.attack = 0.03f; fp.sustain = 1.9f; fp.decay = 0.03f; fp.punch = 0; fp.volume = 0.35f;
+        fp.vibratoDepth = 0.3f; fp.vibratoSpeed = 7;
+        s["sfx"] = sfxToJson(fp);
+        snd.push(s);
+    }
     p["sounds"] = snd;
 
     std::string tPlayer = addPresetType(p, "platformPlayer", "Herói", shPlayer.getStr("id"), 0);
@@ -872,6 +882,8 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         {
             std::string tFire = addPresetType(p, "decoration", "Fogueira", "", 0);
             Json& ft = *findById(p["objectTypes"], tFire);
+            ft["ambientSound"] = "snd_fogo";   // crepita mais alto ao chegar perto
+            ft["ambientRange"] = 7;
             ft["model"] = p["models"][2].getStr("id");
             ft["modelScale"] = 0.6;
             ft["w"] = 20; ft["h"] = 14;
@@ -1019,6 +1031,14 @@ bool createDemoProject(const std::string& dir, std::string& err) {
                  {block("onGround", {{"target", "player"}})}, {block("playSound", {{"sound", sndIds[1]}})}));
 
     normalizeProject(p);
+    // Grava os sons gerados (efeitos sonoros do editor) que ainda não existem na pasta.
+    for (auto& s : p["sounds"].items()) {
+        if (!s.get("sfx").isObject() || s.getStr("file").empty()) continue;
+        std::string path = joinPath(dir, s.getStr("file")), tmp;
+        if (readTextFile(path, tmp)) continue;
+        makeDirs(joinPath(dir, "sounds"));
+        writeWav(path, sfxSynth(sfxFromJson(s.get("sfx")), 22050), 22050);
+    }
     return saveProject(dir, p, err);
 }
 

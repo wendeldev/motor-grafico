@@ -75,6 +75,11 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.h = std::max(1.f, f(t, "h", 24));
     o.scale = std::max(0.05f, f(t, "scale", 1));
     o.shadow = t.getBool("shadow", false);
+    if (const Json* snd = findById(proj_->get("sounds"), t.getStr("ambientSound")))
+        if (!snd->getStr("file").empty()) {
+            o.ambientPath = joinPath(dir_, snd->getStr("file"));
+            o.ambientRange = std::max(1.f, f(t, "ambientRange", 8));   // tiles
+        }
     if (const Json* md = findById(proj_->get("models"), t.getStr("model")))
         if (!md->getStr("file").empty()) o.modelPath = joinPath(dir_, md->getStr("file"));
         o.modelCollision = t.getBool("modelCollision", true);
@@ -1553,6 +1558,47 @@ void World::updateTweens(float dt) {
     tweens.erase(std::remove_if(tweens.begin(), tweens.end(), [](const Tween& t) { return t.done; }), tweens.end());
 }
 
+// ------------------------------------------------------------------ som posicional
+
+void World::spatial(float x, float y, float range, float& vol, float& pan) const {
+    float lx, ly;
+    int p = playerIndex();
+    if (p >= 0) { lx = instances[(size_t)p].x; ly = instances[(size_t)p].y; }
+    else if (is3d) { lx = cam3d.target.x; ly = -cam3d.target.y; }
+    else { lx = camera.x + viewW_ * 0.5f / std::max(0.01f, camera.scale); ly = camera.y + viewH_ * 0.5f / std::max(0.01f, camera.scale); }
+    float dx = x - lx, dy = y - ly;
+    float d = std::sqrt(dx * dx + dy * dy);
+    range = std::max(1.f, range);
+    float k = clampf(1.f - d / range, 0.f, 1.f);
+    vol = k * k;   // cai mais rápido perto do limite
+    // Lado: em 3D pela direita da câmera; em 2D (e isométrico) pela tela.
+    float side = dx;
+    if (is3d) {
+        float fx, fy, rx, ry;
+        groundAxes(fx, fy, rx, ry);
+        side = dx * rx + dy * ry;
+    } else if (iso) {
+        side = dx - dy;
+    }
+    pan = clampf(side / (range * 0.5f), -1.f, 1.f) * 0.85f;   // nunca 100% num ouvido só
+}
+
+std::vector<World::LoopCmd> World::ambientLoops() const {
+    std::vector<LoopCmd> out;
+    for (auto& in : instances) {
+        if (in.dead || in.type < 0) continue;
+        const TypeRT& t = types[(size_t)in.type];
+        if (t.ambientPath.empty() || t.ambientRange <= 0) continue;
+        LoopCmd lc{in.uid, t.ambientPath, 0, 0};
+        spatial(in.x, in.y - t.h * 0.5f, t.ambientRange * tileSize, lc.vol, lc.pan);
+        if (lc.vol > 0.01f) out.push_back(lc);
+    }
+    // Só os 4 mais altos (o celular tem poucos canais).
+    std::sort(out.begin(), out.end(), [](const LoopCmd& a, const LoopCmd& b) { return a.vol > b.vol; });
+    if (out.size() > 4) out.resize(4);
+    return out;
+}
+
 // ------------------------------------------------------------------ minimapa
 
 std::string World::minimapGrid(bool onlyExplored) const {
@@ -1738,7 +1784,23 @@ void World::runAction(const Json& a, int self, int other) {
         pendingTransition_ = a.getStr("transition", "default");
     } else if (ty == "playSound") {
         const Json* s = findById(proj_->get("sounds"), a.getStr("sound"));
-        if (s && !s->getStr("file").empty()) soundQueue.push_back(joinPath(dir_, s->getStr("file")));
+        if (s && !s->getStr("file").empty()) {
+            SoundCmd sc;
+            sc.path = joinPath(dir_, s->getStr("file"));
+            sc.vol = clampf((float)a.getNum("volume", 1), 0.f, 1.f);
+            // "De onde vem": som 3D/posicional (mais baixo longe, esquerda/direita pela posição).
+            std::string from = a.getStr("from", "");
+            if (!from.empty() && from != "none") {
+                int t = resolveTarget(from, self, other);
+                if (t >= 0) {
+                    float v, pan;
+                    spatial(instances[(size_t)t].x, instances[(size_t)t].y, (float)a.getNum("range", 12) * tileSize, v, pan);
+                    sc.vol *= v;
+                    sc.pan = pan;
+                }
+            }
+            if (sc.vol > 0.01f && soundQueue.size() < 16) soundQueue.push_back(sc);
+        }
     } else if (ty == "message") {
         messages.push_back({a.getStr("text"), (float)std::max(0.2, a.getNum("seconds", 2))});
         if (messages.size() > 4) messages.erase(messages.begin());

@@ -217,6 +217,11 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Efeitos sonoros e som 3D ✅**: gerador estilo sfxr no núcleo (5 ondas, envelope com impacto, deslize de tom,
+vibrato, arpejo; 7 modelos com variação por semente; WAV 22 kHz); editor com modelos, variar, ajustes e prévia;
+som posicional (volume pela distância, lado pela tela ou pela câmera 3D) em *Tocar som*; sons ambiente em loop
+por objeto (os 4 mais altos), pausados com o jogo.
+
 **Minimapa ✅**: elemento do HUD; grade da fase pelo motor (sólido, mão única, água, chão, vazio), buscada ao
 trocar de fase ou ao explorar; modo "só o explorado" com raio; marcas por tipo (automática, jogador, inimigo,
 item, saída, personagem, nenhuma) enviadas no pollGame.

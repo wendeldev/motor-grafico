@@ -124,6 +124,8 @@ struct TypeRT {
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
     bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
     std::vector<SMState> states;    // inimigo com "Máquina de estados" (o primeiro é o inicial)
+    std::string ambientPath;        // som ambiente em loop (arquivo) e alcance em tiles
+    float ambientRange = 0;
     // Marca no minimapa: 0 nenhuma, 1 jogador, 2 inimigo, 3 item, 4 saída/objetivo, 5 personagem (NPC).
     int mapMark = 0;
     bool shadow = false;            // sombra projetada no chão (2.5D)
@@ -473,7 +475,14 @@ public:
     // ---- estado de jogo (persiste entre fases)
     GameState state;
     std::vector<Message> messages;
-    std::vector<std::string> soundQueue;   // caminhos absolutos para o app tocar
+    // Sons para o app tocar: caminho absoluto, volume (0..1) e lado (-1 esquerda .. 1 direita).
+    struct SoundCmd { std::string path; float vol = 1, pan = 0; };
+    std::vector<SoundCmd> soundQueue;
+    // Som posicional: volume e lado de um som no ponto (x, y) ouvido pelo jogador (ou centro da câmera).
+    void spatial(float x, float y, float range, float& vol, float& pan) const;
+    // Sons ambiente em loop (objetos com "Som ambiente") audíveis agora: uid, caminho, volume, lado.
+    struct LoopCmd { int uid; std::string path; float vol, pan; };
+    std::vector<LoopCmd> ambientLoops() const;
     bool sceneChanged = false;             // ficou true após troca/reinício de fase
     float time = 0;
     std::string lastError;

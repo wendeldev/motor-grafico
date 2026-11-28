@@ -327,6 +327,17 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Efeitos sonoros e som 3D
+
+- **Sons e músicas → + Criar efeito sonoro…**: escolha um modelo (Moeda, Pulo, Tiro, Explosão, Dano, Power-up,
+  Clique), toque em **🎲 Variar** para sortear versões e ajuste onda, tom inicial e final, duração, vibrato e
+  arpejo. **▶ Tocar** para ouvir. **Salvar** grava um WAV no projeto, sem precisar de arquivo de fora, e dá para
+  editar depois.
+- **Tocar som** nas regras tem **De onde vem** (o próprio objeto, o outro ou o jogador) e **Alcance**. Longe do
+  jogador o som fica mais baixo e sai do lado certo (esquerda ou direita; em 3D, conforme a câmera).
+- **Som ambiente** (em Objetos): som em loop que fica mais alto ao chegar perto, como cachoeira, fogueira ou
+  máquina. A fogueira da Fase 4 do exemplo crepita com um som gerado no editor.
+
 ## Minimapa
 
 - Em **Interface do jogo (HUD) → + Elemento → Minimapa**: a fase inteira vista de cima, com paredes, plataformas,

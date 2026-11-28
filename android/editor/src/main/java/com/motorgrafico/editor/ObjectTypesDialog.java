@@ -115,6 +115,15 @@ public class ObjectTypesDialog extends EditDialog {
             }
         }));
         into.addView(Ui.stepper(ctx, "Tamanho da sombra", t.optDouble("shadowScale", 1), 0.1, 5, 0.1, setter(t, "shadowScale")));
+        into.addView(Proj.refChoice(ctx, project, "Som ambiente (em loop, mais alto perto)", "sound", t.optString("ambientSound"),
+                new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(t, "ambientSound", v);
+                    }
+                }));
+        into.addView(Ui.stepper(ctx, "Alcance do som ambiente (tiles)", t.optDouble("ambientRange", 8), 1, 100, 1,
+                setter(t, "ambientRange")));
         into.addView(Ui.choice(ctx, "Marca no minimapa", Arrays.asList("auto", "player", "enemy", "item", "goal", "npc", "hide"),
                 Arrays.asList("Automática (jogador e inimigos)", "Jogador", "Inimigo", "Item", "Saída / objetivo", "Personagem",
                         "Nenhuma"), t.optString("minimap", "auto"), new Ui.Callback<String>() {

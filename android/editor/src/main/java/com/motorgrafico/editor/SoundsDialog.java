@@ -34,6 +34,18 @@ public class SoundsDialog extends EditDialog {
 
     @Override
     protected void buildListButtons(LinearLayout into) {
+        into.addView(Ui.button(ctx, "+ Criar efeito sonoro…", new Runnable() {
+            @Override
+            public void run() {
+                SfxDialog.show(act, project, null, new Ui.Callback<JSONObject>() {
+                    @Override
+                    public void on(JSONObject s) {
+                        items().put(s);
+                        select(items().length() - 1);
+                    }
+                });
+            }
+        }));
         into.addView(Ui.button(ctx, "+ Importar som…", new Runnable() {
             @Override
             public void run() {
@@ -78,6 +90,20 @@ public class SoundsDialog extends EditDialog {
                 }
             }
         }));
+        if (s.optJSONObject("sfx") != null) {
+            into.addView(Ui.button(ctx, "Editar efeito sonoro…", new Runnable() {
+                @Override
+                public void run() {
+                    SfxDialog.show(act, project, s, new Ui.Callback<JSONObject>() {
+                        @Override
+                        public void on(JSONObject v) {
+                            select(selected);
+                        }
+                    });
+                }
+            }));
+            into.addView(Ui.hint(ctx, "Som gerado no editor (sem arquivo importado)."));
+        }
         addDeleteButton(into, "som");
     }
 }

@@ -14,6 +14,7 @@ option(MG_BUILD_JNI "Compilar a ponte JNI" OFF)
 
 set(MG_CORE_SOURCES
     src/core/Json.cpp
+    src/audio/Sfx.cpp
     src/game/Catalog.cpp
     src/game/Project.cpp
     src/game/World.cpp

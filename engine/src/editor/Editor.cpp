@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../audio/Sfx.h"
 #include "../game/Project.h"
 #include "../render/Model3D.h"
 #include "../render/Scene3D.h"
@@ -1050,6 +1051,24 @@ Json Editor::command(const Json& c) {
     } else if (cmd == "setPath") {
         pathId_ = c.getStr("path");
         ++changes_;
+    } else if (cmd == "sfxPreset") {
+        // Parâmetros de um modelo (com variação sorteada pela semente).
+        r["params"] = sfxToJson(sfxPreset(c.getStr("preset", "coin"), (uint32_t)std::max(0, c.getInt("seed", 0)),
+                                          (float)c.getNum("variation", 0)));
+    } else if (cmd == "sfxRender") {
+        // Gera o WAV: "file" relativo ao projeto (ex.: sounds/snd3.wav) ou "path" absoluto (prévia).
+        SfxParams sp = sfxFromJson(c.get("params"));
+        std::string path = c.getStr("path");
+        if (path.empty()) {
+            std::string rel = c.getStr("file");
+            if (dir_.empty() || rel.empty() || rel.find("..") != std::string::npos) { r["ok"] = false; return r; }
+            makeDirs(joinPath(dir_, "sounds"));
+            path = joinPath(dir_, rel);
+        }
+        std::vector<int16_t> smp = sfxSynth(sp, 22050);
+        r["ok"] = writeWav(path, smp, 22050);
+        r["path"] = path;
+        r["seconds"] = (double)smp.size() / 22050.0;
     } else if (cmd == "setTile") {
         tile_ = c.getInt("tile");
         terrain_.clear();
