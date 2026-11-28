@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 926 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 943 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -48,6 +48,9 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   animações (automático e escolha manual; "dano" sem animação usa "parado"); moeda com animação de nó;
   interpolação linear, degrau e esférica (rotação) em .gltf feito à mão; no jogo, o herói da Fase 4 andando
   muda a malha com o tempo no estado.
+- **Pulo em 3D**: sobe degrau de 8 px andando; barrado por bloco de 32 px; pula e fica em cima (z = 32), com
+  animação de pulo; sai pela beirada e cai até 0; muro de 3 tiles não passa nem pulando; "no chão" funciona;
+  objeto colocado sobre bloco de 64 px começa em z = 64.
 
 **Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1394 triângulos, 5 chamadas de desenho)
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.

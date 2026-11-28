@@ -1616,6 +1616,79 @@ static void testModelAnimation() {
     CHECK(info["animations"][1].getStr("name") == "Walk");
 }
 
+
+static void testJump3D() {
+    TestGame g(false);
+    Json& sc = g.p["scenes"][0];
+    sc["projection"] = "3d";
+    Json& blocks = sc["layers"][1];            // camada sólida: altura 1 tile (blocos de 32 px)
+    blocks["solid"] = true; blocks["height3d"] = 1.0;
+    for (int r = 0; r < 12; ++r) { blocks["tiles"][(size_t)(r * 40 + 6)] = 0; blocks["tiles"][(size_t)(r * 40 + 7)] = 0; }
+    Json step = newLayer(g.p, "tiles", "Degrau");
+    step["solid"] = true; step["height3d"] = 0.25;   // 8 px: sobe andando
+    Json wall = newLayer(g.p, "tiles", "Muro alto");
+    wall["solid"] = true; wall["height3d"] = 3.0;
+    sc["layers"].insert(2, step);
+    sc["layers"].insert(3, wall);
+    normalizeProject(g.p);
+    for (int r = 0; r < 12; ++r) { sc["layers"][2]["tiles"][(size_t)(r * 40 + 3)] = 0; sc["layers"][3]["tiles"][(size_t)(r * 40 + 12)] = 0; }
+    std::string hero = g.add("topdownPlayer", "Herói");
+    g.place(hero, 1.5 * 32, 5.5 * 32);
+    World w;
+    g.start(w);
+    CHECK(w.is3d);
+    w.setInput(In_Right, true);                // câmera padrão olha para o norte: direita = leste
+    for (int i = 0; i < 36; ++i) w.step(1.f / 60);
+    Instance* h = firstOf(w, "Herói");
+    CHECK(h->x > 3 * 32 + 9 && h->x < 4 * 32 - 9);
+    CHECK_NEAR(h->z, 8, 0.01);                 // subiu o degrau andando
+    for (int i = 0; i < 90; ++i) w.step(1.f / 60);
+    h = firstOf(w, "Herói");
+    CHECK_NEAR(h->x, 6 * 32 - 9, 0.6);         // barrado pelo bloco de 32 px
+    CHECK_NEAR(h->z, 0, 0.01);                 // desceu do degrau
+    CHECK(!h->airborne);
+    // Pula (segurando para a direita): sobe no bloco.
+    w.setInput(In_Jump, true);
+    w.step(1.f / 60);
+    w.setInput(In_Jump, false);
+    CHECK(firstOf(w, "Herói")->airborne && firstOf(w, "Herói")->vz > 0);
+    bool sawJumpAnim = false;
+    for (int i = 0; i < 20; ++i) { w.step(1.f / 60); sawJumpAnim |= firstOf(w, "Herói")->state == AnimState::Jump; }
+    CHECK(sawJumpAnim);
+    h = firstOf(w, "Herói");
+    CHECK(h->x > 6 * 32);                      // passou para cima do bloco
+    CHECK_NEAR(h->z, 32, 0.01);
+    CHECK(!h->airborne);
+    // Continua até sair do outro lado: cai até o chão.
+    float minZ = 1e9f;
+    for (int i = 0; i < 60; ++i) { w.step(1.f / 60); minZ = std::min(minZ, firstOf(w, "Herói")->z); }
+    h = firstOf(w, "Herói");
+    CHECK(h->x > 8 * 32);
+    CHECK_NEAR(h->z, 0, 0.01);
+    // Muro de 3 tiles: nem pulando passa.
+    for (int i = 0; i < 90; ++i) w.step(1.f / 60);
+    w.setInput(In_Jump, true);
+    w.step(1.f / 60);
+    w.setInput(In_Jump, false);
+    for (int i = 0; i < 90; ++i) w.step(1.f / 60);
+    h = firstOf(w, "Herói");
+    CHECK(h->x < 12 * 32);
+    CHECK_NEAR(h->z, 0, 0.01);
+    // Condição "está no chão" funciona no 3D.
+    CHECK(h->onGround);
+    // Objeto colocado em cima de um bloco começa apoiado nele.
+    TestGame g2(false);
+    g2.p["scenes"][0]["projection"] = "3d";
+    Json& b2 = g2.p["scenes"][0]["layers"][1];
+    b2["solid"] = true; b2["height3d"] = 2.0;
+    b2["tiles"][(size_t)(5 * 40 + 5)] = 0;
+    std::string h2 = g2.add("topdownPlayer", "Herói");
+    g2.place(h2, 5.5 * 32, 5.9 * 32);
+    World w2;
+    g2.start(w2);
+    CHECK_NEAR(firstOf(w2, "Herói")->z, 64, 0.01);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1648,6 +1721,7 @@ int main(int argc, char** argv) {
         {"Etapa 6: 3D de blocos (câmera, malha, controles, editor)", test3D},
         {"Etapa 6: importar modelos 3D (.glb, .gltf, .obj)", testModels},
         {"Etapa 6: animação de modelos 3D (esqueleto, nós, estados)", testModelAnimation},
+        {"Etapa 6: pulo em 3D e chão com alturas", testJump3D},
     };
     for (auto& t : tests) {
         int before = g_fail;

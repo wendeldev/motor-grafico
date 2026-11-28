@@ -79,19 +79,9 @@ void buildTiles(const World& w, const LayerRT& l, DrawList3D& out) {
     }
 }
 
-// Altura do chão sob um ponto (topo do bloco mais alto das camadas sólidas, ou 0).
-float groundAt(const World& w, float x, float y) {
-    int c = (int)std::floor(x / w.tileSize), r = (int)std::floor(y / w.tileSize);
-    float z = 0;
-    if (c < 0 || r < 0 || c >= w.cols || r >= w.rows) return z;
-    for (auto& l : w.layers)
-        if (l.kind == LayerKind::Tiles && l.height3d <= 0 && l.tiles[(size_t)(r * w.cols + c)] >= 0) z = std::max(z, l.elevation3d);
-    return z;
-}
-
 // Modelo 3D no lugar do objeto: altura ajustada à caixa de colisão (× escala do tipo), base no chão,
 // girado para a direção do movimento. Luz fixa calculada pelas normais (vem do sudeste, de cima).
-void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance& in, float gz, DrawList3D& out) {
+void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance& in, float baseZ, DrawList3D& out) {
     // Animação do estado atual (ou repouso). Parado/andando/escada repetem; pulo, ataque e dano tocam uma vez.
     const std::vector<ModelPart>* parts = &m.parts;
     static thread_local std::vector<ModelPart> posed;
@@ -122,7 +112,7 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
             float nx = v.normal.x * c + v.normal.z * sn, ny = -v.normal.x * sn + v.normal.z * c, nz = v.normal.y;
             // Iluminação dos dois lados: arquivos .obj com faces "viradas para dentro" não ficam escuros.
             float k = 0.45f + 0.55f * std::fabs(nx * light.x + ny * light.y + nz * light.z);
-            Vec3 pos = World::to3D(in.x + x, in.y + y, gz + in.z + lz);
+            Vec3 pos = World::to3D(in.x + x, in.y + y, baseZ + lz);
             b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r * k, p.color.g * k, p.color.b * k, p.color.a});
         }
     }
@@ -137,10 +127,14 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         if (in.layer != layerIdx || in.dead) continue;
         const TypeRT& t = w.types[(size_t)in.type];
         float a = (in.invuln > 0 && ((int)(w.time * 16) & 1)) ? 0.35f : 1.f;
-        float gz = groundAt(w, in.x, in.y);
+        // Quem se move tem altura própria (pulo, queda); objetos parados ficam sobre o que há na célula.
+        bool mover = t.moves();
+        float gz = mover ? w.groundUnder(in.box(t), in.z) : w.cellTopAt(in.x, in.y);
+        float baseZ = mover ? in.z : gz + in.z;
+        float above = baseZ - gz;
         if (t.shadow) {
             if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
-            float sw = std::max(8.f, t.w * 1.4f) * t.shadowScale / (1.f + std::max(0.f, in.z) / 48.f);
+            float sw = std::max(8.f, t.w * 1.4f) * t.shadowScale / (1.f + std::max(0.f, above) / 48.f);
             float hx = sw * 0.5f, hy = sw * 0.35f, z = gz + 0.6f;
             out.quad(shadowTex, true, World::to3D(in.x - hx, in.y + hy, z), World::to3D(in.x + hx, in.y + hy, z),
                      World::to3D(in.x + hx, in.y - hy, z), World::to3D(in.x - hx, in.y - hy, z), 0, 0, 1, 1, Color(0, 0, 0, 0.4f));
@@ -148,7 +142,7 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         if (!t.modelPath.empty()) {
             std::shared_ptr<const Model3D> m = loadModel(t.modelPath);
             if (m->ok()) {
-                drawModel(w, *m, t, in, gz, out);
+                drawModel(w, *m, t, in, baseZ, out);
                 continue;
             }
         }
@@ -167,7 +161,7 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
             col = Color(0.95f, 0.6f, 0.3f, a);
         }
         // Sprite em pé no ponto dos pés, virado para a câmera (gira só em torno do eixo vertical).
-        Vec3 base = World::to3D(in.x, in.y, gz + in.z);
+        Vec3 base = World::to3D(in.x, in.y, baseZ);
         Vec3 l = base - right * (sw * 0.5f), r = base + right * (sw * 0.5f);
         Vec3 up(0, 0, shh);
         out.quad(tex, false, l, r, r + up, l + up, u0, v0, u1, v1, col);

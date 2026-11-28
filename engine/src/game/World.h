@@ -49,7 +49,7 @@ struct AnimRT {
 };
 
 struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; };
-struct TopdownP { float speed, accel; bool controlled; };
+struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d; };   // pulo/gravidade: só fases 3D
 enum class AIMode { Patrol, Chase, PatrolChase, Idle };
 struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; bool pathfinding; };
 struct ProjectileP { float speed, gravity, lifetime, damage; int team; bool destroyOnHit, destroyOnWall; };  // team: -1 = do atirador
@@ -139,6 +139,8 @@ struct Instance {
     bool animEndFired = false;
     float heading = 0;              // direção do movimento (graus; 0 = sul), para girar modelos 3D
     float stateTime = 0;            // tempo no estado de animação atual (animações dos modelos 3D)
+    float vz = 0;                   // fases 3D: velocidade vertical (z para cima)
+    bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
 
@@ -236,6 +238,13 @@ public:
         Vec3 target;          // ponto olhado (coordenadas 3D)
     } cam3d;
     static Vec3 to3D(float x, float y, float z) { return Vec3(x, -y, z); }
+    // Alturas do chão em 3D (px): topo de cada célula (maior topo entre as camadas de tiles) e topo/base
+    // dos blocos sólidos. Um bloco só impede a passagem de quem está abaixo do topo (menos o degrau).
+    std::vector<float> cellTop3d, solidTop3d, solidBottom3d;
+    float stepUp3d = 0;             // degrau que se sobe andando (px)
+    // Chão sob a caixa de colisão de quem está à altura z: maior topo que não está acima de z + degrau.
+    float groundUnder(const Rect& footprint, float z) const;
+    float cellTopAt(float x, float y) const;
     // Direções no chão (coordenadas do mapa) para a frente e para a direita da câmera.
     void groundAxes(float& fx, float& fy, float& rx, float& ry) const {
         float yr = cam3d.yaw * 3.14159265f / 180.f;

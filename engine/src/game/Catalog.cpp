@@ -77,7 +77,9 @@ Json buildCatalog() {
                  "Anda em 8 direções sem gravidade (RPG / 2.5D). Usa esquerda, direita, cima e baixo.",
                  {pNum("speed", "Velocidade máxima", 120, 10, 1000, 10),
                   pNum("accel", "Aceleração", 1000, 50, 10000, 50),
-                  pBool("controlled", "Controlado pelos botões touch", true)}));
+                  pBool("controlled", "Controlado pelos botões touch", true),
+                  pNum("jumpSpeed", "Força do pulo (só fases 3D; 0 = não pula)", 330, 0, 3000, 10),
+                  pNum("gravity3d", "Gravidade (só fases 3D)", 900, 50, 5000, 50)}));
     b.push(entry("enemyAI", "Inimigo: patrulhar / perseguir", "pronto",
                  "Patrulha de um lado ao outro e/ou persegue o alvo quando ele chega perto. "
                  "Causa dano ao encostar. Com 'Ataque corpo a corpo' também ataca quando está no alcance.",

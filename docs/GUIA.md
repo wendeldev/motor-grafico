@@ -134,6 +134,10 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - Jogador: *Personagem visto de cima* com *Câmera segue*; "cima" anda para a frente da câmera.
   Use a ação **Câmera 3D** (ex.: num botão) para girar a câmera.
 - O exemplo tem a **Fase 4 (3D)** (abra pelo botão Fase); o botão ⟳ gira a câmera.
+- **Pulo e alturas**: em fases 3D, *Personagem visto de cima* pula com o botão **Pular** (força e gravidade
+  no comportamento). O chão é o topo do bloco embaixo: suba em caixas e muros pulando; degraus de até
+  ~1/3 de tile sobem andando; ao sair da beirada, cai. Blocos só barram quem está abaixo do topo.
+  Objetos parados ficam sobre o que há na célula (ex.: a moeda em cima de uma caixa na Fase 4).
 
 ### Modelos 3D
 

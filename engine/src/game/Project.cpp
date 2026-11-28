@@ -736,7 +736,8 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         addInstance(s4, modelType[2], ol, 16.5 * 32, 17 * 32);
         addInstance(s4, tWalker, ol, 9.5 * 32, 14.5 * 32);
         addInstance(s4, tGhost, ol, 15.5 * 32, 3.5 * 32);
-        const int gems[][2] = {{4, 3}, {16, 15}, {2, 10}, {11, 8}, {17, 2}};
+        // (12,4) fica em cima de uma caixa: só dá para pegar pulando (botão A).
+        const int gems[][2] = {{4, 3}, {16, 15}, {2, 10}, {11, 8}, {17, 2}, {12, 4}};
         for (auto& g : gems) {
             addInstance(s4, tGem, ol, (g[0] + 0.5) * 32, (g[1] + 0.5) * 32);
             s4["instances"][s4["instances"].size() - 1]["z"] = 10;

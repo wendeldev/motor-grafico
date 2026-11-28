@@ -93,7 +93,8 @@ void World::compileType(const Json& t, TypeRT& o) {
                       f(bb, "coyote", 0.08f), bb.getBool("controlled", true)};
         } else if (ty == "topdown") {
             o.topdown = true;
-            o.td = {f(bb, "speed", 120), f(bb, "accel", 1000), bb.getBool("controlled", true)};
+            o.td = {f(bb, "speed", 120), f(bb, "accel", 1000), bb.getBool("controlled", true),
+                    f(bb, "jumpSpeed", 330), f(bb, "gravity3d", 900)};
         } else if (ty == "enemyAI") {
             o.ai = true;
             std::string m = bb.getStr("mode", "patrolChase");
@@ -330,6 +331,22 @@ bool World::loadScene(const std::string& id, std::string& err) {
         }
         layers.push_back(r);
     }
+    // Alturas do chão para fases 3D.
+    cellTop3d.assign((size_t)(cols * rows), 0.f);
+    solidTop3d.assign((size_t)(cols * rows), 0.f);
+    solidBottom3d.assign((size_t)(cols * rows), 0.f);
+    stepUp3d = tileSize * 0.34f;
+    if (is3d) {
+        for (auto& l : layers) {
+            if (l.kind != LayerKind::Tiles) continue;
+            for (size_t i = 0; i < l.tiles.size(); ++i) {
+                if (l.tiles[i] < 0) continue;
+                float top = l.elevation3d + std::max(0.f, l.height3d);
+                cellTop3d[i] = std::max(cellTop3d[i], top);
+                if (l.solid && l.height3d > 0 && top > solidTop3d[i]) { solidTop3d[i] = top; solidBottom3d[i] = l.elevation3d; }
+            }
+        }
+    }
     instances.clear();
     for (auto& j : s->get("instances").items()) {
         Instance in = makeInstance(j);
@@ -342,6 +359,13 @@ bool World::loadScene(const std::string& id, std::string& err) {
         if (in.layer >= (int)layers.size() || layers[(size_t)in.layer].kind != LayerKind::Objects)
             in.layer = firstObj >= 0 ? firstObj : 0;
 
+    // Em 3D, quem se move começa apoiado no chão sob ele (ex.: herói colocado em cima de um bloco).
+    if (is3d) {
+        for (auto& in : instances) {
+            const TypeRT& t = types[(size_t)in.type];
+            if (t.moves() && !t.projectile) in.z = std::max(in.z, groundUnder(in.box(t), 1e9f));
+        }
+    }
     compileRules();
     contacts_.clear();
     animEnds_.clear();
@@ -417,11 +441,37 @@ bool World::tileSolidAt(int c, int r, bool* oneWay) const {
 
 // Retorna true se o retângulo encosta em algo sólido. Plataformas de mão única só contam
 // quando o objeto desce e estava acima do topo do tile no passo anterior.
+float World::cellTopAt(float x, float y) const {
+    int c = (int)std::floor(x / tileSize), r = (int)std::floor(y / tileSize);
+    if (c < 0 || r < 0 || c >= cols || r >= rows || cellTop3d.empty()) return 0;
+    return cellTop3d[(size_t)(r * cols + c)];
+}
+
+float World::groundUnder(const Rect& fp, float z) const {
+    if (cellTop3d.empty()) return 0;
+    int c0 = std::max(0, (int)std::floor(fp.x / tileSize)), c1 = std::min(cols - 1, (int)std::floor((fp.right() - 0.001f) / tileSize));
+    int r0 = std::max(0, (int)std::floor(fp.y / tileSize)), r1 = std::min(rows - 1, (int)std::floor((fp.bottom() - 0.001f) / tileSize));
+    float g = 0;
+    for (int r = r0; r <= r1; ++r)
+        for (int c = c0; c <= c1; ++c) {
+            float top = cellTop3d[(size_t)(r * cols + c)];
+            if (top <= z + stepUp3d && top > g) g = top;
+        }
+    return g;
+}
+
 bool World::overlapsSolid(const Rect& r, bool movingDown, float prevBottom, const Instance* self) const {
     int c0 = (int)std::floor(r.x / tileSize), c1 = (int)std::floor((r.right() - 0.001f) / tileSize);
     int r0 = (int)std::floor(r.y / tileSize), r1 = (int)std::floor((r.bottom() - 0.001f) / tileSize);
+    // 3D: um bloco só barra quem está abaixo do topo (menos o degrau) e acima da base (passar por baixo de pontes).
+    float z = self ? self->z : 0, h = self ? types[(size_t)self->type].h : 0;
     for (int row = std::max(0, r0); row <= std::min(rows - 1, r1); ++row) {
         for (int c = std::max(0, c0); c <= std::min(cols - 1, c1); ++c) {
+            if (is3d && !solidTop3d.empty()) {
+                size_t i = (size_t)(row * cols + c);
+                if (solidTop3d[i] > z + stepUp3d && solidBottom3d[i] < z + std::max(h, 1.f)) return true;
+                continue;
+            }
             bool ow = false;
             if (!tileSolidAt(c, row, &ow)) continue;
             if (!ow) return true;
@@ -513,6 +563,10 @@ void World::controlPlatformer(Instance& in, const TypeRT& t, float dt) {
 
 void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
     const TopdownP& p = t.td;
+    if (is3d && p.controlled && p.jumpSpeed > 0 && !in.airborne && in.hurtTimer <= 0 && pressed_[In_Jump]) {
+        in.vz = p.jumpSpeed;   // pulo em 3D
+        in.airborne = true;
+    }
     float dx = 0, dy = 0;
     if (p.controlled && in.hurtTimer <= 0) {
         dx = (held_[In_Right] ? 1.f : 0.f) - (held_[In_Left] ? 1.f : 0.f);
@@ -783,6 +837,7 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
     else if (in.climbing) s = AnimState::Climb;
     else if (in.attackTimer > 0) s = AnimState::Attack;
     else if (gravityBody && !in.onGround) s = in.vy < 0 ? AnimState::Jump : AnimState::Fall;
+    else if (is3d && in.airborne) s = in.vz > 0 ? AnimState::Jump : AnimState::Fall;
     else if (std::fabs(in.vx) > 5 || (!gravityBody && std::fabs(in.vy) > 5)) s = AnimState::Walk;
     // Cadeia de substituição quando o estado não tem animação.
     int a = t.anims[(int)s];
@@ -1218,8 +1273,9 @@ void World::spawnProjectile(const Instance& s, const TypeRT& st) {
     j["type"] = t.id;
     float dir = s.facingLeft ? -1.f : 1.f;
     j["x"] = s.x + dir * (st.w * 0.5f + t.w * 0.5f + 1);
-    j["y"] = s.y - st.shoot.offsetY + t.h * 0.5f;
+    j["y"] = is3d ? s.y : s.y - st.shoot.offsetY + t.h * 0.5f;   // 3D: a altura vai em z
     Instance p = makeInstance(j);
+    if (is3d) p.z = s.z + st.shoot.offsetY - t.h * 0.5f;
     p.layer = s.layer;
     p.facingLeft = s.facingLeft;
     float speed = t.projectile ? t.proj.speed : 300;
@@ -1499,6 +1555,21 @@ void World::step(float dt) {
         if (t.moves()) {
             moveAndCollide(instances[i], t, dt);
             Instance& mv = instances[i];
+            if (is3d && !(t.projectile && t.proj.gravity <= 0)) {
+                // Altura em 3D: gravidade, pouso no topo do que está embaixo e queda ao sair da beirada.
+                float g = groundUnder(mv.box(t), mv.z);
+                float grav = t.topdown ? t.td.gravity3d : 900.f;
+                if (mv.airborne || g < mv.z - 0.5f) {
+                    mv.airborne = true;
+                    mv.vz -= grav * dt;
+                    mv.z += mv.vz * dt;
+                    if (mv.z <= g) { mv.z = g; mv.vz = 0; mv.airborne = false; }
+                } else {
+                    mv.z = g;   // degrau baixo: sobe andando
+                    mv.vz = 0;
+                }
+                if (t.topdown) mv.onGround = !mv.airborne;
+            }
             if (std::fabs(mv.vx) + std::fabs(mv.vy) > 5) mv.heading = std::atan2(mv.vx, mv.vy) * 57.2957795f;
         }
     }

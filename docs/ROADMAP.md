@@ -107,6 +107,11 @@ escolhida no painel Objetos. Parado/andando/escada repetem; pulo, ataque e dano 
 No "Ver em 3D" do editor os modelos animam o estado "parado". Exemplo: boneco com esqueleto (Idle, Walk,
 Attack) como herói da Fase 4 e moedas 3D girando.
 
+**Pulo em 3D e chão com alturas ✅**: altura (z) e gravidade para quem se move em fases 3D; pulo no
+"visto de cima"; chão = topo do bloco mais alto embaixo; degraus baixos sobem andando; queda ao sair da
+beirada; blocos barram só quem está abaixo do topo (e acima da base: dá para passar sob pontes); quem
+começa em cima de um bloco já nasce apoiado; animações de pulo/queda; sombra no chão embaixo.
+
 **Ainda não incluído (próximas partes da etapa 6):** mistura suave entre animações (troca é imediata),
 morph targets, materiais PBR completos, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
 editar diretamente na vista 3D, céu/neblina.
