@@ -143,8 +143,10 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   Objetos parados ficam sobre o que há na célula (ex.: a moeda em cima de uma caixa na Fase 4).
 - **Luz e sombras**: em *Fases/Camadas* (fase 3D) ajuste o **sol** (direção, altura no céu, força, cor), a
   **luz ambiente** (baixe para fazer noite) e **Sombras reais** (muros, caixas e modelos 3D projetam sombra
-  conforme a posição do sol; sprites em pé usam a sombra redonda). Para tochas e lampiões, dê a um objeto o
-  comportamento **Luz** (cor, alcance em tiles, força, tremular); até 8 luzes mais próximas da câmera acendem.
+  conforme a posição do sol, inclusive os sprites em pé). Para tochas e lampiões, dê a um objeto o
+  comportamento **Luz** (cor, alcance em tiles, força, tremular). Podem existir até 64 luzes acesas na
+  cena; cada pedaço do mapa recebe as 8 que o alcançam — espalhe as tochas (mais de 8 iluminando o mesmo
+  ponto: as mais fracas ali são ignoradas).
 - **Céu e neblina**: no mesmo lugar, *Céu em degradê* (cor do alto e do horizonte; o horizonte acompanha a
   inclinação da câmera) e a **neblina** (início e fim em tiles a partir da câmera; fim 0 = sem). A neblina
   usa a cor do horizonte, então o que está longe se funde ao céu. Para noite: céu escuro, ambiente baixo e
@@ -159,6 +161,10 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   **giro** (para corrigir a frente do modelo). Em fases 3D o objeto aparece como o modelo, virado para onde
   anda; em fases 2D continua usando o sprite.
 - Use modelos leves (até alguns milhares de triângulos cada).
+- **Materiais**: o .glb traz o material PBR — metal e rugosidade (valores ou textura), **mapa de normais**
+  (relevo sem mais triângulos) e **emissivo** (brilho próprio, ex.: olhos, telas). O painel Modelos 3D
+  mostra o que o modelo usa. Dica: se um modelo aparecer escuro como metal, no Blender ajuste *Metallic*
+  para 0 (o padrão do glTF, quando o arquivo não diz nada, é metal).
 - **Animações**: modelos .glb com animações (ex.: personagens com esqueleto) animam sozinhos conforme o
   estado do objeto. Nomes comuns são reconhecidos: *Idle* (parado), *Walk*/*Run* (andando), *Jump*,
   *Attack*/*Punch*, *Hit* (levando dano), *Climb*. Se o seu modelo usa outros nomes, escolha em

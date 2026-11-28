@@ -347,6 +347,167 @@ int main(int argc, char** argv) {
         std::printf("%s Neblina\n", okFog ? "[ok]   " : "[FALHA]");
         ok = ok && okSky && okFog;
     }
+    // Materiais PBR: brilho (rugosidade), metal, mapa de normais e emissivo, num chão montado à mão.
+    {
+        // Mapa de normais constante: normal inclinada para +X (leste) no espaço tangente.
+        std::vector<uint8_t> nmap(16 * 16 * 4);
+        for (size_t i = 0; i < nmap.size(); i += 4) { nmap[i] = 218; nmap[i + 1] = 128; nmap[i + 2] = 218; nmap[i + 3] = 255; }
+        std::string nmPath = out + "/normal_leste.png";
+        writePng(nmPath, 16, 16, nmap.data());
+        View3D v = makeView3D(Vec3(0, 0, 0), 0, 45, 300, 60, W, H);
+        auto floor = [&](const Material3D& mat, Vec3 sun, Color sunColor, Color ambient, std::vector<uint8_t>& img) {
+            DrawList3D d;
+            d.clear = Color(0, 0, 0, 1);
+            d.viewProj = v.viewProj;
+            d.lighting.sunDir = sun.normalized();
+            d.lighting.sun = sunColor;
+            d.lighting.ambient = ambient;
+            d.lighting.shadows = false;
+            d.lighting.sky = false;
+            d.lighting.eye = v.eye;
+            Material3D m = mat;
+            if (m.normalTex == -2) m.normalTex = d.texture(nmPath);
+            Batch3D& b = d.batch(-1, false, true, &m);
+            float R = 400;
+            Vertex3D a{-R, -R, 0, 0, 1, 0.8f, 0.3f, 0.2f, 1}, bb{R, -R, 0, 1, 1, 0.8f, 0.3f, 0.2f, 1},
+                     c{R, R, 0, 1, 0, 0.8f, 0.3f, 0.2f, 1}, e{-R, R, 0, 0, 0, 0.8f, 0.3f, 0.2f, 1};
+            for (Vertex3D* p : {&a, &bb, &c, &e}) { p->tx = 1; p->ty = 0; p->tz = 0; p->tw = 1; }
+            b.verts = {a, bb, c, a, c, e};
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        auto lumAt = [&](const std::vector<uint8_t>& img, int x, int y) {
+            const uint8_t* p = &img[((size_t)y * W + x) * 4];
+            return (p[0] + p[1] + p[2]) / 3.f;
+        };
+        // Sol no ângulo de espelho da câmera para o centro: reflexo forte se liso, fraco se áspero.
+        Vec3 toEye = (v.eye - Vec3(0, 0, 0)).normalized();
+        Vec3 mirror(-toEye.x, -toEye.y, toEye.z);
+        std::vector<uint8_t> img;
+        Material3D smooth; smooth.pbr = true; smooth.metallic = 0; smooth.roughness = 0.15f;
+        Material3D rough = smooth; rough.roughness = 1.f;
+        floor(smooth, mirror, Color(1, 1, 1, 1), Color(0.2f, 0.2f, 0.2f, 1), img);
+        float hiSmooth = lumAt(img, W / 2, H / 2);
+        floor(rough, mirror, Color(1, 1, 1, 1), Color(0.2f, 0.2f, 0.2f, 1), img);
+        float hiRough = lumAt(img, W / 2, H / 2);
+        // Metal: sem difusa; longe do reflexo fica mais escuro que o não metálico.
+        Material3D metal = rough; metal.metallic = 1;
+        Vec3 side(0.9f, 0, 0.45f);
+        floor(rough, side, Color(1, 1, 1, 1), Color(0.1f, 0.1f, 0.1f, 1), img);
+        float diel = lumAt(img, W / 2, H / 2);
+        floor(metal, side, Color(1, 1, 1, 1), Color(0.1f, 0.1f, 0.1f, 1), img);
+        float met = lumAt(img, W / 2, H / 2);
+        bool okSpec = hiSmooth > hiRough + 40 && met < diel * 0.7f;
+        std::printf("PBR: reflexo liso %.0f x áspero %.0f; metal %.0f x não metal %.0f\n", hiSmooth, hiRough, met, diel);
+        std::printf("%s Material PBR (rugosidade e metal)\n", okSpec ? "[ok]   " : "[FALHA]");
+        // Mapa de normais: com sol baixo a leste, o chão com normais inclinadas para leste fica mais claro.
+        Material3D flat; flat.pbr = true; flat.metallic = 0; flat.roughness = 1;
+        Material3D bumped = flat; bumped.normalTex = -2;
+        Vec3 lowEast(1, 0, 0.35f);
+        floor(flat, lowEast, Color(1, 1, 1, 1), Color(0.05f, 0.05f, 0.05f, 1), img);
+        float lf = lumAt(img, W / 2, H / 2);
+        floor(bumped, lowEast, Color(1, 1, 1, 1), Color(0.05f, 0.05f, 0.05f, 1), img);
+        float lb = lumAt(img, W / 2, H / 2);
+        // Emissivo: brilha sem luz nenhuma.
+        Material3D glow = flat; glow.emissive = Color(0, 0.9f, 0, 1);
+        floor(glow, lowEast, Color(0, 0, 0, 1), Color(0, 0, 0, 1), img);
+        const uint8_t* gp = &img[((size_t)(H / 2) * W + W / 2) * 4];
+        bool okNm = lb > lf * 1.4f && gp[1] > 200 && gp[0] < 30;
+        std::printf("mapa de normais: %.0f x plano %.0f; emissivo %d,%d,%d\n", lb, lf, gp[0], gp[1], gp[2]);
+        std::printf("%s Mapa de normais e emissivo\n", okNm ? "[ok]   " : "[FALHA]");
+        ok = ok && okSpec && okNm;
+    }
+    // Sombra real de sprite em pé e mais de 8 luzes.
+    {
+        auto world = [&](bool shadows, int lights, std::vector<uint8_t>& img, View3D& v, DrawList3D& d) {
+            Json p = newProject("sprites");
+            Json& sc = p["scenes"][0];
+            sc["cols"] = 30; sc["rows"] = 9; sc["projection"] = "3d";
+            normalizeProject(p);
+            Json& L = sc["lighting"];
+            L["sunYaw"] = 90.0; L["sunPitch"] = 30.0; L["shadows"] = shadows; L["sky"] = false;
+            if (lights > 0) { L["sunIntensity"] = 0.0; L["ambient"] = 0.05; }
+            Json& fl = sc["layers"][1];
+            fl["solid"] = false; fl["height3d"] = 0.0;
+            for (int i = 0; i < 30 * 9; ++i) fl["tiles"][(size_t)i] = 0;
+            std::string t = addPresetType(p, "decoration", "Placa", "", 0);
+            (*findById(p["objectTypes"], t))["w"] = 40;
+            (*findById(p["objectTypes"], t))["h"] = 64;
+            std::string lamp = addPresetType(p, "decoration", "Tocha", "", 0);
+            Json& lt = *findById(p["objectTypes"], lamp);
+            lt["w"] = 2; lt["h"] = 2;
+            Json b = Json::object();
+            b["type"] = "light"; b["radius"] = 1.2; b["intensity"] = 2.0; b["color"] = "#ffffff";
+            applyCatalogDefaults("behaviors", b);
+            lt["behaviors"].push(b);
+            std::string ol = sc["layers"][2].getStr("id");
+            int uid = 1;
+            auto put = [&](const std::string& type, double x, double y) {
+                Json in = Json::object();
+                in["uid"] = uid++; in["type"] = type; in["layer"] = ol; in["x"] = x; in["y"] = y;
+                sc["instances"].push(in);
+            };
+            if (lights == 0) put(t, 15.5 * 32, 4.5 * 32);
+            for (int i = 0; i < lights; ++i) put(lamp, (2.5 + i * 2.2) * 32, 4.5 * 32);
+            normalizeProject(p);
+            World w;
+            std::string e;
+            w.init(p, "", true, e);
+            w.loadScene(sc.getStr("id"), e);
+            v = makeView3D(World::to3D(15 * 32, 4.5f * 32, 0), 0, 70, lights ? 700 : 380, 60, W, H);
+            d = DrawList3D();
+            buildScene3D(w, v, d);
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        auto lum = [&](const std::vector<uint8_t>& img, const View3D& v, float tx, float ty) {
+            float sx, sy, dd;
+            v.toScreen(World::to3D(tx * 32, ty * 32, 0), sx, sy, dd);
+            const uint8_t* px = &img[((size_t)sy * W + (size_t)sx) * 4];
+            return (px[0] + px[1] + px[2]) / 3.f;
+        };
+        std::vector<uint8_t> img;
+        View3D v;
+        DrawList3D d;
+        auto at = [&](const std::vector<uint8_t>& img, const View3D& v, float tx, float ty, float z) {
+            float sx, sy, dd;
+            v.toScreen(World::to3D(tx * 32, ty * 32, z), sx, sy, dd);
+            const uint8_t* px = &img[((size_t)sy * W + (size_t)sx) * 4];
+            return (px[0] + px[1] + px[2]) / 3.f;
+        };
+        world(false, 0, img, v, d);
+        float sprOffL = at(img, v, 15.5f - 0.4f, 4.5f, 40), sprOffR = at(img, v, 15.5f + 0.4f, 4.5f, 40);
+        world(true, 0, img, v, d);
+        // A placa não fica sombreada pela própria silhueta (as duas metades iguais às sem sombras).
+        float sprL = at(img, v, 15.5f - 0.4f, 4.5f, 40), sprR = at(img, v, 15.5f + 0.4f, 4.5f, 40);
+        bool noSelf = std::fabs(sprL - sprOffL) < 8 && std::fabs(sprR - sprOffR) < 8;
+        std::printf("placa: esquerda %.0f/%.0f, direita %.0f/%.0f (com/sem sombras)\n", sprL, sprOffL, sprR, sprOffR);
+        // Sol a leste e baixo: a sombra da placa (64 px de altura) cai no chão a oeste.
+        float shade = lum(img, v, 15.5f - 2.5f, 4.5f), open = lum(img, v, 15.5f + 3.f, 4.5f);
+        bool hasSilhouette = false;
+        for (auto& b : d.batches) hasSilhouette = hasSilhouette || (b.shadowOnly && !b.verts.empty());
+        world(false, 0, img, v, d);
+        float shadeOff = lum(img, v, 15.5f - 2.5f, 4.5f);
+        bool okSpr = noSelf && hasSilhouette && shade < open * 0.75f && shadeOff > open * 0.9f;
+        std::printf("sombra da placa: %.0f x aberto %.0f (sem sombras: %.0f)\n", shade, open, shadeOff);
+        std::printf("%s Sombra real de sprite em pé\n", okSpr ? "[ok]   " : "[FALHA]");
+        // 12 tochas numa fileira: todas acendem o chão embaixo delas (antes, só 8 por cena).
+        world(false, 12, img, v, d);
+        int lit = 0;
+        float minL = 1e9f, gap = lum(img, v, 2.5f + 1.1f, 7.5f);
+        for (int i = 0; i < 12; ++i) {
+            float l = lum(img, v, 2.5f + i * 2.2f, 4.5f + 0.3f);
+            minL = std::min(minL, l);
+            lit += l > 60;
+        }
+        size_t maxPerBatch = 0;
+        for (auto& b : d.batches) maxPerBatch = std::max(maxPerBatch, b.lights.size());
+        bool okMany = d.lighting.lights.size() == 12 && lit == 12 && maxPerBatch <= 8 && gap < 30;
+        std::printf("12 luzes: %d acesas (mais fraca %.0f, longe %.0f); até %zu luzes por lote, %zu lotes\n", lit, minL, gap,
+                    maxPerBatch, d.batches.size());
+        std::printf("%s Mais de 8 luzes pontuais\n", okMany ? "[ok]   " : "[FALHA]");
+        ok = ok && okSpr && okMany;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

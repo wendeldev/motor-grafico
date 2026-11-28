@@ -901,6 +901,14 @@ Json Editor::command(const Json& c) {
         Json morphs = Json::array();
         for (auto& n : m->morphTargetNames()) morphs.push(n);
         r["morphs"] = morphs;
+        int nrm = 0, mr = 0, em = 0, metal = 0;
+        for (auto& pt : m->parts) {
+            nrm += !pt.mat.normalTexture.empty();
+            mr += !pt.mat.mrTexture.empty();
+            em += !pt.mat.emissiveTexture.empty() || pt.mat.emissive.r + pt.mat.emissive.g + pt.mat.emissive.b > 0;
+            metal += pt.mat.pbr && pt.mat.metallic > 0.5f && pt.mat.mrTexture.empty();
+        }
+        r["normalMaps"] = nrm; r["mrMaps"] = mr; r["emissive"] = em; r["metalParts"] = metal;
     } else if (cmd == "selectUid") {
         selected_ = instanceJson(c.getInt("uid")) ? c.getInt("uid") : -1;
         ++changes_;

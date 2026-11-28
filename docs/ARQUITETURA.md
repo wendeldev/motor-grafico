@@ -53,6 +53,9 @@ preenche a luz (`Lighting3D`: sol, ambiente, até 8 luzes pontuais, matriz do so
 `GLRenderer::render3D` faz três passadas: (1) mapa de sombras visto do sol, com a profundidade gravada em
 RGBA (não depende de extensões de textura de profundidade); (2) céu em degradê; (3) cena com luz por pixel,
 primeiro opacos (recorte de alfa) e depois translúcidos. Estado de framebuffer e viewport é restaurado.
+Cada lote tem material (PBR ou difuso; texturas extras de normais, metal/rugosidade e emissivo nas unidades
+2–4, recortadas do atlas por uniform) e a sua lista de até 8 luzes (`assignLights` divide lotes grandes por
+pedaços do mapa). Lotes `shadowOnly` (silhuetas de sprites viradas para o sol) só entram no mapa de sombras.
 
 ## Formato do projeto
 

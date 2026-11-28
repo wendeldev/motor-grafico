@@ -108,7 +108,7 @@ public class ObjectTypesDialog extends EditDialog {
             into.addView(hs);
         }
         into.addView(Ui.stepper(ctx, "Escala do desenho", t.optDouble("scale", 1), 0.1, 16, 0.25, setter(t, "scale")));
-        into.addView(Ui.check(ctx, "Sombra no chão (2.5D)", t.optBoolean("shadow", false), new Ui.Callback<Boolean>() {
+        into.addView(Ui.check(ctx, "Sombra no chão (2.5D; em 3D com sombras reais, todos projetam sombra)", t.optBoolean("shadow", false), new Ui.Callback<Boolean>() {
             @Override
             public void on(Boolean v) {
                 Proj.put(t, "shadow", v);

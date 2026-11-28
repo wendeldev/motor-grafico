@@ -59,7 +59,8 @@ com textura embutida).*
 | Editar direto na vista 3D (pintar, apagar, colocar, selecionar e arrastar tocando na perspectiva) | pronto (etapa 6) |
 | Céu em degradê e neblina configuráveis | pronto (etapa 6) |
 | Morph targets (deformação: expressões faciais) por animação ou pelas regras | pronto (etapa 6) |
-| Materiais PBR completos (metal/rugosidade, mapas de normais) | planejado |
+| Materiais PBR (metal/rugosidade, mapa de normais, emissivo), sombras reais de sprites, até 64 luzes | pronto (etapa 6) |
+| Sombras das luzes pontuais, reflexos com mapa de ambiente | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

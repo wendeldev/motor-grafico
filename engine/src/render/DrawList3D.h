@@ -15,12 +15,31 @@ struct Vertex3D {
     float u, v;      // textura normalizada
     float r, g, b, a;
     float nx = 0, ny = 0, nz = 1;   // normal (iluminação)
+    float tx = 1, ty = 0, tz = 0, tw = 1;   // tangente (mapa de normais)
+};
+
+// Material PBR (metal/rugosidade). Texturas: índices em DrawList3D::textures (-1 = nenhuma).
+struct Material3D {
+    bool pbr = false;        // false = luz simples (blocos, sprites, .obj)
+    float metallic = 0, roughness = 1, normalScale = 1;
+    Color emissive{0, 0, 0, 1};
+    int normalTex = -1, mrTex = -1, emissiveTex = -1;
+    bool operator==(const Material3D& o) const {
+        return pbr == o.pbr && metallic == o.metallic && roughness == o.roughness && normalScale == o.normalScale &&
+               emissive.r == o.emissive.r && emissive.g == o.emissive.g && emissive.b == o.emissive.b &&
+               normalTex == o.normalTex && mrTex == o.mrTex && emissiveTex == o.emissiveTex;
+    }
 };
 
 struct Batch3D {
     int tex = -1;            // índice em DrawList3D::textures; -1 = branco
     bool translucent = false;
-    bool caster = true;      // projeta sombra real (blocos e modelos; sprites em pé não)
+    bool caster = true;      // projeta sombra real
+    bool shadowOnly = false; // só existe no mapa de sombras (silhueta de sprite virada para o sol)
+    float shadowPush = 0;    // sprites em pé: desloca a consulta de sombra para o sol (não se sombreiam)
+    Material3D mat;
+    std::vector<int> lights; // luzes pontuais deste lote (índices em Lighting3D::lights, até 8)
+    bool lightsAssigned = false;
     std::vector<Vertex3D> verts;  // triângulos (3 vértices cada)
 };
 
@@ -38,7 +57,7 @@ struct Lighting3D {
     bool shadows = true;
     Mat4 lightViewProj = Mat4::identity();   // câmera do sol (mapa de sombras)
     Vec3 eye;                                // posição da câmera (luz dos dois lados)
-    std::vector<PointLight3D> lights;        // até 8, as mais próximas
+    std::vector<PointLight3D> lights;        // todas as luzes da cena (cada lote usa até 8: Batch3D::lights)
     // Neblina (item "céu e neblina"): linear entre start e end (px da câmera); end <= start = sem neblina.
     Color fog{0.7f, 0.8f, 0.9f, 1};
     float fogStart = 0, fogEnd = 0;
@@ -60,19 +79,24 @@ struct DrawList3D {
         textures.push_back(path);
         return (int)textures.size() - 1;
     }
-    Batch3D& batch(int tex, bool translucent, bool caster = true) {
-        for (auto& b : batches) if (b.tex == tex && b.translucent == translucent && b.caster == caster) return b;
+    Batch3D& batch(int tex, bool translucent, bool caster = true, const Material3D* mat = nullptr, bool shadowOnly = false) {
+        Material3D m = mat ? *mat : Material3D();
+        for (auto& b : batches)
+            if (b.tex == tex && b.translucent == translucent && b.caster == caster && b.shadowOnly == shadowOnly && b.mat == m)
+                return b;
         Batch3D nb;
         nb.tex = tex;
         nb.translucent = translucent;
         nb.caster = caster;
+        nb.shadowOnly = shadowOnly;
+        nb.mat = m;
         batches.push_back(nb);
         return batches.back();
     }
     // Quadrilátero a-b-c-d (sentido anti-horário visto de frente), com a normal n.
     void quad(int tex, bool translucent, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float v0, float u1, float v1, Color col,
-              Vec3 n = Vec3(0, 0, 1), bool caster = true) {
-        Batch3D& bt = batch(tex, translucent, caster && !translucent);
+              Vec3 n = Vec3(0, 0, 1), bool caster = true, bool shadowOnly = false) {
+        Batch3D& bt = batch(tex, translucent, caster && !translucent, nullptr, shadowOnly);
         auto mk = [&](Vec3 p, float u, float v) {
             return Vertex3D{p.x, p.y, p.z, u, v, col.r, col.g, col.b, col.a, n.x, n.y, n.z};
         };
@@ -81,7 +105,7 @@ struct DrawList3D {
     }
     size_t triangles() const {
         size_t n = 0;
-        for (auto& b : batches) n += b.verts.size() / 3;
+        for (auto& b : batches) if (!b.shadowOnly) n += b.verts.size() / 3;
         return n;
     }
     void clearAll() { textures.clear(); batches.clear(); }

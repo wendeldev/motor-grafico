@@ -1386,6 +1386,11 @@ static void test3D() {
 }
 
 
+// Lote 3D do boneco do exemplo: sem textura, material não metálico com rugosidade 0,7.
+static bool isBonecoBatch(const Batch3D& b) {
+    return b.tex < 0 && !b.translucent && !b.shadowOnly && b.mat.pbr && b.mat.metallic == 0 && std::fabs(b.mat.roughness - 0.7f) < 1e-4f;
+}
+
 static std::string base64(const std::vector<unsigned char>& d) {
     static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     std::string o;
@@ -1456,7 +1461,7 @@ static void testModels() {
     size_t withModels = d.triangles();
     CHECK(withModels > 1394);
     int modelTex = -1;
-    for (size_t i = 0; i < d.textures.size(); ++i) if (d.textures[i].compare(0, 6, "model:") == 0) modelTex = (int)i;
+    for (size_t i = 0; i < d.textures.size() && modelTex < 0; ++i) if (d.textures[i].compare(0, 6, "model:") == 0) modelTex = (int)i;
     CHECK(modelTex >= 0);                                          // textura do baú no lote 3D
     // Girar: um baú olhando para o sul vs. para o leste.
     Instance* chestIn = nullptr;
@@ -1596,7 +1601,7 @@ static void testModelAnimation() {
     auto untextured = [&]() {
         DrawList3D d;
         buildScene3D(w, v, d);
-        for (auto& bt : d.batches) if (bt.tex < 0 && !bt.translucent) return bt.verts;
+        for (auto& bt : d.batches) if (isBonecoBatch(bt)) return bt.verts;
         return std::vector<Vertex3D>();
     };
     h->stateTime = 0;
@@ -1721,7 +1726,7 @@ static void testAnimationBlend() {
     auto bonecoVerts = [&]() {
         DrawList3D d;
         buildScene3D(w, v, d);
-        for (auto& b : d.batches) if (b.tex < 0 && !b.translucent) return b.verts;
+        for (auto& b : d.batches) if (isBonecoBatch(b)) return b.verts;
         return std::vector<Vertex3D>();
     };
     auto during = bonecoVerts();
@@ -2006,6 +2011,88 @@ static void testMorphTargets() {
     CHECK(catalogEntry("actions", "modelMorph") && catalogEntry("actions", "modelMorph")->getStr("status") == "pronto");
 }
 
+static void testPbrShadowsLights() {
+    std::string dir = prepareDemoDir("pbr"), err;
+    clearModelCache();
+    // Materiais do glTF: baú com cor, mapa de normais e metal/rugosidade em textura; árvore não metálica.
+    auto chest = loadModel(dir + "/models/bau.glb");
+    CHECK(chest->ok());
+    const ModelMaterial& cm = chest->parts[0].mat;
+    CHECK(cm.pbr && cm.metallic == 1 && cm.roughness == 1);
+    CHECK(cm.normalTexture.compare(0, 6, "model:") == 0 && cm.mrTexture.compare(0, 6, "model:") == 0);
+    CHECK(cm.normalTexture != chest->parts[0].texture && cm.mrTexture != cm.normalTexture);
+    Image nm;
+    CHECK(loadImage(cm.normalTexture, nm) && nm.w == 64);
+    auto tree = loadModel(dir + "/models/arvore.glb");
+    CHECK(tree->parts[0].mat.metallic == 0 && std::fabs(tree->parts[0].mat.roughness - 0.9f) < 1e-5f);
+    // .obj: material simples (sem PBR).
+    CHECK(!loadModel(dir + "/models/pedra.obj")->parts[0].mat.pbr);
+    // Tangentes calculadas: perpendiculares à normal e seguindo o "u" da textura (face da frente: +X).
+    int bad = 0;
+    for (auto& v : chest->parts[0].verts) bad += std::fabs(v.tangent.dot(v.normal)) > 1e-3f || std::fabs(v.tangent.length() - 1) > 1e-3f;
+    CHECK(bad == 0);
+    const ModelVertex& front = chest->parts[0].verts[0];   // face +Z: u cresce para +X
+    CHECK(front.normal.z > 0.99f && front.tangent.x > 0.99f);
+    // Na cena: lote do baú com as três texturas e o material.
+    Json p;
+    createDemoProject(dir, err);
+    loadProject(dir, p, err);
+    World w;
+    w.init(p, dir, true, err);
+    w.loadScene(p["scenes"][3].getStr("id"), err);
+    View3D v = makeView3D(w.cam3d.target, 0, 55, 400, 60, 1280, 800);
+    DrawList3D d;
+    buildScene3D(w, v, d);
+    bool chestBatch = false;
+    for (auto& b : d.batches)
+        if (b.mat.normalTex >= 0 && b.mat.mrTex >= 0 && b.tex >= 0 && b.mat.pbr) chestBatch = true;
+    CHECK(chestBatch);
+    // Sprites em pé: com sombras reais, silhueta só para o mapa de sombras (virada para o sol), sem sombra redonda.
+    int silhouettes = 0, blobs = 0;
+    for (auto& b : d.batches) {
+        if (b.shadowOnly) silhouettes += (int)b.verts.size() / 6;
+        if (b.translucent) blobs += (int)b.verts.size() / 6;
+    }
+    CHECK(silhouettes > 0 && blobs == 0);
+    for (auto& b : d.batches) if (b.shadowOnly) CHECK(b.caster && !b.translucent);
+    w.light3d.shadows = false;
+    DrawList3D d2;
+    buildScene3D(w, v, d2);
+    silhouettes = 0;
+    for (auto& b : d2.batches) silhouettes += b.shadowOnly;
+    CHECK(silhouettes == 0);
+    // Muitas luzes: 20 luzes num chão grande; nenhum lote passa de 8 e cada luz chega a algum lote.
+    DrawList3D big;
+    Batch3D& fl = big.batch(-1, false);
+    for (int y = 0; y < 20; ++y)
+        for (int x = 0; x < 40; ++x) {
+            float x0 = x * 32.f, y0 = -y * 32.f;
+            Vertex3D a{x0, y0, 0, 0, 0, 1, 1, 1, 1}, b{x0 + 32, y0, 0, 1, 0, 1, 1, 1, 1}, c{x0 + 32, y0 - 32, 0, 1, 1, 1, 1, 1, 1},
+                     e{x0, y0 - 32, 0, 0, 1, 1, 1, 1, 1};
+            fl.verts.insert(fl.verts.end(), {a, b, c, a, c, e});
+        }
+    for (int i = 0; i < 20; ++i) {
+        PointLight3D pl;
+        pl.pos = Vec3(32.f + (i % 10) * 128.f, -96.f - (i / 10) * 320.f, 40);
+        pl.color = Color(1, 1, 1, 1);
+        pl.radius = 96;
+        big.lighting.lights.push_back(pl);
+    }
+    assignLights(big, 128);
+    std::vector<int> seen(20, 0);
+    size_t worst = 0, tris = 0;
+    for (auto& b : big.batches) {
+        worst = std::max(worst, b.lights.size());
+        tris += b.verts.size() / 3;
+        CHECK(b.lightsAssigned);
+        for (int l : b.lights) seen[(size_t)l] = 1;
+    }
+    CHECK(big.batches.size() > 1 && worst <= 8 && tris == 40 * 20 * 2);
+    int all = 0;
+    for (int s : seen) all += s;
+    CHECK(all == 20);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2025,6 +2112,7 @@ int main(int argc, char** argv) {
         {"Iluminação 3D: sol, sombras, luzes", testLighting3D},
         {"Editar direto na vista 3D", testEdit3D},
         {"Morph targets (deformações)", testMorphTargets},
+        {"PBR, sombra de sprites e muitas luzes", testPbrShadowsLights},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

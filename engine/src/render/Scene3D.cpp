@@ -145,16 +145,28 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
     float c = std::cos(th), sn = std::sin(th);
     for (const ModelPart& p : *parts) {
         int tex = p.texture.empty() ? -1 : out.texture(p.texture);
-        Batch3D& b = out.batch(tex, false);
+        Material3D mat;
+        mat.pbr = p.mat.pbr;
+        mat.metallic = p.mat.metallic;
+        mat.roughness = p.mat.roughness;
+        mat.normalScale = p.mat.normalScale;
+        mat.emissive = p.mat.emissive;
+        mat.normalTex = p.mat.normalTexture.empty() ? -1 : out.texture(p.mat.normalTexture);
+        mat.mrTex = p.mat.mrTexture.empty() ? -1 : out.texture(p.mat.mrTexture);
+        mat.emissiveTex = p.mat.emissiveTexture.empty() ? -1 : out.texture(p.mat.emissiveTexture);
+        Batch3D& b = out.batch(tex, false, true, &mat);
         b.verts.reserve(b.verts.size() + p.verts.size());
+        // Arquivo: Y para cima, frente em +Z. Mapa: x leste, y sul (frente do modelo), z para cima.
+        // Direções (normal, tangente) giram com o modelo; no espaço 3D o y do mapa é invertido.
+        auto dir = [&](const Vec3& d) { return Vec3(d.x * c + d.z * sn, -(-d.x * sn + d.z * c), d.y); };
         for (const ModelVertex& v : p.verts) {
-            // Arquivo: Y para cima, frente em +Z. Mapa: x leste, y sul (frente do modelo), z para cima.
             float lx = (v.pos.x - cx) * s, ly = (v.pos.z - cz) * s, lz = (v.pos.y - m.min.y) * s;
             float x = lx * c + ly * sn, y = -lx * sn + ly * c;
-            float nx = v.normal.x * c + v.normal.z * sn, ny = -v.normal.x * sn + v.normal.z * c, nz = v.normal.y;
+            Vec3 n = dir(v.normal), tg = dir(v.tangent);
             Vec3 pos = World::to3D(in.x + x, in.y + y, baseZ + lz);
-            // Normal no espaço 3D (y do mapa invertido); o shader ilumina dos dois lados.
-            b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a, nx, -ny, nz});
+            // As duas trocas de eixo (y<->z do arquivo e y -> -y do 3D) se anulam: o sinal da bitangente fica.
+            b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a, n.x, n.y, n.z,
+                                       tg.x, tg.y, tg.z, v.tw});
         }
     }
 }
@@ -173,8 +185,8 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         float gz = mover ? w.groundUnder(in.box(t), in.z) : w.cellTopAt(in.x, in.y);
         float baseZ = mover ? in.z : gz + in.z;
         float above = baseZ - gz;
-        // Com sombras reais, modelos 3D projetam a própria sombra: sem a sombra redonda.
-        bool realShadow = w.light3d.shadows && !t.modelPath.empty();
+        // Com sombras reais, modelos e sprites projetam a própria sombra: sem a sombra redonda.
+        bool realShadow = out.lighting.shadows;
         if (t.shadow && !realShadow) {
             if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
             float sw = std::max(8.f, t.w * 1.4f) * t.shadowScale / (1.f + std::max(0.f, above) / 48.f);
@@ -207,8 +219,18 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         Vec3 base = World::to3D(in.x, in.y, baseZ);
         Vec3 l = base - right * (sw * 0.5f), r = base + right * (sw * 0.5f);
         Vec3 up(0, 0, shh);
-        // Sprite em pé: iluminado como o chão (normal para cima), sem projetar sombra real.
+        // Sprite em pé: iluminado como o chão (normal para cima). A sombra real vem de uma cópia do recorte
+        // virada para o sol, que só existe no mapa de sombras; o sprite visível consulta a sombra um pouco
+        // deslocado para o sol, para não ficar dentro da própria silhueta.
         out.quad(tex, false, l, r, r + up, l + up, u0, v0, u1, v1, col, Vec3(0, 0, 1), false);
+        if (realShadow) {
+            Batch3D& vis = out.batch(tex, false, false);
+            vis.shadowPush = std::max(vis.shadowPush, sw * 0.55f + 2.f);
+            Vec3 sh(out.lighting.sunDir.x, out.lighting.sunDir.y, 0);
+            Vec3 across = sh.length() > 0.05f ? Vec3(-sh.y, sh.x, 0).normalized() : right;
+            Vec3 sl = base - across * (sw * 0.5f), sr = base + across * (sw * 0.5f);
+            out.quad(tex, false, sl, sr, sr + up, sl + up, u0, v0, u1, v1, col, Vec3(0, 0, 1), true, true);
+        }
     }
 }
 
@@ -265,12 +287,76 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         lights.push_back({(pl.pos - view.target).length(), pl});
     }
     std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
-    for (size_t i = 0; i < lights.size() && i < 8; ++i) lt.lights.push_back(lights[i].second);
+    for (size_t i = 0; i < lights.size() && i < kMaxSceneLights; ++i) lt.lights.push_back(lights[i].second);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
         if (!l.visible) continue;
         if (l.kind == LayerKind::Tiles) buildTiles(w, l, out);
         else if (l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
+    }
+    assignLights(out, 4.f * w.tileSize);
+}
+
+void assignLights(DrawList3D& out, float chunk) {
+    const std::vector<PointLight3D>& L = out.lighting.lights;
+    auto bounds = [](const std::vector<Vertex3D>& vs, Vec3& lo, Vec3& hi) {
+        lo = Vec3(1e30f, 1e30f, 1e30f);
+        hi = Vec3(-1e30f, -1e30f, -1e30f);
+        for (const Vertex3D& v : vs) {
+            lo = Vec3(std::min(lo.x, v.x), std::min(lo.y, v.y), std::min(lo.z, v.z));
+            hi = Vec3(std::max(hi.x, v.x), std::max(hi.y, v.y), std::max(hi.z, v.z));
+        }
+    };
+    // Distância de uma luz até a caixa do lote, relativa ao alcance (< 1 = alcança).
+    auto reach = [](const PointLight3D& p, Vec3 lo, Vec3 hi) {
+        Vec3 q(clampf(p.pos.x, lo.x, hi.x), clampf(p.pos.y, lo.y, hi.y), clampf(p.pos.z, lo.z, hi.z));
+        return (q - p.pos).length() / std::max(1.f, p.radius);
+    };
+    auto needs = [&](const Batch3D& b) { return !b.translucent && !b.shadowOnly && !b.verts.empty(); };
+    auto count = [&](const Batch3D& b) {
+        Vec3 lo, hi;
+        bounds(b.verts, lo, hi);
+        int n = 0;
+        for (const PointLight3D& p : L) n += reach(p, lo, hi) < 1.f;
+        return n;
+    };
+    // Mais de 8 luzes alcançando um lote: divide-o em pedaços do mapa (chunk × chunk px), cada um com as suas.
+    if (L.size() > kMaxBatchLights) {
+        std::vector<Batch3D> res;
+        res.reserve(out.batches.size());
+        for (Batch3D& b : out.batches) {
+            if (!needs(b) || count(b) <= (int)kMaxBatchLights) { res.push_back(std::move(b)); continue; }
+            std::map<std::pair<int, int>, size_t> where;
+            for (size_t i = 0; i + 2 < b.verts.size(); i += 3) {
+                float cx = (b.verts[i].x + b.verts[i + 1].x + b.verts[i + 2].x) / 3.f;
+                float cy = (b.verts[i].y + b.verts[i + 1].y + b.verts[i + 2].y) / 3.f;
+                std::pair<int, int> key((int)std::floor(cx / chunk), (int)std::floor(cy / chunk));
+                auto it = where.find(key);
+                if (it == where.end()) {
+                    Batch3D nb = b;
+                    nb.verts.clear();
+                    res.push_back(std::move(nb));
+                    it = where.emplace(key, res.size() - 1).first;
+                }
+                std::vector<Vertex3D>& dst = res[it->second].verts;
+                dst.insert(dst.end(), b.verts.begin() + (long)i, b.verts.begin() + (long)i + 3);
+            }
+        }
+        out.batches = std::move(res);
+    }
+    for (Batch3D& b : out.batches) {
+        b.lights.clear();
+        b.lightsAssigned = true;
+        if (!needs(b) || L.empty()) continue;
+        Vec3 lo, hi;
+        bounds(b.verts, lo, hi);
+        std::vector<std::pair<float, int>> cand;
+        for (size_t i = 0; i < L.size(); ++i) {
+            float r = reach(L[i], lo, hi);
+            if (r < 1.f) cand.push_back({r, (int)i});
+        }
+        std::sort(cand.begin(), cand.end());
+        for (size_t i = 0; i < cand.size() && i < kMaxBatchLights; ++i) b.lights.push_back(cand[i].second);
     }
 }
 

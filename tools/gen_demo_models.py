@@ -91,26 +91,49 @@ def tree():
         "scene": 0, "scenes": [{"nodes": [0]}],
         "nodes": [{"name": "tronco", "mesh": 0, "children": [1]}, {"name": "copa", "mesh": 1, "translation": [0, 0.8, 0]}],
         "meshes": [{"primitives": [trunk]}, {"primitives": [crown]}],
-        "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.45, 0.28, 0.12, 1]}},
-                      {"pbrMetallicRoughness": {"baseColorFactor": [0.2, 0.6, 0.25, 1]}}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [0.45, 0.28, 0.12, 1], "metallicFactor": 0, "roughnessFactor": 0.9}},
+                      {"pbrMetallicRoughness": {"baseColorFactor": [0.2, 0.6, 0.25, 1], "metallicFactor": 0, "roughnessFactor": 0.8}}],
     })
 
 def chest():
+    """Baú com material PBR completo: cor (textura), mapa de normais (tábuas em relevo, fechadura saliente)
+    e metal/rugosidade (madeira áspera, fechadura de metal polido)."""
     im = Image.new("RGBA", (64, 64), (160, 105, 50, 255)); d = ImageDraw.Draw(im)
     for y in range(0, 64, 16): d.line([0, y, 63, y], fill=(110, 70, 30, 255))
     d.rectangle([0, 0, 63, 63], outline=(90, 55, 20, 255), width=3)
     d.rectangle([26, 22, 37, 38], fill=(240, 200, 60, 255), outline=(150, 110, 20, 255))
-    buf = io.BytesIO(); im.save(buf, "PNG")
+    def png(img):
+        buf = io.BytesIO(); img.save(buf, "PNG"); return buf.getvalue()
+    # Altura: sulcos entre as tábuas e na borda, fechadura saliente.
+    def height(x, y):
+        if 26 <= x <= 37 and 22 <= y <= 38: return 1.0
+        if x < 3 or x > 60 or y < 3 or y > 60: return 0.2
+        if y % 16 in (0, 1): return 0.0
+        return 0.5
+    nm = Image.new("RGB", (64, 64)); mr = Image.new("RGB", (64, 64))
+    for y in range(64):
+        for x in range(64):
+            dx = height(min(63, x + 1), y) - height(max(0, x - 1), y)
+            dy = height(x, min(63, y + 1)) - height(x, max(0, y - 1))
+            s = 2.5
+            n = (-dx * s, dy * s, 1.0)   # verde = "para cima" na imagem (convenção do glTF)
+            l = math.sqrt(sum(c * c for c in n)); n = [c / l for c in n]
+            nm.putpixel((x, y), tuple(int(round((c * 0.5 + 0.5) * 255)) for c in n))
+            lock = 26 <= x <= 37 and 22 <= y <= 38
+            mr.putpixel((x, y), (255, 70 if lock else 210, 255 if lock else 0))   # G = rugosidade, B = metal
     g = GLB()
     P, N, T, I = box(1.0, 0.7, 0.7)
-    img = g.image(buf.getvalue())
+    imgs = [g.image(png(im)), g.image(png(nm)), g.image(png(mr))]
     prim = {"attributes": {"POSITION": g.floats(P, "VEC3"), "NORMAL": g.floats(N, "VEC3"), "TEXCOORD_0": g.floats(T, "VEC2")},
             "indices": g.indices(I), "material": 0}
     g.write(os.path.join(OUT, "bau.glb"), {
         "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0}],
         "meshes": [{"primitives": [prim]}],
-        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}],
-        "textures": [{"source": 0}], "images": [{"bufferView": img, "mimeType": "image/png"}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 1, "roughnessFactor": 1,
+                                                "metallicRoughnessTexture": {"index": 2}},
+                       "normalTexture": {"index": 1, "scale": 1}}],
+        "textures": [{"source": 0}, {"source": 1}, {"source": 2}],
+        "images": [{"bufferView": v, "mimeType": "image/png"} for v in imgs],
     })
 
 def rock():
@@ -160,7 +183,7 @@ def boneco():
         g.accessors.append({"bufferView": jv, "componentType": 5121, "count": len(P), "type": "VEC4"})
         ja = len(g.accessors) - 1
         wa = g.floats([(1, 0, 0, 0)] * len(P), "VEC4")
-        materials.append({"pbrMetallicRoughness": {"baseColorFactor": list(color)}})
+        materials.append({"pbrMetallicRoughness": {"baseColorFactor": list(color), "metallicFactor": 0, "roughnessFactor": 0.7}})
         prims.append({"attributes": {"POSITION": g.floats(P, "VEC3"), "NORMAL": g.floats(N, "VEC3"),
                                      "JOINTS_0": ja, "WEIGHTS_0": wa}, "indices": g.indices(I), "material": bi})
     ibm = []
@@ -226,7 +249,7 @@ def coin3d():
     g.write(os.path.join(OUT, "moeda3d.glb"), {
         "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "moeda", "mesh": 0}],
         "meshes": [{"primitives": [prim]}],
-        "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [1.0, 0.8, 0.15, 1]}}],
+        "materials": [{"pbrMetallicRoughness": {"baseColorFactor": [1.0, 0.8, 0.15, 1], "metallicFactor": 0.5, "roughnessFactor": 0.3}}],
         "animations": [{"name": "Girar", "samplers": [{"input": ti, "output": vi, "interpolation": "LINEAR"}],
                         "channels": [{"sampler": 0, "target": {"node": 0, "path": "rotation"}}]}],
     })

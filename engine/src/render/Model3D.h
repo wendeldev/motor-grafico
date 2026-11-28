@@ -5,7 +5,8 @@
 // (nós e esqueleto/skin; interpolação linear, degrau e cúbica aproximada).
 // Morph targets (deformações, ex.: expressões faciais): deslocamentos por alvo, pesos padrão da malha,
 // nomes (extras.targetNames) e animação de pesos ("weights"); aplicados antes do esqueleto.
-// Ainda não: materiais PBR completos.
+// Materiais PBR: metal/rugosidade (fatores e textura), mapa de normais (tangentes do arquivo ou calculadas),
+// emissivo (fator e textura).
 //
 // Os vértices são guardados no sistema do arquivo (Y para cima, frente em +Z, padrão do glTF);
 // quem desenha converte para o mundo do jogo (Z para cima).
@@ -23,12 +24,23 @@ namespace mg {
 struct ModelVertex {
     Vec3 pos, normal;
     float u = 0, v = 0;
+    Vec3 tangent{1, 0, 0};            // tangente (mapa de normais); w = sinal da bitangente
+    float tw = 1;
+};
+
+// Material PBR (metal/rugosidade do glTF). Texturas: caminhos como em ModelPart::texture.
+struct ModelMaterial {
+    bool pbr = false;                 // veio de um glTF (OBJ = material simples, sem brilho)
+    float metallic = 1, roughness = 1, normalScale = 1;
+    Color emissive{0, 0, 0, 1};
+    std::string normalTexture, mrTexture, emissiveTexture;   // mrTexture: G = rugosidade, B = metal
 };
 
 struct ModelPart {
     std::vector<ModelVertex> verts;   // triângulos (3 vértices cada), já com a transformação do nó
     Color color{1, 1, 1, 1};          // cor base do material
     std::string texture;              // caminho da textura ("" = sem textura). Pode ser "model:<arquivo>#<n>"
+    ModelMaterial mat;
 };
 
 struct ModelNode {
@@ -66,6 +78,7 @@ struct ModelRawPart {
     int skin = -1;
     std::vector<int> joints;          // 4 por vértice (índices em ModelSkin::joints)
     std::vector<float> weights;       // 4 por vértice
+    bool hasTangents = false;         // tangentes vieram do arquivo
     // Morph targets: deslocamento de posição/normal por alvo e por vértice; pesos padrão; nomes.
     std::vector<std::vector<Vec3>> morphPos, morphNrm;
     std::vector<float> morphDefault;

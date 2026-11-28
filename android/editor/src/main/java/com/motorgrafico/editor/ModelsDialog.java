@@ -121,6 +121,12 @@ public class ModelsDialog extends EditDialog {
             } else {
                 into.addView(Ui.hint(ctx, "Sem animações (modelo estático)."));
             }
+            if (info.optInt("normalMaps") + info.optInt("mrMaps") + info.optInt("emissive") + info.optInt("metalParts") > 0) {
+                into.addView(Ui.hint(ctx, String.format(Locale.US,
+                        "Material: %d parte(s) com mapa de normais, %d com textura de metal/rugosidade, %d com brilho próprio "
+                                + "(emissivo), %d metálica(s).", info.optInt("normalMaps"), info.optInt("mrMaps"),
+                        info.optInt("emissive"), info.optInt("metalParts"))));
+            }
             JSONArray morphs = info.optJSONArray("morphs");
             if (morphs != null && morphs.length() > 0) {
                 StringBuilder sb = new StringBuilder("Deformações (morph targets): ");

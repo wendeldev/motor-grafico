@@ -133,8 +133,19 @@ olhar para baixo); neblina linear por distância da câmera, na cor do horizonte
 (`extras.targetNames`), animação de pesos ("weights", linear/degrau/cúbica), aplicados antes do esqueleto;
 ação *Deformação do modelo 3D* (nome, intensidade, transição) por objeto; nomes listados no editor.
 
-**Ainda não incluído:** materiais PBR completos (metal/rugosidade, mapas de normais), sombras de sprites em
-pé, mais de 8 luzes pontuais simultâneas.
+**Materiais PBR ✅**: metal/rugosidade (fatores e textura G/B), GGX + Smith + Fresnel de Schlick, mapa de
+normais em espaço tangente (tangentes do arquivo ou calculadas pelas UVs, convenção do glTF), emissivo
+(fator e textura); metais refletem o céu da fase (aproximação, sem mapa de ambiente). Blocos, sprites e .obj
+continuam com a luz difusa simples.
+
+**Sombras reais de sprites em pé ✅**: cada sprite projeta a silhueta recortada (virada para o sol) no mapa de
+sombras; o sprite visível não é escurecido pela própria silhueta.
+
+**Mais de 8 luzes ✅**: até 64 luzes pontuais na cena; lotes alcançados por mais de 8 são divididos em pedaços
+de 4×4 tiles e cada pedaço recebe as 8 que mais o alcançam.
+
+**Ainda não incluído:** sombras das luzes pontuais (só o sol projeta sombra), mapa de ambiente/reflexos reais,
+oclusão de ambiente, transparência parcial em modelos (alfa misturado).
 
 ## O que não será prometido
 

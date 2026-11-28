@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1002 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1067 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -60,6 +60,10 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   caixa atinge a caixa (sem ela, o mesmo pixel cai no chão atrás); a borracha apaga e desfazer devolve;
   tocar no meio de uma árvore 3D a seleciona e arrastar a leva para o leste; arrastar no vazio desseleciona
   e gira a câmera; colocar põe o objeto no ponto tocado; pinça aproxima sem pintar nada.
+- **PBR, sombras de sprites e luzes**: o baú do exemplo traz mapa de normais e metal/rugosidade em textura;
+  árvore não metálica; .obj sem PBR; tangentes perpendiculares às normais e na direção de u; lote do baú com as
+  três texturas; com sombras reais há silhuetas de sprites só para o mapa de sombras e nenhuma sombra
+  redonda; 20 luzes num chão grande: lotes divididos, nenhum com mais de 8, todas as luzes usadas.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -70,7 +74,11 @@ e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na fr
 os dois lados ficam iguais. **Luz pontual**: numa fase escura, o chão perto de um lampião fica claro (129)
 e longe, escuro (22). **Céu**: com a câmera baixa o horizonte fica a 32% da altura, o topo tem a cor do
 alto e clareia perto do horizonte; olhando para baixo não há céu; sem céu, cor de fundo. **Neblina**: o chão
-16 tiles ao norte fica com a cor do horizonte e o chão perto da câmera não muda.
+16 tiles ao norte fica com a cor do horizonte e o chão perto da câmera não muda. **PBR**: com o sol no
+ângulo de espelho, o chão liso reflete 255 contra 101 do áspero; metal fora do reflexo fica mais escuro (26
+contra 61); o mapa de normais inclinado para o sol clareia o chão (105 contra 42); emissivo brilha sem luz.
+**Sombra de sprite**: a placa em pé escurece o chão a oeste (75 contra 121) sem escurecer a si mesma.
+**12 luzes**: todas acendem o chão embaixo delas, com no máximo 8 por lote.
 
 **Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
 desenho e 1 página, com a imagem igual à referência.
@@ -116,6 +124,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] PBR: um .glb seu com mapa de normais e metal; FPS da Fase 4 com sombras de sprites; muitas tochas.
 - [ ] Morph targets: um .glb seu com shape keys (Blender) e a ação nas regras.
 - [ ] Céu e neblina: aparência no tablet (faixas no degradê?), FPS igual com neblina.
 - [ ] Iluminação: sombras na Fase 4 sem "serrilhado" ou manchas no tablet; FPS com sombras ligadas e desligadas.

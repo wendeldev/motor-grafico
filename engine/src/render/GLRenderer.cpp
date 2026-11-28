@@ -35,24 +35,33 @@ static const char* kVS3 =
     "attribute vec2 a_uv;\n"
     "attribute vec4 a_color;\n"
     "attribute vec3 a_normal;\n"
+    "attribute vec2 a_raw;\n"
+    "attribute vec4 a_tangent;\n"
     "uniform mat4 u_mvp;\n"
     "uniform mat4 u_lightMvp;\n"
+    "uniform vec3 u_sunDir;\n"
+    "uniform float u_shadowPush;\n"
     "varying vec2 v_uv;\n"
+    "varying vec2 v_raw;\n"
     "varying vec4 v_color;\n"
     "varying vec3 v_normal;\n"
+    "varying vec4 v_tangent;\n"
     "varying vec3 v_world;\n"
     "varying vec4 v_shadow;\n"
     "void main() {\n"
     "  v_uv = a_uv;\n"
+    "  v_raw = a_raw;\n"
     "  v_color = a_color;\n"
     "  v_normal = a_normal;\n"
+    "  v_tangent = a_tangent;\n"
     "  v_world = a_pos;\n"
-    "  v_shadow = u_lightMvp * vec4(a_pos, 1.0);\n"
+    "  v_shadow = u_lightMvp * vec4(a_pos + u_sunDir * u_shadowPush, 1.0);\n"
     "  gl_Position = u_mvp * vec4(a_pos, 1.0);\n"
     "}\n";
 
-// Luz por pixel: ambiente + sol (com sombra do mapa de sombras, 4 amostras) + até 8 luzes pontuais;
-// normal virada para a câmera (modelos com faces invertidas não ficam escuros); neblina linear.
+// Luz por pixel: ambiente + sol (com sombra do mapa de sombras, 4 amostras) + até 8 luzes pontuais por lote;
+// normal virada para a câmera; neblina linear. Materiais PBR (modelos glTF): metal/rugosidade com GGX,
+// Smith e Fresnel de Schlick, mapa de normais (espaço tangente) e emissivo. Sem PBR: difusa simples.
 static const char* kFS3 =
     "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
     "precision highp float;\n"
@@ -61,13 +70,29 @@ static const char* kFS3 =
     "#endif\n"
     "uniform sampler2D u_tex;\n"
     "uniform sampler2D u_shadowMap;\n"
+    "uniform sampler2D u_nrmTex;\n"
+    "uniform sampler2D u_mrTex;\n"
+    "uniform sampler2D u_emTex;\n"
+    "uniform vec4 u_nrmRect;\n"
+    "uniform vec4 u_mrRect;\n"
+    "uniform vec4 u_emRect;\n"
     "uniform float u_cutout;\n"
     "uniform float u_lit;\n"
     "uniform float u_shadowOn;\n"
     "uniform float u_texel;\n"
+    "uniform float u_pbr;\n"
+    "uniform float u_metallic;\n"
+    "uniform float u_roughness;\n"
+    "uniform float u_normalScale;\n"
+    "uniform float u_hasNrm;\n"
+    "uniform float u_hasMr;\n"
+    "uniform float u_hasEm;\n"
+    "uniform vec3 u_emissive;\n"
     "uniform vec3 u_sunDir;\n"
     "uniform vec3 u_sunColor;\n"
     "uniform vec3 u_ambient;\n"
+    "uniform vec3 u_envTop;\n"
+    "uniform vec3 u_envHorizon;\n"
     "uniform vec3 u_eye;\n"
     "uniform vec3 u_lightPos[8];\n"
     "uniform vec3 u_lightColor[8];\n"
@@ -77,20 +102,57 @@ static const char* kFS3 =
     "uniform float u_fogStart;\n"
     "uniform float u_fogEnd;\n"
     "varying vec2 v_uv;\n"
+    "varying vec2 v_raw;\n"
     "varying vec4 v_color;\n"
     "varying vec3 v_normal;\n"
+    "varying vec4 v_tangent;\n"
     "varying vec3 v_world;\n"
     "varying vec4 v_shadow;\n"
     "float unpackDepth(vec4 c) { return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)); }\n"
     "float lit(vec2 uv, float d) { return d - 0.004 > unpackDepth(texture2D(u_shadowMap, uv)) ? 0.0 : 1.0; }\n"
+    "vec2 sub(vec4 r) { return r.xy + clamp(v_raw, 0.0, 1.0) * r.zw; }\n"
+    // Resposta de uma luz (direção L, cor c já atenuada): difusa (Lambert) ou PBR.
+    "vec3 shade(vec3 n, vec3 v, vec3 l, vec3 c, vec3 albedo, float metal, float rough) {\n"
+    "  float nl = max(dot(n, l), 0.0);\n"
+    "  if (u_pbr < 0.5) return albedo * c * nl;\n"
+    "  vec3 h = normalize(v + l);\n"
+    "  float nv = max(dot(n, v), 0.001), nh = max(dot(n, h), 0.0), vh = max(dot(v, h), 0.0);\n"
+    "  float a = rough * rough, a2 = a * a;\n"
+    "  float dd = nh * nh * (a2 - 1.0) + 1.0;\n"
+    "  float D = a2 / (3.14159 * dd * dd);\n"
+    "  float k = (rough + 1.0) * (rough + 1.0) / 8.0;\n"
+    "  float G = nl / (nl * (1.0 - k) + k) * nv / (nv * (1.0 - k) + k);\n"
+    "  vec3 F0 = mix(vec3(0.04), albedo, metal);\n"
+    "  vec3 F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0);\n"
+    "  vec3 spec = D * G * F / max(4.0 * nl * nv, 0.001);\n"
+    "  vec3 kd = (vec3(1.0) - F) * (1.0 - metal);\n"
+    // ×π: a mesma escala da difusa simples (cor da luz × albedo × N·L).
+    "  return (kd * albedo + spec * 3.14159) * c * nl;\n"
+    "}\n"
     "void main() {\n"
     "  vec4 c = texture2D(u_tex, v_uv) * v_color;\n"
     "  if (c.a < u_cutout) discard;\n"
     "  vec3 toEye = u_eye - v_world;\n"
     "  vec3 rgb = c.rgb;\n"
     "  if (u_lit > 0.5) {\n"
+    "    vec3 v = normalize(toEye);\n"
     "    vec3 n = normalize(v_normal);\n"
-    "    if (dot(n, toEye) < 0.0) n = -n;\n"
+    "    float flip = dot(n, toEye) < 0.0 ? -1.0 : 1.0;\n"
+    "    n *= flip;\n"
+    "    if (u_hasNrm > 0.5) {\n"
+    "      vec3 t = normalize(v_tangent.xyz * flip - n * dot(n, v_tangent.xyz * flip));\n"
+    "      vec3 b = cross(n, t) * v_tangent.w;\n"
+    "      vec3 tn = texture2D(u_nrmTex, sub(u_nrmRect)).xyz * 2.0 - 1.0;\n"
+    "      tn.xy *= u_normalScale;\n"
+    "      n = normalize(t * tn.x + b * tn.y + n * tn.z);\n"
+    "    }\n"
+    "    float metal = u_metallic, rough = u_roughness;\n"
+    "    if (u_hasMr > 0.5) {\n"
+    "      vec4 mr = texture2D(u_mrTex, sub(u_mrRect));\n"
+    "      rough *= mr.g;\n"
+    "      metal *= mr.b;\n"
+    "    }\n"
+    "    rough = clamp(rough, 0.04, 1.0);\n"
     "    float sh = 1.0;\n"
     "    if (u_shadowOn > 0.5) {\n"
     "      vec3 p = v_shadow.xyz / v_shadow.w * 0.5 + 0.5;\n"
@@ -100,15 +162,31 @@ static const char* kFS3 =
     "                     lit(p.xy + vec2(-t, t), p.z) + lit(p.xy + vec2(t, t), p.z));\n"
     "      }\n"
     "    }\n"
-    "    vec3 light = u_ambient + u_sunColor * max(dot(n, u_sunDir), 0.0) * sh;\n"
+    "    vec3 albedo = c.rgb;\n"
+    // Ambiente: difusa; no PBR, metais refletem o ambiente com a própria cor (menos quanto mais ásperos).
+    "    vec3 outc = albedo * u_ambient;\n"
+    "    if (u_pbr > 0.5) {\n"
+    "      vec3 F0 = mix(vec3(0.04), albedo, metal);\n"
+    "      vec3 r = reflect(-v, n);\n"
+    "      vec3 env = r.z > 0.0 ? mix(u_envHorizon, u_envTop, r.z) : u_ambient * 0.6 + u_sunColor * 0.4;\n"
+    "      env = mix(env, u_ambient, rough * 0.7);\n"
+    "      outc = u_ambient * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough);\n"
+    "    }\n"
+    "    outc += shade(n, v, u_sunDir, u_sunColor * sh, albedo, metal, rough);\n"
     "    for (int i = 0; i < 8; i++) {\n"
     "      if (i >= u_lightCount) break;\n"
     "      vec3 d = u_lightPos[i] - v_world;\n"
     "      float dist = length(d);\n"
     "      float att = clamp(1.0 - dist / u_lightRadius[i], 0.0, 1.0);\n"
-    "      light += u_lightColor[i] * att * att * (0.35 + 0.65 * max(dot(n, d / max(dist, 0.001)), 0.0));\n"
+    "      vec3 l = d / max(dist, 0.001);\n"
+    // Luz pontual: um pouco de luz mesmo em faces de lado (como uma tocha iluminando o ambiente).
+    "      vec3 lc = u_lightColor[i] * att * att;\n"
+    "      outc += 0.65 * shade(n, v, l, lc, albedo, metal, rough) + 0.35 * albedo * lc * (1.0 - metal);\n"
     "    }\n"
-    "    rgb *= light;\n"
+    "    rgb = outc;\n"
+    "    vec3 em = u_emissive;\n"
+    "    if (u_hasEm > 0.5) em *= texture2D(u_emTex, sub(u_emRect)).rgb;\n"
+    "    rgb += em;\n"
     "  }\n"
     "  if (u_fogEnd > u_fogStart) {\n"
     "    float f = clamp((length(toEye) - u_fogStart) / (u_fogEnd - u_fogStart), 0.0, 1.0);\n"
@@ -216,6 +294,8 @@ bool GLRenderer::init(std::string& err) {
             glBindAttribLocation(p3, 1, "a_uv");
             glBindAttribLocation(p3, 2, "a_color");
             glBindAttribLocation(p3, 3, "a_normal");
+            glBindAttribLocation(p3, 4, "a_raw");
+            glBindAttribLocation(p3, 5, "a_tangent");
             glLinkProgram(p3);
             glDeleteShader(v3);
             glDeleteShader(f3);
@@ -387,15 +467,18 @@ void GLRenderer::ensureShadowTarget() {
 void GLRenderer::uploadBatch(const Batch3D& b, const Entry* e) {
     float du = e->u1 - e->u0, dv = e->v1 - e->v0;
     verts_.clear();
-    verts_.reserve(b.verts.size() * 12);
+    verts_.reserve(b.verts.size() * 18);
     for (const Vertex3D& v : b.verts)
-        verts_.insert(verts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a, v.nx, v.ny, v.nz});
-    const GLsizei stride = 12 * sizeof(float);
+        verts_.insert(verts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a, v.nx, v.ny, v.nz,
+                                     v.u, v.v, v.tx, v.ty, v.tz, v.tw});
+    const GLsizei stride = 18 * sizeof(float);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts_.size() * sizeof(float)), verts_.data(), GL_STREAM_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
     glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(5 * sizeof(float)));
     glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (const void*)(9 * sizeof(float)));
+    glVertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(12 * sizeof(float)));
+    glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(14 * sizeof(float)));
 }
 
 void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
@@ -410,7 +493,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     Entry whiteEntry;
     whiteEntry.tex = white_;
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    for (GLuint a = 0; a < 4; ++a) glEnableVertexAttribArray(a);
+    for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
 
     // 1) Mapa de sombras (do ponto de vista do sol): blocos e modelos.
     bool shadows = L.shadows && shadowOk_;
@@ -433,7 +516,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         glUniform1i(glGetUniformLocation(programShadow_, "u_tex"), 0);
         glActiveTexture(GL_TEXTURE0);
         for (const Batch3D& b : list.batches) {
-            if (b.translucent || !b.caster || b.verts.empty()) continue;
+            if (b.translucent || !b.caster || b.verts.empty()) continue;   // inclui as silhuetas de sprites (shadowOnly)
             const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
             glBindTexture(GL_TEXTURE_2D, e->tex);
             uploadBatch(b, e);
@@ -453,7 +536,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         renderSkyGradient(L.skyTop, L.skyHorizon, L.horizonY, w, h);
     }
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    for (GLuint a = 0; a < 4; ++a) glEnableVertexAttribArray(a);
+    for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
     glUseProgram(program3d_);
     glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_mvp"), 1, GL_FALSE, list.viewProj.m);
     glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_lightMvp"), 1, GL_FALSE, L.lightViewProj.m);
@@ -465,18 +548,67 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     glUniform3f(glGetUniformLocation(program3d_, "u_sunColor"), L.sun.r, L.sun.g, L.sun.b);
     glUniform3f(glGetUniformLocation(program3d_, "u_ambient"), L.ambient.r, L.ambient.g, L.ambient.b);
     glUniform3f(glGetUniformLocation(program3d_, "u_eye"), L.eye.x, L.eye.y, L.eye.z);
-    float lp[24] = {0}, lc[24] = {0}, lr[8] = {1, 1, 1, 1, 1, 1, 1, 1};
-    int n = (int)std::min<size_t>(8, L.lights.size());
-    for (int i = 0; i < n; ++i) {
-        const PointLight3D& p = L.lights[(size_t)i];
-        lp[i * 3] = p.pos.x; lp[i * 3 + 1] = p.pos.y; lp[i * 3 + 2] = p.pos.z;
-        lc[i * 3] = p.color.r; lc[i * 3 + 1] = p.color.g; lc[i * 3 + 2] = p.color.b;
-        lr[i] = p.radius;
+    // Reflexo dos metais: o céu (ou, sem céu, a luz ambiente um pouco mais forte).
+    {
+        Color top = L.sky ? L.skyTop : Color(L.ambient.r * 1.3f, L.ambient.g * 1.3f, L.ambient.b * 1.3f, 1);
+        Color hor = L.sky ? L.skyHorizon : top;
+        glUniform3f(glGetUniformLocation(program3d_, "u_envTop"), top.r, top.g, top.b);
+        glUniform3f(glGetUniformLocation(program3d_, "u_envHorizon"), hor.r, hor.g, hor.b);
     }
-    glUniform3fv(glGetUniformLocation(program3d_, "u_lightPos"), 8, lp);
-    glUniform3fv(glGetUniformLocation(program3d_, "u_lightColor"), 8, lc);
-    glUniform1fv(glGetUniformLocation(program3d_, "u_lightRadius"), 8, lr);
-    glUniform1i(glGetUniformLocation(program3d_, "u_lightCount"), n);
+    // Luzes pontuais: cada lote manda as suas (até 8); só reenvia quando a lista muda.
+    GLint uLP = glGetUniformLocation(program3d_, "u_lightPos"), uLC = glGetUniformLocation(program3d_, "u_lightColor"),
+          uLR = glGetUniformLocation(program3d_, "u_lightRadius"), uLN = glGetUniformLocation(program3d_, "u_lightCount");
+    std::vector<int> sentLights;
+    bool lightsSent = false;
+    auto sendLights = [&](const Batch3D& b) {
+        std::vector<int> want;
+        if (b.lightsAssigned) want = b.lights;
+        else for (int i = 0; i < (int)std::min<size_t>(8, L.lights.size()); ++i) want.push_back(i);
+        if (lightsSent && want == sentLights) return;
+        float lp[24] = {0}, lc[24] = {0}, lr[8] = {1, 1, 1, 1, 1, 1, 1, 1};
+        int n = 0;
+        for (int idx : want) {
+            if (n >= 8 || idx < 0 || idx >= (int)L.lights.size()) continue;
+            const PointLight3D& p = L.lights[(size_t)idx];
+            lp[n * 3] = p.pos.x; lp[n * 3 + 1] = p.pos.y; lp[n * 3 + 2] = p.pos.z;
+            lc[n * 3] = p.color.r; lc[n * 3 + 1] = p.color.g; lc[n * 3 + 2] = p.color.b;
+            lr[n] = p.radius;
+            ++n;
+        }
+        glUniform3fv(uLP, 8, lp);
+        glUniform3fv(uLC, 8, lc);
+        glUniform1fv(uLR, 8, lr);
+        glUniform1i(uLN, n);
+        sentLights = want;
+        lightsSent = true;
+    };
+    // Material do lote (PBR) e texturas extras nas unidades 2 (normais), 3 (metal/rugosidade) e 4 (emissivo).
+    GLint uPbr = glGetUniformLocation(program3d_, "u_pbr"), uMet = glGetUniformLocation(program3d_, "u_metallic"),
+          uRough = glGetUniformLocation(program3d_, "u_roughness"), uNS = glGetUniformLocation(program3d_, "u_normalScale"),
+          uEm = glGetUniformLocation(program3d_, "u_emissive"), uPush = glGetUniformLocation(program3d_, "u_shadowPush");
+    glUniform1i(glGetUniformLocation(program3d_, "u_nrmTex"), 2);
+    glUniform1i(glGetUniformLocation(program3d_, "u_mrTex"), 3);
+    glUniform1i(glGetUniformLocation(program3d_, "u_emTex"), 4);
+    struct Extra { const char* has; const char* rect; GLenum unit; };
+    const Extra extras[3] = {{"u_hasNrm", "u_nrmRect", GL_TEXTURE2}, {"u_hasMr", "u_mrRect", GL_TEXTURE3}, {"u_hasEm", "u_emRect", GL_TEXTURE4}};
+    auto sendMaterial = [&](const Batch3D& b) {
+        const Material3D& m = b.mat;
+        glUniform1f(uPbr, m.pbr ? 1.f : 0.f);
+        glUniform1f(uMet, m.metallic);
+        glUniform1f(uRough, m.roughness);
+        glUniform1f(uNS, m.normalScale);
+        glUniform3f(uEm, m.emissive.r, m.emissive.g, m.emissive.b);
+        glUniform1f(uPush, b.shadowPush);
+        const int texs[3] = {m.normalTex, m.mrTex, m.emissiveTex};
+        for (int k = 0; k < 3; ++k) {
+            const Entry* x = texs[k] >= 0 && texs[k] < (int)ents.size() ? ents[(size_t)texs[k]] : nullptr;
+            glUniform1f(glGetUniformLocation(program3d_, extras[k].has), x ? 1.f : 0.f);
+            glActiveTexture(extras[k].unit);
+            glBindTexture(GL_TEXTURE_2D, x ? x->tex : white_);
+            if (x) glUniform4f(glGetUniformLocation(program3d_, extras[k].rect), x->u0, x->v0, x->u1 - x->u0, x->v1 - x->v0);
+        }
+        glActiveTexture(GL_TEXTURE0);
+    };
     glUniform3f(glGetUniformLocation(program3d_, "u_fogColor"), L.fog.r, L.fog.g, L.fog.b);
     glUniform1f(glGetUniformLocation(program3d_, "u_fogStart"), L.fogStart);
     glUniform1f(glGetUniformLocation(program3d_, "u_fogEnd"), L.fogEnd);
@@ -502,7 +634,9 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
             glUniform1f(uLit, 1.f);
         }
         for (const Batch3D& b : list.batches) {
-            if (b.translucent != translucent || b.verts.empty()) continue;
+            if (b.translucent != translucent || b.shadowOnly || b.verts.empty()) continue;
+            sendMaterial(b);
+            if (!translucent) sendLights(b);
             const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
             glBindTexture(GL_TEXTURE_2D, e->tex);
             uploadBatch(b, e);
@@ -512,7 +646,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);
-    for (GLuint a = 0; a < 4; ++a) glDisableVertexAttribArray(a);
+    for (GLuint a = 0; a < 6; ++a) glDisableVertexAttribArray(a);
 }
 
 void GLRenderer::renderSkyGradient(Color top, Color horizon, float horizonY, int w, int h) {

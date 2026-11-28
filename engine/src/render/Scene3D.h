@@ -25,4 +25,9 @@ View3D makeView3D(Vec3 target, float yawDeg, float pitchDeg, float distance, flo
 
 void buildScene3D(const World& w, const View3D& view, DrawList3D& out);
 
+// Luzes pontuais: a cena guarda até kMaxSceneLights (as mais próximas da câmera); cada lote recebe as até
+// kMaxBatchLights que o alcançam. Lotes alcançados por mais luzes são divididos em pedaços do mapa.
+constexpr size_t kMaxSceneLights = 64, kMaxBatchLights = 8;
+void assignLights(DrawList3D& out, float chunk);
+
 } // namespace mg

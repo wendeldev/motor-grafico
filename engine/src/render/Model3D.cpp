@@ -85,6 +85,27 @@ void finish(Model3D& m) {
             for (int k = 0; k < 3; ++k) if (v[k].normal.length() <= 0.001f) v[k].normal = n;
         }
     }
+    // Tangentes (para o mapa de normais): pelas coordenadas de textura de cada triângulo, se o arquivo não trouxe.
+    for (auto& rp : m.raw) {
+        if (rp.hasTangents) continue;
+        auto& vs = rp.part.verts;
+        for (size_t i = 0; i + 2 < vs.size(); i += 3) {
+            ModelVertex* v = &vs[i];
+            Vec3 e1 = v[1].pos - v[0].pos, e2 = v[2].pos - v[0].pos;
+            float du1 = v[1].u - v[0].u, dv1 = v[1].v - v[0].v, du2 = v[2].u - v[0].u, dv2 = v[2].v - v[0].v;
+            float det = du1 * dv2 - du2 * dv1;
+            Vec3 t = std::fabs(det) > 1e-12f ? (e1 * dv2 - e2 * dv1) * (1.f / det) : e1;
+            Vec3 b = std::fabs(det) > 1e-12f ? (e2 * du1 - e1 * du2) * (1.f / det) : e2;
+            for (int k = 0; k < 3; ++k) {
+                Vec3 n = v[k].normal;
+                Vec3 tk = (t - n * n.dot(t));
+                if (tk.length() < 1e-8f) tk = std::fabs(n.x) < 0.9f ? Vec3(1, 0, 0).cross(n) : Vec3(0, 1, 0).cross(n);
+                v[k].tangent = tk.normalized();
+                // Convenção do glTF: verde do mapa de normais = "para cima" na imagem (v diminuindo).
+                v[k].tw = n.cross(v[k].tangent).dot(b) > 0 ? -1.f : 1.f;
+            }
+        }
+    }
     m.pose(-1, 0, false, m.parts);   // pose de repouso
     bool first = true;
     for (auto& p : m.parts) {
@@ -358,6 +379,7 @@ void Model3D::pose(int anim, float time, bool loop, std::vector<ModelPart>& out,
         ModelPart& dst = out[pi];
         dst.color = rp.part.color;
         dst.texture = rp.part.texture;
+        dst.mat = rp.part.mat;
         dst.verts.resize(rp.part.verts.size());
         std::vector<Mat4> jm;
         const ModelSkin* sk = rp.skin >= 0 && rp.skin < (int)skins.size() ? &skins[(size_t)rp.skin] : nullptr;
@@ -418,6 +440,9 @@ void Model3D::pose(int anim, float time, bool loop, std::vector<ModelPart>& out,
             const Vec3& n = src.normal;
             d.normal = Vec3(M.m[0] * n.x + M.m[4] * n.y + M.m[8] * n.z, M.m[1] * n.x + M.m[5] * n.y + M.m[9] * n.z,
                             M.m[2] * n.x + M.m[6] * n.y + M.m[10] * n.z).normalized();
+            const Vec3& tg = src.tangent;
+            d.tangent = Vec3(M.m[0] * tg.x + M.m[4] * tg.y + M.m[8] * tg.z, M.m[1] * tg.x + M.m[5] * tg.y + M.m[9] * tg.z,
+                             M.m[2] * tg.x + M.m[6] * tg.y + M.m[10] * tg.z).normalized();
         }
     }
 }
@@ -607,6 +632,9 @@ struct Gltf {
             if (attrs.has("NORMAL") && !accessor(attrs.getInt("NORMAL"), N, nc)) return;
             if (attrs.has("TEXCOORD_0") && !accessor(attrs.getInt("TEXCOORD_0"), T, tc)) return;
             if (prim.has("indices") && !accessor(prim.getInt("indices"), I, ic)) return;
+            std::vector<float> TG;
+            int tgc = 0;
+            if (attrs.has("TANGENT") && (!accessor(attrs.getInt("TANGENT"), TG, tgc) || tgc != 4)) TG.clear();
             std::vector<float> J, W;
             int jc = 0, wc = 0;
             if (skin >= 0 && attrs.has("JOINTS_0") && attrs.has("WEIGHTS_0")) {
@@ -639,15 +667,30 @@ struct Gltf {
             for (size_t k = rp.morphNames.size(); k < TP.size(); ++k) rp.morphNames.push_back("alvo " + std::to_string(k + 1));
             rp.morphNames.resize(TP.size());
             ModelPart part;
+            part.mat.pbr = true;
             if (prim.has("material")) {
                 const Json& mat = doc.get("materials")[(size_t)prim.getInt("material")];
                 const Json& pbr = mat.get("pbrMetallicRoughness");
                 const Json& bc = pbr.get("baseColorFactor");
                 if (bc.size() == 4) part.color = Color((float)bc[0].num(), (float)bc[1].num(), (float)bc[2].num(), (float)bc[3].num());
-                if (pbr.get("baseColorTexture").has("index")) {
-                    const Json& tex = doc.get("textures")[(size_t)pbr.get("baseColorTexture").getInt("index")];
-                    if (tex.has("source")) part.texture = imagePath(tex.getInt("source"));
-                }
+                auto texOf = [&](const Json& ref) -> std::string {
+                    if (!ref.has("index")) return "";
+                    int ti = ref.getInt("index");
+                    if (ti < 0 || ti >= (int)doc.get("textures").size()) return "";
+                    const Json& tex = doc.get("textures")[(size_t)ti];
+                    return tex.has("source") ? imagePath(tex.getInt("source")) : "";
+                };
+                part.texture = texOf(pbr.get("baseColorTexture"));
+                ModelMaterial& mt = part.mat;
+                mt.metallic = (float)pbr.getNum("metallicFactor", 1);
+                mt.roughness = (float)pbr.getNum("roughnessFactor", 1);
+                mt.mrTexture = texOf(pbr.get("metallicRoughnessTexture"));
+                mt.normalTexture = texOf(mat.get("normalTexture"));
+                mt.normalScale = (float)mat.get("normalTexture").getNum("scale", 1);
+                mt.emissiveTexture = texOf(mat.get("emissiveTexture"));
+                const Json& ef = mat.get("emissiveFactor");
+                if (ef.size() == 3) mt.emissive = Color((float)ef[0].num(), (float)ef[1].num(), (float)ef[2].num(), 1);
+                else if (!mt.emissiveTexture.empty()) mt.emissive = Color(0, 0, 0, 1);   // spec: fator padrão 0
             }
             size_t nverts = P.size() / 3;
             auto vertex = [&](size_t k) {
@@ -663,6 +706,13 @@ struct Gltf {
                                     world.m[2] * n.x + world.m[6] * n.y + world.m[10] * n.z).normalized();
                 }
                 if (tc >= 2 && k * tc + 1 < T.size()) { v.u = T[k * tc]; v.v = T[k * tc + 1]; }
+                if (!TG.empty() && k * 4 + 3 < TG.size()) {
+                    Vec3 t(TG[k * 4], TG[k * 4 + 1], TG[k * 4 + 2]);
+                    v.tangent = Vec3(world.m[0] * t.x + world.m[4] * t.y + world.m[8] * t.z,
+                                     world.m[1] * t.x + world.m[5] * t.y + world.m[9] * t.z,
+                                     world.m[2] * t.x + world.m[6] * t.y + world.m[10] * t.z).normalized();
+                    v.tw = TG[k * 4 + 3] < 0 ? -1.f : 1.f;
+                }
                 return v;
             };
             auto emit = [&](size_t k) {
@@ -692,6 +742,7 @@ struct Gltf {
             } else {
                 for (size_t k = 0; k + 2 < nverts; k += 3) { emit(k); emit(k + 1); emit(k + 2); }
             }
+            rp.hasTangents = !TG.empty();
             rp.part = std::move(part);
             m.raw.push_back(std::move(rp));
         }
@@ -762,6 +813,7 @@ void blendPoses(const std::vector<ModelPart>& a, const std::vector<ModelPart>& b
             ModelVertex& o = out[p].verts[v];
             o.pos = va.pos + (vb.pos - va.pos) * k;
             o.normal = (va.normal + (vb.normal - va.normal) * k).normalized();
+            o.tangent = (va.tangent + (vb.tangent - va.tangent) * k).normalized();
         }
     }
 }
