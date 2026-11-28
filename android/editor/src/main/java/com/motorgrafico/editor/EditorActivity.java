@@ -1013,7 +1013,8 @@ public class EditorActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (play != null && play.isRunning()) {
-            stopPlay();
+            if (play.isPaused()) play.onBackPressed();   // fecha o menu de pausa e continua
+            else stopPlay();
             return;
         }
         if (state.optBoolean("unsaved")) save(false);

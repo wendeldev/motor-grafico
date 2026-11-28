@@ -166,7 +166,7 @@ public class HudView extends View {
         }
     }
 
-    private Bitmap itemIcon(String itemId) {
+    Bitmap itemIcon(String itemId) {
         JSONObject def = itemDef(itemId);
         if (def == null || def.optString("sheet").isEmpty()) return null;
         String key = def.optString("sheet") + "#" + def.optInt("frame");

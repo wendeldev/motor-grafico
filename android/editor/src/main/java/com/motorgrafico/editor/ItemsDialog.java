@@ -106,6 +106,21 @@ public class ItemsDialog extends EditDialog {
         }));
         into.addView(Ui.stepper(ctx, "Bônus de dano", it.optDouble("damage"), -100, 1000, 1, ObjectTypesDialog.setter(it, "damage")));
         into.addView(Ui.stepper(ctx, "Bônus de vida máxima", it.optDouble("maxHp"), -100, 1000, 1, ObjectTypesDialog.setter(it, "maxHp")));
+        into.addView(Ui.check(ctx, "Pode ser usado no inventário (botão Usar)", it.optBoolean("usable", false), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(it, "usable", v);
+            }
+        }));
+        into.addView(Ui.stepper(ctx, "Cura ao usar (vida)", it.optDouble("heal", 0), 0, 1000, 1, ObjectTypesDialog.setter(it, "heal")));
+        into.addView(Ui.check(ctx, "Gasta ao usar (consumível)", it.optBoolean("consume", true), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(it, "consume", v);
+            }
+        }));
+        into.addView(Ui.hint(ctx, "Itens com encaixe (arma, armadura) podem ser equipados no inventário do menu de pausa (\u23F8). "
+                + "Use o gatilho 'Quando usar item' para efeitos próprios (ex.: abrir uma porta com a chave)."));
         addDeleteButton(into, "item");
     }
 }

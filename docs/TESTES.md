@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1215 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1231 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -96,6 +96,10 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   1 s segura no ponto; plataforma com caminho leva o herói junto; inimigo de plataforma vai até x = 350 sem sair
   do chão; no editor a ferramenta Caminho põe pontos no centro do tile, arrasta, desenha e desfaz; o Guarda do
   exemplo sai andando pela ronda.
+- **Pausa e inventário**: poção cura 2 e gasta 1; chave não gasta e dispara "Quando usar item" (duas vezes);
+  item que não pode ser usado ou que não tem é recusado; escudo equipado dá +3 de vida máxima e desequipar tira;
+  sem encaixe não equipa; pausado o jogo não anda e continua depois; a poção do exemplo existe. Na ponte JNI:
+  pausa/continuar aparecem no estado e usar item que não tem é recusado.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -176,6 +180,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Pausa e inventário: botão ⏸, voltar do Android no app exportado, usar a poção, equipar a espada.
 - [ ] Caminhos: criar um caminho no tablet, plataforma e inimigo seguindo; Guarda da Fase 4.
 - [ ] Partículas: fogueira da Fase 4, poeira do herói na fase 1, faíscas das moedas; FPS com chuva forte.
 - [ ] Lago da Fase 4: cáusticas no fundo, meio mais escuro; FPS com e sem cáusticas.

@@ -218,7 +218,7 @@ struct Camera2D {
     float scale = 1;        // pixels de tela por pixel do mundo
 };
 
-enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, Unknown };
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, Unknown };
 
 struct RuleRT {
     const Json* json = nullptr;
@@ -257,6 +257,11 @@ public:
     void dialogAdvance(int choice);
     const Json* dialogJson() const;
     std::string endedText;          // não vazio = tela de fim
+    bool paused = false;            // menu de pausa aberto (o jogo para)
+    // Inventário: usar um item (cura, gatilho "Quando usar item", gasta 1 se for consumível) e equipar/desequipar.
+    // Retornam false se não tiver o item ou ele não puder ser usado/equipado.
+    bool useItem(const std::string& id);
+    bool equipItem(const std::string& id, bool on);
     bool ended = false;
     std::string savePath;           // arquivo de progresso (definido pelo app)
     bool saveGame();

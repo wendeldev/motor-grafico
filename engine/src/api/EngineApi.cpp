@@ -167,6 +167,8 @@ std::string EngineApi::pollGame() {
         bool eq = false;
         for (auto& e : w->state.equipped) if (e.second == kv.first) eq = true;
         it["equipped"] = eq;
+        it["usable"] = def && def->getBool("usable", false);
+        it["slot"] = def ? def->getStr("slot") : "";
         items.push(it);
     }
     hud["items"] = items;
@@ -209,6 +211,7 @@ std::string EngineApi::pollGame() {
     st["instances"] = (int)w->instances.size();
     r["stats"] = st;
     r["ended"] = w->ended;
+    r["paused"] = w->paused;
     r["endedText"] = w->endedText;
     Json msgs = Json::array();
     for (auto& m : w->messages) msgs.push(m.text);
@@ -242,7 +245,10 @@ std::string EngineApi::gameCommand(const std::string& json) {
     }
     World* w = editor_.play();
     if (!w) { r["ok"] = false; return r.dump(); }
-    if (cmd == "dialog") w->dialogAdvance(c.getInt("choice", -1));
+    if (cmd == "pause") w->paused = c.getBool("on", true);
+    else if (cmd == "useItem") r["ok"] = w->useItem(c.getStr("item"));
+    else if (cmd == "equip") r["ok"] = w->equipItem(c.getStr("item"), c.getBool("on", true));
+    else if (cmd == "dialog") w->dialogAdvance(c.getInt("choice", -1));
     else if (cmd == "load") r["ok"] = w->loadGame();
     else if (cmd == "save") r["ok"] = w->saveGame();
     else if (cmd == "hasSave") r["ok"] = w->hasSave();

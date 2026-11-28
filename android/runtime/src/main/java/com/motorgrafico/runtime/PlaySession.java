@@ -13,7 +13,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -54,6 +56,8 @@ public class PlaySession {
     public static boolean showStats = false;
     private final TextView stats;
     private final Button gear;
+    private LinearLayout pauseMenu;
+    private JSONObject lastHud = new JSONObject();
     private JSONObject project = new JSONObject();
 
     // ---------------------------------------------------------------- qualidade gráfica
@@ -169,20 +173,15 @@ public class PlaySession {
         stats.setBackgroundColor(0x99000000);
         stats.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         stats.setPadding(p / 2, p / 4, p / 2, p / 4);
-        // Botão de opções (⚙) no canto: qualidade gráfica e FPS durante o jogo.
+        // Botão de pausa (⏸) no canto: menu com inventário, qualidade gráfica, FPS, recomeçar e sair.
         gear = new Button(ctx);
-        gear.setText("\u2699");
+        gear.setText("\u23F8");
         gear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         gear.setAlpha(0.75f);
         gear.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showOptions(ctx, PlaySession.this.view, project, new Runnable() {
-                    @Override
-                    public void run() {
-                        stats.setVisibility(showStats ? View.VISIBLE : View.GONE);
-                    }
-                });
+                showPause();
             }
         });
         endText = new TextView(ctx);
@@ -336,6 +335,7 @@ public class PlaySession {
         container.removeView(endScreen);
         container.removeView(stats);
         container.removeView(gear);
+        hidePause(false);
         sound.stopMusic();
         NativeBridge.stopPlay();
         view.setEditorTouch(true);
@@ -355,6 +355,181 @@ public class PlaySession {
         sound.release();
     }
 
+    // ---------------------------------------------------------------- pausa e inventário
+
+    /** Botão "voltar" do Android durante o jogo: abre/fecha a pausa. Retorna true se tratou. */
+    public boolean onBackPressed() {
+        if (!running) return false;
+        if (pauseMenu != null) hidePause(true);
+        else showPause();
+        return true;
+    }
+
+    public boolean isPaused() {
+        return pauseMenu != null;
+    }
+
+    /** Abre o menu de pausa (o jogo para até "Continuar"). */
+    public void showPause() {
+        if (!running || pauseMenu != null) return;
+        command("{\"cmd\":\"pause\",\"on\":true}");
+        controls.releaseAll();
+        pauseMenu = overlay();
+        pauseMenu.addView(title("Pausa"));
+        pauseMenu.addView(bigButton("Continuar", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hidePause(true);
+            }
+        }));
+        pauseMenu.addView(bigButton("Inventário", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showInventory();
+            }
+        }));
+        pauseMenu.addView(bigButton("Qualidade gráfica e FPS", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showOptions(ctx, view, project, new Runnable() {
+                    @Override
+                    public void run() {
+                        stats.setVisibility(showStats ? View.VISIBLE : View.GONE);
+                    }
+                });
+            }
+        }));
+        pauseMenu.addView(bigButton("Recomeçar", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hidePause(true);
+                command("{\"cmd\":\"restart\"}");
+            }
+        }));
+        if (exitListener != null) {
+            pauseMenu.addView(bigButton("Sair", new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    hidePause(false);
+                    exitListener.onExit();
+                }
+            }));
+        }
+        container.addView(pauseMenu, new FrameLayout.LayoutParams(-1, -1));
+    }
+
+    private void hidePause(boolean resume) {
+        if (pauseMenu == null) return;
+        container.removeView(pauseMenu);
+        pauseMenu = null;
+        if (resume) command("{\"cmd\":\"pause\",\"on\":false}");
+    }
+
+    private LinearLayout overlay() {
+        LinearLayout box = new LinearLayout(ctx);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(0xD9000000);
+        box.setClickable(true);   // não deixa o toque passar para o jogo
+        return box;
+    }
+
+    private TextView title(String text) {
+        TextView t = new TextView(ctx);
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
+        t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(0, 0, 0, (int) (16 * dp));
+        return t;
+    }
+
+    /** Inventário (dentro da pausa): ícone, nome, quantidade; Usar e Equipar/Desequipar. */
+    private void showInventory() {
+        if (pauseMenu == null) return;
+        pauseMenu.removeAllViews();
+        pauseMenu.addView(title("Inventário"));
+        LinearLayout list = new LinearLayout(ctx);
+        list.setOrientation(LinearLayout.VERTICAL);
+        JSONArray items = lastHud.optJSONArray("items");
+        if (items == null || items.length() == 0) {
+            TextView t = new TextView(ctx);
+            t.setText("Nenhum item ainda.");
+            t.setTextColor(0xFFCCCCCC);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            t.setGravity(Gravity.CENTER);
+            list.addView(t);
+        }
+        for (int i = 0; items != null && i < items.length(); i++) {
+            final JSONObject it = items.optJSONObject(i);
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            int pad = (int) (8 * dp);
+            row.setPadding(pad, pad / 2, pad, pad / 2);
+            ImageView icon = new ImageView(ctx);
+            android.graphics.Bitmap bmp = hud.itemIcon(it.optString("id"));
+            if (bmp != null) icon.setImageBitmap(bmp);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            row.addView(icon, new LinearLayout.LayoutParams((int) (40 * dp), (int) (40 * dp)));
+            TextView name = new TextView(ctx);
+            name.setText(it.optString("name") + "  ×" + it.optInt("count") + (it.optBoolean("equipped") ? "  (equipado)" : ""));
+            name.setTextColor(Color.WHITE);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            name.setPadding(pad, 0, pad, 0);
+            row.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+            if (it.optBoolean("usable")) {
+                row.addView(smallButton("Usar", new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        itemCommand("useItem", it.optString("id"), true);
+                    }
+                }));
+            }
+            if (!it.optString("slot").isEmpty()) {
+                final boolean eq = it.optBoolean("equipped");
+                row.addView(smallButton(eq ? "Desequipar" : "Equipar", new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        itemCommand("equip", it.optString("id"), !eq);
+                    }
+                }));
+            }
+            list.addView(row);
+        }
+        ScrollView sv = new ScrollView(ctx);
+        sv.addView(list);
+        pauseMenu.addView(sv, new LinearLayout.LayoutParams((int) (520 * dp), 0, 1));
+        pauseMenu.addView(bigButton("Voltar", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                container.removeView(pauseMenu);
+                pauseMenu = null;
+                showPause();   // continua pausado: volta ao menu
+            }
+        }));
+    }
+
+    private Button smallButton(String text, View.OnClickListener l) {
+        Button b = new Button(ctx);
+        b.setText(text);
+        b.setAllCaps(false);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private void itemCommand(String cmd, String id, boolean on) {
+        try {
+            JSONObject c = new JSONObject().put("cmd", cmd).put("item", id).put("on", on);
+            NativeBridge.gameCommand(c.toString());
+        } catch (Exception ignored) {
+        }
+        update();          // atualiza os dados (quantidade, equipado) mesmo pausado
+        showInventory();
+    }
+
     private void command(String json) {
         NativeBridge.gameCommand(json);
         update();
@@ -372,6 +547,7 @@ public class PlaySession {
         if (sounds != null) for (int i = 0; i < sounds.length(); i++) sound.play(sounds.optString(i));
         sound.setMusic(g.optString("music", ""));
         hud.setData(g.optJSONObject("hud"));
+        if (g.optJSONObject("hud") != null) lastHud = g.optJSONObject("hud");
 
         JSONArray msgs = g.optJSONArray("messages");
         StringBuilder m = new StringBuilder();

@@ -239,9 +239,20 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   automática e depois volta ao normal. Duração 0 = uma vez inteira; com duração e *Repetir*, repete até o tempo
   acabar. Em modelos 3D, use o nome da animação do arquivo (vazio = o mesmo nome da animação de sprite).
 
+## Pausa e inventário
+
+- Durante o jogo, o botão **⏸** (canto superior direito) — ou o **voltar** do Android no app exportado — abre a
+  **pausa**: *Continuar*, *Inventário*, *Qualidade gráfica e FPS*, *Recomeçar* e *Sair* (no app exportado). O jogo
+  fica parado enquanto o menu está aberto; ao sair do app no meio do jogo, ele volta pausado.
+- **Inventário**: cada item com ícone, quantidade e botões **Usar** (itens marcados como *Pode ser usado*: cura,
+  gasta 1 se for consumível e dispara o gatilho **Quando usar item**) e **Equipar/Desequipar** (itens com
+  encaixe, como arma e armadura, com os bônus).
+- Em **Itens** no editor: *Pode ser usado no inventário*, *Cura ao usar* e *Gasta ao usar*.
+- No exemplo, o guia da fase 1 entrega a Espada e duas **Poções de vida**.
+
 ## Qualidade gráfica
 
-- Durante o jogo, o botão **⚙** (canto superior direito) escolhe a **qualidade gráfica** e liga o contador de FPS.
+- Durante o jogo, no menu de pausa (**⏸**), *Qualidade gráfica e FPS* escolhe a **qualidade gráfica** e liga o contador de FPS.
   A escolha fica salva no aparelho. No editor, o botão **Qualidade** (barra da esquerda) faz o mesmo e vale
   também para o *Ver em 3D*.
   - **Alta**: tudo (sombras do sol e de até 4 tochas, reflexos do cenário, refração, oclusão), resolução cheia.
@@ -249,7 +260,7 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
     resolução 85%.
   - **Baixa**: sem sombras reais (volta a sombra redonda), sem reflexos, refração nem oclusão; resolução 70%.
 - Em **Exportar APK**, *Qualidade gráfica inicial* define o nível com que o jogo exportado começa (quem joga
-  pode trocar no ⚙).
+  pode trocar no menu de pausa).
 
 ## Backup
 

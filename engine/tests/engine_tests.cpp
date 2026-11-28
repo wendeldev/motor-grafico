@@ -2872,6 +2872,66 @@ static void testPatrolPaths() {
     }
 }
 
+static void testPauseInventory() {
+    CHECK(catalogEntry("triggers", "useItem") && catalogEntry("triggers", "useItem")->getStr("status") == "pronto");
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    for (auto& b : g.type(hero)["behaviors"].items()) if (b.getStr("type") == "health") b["max"] = 5;
+    g.place(hero, 100, 320);
+    auto item = [&](const char* id, bool usable, double heal, bool consume, const char* slot, double maxHp) {
+        Json it = Json::object();
+        it["id"] = id; it["name"] = id; it["usable"] = usable; it["heal"] = heal; it["consume"] = consume;
+        it["slot"] = slot; it["maxHp"] = maxHp;
+        g.p["items"].push(it);
+    };
+    item("pocao", true, 2, true, "", 0);
+    item("chave", true, 0, false, "", 0);
+    item("pedra", false, 0, true, "", 0);
+    item("escudo", false, 0, true, "armadura", 3);
+    g.rule(blk("start", {}), {}, {blk("addItem", {{"item", "pocao"}, {"amount", 2}}), blk("addItem", {{"item", "chave"}, {"amount", 1}}),
+                                  blk("addItem", {{"item", "pedra"}, {"amount", 1}}), blk("addItem", {{"item", "escudo"}, {"amount", 1}})});
+    g.rule(blk("useItem", {{"item", "chave"}}), {}, {blk("addGlobal", {{"name", "portas"}, {"amount", 1}})});
+    World w;
+    g.start(w);
+    w.step(1.f / 60);
+    Instance* h = firstOf(w, "Herói");
+    h->hp = 1;
+    // Usar poção: cura 2 e gasta 1.
+    CHECK(w.useItem("pocao"));
+    h = firstOf(w, "Herói");
+    CHECK_NEAR(h->hp, 3, 1e-4);
+    CHECK(w.state.items["pocao"] == 1);
+    // Chave: não gasta, dispara "Quando usar item".
+    CHECK(w.useItem("chave") && w.useItem("chave"));
+    CHECK(w.state.items["chave"] == 1 && w.state.globals["portas"] == 2);
+    // Pedra não pode ser usada; item que não tem, também não.
+    CHECK(!w.useItem("pedra") && !w.useItem("nada"));
+    // Equipar o escudo (encaixe armadura): +3 de vida máxima; desequipar volta.
+    float maxBefore = w.effectiveMaxHp(*firstOf(w, "Herói"));
+    CHECK(w.equipItem("escudo", true));
+    CHECK(w.state.equipped["armadura"] == "escudo");
+    CHECK_NEAR(w.effectiveMaxHp(*firstOf(w, "Herói")), maxBefore + 3, 1e-4);
+    CHECK(w.equipItem("escudo", false) && !w.state.equipped.count("armadura"));
+    CHECK(!w.equipItem("pocao", true));                       // sem encaixe: não equipa
+    // Pausa: o jogo não anda.
+    w.setInput(In_Right, true);
+    w.paused = true;
+    float x0 = firstOf(w, "Herói")->x, t0 = w.time;
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);
+    CHECK(firstOf(w, "Herói")->x == x0 && w.time == t0);
+    w.paused = false;
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);
+    CHECK(firstOf(w, "Herói")->x > x0 + 10);
+    // Exemplo: a poção existe, pode ser usada, e o guia a entrega com a espada.
+    std::string dir = prepareDemoDir("inventario"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    const Json* po = findById(p["items"], "pocao");
+    CHECK(po && po->getBool("usable") && po->getNum("heal") == 2);
+    CHECK(p.dump().find("\"pocao\"") != std::string::npos);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2900,6 +2960,7 @@ int main(int argc, char** argv) {
         {"Profundidade da água e cáusticas", testWaterDepthCaustics},
         {"Partículas", testParticles},
         {"Caminhos de patrulha", testPatrolPaths},
+        {"Pausa e inventário", testPauseInventory},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

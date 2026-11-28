@@ -202,6 +202,10 @@ Json buildCatalog() {
                   pChoice("state", "Estado", {{"", "Qualquer"}, {"idle", "Parado"}, {"walk", "Andando"}, {"jump", "Pulando"},
                                               {"fall", "Caindo"}, {"attack", "Atacando"}, {"hurt", "Levando dano"},
                                               {"climb", "Subindo escada"}}, "")}));
+    t.push(entry("useItem", "Quando usar item", "pronto",
+                 "Dispara quando o jogador usa o item no inventário (menu de pausa). O item precisa estar marcado "
+                 "como 'pode ser usado'. Vazio = qualquer item. 'O próprio' = jogador.",
+                 {pRef("item", "Item", "item")}));
     t.push(entry("dialogChoice", "Quando escolher no diálogo", "pronto",
                  "Dispara quando o jogador toca numa escolha do diálogo. Escolha 0 = qualquer uma.",
                  {pRef("dialog", "Diálogo", "dialog"), pNum("choice", "Número da escolha (0 = qualquer)", 1, 0, 10, 1)}));

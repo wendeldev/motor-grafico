@@ -204,6 +204,10 @@ chuva em riscos), menos partículas nas qualidades menores.
 dar a volta / ir e voltar / parar, espera) para objetos sem física, plataformas móveis (levam quem está em
 cima) e inimigos (patrulha; com gravidade, só em x).
 
+**Pausa e inventário ✅**: botão ⏸ e "voltar" do Android abrem a pausa (jogo parado; volta pausado ao reabrir o
+app); inventário com ícones, Usar (cura, consumível, gatilho "Quando usar item") e Equipar/Desequipar; opções
+gráficas e recomeçar no mesmo menu.
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido

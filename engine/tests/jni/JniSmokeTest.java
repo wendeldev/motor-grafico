@@ -60,6 +60,11 @@ public class JniSmokeTest {
         String g = NativeBridge.pollGame();
         check(g.contains("\"playing\":true") && g.contains("\"maxHealth\":3"), "pollGame (HUD)");
         check(NativeBridge.gameCommand("{\"cmd\":\"restart\"}").contains("\"ok\":true"), "gameCommand (restart)");
+        NativeBridge.gameCommand("{\"cmd\":\"pause\",\"on\":true}");
+        check(NativeBridge.pollGame().contains("\"paused\":true"), "pausa");
+        NativeBridge.gameCommand("{\"cmd\":\"pause\",\"on\":false}");
+        check(NativeBridge.pollGame().contains("\"paused\":false"), "continuar");
+        check(NativeBridge.gameCommand("{\"cmd\":\"useItem\",\"item\":\"pocao\"}").contains("\"ok\":false"), "usar item que não tem");
         NativeBridge.stopPlay();
         check(NativeBridge.pollGame().contains("\"playing\":false"), "stopPlay");
 

@@ -70,6 +70,7 @@ com textura embutida).*
 | Profundidade da água e cáusticas | pronto (etapa 6) |
 | Partículas (fogo, fumaça, poeira, faíscas, chuva, neve, personalizadas) | pronto |
 | Caminhos de patrulha (ferramenta Caminho, comportamento Seguir caminho) | pronto |
+| Menu de pausa e inventário (usar e equipar itens) | pronto |
 | Qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

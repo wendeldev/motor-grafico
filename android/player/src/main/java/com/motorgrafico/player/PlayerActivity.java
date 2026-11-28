@@ -81,8 +81,17 @@ public class PlayerActivity extends Activity {
     }
 
     @Override
+    public void onBackPressed() {
+        // Durante o jogo, "voltar" abre/fecha a pausa (sair fica no menu de pausa).
+        if (play != null && play.onBackPressed()) return;
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        // Saiu do app no meio do jogo: volta com o menu de pausa aberto.
+        if (play != null && play.isRunning()) play.showPause();
         if (play != null) play.onPause();
         if (view != null) view.onPause();
     }

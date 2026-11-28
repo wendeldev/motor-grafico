@@ -220,6 +220,9 @@ void normalizeProject(Json& p) {
         setDefault(it, "slot", "");
         setDefault(it, "damage", 0);
         setDefault(it, "maxHp", 0);
+        setDefault(it, "usable", false);   // aparece "Usar" no inventário
+        setDefault(it, "heal", 0);         // cura ao usar
+        setDefault(it, "consume", true);   // gasta 1 ao usar
     }
     // Caminhos de patrulha: {id, name, scene, points: [[x, y], ...], loop}.
     for (auto& pa : p["paths"].items()) {
@@ -544,6 +547,9 @@ bool createDemoProject(const std::string& dir, std::string& err) {
     Json sword = Json::object();
     sword["id"] = "espada"; sword["name"] = "Espada"; sword["slot"] = "arma"; sword["damage"] = 1;
     p["items"].push(sword);
+    Json potion = Json::object();
+    potion["id"] = "pocao"; potion["name"] = "Poção de vida"; potion["usable"] = true; potion["heal"] = 2;
+    p["items"].push(potion);
     Json quest = Json::object();
     quest["id"] = "q_moedas"; quest["name"] = "Colete todas as moedas";
     quest["description"] = "Pegue todas as moedas da Fase 1.";
@@ -864,6 +870,7 @@ bool createDemoProject(const std::string& dir, std::string& err) {
                   block("questState", {{"quest", "q_moedas"}, {"state", "active"}})},
                  {block("completeQuest", {{"quest", "q_moedas"}}),
                   block("addItem", {{"item", "espada"}, {"amount", 1}}), block("equip", {{"item", "espada"}}),
+                  block("addItem", {{"item", "pocao"}, {"amount", 2}}),
                   block("message", {{"text", "Missão concluída! Você ganhou uma espada."}, {"seconds", 3}})},
                  s1id));
     ev.push(rule(p, "Herói levou dano", block("collision", {{"a", tSlime}, {"b", tPlayer}}), {},

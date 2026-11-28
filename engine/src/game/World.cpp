@@ -288,6 +288,9 @@ void World::compileRules() {
             r.kind = TriggerKind::AnimationEnd;
             r.typeA = typeIndex(tr.getStr("object"));
             r.str = tr.getStr("state", "");
+        } else if (ty == "useItem") {
+            r.kind = TriggerKind::UseItem;
+            r.str = tr.getStr("item");
         } else if (ty == "dialogChoice") {
             r.kind = TriggerKind::DialogChoice;
             r.str = tr.getStr("dialog");
@@ -1797,8 +1800,8 @@ void World::newGame() {
 
 void World::update(float dt) {
     dt = std::min(dt, 0.1f);
-    if (dialog.active || ended) {
-        // Diálogo aberto ou tela de fim: o jogo fica pausado.
+    if (dialog.active || ended || paused) {
+        // Diálogo aberto, tela de fim ou menu de pausa: o jogo fica parado.
         accumulator_ = 0;
         return;
     }
@@ -1925,6 +1928,52 @@ void World::step(float dt) {
     applySceneChange();
     updateCamera(dt);
     updateParticles(dt);
+}
+
+// ---------------------------------------------------------------------------- inventário
+
+bool World::useItem(const std::string& id) {
+    auto it = state.items.find(id);
+    if (it == state.items.end() || it->second <= 0) return false;
+    const Json* def = findById(proj_->get("items"), id);
+    if (!def || !def->getBool("usable", false)) return false;
+    int p = playerIndex();
+    double heal = def->getNum("heal", 0);
+    if (heal > 0 && p >= 0) {
+        Instance& in = instances[(size_t)p];
+        in.hp = std::min(effectiveMaxHp(in), in.hp + (float)heal);
+    }
+    // Regras "Quando usar item" (o próprio = jogador).
+    for (auto& r : rules_)
+        if (r.kind == TriggerKind::UseItem && (r.str.empty() || r.str == id)) runRule(r, p, -1);
+    if (def->getBool("consume", true)) {
+        int& n = state.items[id];
+        n = std::max(0, n - 1);
+        if (n == 0)
+            for (auto e = state.equipped.begin(); e != state.equipped.end();)
+                e = e->second == id ? state.equipped.erase(e) : std::next(e);
+    }
+    return true;
+}
+
+bool World::equipItem(const std::string& id, bool on) {
+    const Json* def = findById(proj_->get("items"), id);
+    if (!def || state.items[id] <= 0) return false;
+    std::string slot = def->getStr("slot");
+    if (slot.empty()) return false;   // só itens com encaixe (arma, armadura...)
+    if (on) {
+        bool was = state.equipped.count(slot) && state.equipped[slot] == id;
+        state.equipped[slot] = id;
+        int p = playerIndex();
+        if (!was && p >= 0 && def->getNum("maxHp") > 0) instances[(size_t)p].hp += (float)def->getNum("maxHp");
+    } else {
+        auto e = state.equipped.find(slot);
+        if (e == state.equipped.end() || e->second != id) return false;
+        state.equipped.erase(e);
+        int p = playerIndex();
+        if (p >= 0) instances[(size_t)p].hp = std::min(instances[(size_t)p].hp, effectiveMaxHp(instances[(size_t)p]));
+    }
+    return true;
 }
 
 // ---------------------------------------------------------------------------- partículas
