@@ -217,6 +217,13 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Subir degrau ✅**: personagem de plataforma sobe degraus baixos (sólidos ou de mão única) andando e desce colado
+nas rampas em escadinha (opção em px; 0 = desligado).
+
+**Illusia → Motor Gráfico, etapa 1 ✅**: conversor (`tools/illusia/`) que roda o código do jogo para gerar as fases,
+desenha no Chromium o que era vetorial, recorta tilesets por região e compõe o herói em camadas; 91 fases e 181
+portais conferidos. Próximas etapas: diálogos, missões, itens e inimigos; sistema de RPG; chefes, mapa e música.
+
 **Scripts em Lua (opcional) ✅**: Lua 5.4.6 embutido (compilado como C++, só bibliotecas seguras, sem
 load/dofile/require); limite de instruções por chamada e de memória; funções chamadas pela ação *Rodar script* e
 pela condição *Script diz que sim* com (próprio, outro); inicio() e quadro(dt); tabela `jogo` com variáveis,

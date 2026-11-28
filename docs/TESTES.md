@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1505 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1509 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -113,6 +113,8 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Sensação de jogo**: vibrar entra na fila do app; câmera lenta a 0,5 = metade da distância e acaba depois de
   1 s real; congelar não avança o tempo do jogo e depois volta; tremor mexe a câmera, diminui e para; em 3D o
   alvo da câmera treme e depois volta.
+- **Subir degrau**: com 34 px o herói sobe andando uma rampa de mão única em escadinha até o topo (quase sempre
+  no chão) e passa um degrau sólido de 1 tile; sem a opção, a rampa não segura e o degrau barra.
 - **Scripts Lua**: inicio() roda e print vai para o registro; condição por função (falsa sem chave, verdadeira
   com); abrir_bau cria 3 moedas na posição certa, soma item, mostra a mensagem com o número inteiro, executa uma
   ação do catálogo (tremor) e remove o baú; velocidade em tiles/s; laço infinito vira erro "demorou demais";
@@ -255,6 +257,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.
 - [ ] Tremor, câmera lenta, congelar e vibrar: criar uma regra "ao atacar o inimigo" com as quatro ações e
       ver se o golpe ganha peso; vibração no tablet.
+- [ ] Illusia: Importar .zip com `exemplos/illusia-cronicas-de-lumen.zip`; andar pela vila, entrar no portal,
+      subir as rampas da 1-1 andando, ver as outras regiões; desempenho nas fases mais longas.
 - [ ] Scripts Lua: criar o script de exemplo, uma regra "Quando tocar no Baú" → Rodar script abrir_bau;
       provocar um erro de propósito e ver a mensagem vermelha; Verificar com uma vírgula a mais.
 - [ ] Efeitos sonoros: criar Moeda, Variar 3 vezes e salvar; usar num "Tocar som"; fogueira da Fase 4 (som

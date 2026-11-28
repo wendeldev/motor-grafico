@@ -100,7 +100,7 @@ void World::compileType(const Json& t, TypeRT& o) {
             o.platformer = true;
             o.plat = {f(bb, "speed", 160), f(bb, "accel", 1400), f(bb, "decel", 1800), f(bb, "gravity", 1100),
                       f(bb, "jumpSpeed", 480), f(bb, "maxFall", 700), clampf(f(bb, "airControl", 0.8f), 0, 1),
-                      f(bb, "coyote", 0.08f), bb.getBool("controlled", true)};
+                      f(bb, "coyote", 0.08f), bb.getBool("controlled", true), std::max(0.f, f(bb, "stepUp", 0))};
         } else if (ty == "topdown") {
             o.topdown = true;
             o.td = {f(bb, "speed", 120), f(bb, "accel", 1000), bb.getBool("controlled", true),
@@ -1213,6 +1213,40 @@ void World::moveAndCollide(Instance& in, const TypeRT& t, float dt) {
                 in.vy = 0;
                 sy = 0;
             }
+        }
+    }
+    // Subir degrau (plataforma): andando no chão, sobe degraus baixos (sólidos ou de mão única) e desce colado
+    // nas rampas em escadinha, em vez de bater ou "voar" um pouco a cada degrau.
+    float stepUp = t.platformer ? t.plat.stepUp : 0;
+    if (stepUp > 0 && wasGround && in.vy >= 0 && !in.climbing) {
+        Rect b = in.box(t);
+        auto surfaceAt = [&](float feet) { return overlapsSolid(Rect(b.x, feet, b.w, 1.0f), true, feet, &in); };
+        if (in.hitWall && std::fabs(dx) > 0) {
+            // Bateu num degrau sólido baixo: tenta passar por cima.
+            float oldX = in.x;
+            for (float lift = 1; lift <= stepUp; lift += 1) {
+                Instance probe = in;
+                probe.y = in.y - lift;
+                probe.x = oldX + (dx > 0 ? 1.5f : -1.5f);
+                Rect pb = probe.box(t);
+                if (!overlapsSolid(pb, false, 0, &in) && overlapsSolid(Rect(pb.x, probe.y, pb.w, 1.0f), true, probe.y, &in)) {
+                    in.y = probe.y; in.x = probe.x; in.hitWall = false; in.onGround = true;
+                    break;
+                }
+            }
+        }
+        {
+            // Superfície de mão única logo acima dos pés (o degrau seguinte da rampa).
+            for (float lift = 1; lift <= stepUp; lift += 1)
+                if (surfaceAt(in.y - lift) && !overlapsSolid(Rect(b.x, b.y - lift, b.w, b.h), false, 0, &in)) {
+                    in.y -= lift; in.onGround = true; in.vy = 0;
+                    break;
+                }
+        }
+        if (!in.onGround) {
+            // Descendo a rampa: chão logo abaixo dos pés.
+            for (float drop = 1; drop <= stepUp; drop += 1)
+                if (surfaceAt(in.y + drop)) { in.y += drop; in.onGround = true; in.vy = 0; break; }
         }
     }
     // Continua no chão se estiver apoiado (sem velocidade vertical).

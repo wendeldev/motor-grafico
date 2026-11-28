@@ -327,6 +327,19 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Subir degrau (rampas em escadinha)
+
+No comportamento **Personagem de plataforma**, a opção **Subir degrau andando (px)** faz o personagem subir
+degraus baixos e plataformas de mão única ao andar, sem pular. Ele também desce colado no chão. Serve para rampas
+feitas em escadinha de tiles. Com 0 (o padrão), nada muda.
+
+## Illusia (Crônicas de Lumen) convertido
+
+O jogo Illusia virou um projeto da engine: `exemplos/illusia-cronicas-de-lumen.zip`. No tablet, **Importar .zip**.
+São a vila e as 90 fases das 9 regiões, com o terreno, os panoramas, os NPCs, as construções, os portais e o
+Guerreiro. Por enquanto não há inimigos nem poderes (próximas etapas). Detalhes e como converter de novo:
+`tools/illusia/LEIA-ME.md`.
+
 ## Scripts em Lua (opcional)
 
 As regras prontas resolvem quase tudo. Para lógica que ficaria complicada em regras (contas, laços, listas),

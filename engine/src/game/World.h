@@ -49,7 +49,7 @@ struct AnimRT {
     bool loop = true;
 };
 
-struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; };
+struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; float stepUp = 0; };
 struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d; };   // pulo/gravidade: só fases 3D
 enum class AIMode { Patrol, Chase, PatrolChase, Idle, States };
 // Máquina de estados do inimigo: cada estado faz uma coisa (ficar parado, patrulhar, perseguir, fugir, vagar,

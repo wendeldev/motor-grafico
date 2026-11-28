@@ -4101,6 +4101,50 @@ end
     CHECK(ed.preview().scripts == nullptr);
 }
 
+// Subir degrau andando (plataforma): rampa em escadinha de mão única e degrau sólido baixo.
+static void testStepUp() {
+    auto run = [](float stepUp, float& endY, float& endX, int& airFrames) {
+        TestGame g;
+        Json& sh = g.p["sheets"][g.p["sheets"].size() - 1];
+        sh["tileCollision"] = Json::object();
+        sh["tileCollision"]["1"] = "oneWay";
+        Json& tl = g.p["scenes"][0]["layers"][1]["tiles"];
+        // Rampa subindo: colunas 8..11 com o topo um tile acima a cada coluna (32 px), de mão única.
+        for (int k = 0; k < 4; ++k) tl[(size_t)((9 - k) * 40 + 8 + k)] = 1;
+        // Topo plano depois da rampa e descida.
+        for (int c = 12; c <= 14; ++c) tl[(size_t)(6 * 40 + c)] = 1;
+        for (int k = 0; k < 3; ++k) tl[(size_t)((7 + k) * 40 + 15 + k)] = 1;
+        // Degrau sólido baixo no chão (1 tile) na coluna 24.
+        tl[(size_t)(9 * 40 + 24)] = 0;
+        std::string hero = g.add("platformPlayer", "Herói");
+        g.type(hero)["behaviors"][0]["stepUp"] = stepUp;
+        g.place(hero, 4 * 32, 10 * 32);
+        World w;
+        g.start(w);
+        stepN(w, 10);
+        w.setInput(In_Right, true);
+        float minY = 1e9f;
+        airFrames = 0;
+        for (int i = 0; i < 300; ++i) {
+            w.step(1.f / 60);
+            Instance* h = firstOf(w, "Herói");
+            minY = std::min(minY, h->y);
+            if (!h->onGround && h->x > 8 * 32 && h->x < 18 * 32) ++airFrames;
+            if (h->x > 13 * 32 && h->x < 13.5f * 32) endY = h->y;   // no topo plano
+        }
+        endX = firstOf(w, "Herói")->x;
+        (void)minY;
+    };
+    float y1 = 0, x1 = 0, y0 = 0, x0 = 0;
+    int air1 = 0, air0 = 0;
+    run(34, y1, x1, air1);
+    CHECK_NEAR(y1, 6 * 32, 0.5);              // subiu a rampa andando até o topo plano (linha 6)
+    CHECK(air1 < 12);                         // quase sempre no chão (sem "voar" a cada degrau)
+    CHECK(x1 > 25 * 32);                      // passou também do degrau sólido baixo
+    run(0, y0, x0, air0);
+    CHECK(x0 < 24 * 32 + 1);                  // sem subir degrau: a rampa de mão única não segura e o degrau barra
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4144,6 +4188,7 @@ int main(int argc, char** argv) {
         {"Minimapa", testMinimap},
         {"Efeitos sonoros gerados e som posicional", testSfxAndSpatial},
         {"Scripts Lua opcionais", testLuaScripts},
+        {"Subir degrau andando (rampas em escadinha)", testStepUp},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

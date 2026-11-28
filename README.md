@@ -82,6 +82,8 @@ com textura embutida).*
 | Minimapa no HUD (marcas, modo explorado) | pronto |
 | Editor de efeitos sonoros (sem arquivo) e som 3D/posicional, sons ambiente | pronto |
 | Scripts em Lua opcionais (funções chamadas pelas regras, seguros) | pronto |
+| Subir degrau andando (rampas em escadinha) | pronto |
+| Illusia convertido (etapa 1: 91 fases, visual, herói, portais) — `exemplos/` | pronto |
 | Corte automático de spritesheet (quadros e animações por linha) | pronto |
 | Editor de pixel art (sprites e tiles, quadros, pele de cebola) | pronto |
 | Cutscenes (câmera, falas, esperas, movimentos, escurecer, ações) | pronto |

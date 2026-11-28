@@ -72,7 +72,8 @@ Json buildCatalog() {
                   pNum("maxFall", "Velocidade máxima de queda", 700, 50, 3000, 10),
                   pNum("airControl", "Controle no ar (0 a 1)", 0.8, 0, 1, 0.05),
                   pNum("coyote", "Tolerância de pulo após sair da borda (s)", 0.08, 0, 0.5, 0.01),
-                  pBool("controlled", "Controlado pelos botões touch", true)}));
+                  pBool("controlled", "Controlado pelos botões touch", true),
+                  pNum("stepUp", "Subir degrau andando (px; rampas em escadinha)", 0, 0, 64, 2)}));
     b.push(entry("topdown", "Movimento visto de cima (8 direções)", "pronto",
                  "Anda em 8 direções sem gravidade (RPG / 2.5D). Usa esquerda, direita, cima e baixo.",
                  {pNum("speed", "Velocidade máxima", 120, 10, 1000, 10),
