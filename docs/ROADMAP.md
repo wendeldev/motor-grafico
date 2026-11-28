@@ -217,6 +217,12 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Scripts em Lua (opcional) ✅**: Lua 5.4.6 embutido (compilado como C++, só bibliotecas seguras, sem
+load/dofile/require); limite de instruções por chamada e de memória; funções chamadas pela ação *Rodar script* e
+pela condição *Script diz que sim* com (próprio, outro); inicio() e quadro(dt); tabela `jogo` com variáveis,
+objetos, posições em tiles, criar/remover e `jogo.acao` para qualquer ação do catálogo; Verificar no editor
+(linha do erro) e erros em vermelho no jogo; scripts só rodam no modo jogo.
+
 **Efeitos sonoros e som 3D ✅**: gerador estilo sfxr no núcleo (5 ondas, envelope com impacto, deslize de tom,
 vibrato, arpejo; 7 modelos com variação por semente; WAV 22 kHz); editor com modelos, variar, ajustes e prévia;
 som posicional (volume pela distância, lado pela tela ou pela câmera 3D) em *Tocar som*; sons ambiente em loop

@@ -8,6 +8,7 @@
 #include <cstdlib>
 
 #include "../../third_party/stb_image.h"
+#include "../script/Script.h"
 #include "Catalog.h"
 #include "Project.h"
 
@@ -298,6 +299,16 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
     for (auto& e : p.get("hud").get("elements").items())
         if (e.getStr("kind") == "minimap") revealRadius = clampf((float)e.getNum("reveal", 6), 1.f, 50.f);
     compileRules();
+    // Scripts Lua (opcionais): só jogando (no editor o projeto muda a cada toque).
+    scripts.reset();
+    if (copy) {
+        bool any = false;
+        for (auto& s : proj_->get("scripts").items()) if (!s.getStr("code").empty()) any = true;
+        if (any) {
+            scripts = std::make_shared<ScriptHost>(*this);
+            scripts->load(proj_->get("scripts"));
+        }
+    }
     err.clear();
     return true;
 }
@@ -1461,6 +1472,8 @@ bool World::evalCondition(const Json& c, int& self, int& other) {
         }
     } else if (ty == "hasSave") {
         r = hasSave();
+    } else if (ty == "scriptCheck") {
+        r = scripts && scripts->call(c.getStr("function"), self, other);
     } else if (ty == "tweening") {
         int t = resolveTarget(c.getStr("target", "self"), self, other);
         r = t >= 0 && tweening(instances[(size_t)t].uid);
@@ -1876,6 +1889,9 @@ void World::runAction(const Json& a, int self, int other) {
                 addTween(in.uid, Tween::Alpha, in.alpha, clampf((float)a.getNum("opacity", 0), 0.f, 1.f), secs, ease, loop, delay);
             }
         }
+    } else if (ty == "runScript") {
+        if (scripts) scripts->call(a.getStr("function"), self, other);
+        else if (!a.getStr("function").empty()) lastError = "Script: nenhum script no projeto";
     } else if (ty == "stopTweens") {
         int t = target();
         if (t >= 0) {
@@ -2692,6 +2708,7 @@ void World::step(float dt) {
     if (!started_) {
         started_ = true;
         runRules(TriggerKind::Start);
+        if (scripts) scripts->start();
     }
     for (int i = 0; i < In_Count; ++i) if (pressed_[i]) runRules(TriggerKind::Button, i);
     for (auto& r : rules_) {
@@ -2700,6 +2717,7 @@ void World::step(float dt) {
         if (r.timer >= r.seconds) { r.timer -= r.seconds; runRule(r, -1, -1); }
     }
     runRules(TriggerKind::EveryFrame);
+    if (scripts) scripts->frame(dt);
     updateQuests();
     updateExplored();
 

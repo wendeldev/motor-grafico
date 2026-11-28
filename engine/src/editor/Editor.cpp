@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "../audio/Sfx.h"
+#include "../script/Script.h"
 #include "../game/Project.h"
 #include "../render/Model3D.h"
 #include "../render/Scene3D.h"
@@ -1051,6 +1052,11 @@ Json Editor::command(const Json& c) {
     } else if (cmd == "setPath") {
         pathId_ = c.getStr("path");
         ++changes_;
+    } else if (cmd == "scriptCheck") {
+        // Só compila (botão Verificar): "" = sem erro; senão "nome:linha: mensagem".
+        std::string e = scriptSyntaxCheck(c.getStr("code"), c.getStr("name", "script"));
+        r["ok"] = e.empty();
+        r["error"] = e;
     } else if (cmd == "sfxPreset") {
         // Parâmetros de um modelo (com variação sorteada pela semente).
         r["params"] = sfxToJson(sfxPreset(c.getStr("preset", "coin"), (uint32_t)std::max(0, c.getInt("seed", 0)),

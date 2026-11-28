@@ -169,7 +169,7 @@ void normalizeProject(Json& p) {
     setDefault(p, "format", kProjectFormat);
     setDefault(p, "name", "Projeto");
     setDefault(p, "nextId", 1);
-    const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs",
+    const char* lists[] = {"scripts", "sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs",
                            "models", "paths", "cutscenes"};
     for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
     if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();

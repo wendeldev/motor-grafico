@@ -234,6 +234,9 @@ Json buildCatalog() {
                  {pRef("quest", "Missão", "quest"),
                   pChoice("state", "Estado", {{"inactive", "Não iniciada"}, {"active", "Em andamento"}, {"done", "Concluída"}}, "active")}));
     k.push(entry("equipped", "Item está equipado", "pronto", "", {pRef("item", "Item", "item")}));
+    k.push(entry("scriptCheck", "Script diz que sim (Lua)", "pronto",
+                 "Chama uma função dos Scripts com (próprio, outro): verdadeiro se ela devolver true.",
+                 {pText("function", "Função", "pode_abrir")}));
     k.push(entry("tweening", "Está animando (animação suave)", "pronto", "", {pTarget()}));
     k.push(entry("chance", "Chance (%)", "pronto", "", {pNum("percent", "Porcentagem", 50, 0, 100, 5)}));
     k.push(entry("touching", "Está tocando em", "pronto", "Ex.: jogador perto de um NPC.",
@@ -315,6 +318,9 @@ Json buildCatalog() {
     a.push(entry("tweenFade", "Animar: transparência", "pronto", "0 = invisível, 1 = normal.",
                  {pTarget(), pNum("opacity", "Opacidade final", 0, 0, 1, 0.1), pNum("seconds", "Duração (s)", 0.5, 0, 60, 0.1),
                   pEase(), pLoop(), pNum("delay", "Esperar antes (s)", 0, 0, 60, 0.1)}));
+    a.push(entry("runScript", "Rodar script (Lua)", "pronto",
+                 "Chama uma função dos Scripts com (próprio, outro). Para quem quer ir além das regras prontas.",
+                 {pText("function", "Função", "minha_funcao")}));
     a.push(entry("stopTweens", "Parar animações suaves", "pronto", "O alvo fica onde está.", {pTarget()}));
     a.push(entry("slowMotion", "Câmera lenta", "pronto", "O jogo todo fica mais lento por um tempo (ex.: último golpe no chefe).",
                  {pNum("speed", "Velocidade (1 = normal)", 0.3, 0.05, 1, 0.05), pNum("seconds", "Duração (s, tempo real)", 1, 0, 30, 0.1)}));

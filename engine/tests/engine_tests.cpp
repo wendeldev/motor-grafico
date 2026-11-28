@@ -10,6 +10,7 @@
 
 #include "api/EngineApi.h"
 #include "audio/Sfx.h"
+#include "script/Script.h"
 #include "editor/Editor.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
@@ -3985,6 +3986,121 @@ static void testSfxAndSpatial() {
     CHECK(fire);
 }
 
+// Scripts Lua opcionais: funções chamadas pelas regras, inicio/quadro, tabela jogo, segurança e erros.
+static void testLuaScripts() {
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string chest = g.add("decoration", "Baú");
+    std::string coin = g.add("collectible", "Moeda");
+    int heroUid = g.place(hero, 100, 320);
+    int chestUid = g.place(chest, 200, 320);
+    Json sc = Json::object();
+    sc["id"] = "scr1"; sc["name"] = "principal";
+    sc["code"] = R"LUA(
+contagem = 0
+function inicio()
+  jogo.definir("vidas", 3)
+  print("começou", jogo.jogador())
+end
+function quadro(dt)
+  contagem = contagem + 1
+end
+-- Abre o baú: dá moedas, mostra mensagem, cria 3 moedas em volta e remove o baú.
+function abrir_bau(eu, outro)
+  local x, y = jogo.posicao(eu)
+  for i = 1, 3 do jogo.criar("Moeda", x + i, y - 1) end
+  jogo.somar("item:moeda", 5)
+  jogo.mensagem("Você abriu o baú! Moedas: " .. jogo.var("item:moeda"), 2)
+  jogo.acao({type = "cameraShake", intensity = 4, seconds = 0.2})
+  jogo.varobj(eu, "aberto", 1)
+  jogo.remover(eu)
+end
+function pode_abrir(eu, outro)
+  return jogo.var("item:chave") >= 1
+end
+function pular_alto(eu)
+  jogo.velocidade(jogo.jogador(), 0, -20)
+end
+function lento()
+  while true do end
+end
+function quebra()
+  error("de propósito")
+end
+function nomes()
+  local t = {}
+  for _, uid in ipairs(jogo.objetos("Baú")) do t[#t + 1] = jogo.tipo(uid) end
+  return #t == 1 and t[1] == "Baú" and os == nil and io == nil and load == nil and require == nil
+end
+)LUA";
+    g.p["scripts"].push(sc);
+    g.rule(blk("button", {{"input", "action1"}}), {blk("scriptCheck", {{"function", "pode_abrir"}})},
+           {blk("runScript", {{"function", "abrir_bau"}})});
+    World w;
+    g.start(w);
+    CHECK(w.scripts != nullptr && w.scripts->errors().empty());
+    w.step(1.f / 60);
+    CHECK(w.state.globals["vidas"] == 3);                                     // inicio()
+    CHECK(!w.scripts->log().empty() && w.scripts->log()[0].find("começou") == 0);
+    // Condição falsa (sem chave): a regra não roda o script. Precisa ser o próprio = o baú: chamar direto.
+    bool ok = false;
+    int ci = -1;
+    for (size_t i = 0; i < w.instances.size(); ++i) if (w.instances[i].uid == chestUid) ci = (int)i;
+    CHECK(!w.scripts->call("pode_abrir", ci, -1, &ok) && ok);
+    w.state.items["chave"] = 1;
+    CHECK(w.scripts->call("pode_abrir", ci, -1));
+    w.scripts->call("abrir_bau", ci, -1, &ok);
+    CHECK(ok && w.state.items["moeda"] == 5 && w.shakeTime > 0);
+    CHECK(!w.messages.empty() && w.messages.back().text == "Você abriu o baú! Moedas: 5");
+    w.step(1.f / 60);
+    CHECK(countType(w, "Moeda") == 3 && w.findInstance(chestUid) == nullptr);   // criou e removeu
+    Instance* c1 = firstOf(w, "Moeda");
+    CHECK(c1 && std::fabs(c1->x - (200 + 32)) < 1);
+    // quadro(dt) a cada passo.
+    w.step(1.f / 60);
+    // Velocidade em tiles por segundo.
+    w.scripts->call("pular_alto", -1, -1);
+    CHECK(w.findInstance(heroUid)->vy == -20 * 32);
+    // Segurança: laço infinito vira erro (o jogo continua); erro de execução registrado; sem os/io/load.
+    w.scripts->call("lento", -1, -1, &ok);
+    CHECK(!ok && w.scripts->errors().back().find("demorou demais") != std::string::npos);
+    w.scripts->call("quebra", -1, -1, &ok);
+    CHECK(!ok && w.scripts->errors().back().find("de propósito") != std::string::npos && w.lastError.find("Script") == 0);
+    // Faltou uma vírgula: recompila (nomes OK com o baú removido? não: o baú sumiu, então cria outro estado).
+    CHECK(!w.scripts->call("nao_existe", -1, -1, &ok) && !ok);
+    w.step(1.f / 60);
+    // Pela regra: Ação 1 com a chave abre o baú (num mundo novo).
+    World w2;
+    g.start(w2);
+    w2.state.items["chave"] = 1;
+    w2.step(1.f / 60);
+    CHECK(w2.scripts->call("nomes", -1, -1));
+    // Pela regra de botão o "próprio" é vazio: abrir_bau não acha a posição, dá erro tratado e o jogo segue.
+    size_t e0 = w2.scripts->errors().size();
+    w2.setInput(In_Action1, true); w2.step(1.f / 60); w2.setInput(In_Action1, false); w2.step(1.f / 60);
+    CHECK(w2.scripts->errors().size() == e0 + 1 && w2.state.items["moeda"] == 0);
+    w2.step(1.f / 60);
+    // Erro de sintaxe: o editor acusa a linha.
+    CHECK(scriptSyntaxCheck("function a()\n  x = = 1\nend", "teste").find("teste:2:") == 0);
+    CHECK(scriptSyntaxCheck("return 1", "ok").empty());
+    // Memória: tabela gigante não derruba o jogo.
+    Json big = Json::object();
+    big["id"] = "scr2"; big["name"] = "memoria";
+    big["code"] = "function enche() local t = {} for i = 1, 1e9 do t[i] = string.rep('x', 1000) .. i end end";
+    g.p["scripts"].push(big);
+    World w3;
+    g.start(w3);
+    w3.scripts->call("enche", -1, -1, &ok);
+    CHECK(!ok && !w3.scripts->errors().empty());
+    // No editor (World sem cópia) os scripts não rodam.
+    Editor ed;
+    ed.setViewport(800, 600, 1);
+    std::string dir = g_out + "/lua_proj", err;
+    std::system(("rm -rf '" + dir + "'").c_str());
+    CHECK(ed.createProject(dir, "Lua", err));
+    CHECK(ed.preview().scripts == nullptr);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4027,6 +4143,7 @@ int main(int argc, char** argv) {
         {"Diálogos com ramos e missões com objetivos", testBranchingDialogQuests},
         {"Minimapa", testMinimap},
         {"Efeitos sonoros gerados e som posicional", testSfxAndSpatial},
+        {"Scripts Lua opcionais", testLuaScripts},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

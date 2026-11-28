@@ -58,6 +58,9 @@ public class PlaySession {
     /** Mostra o contador de desempenho (FPS, tempo da engine, chamadas de desenho). */
     public static boolean showStats = false;
     private final TextView stats;
+    private final TextView errorText;      // erro de script (ou do jogo) por alguns segundos
+    private String lastError = "";
+    private long errorUntil;
     private final Button gear;
     private LinearLayout pauseMenu;
     private final View fadeView;           // escurecer/clarear das cutscenes
@@ -209,6 +212,12 @@ public class PlaySession {
         fadeView = new View(ctx);
         fadeView.setBackgroundColor(Color.BLACK);
         fadeView.setAlpha(0);
+        errorText = new TextView(ctx);
+        errorText.setTextColor(0xFFFF6B6B);
+        errorText.setBackgroundColor(0xAA000000);
+        errorText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        errorText.setPadding((int) (8 * dp), (int) (4 * dp), (int) (8 * dp), (int) (4 * dp));
+        errorText.setVisibility(View.GONE);
         skipBtn = new Button(ctx);
         skipBtn.setText("Pular \u23ED");
         skipBtn.setAllCaps(false);
@@ -339,6 +348,9 @@ public class PlaySession {
         gl.setMargins(0, (int) (8 * dp), (int) (8 * dp), 0);
         container.addView(fadeView, new FrameLayout.LayoutParams(-1, -1));
         container.addView(transitionView, new FrameLayout.LayoutParams(-1, -1));
+        container.addView(errorText, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        errorText.setVisibility(View.GONE);
+        lastError = "";
         fadeView.setAlpha(0);
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         sl.setMargins(0, 0, (int) (16 * dp), (int) (16 * dp));
@@ -389,6 +401,7 @@ public class PlaySession {
         container.removeView(gear);
         container.removeView(fadeView);
         container.removeView(transitionView);
+        container.removeView(errorText);
         container.removeView(skipBtn);
         container.setOnTouchListener(null);
         pad.releaseAll();
@@ -739,6 +752,14 @@ public class PlaySession {
         JSONArray vib = g.optJSONArray("vibrate");
         if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
         sound.setMusic(g.optString("music", ""));
+        String err = g.optString("error", "");
+        if (!err.isEmpty() && !err.equals(lastError)) {
+            errorText.setText(err);
+            errorText.setVisibility(View.VISIBLE);
+            errorUntil = System.currentTimeMillis() + 6000;
+        }
+        lastError = err;
+        if (errorText.getVisibility() == View.VISIBLE && System.currentTimeMillis() > errorUntil) errorText.setVisibility(View.GONE);
         hud.setData(g.optJSONObject("hud"));
         hud.setMinimap(g.optJSONObject("minimap"));
         if (g.optJSONObject("hud") != null) lastHud = g.optJSONObject("hud");

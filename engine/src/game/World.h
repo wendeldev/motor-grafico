@@ -7,6 +7,7 @@
 #pragma once
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -278,6 +279,8 @@ struct DialogState {
     bool legacyChoices = false; // escolhas da lista antiga do diálogo (na última fala)
 };
 
+class ScriptHost;
+
 class World {
 public:
     // Compila folhas, animações e tipos. Se copy=false, `project` precisa continuar vivo
@@ -490,6 +493,11 @@ public:
     int sheetIndex(const std::string& id) const;
     int animIndex(const std::string& id) const;
     int typeIndex(const std::string& id) const;
+    // Para os scripts (Lua).
+    size_t pendingCount() const { return pending_.size(); }
+    Instance& pendingBack() { return pending_.back(); }
+    bool inputHeld(int i) const { return i >= 0 && i < In_Count && held_[i]; }
+    std::shared_ptr<ScriptHost> scripts;   // só no modo jogo, se o projeto tiver scripts
     int layerIndex(const std::string& id) const;
     Instance* findInstance(int uid);
     int playerIndex() const;

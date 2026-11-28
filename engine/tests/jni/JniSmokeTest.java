@@ -52,6 +52,10 @@ public class JniSmokeTest {
         st = NativeBridge.command("{\"cmd\":\"state\"}");
         check(st.contains("\"canUndo\":true") && st.contains("\"unsaved\":true"), "toque pintou (desfazer disponível)");
 
+        check(NativeBridge.command("{\"cmd\":\"scriptCheck\",\"code\":\"x = = 1\",\"name\":\"s\"}").contains("s:1:")
+              && NativeBridge.command("{\"cmd\":\"scriptCheck\",\"code\":\"x = 1\"}").contains("\"ok\":true"),
+              "verificar script Lua");
+
         // Jogar.
         check(NativeBridge.gameCommand("{\"cmd\":\"graphics\",\"quality\":0}").contains("\"quality\":0"), "qualidade gráfica baixa");
         check(NativeBridge.gameCommand("{\"cmd\":\"graphics\",\"quality\":9}").contains("\"quality\":2"), "qualidade limitada a alta");

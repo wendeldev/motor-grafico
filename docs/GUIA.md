@@ -327,6 +327,24 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Scripts em Lua (opcional)
+
+As regras prontas resolvem quase tudo. Para lógica que ficaria complicada em regras (contas, laços, listas),
+use o menu **Scripts (Lua)**:
+
+- Um script define **funções**. As regras chamam essas funções pela ação **Rodar script** e pela condição
+  **Script diz que sim** (verdadeiro se a função devolver `true`). As funções recebem `(eu, outro)`: o próprio
+  objeto e o outro.
+- Opcionais: `inicio()` roda quando a fase começa e `quadro(dt)` roda a cada passo.
+- A tabela **jogo** dá acesso a: variáveis (`jogo.var`, `jogo.definir`, `jogo.somar`; com item:moeda e
+  quest:id), mensagens, objetos (`jogo.jogador`, `jogo.objetos("Tipo")`, `jogo.posicao`, `jogo.mover`,
+  `jogo.velocidade`, `jogo.vida`, `jogo.varobj`, `jogo.criar`, `jogo.remover`, `jogo.distancia`), tempo e botões.
+  `jogo.acao({type = "...", ...})` executa **qualquer ação** das regras. Posições em tiles.
+- **Verificar** acusa erros de escrita com a linha. Erros ao jogar aparecem em vermelho no canto da tela e o
+  jogo continua.
+- Seguro: sem acesso a arquivos ou internet. Um laço infinito vira erro em vez de travar o jogo, e há limite de
+  memória.
+
 ## Efeitos sonoros e som 3D
 
 - **Sons e músicas → + Criar efeito sonoro…**: escolha um modelo (Moeda, Pulo, Tiro, Explosão, Dano, Power-up,

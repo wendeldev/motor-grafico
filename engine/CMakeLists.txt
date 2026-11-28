@@ -24,8 +24,41 @@ set(MG_CORE_SOURCES
     src/render/Model3D.cpp
     src/render/SoftRenderer.cpp
     src/editor/Editor.cpp
+    src/script/Script.cpp
     third_party/stb_impl.cpp
 )
+# Lua 5.4 (scripts opcionais), compilado como C++: erros do Lua viram exceções.
+set(MG_LUA_SOURCES
+    third_party/lua/lapi.c
+    third_party/lua/lauxlib.c
+    third_party/lua/lbaselib.c
+    third_party/lua/lcode.c
+    third_party/lua/lcorolib.c
+    third_party/lua/lctype.c
+    third_party/lua/ldebug.c
+    third_party/lua/ldo.c
+    third_party/lua/ldump.c
+    third_party/lua/lfunc.c
+    third_party/lua/lgc.c
+    third_party/lua/llex.c
+    third_party/lua/lmathlib.c
+    third_party/lua/lmem.c
+    third_party/lua/lobject.c
+    third_party/lua/lopcodes.c
+    third_party/lua/lparser.c
+    third_party/lua/lstate.c
+    third_party/lua/lstring.c
+    third_party/lua/lstrlib.c
+    third_party/lua/ltable.c
+    third_party/lua/ltablib.c
+    third_party/lua/ltm.c
+    third_party/lua/lundump.c
+    third_party/lua/lutf8lib.c
+    third_party/lua/lvm.c
+    third_party/lua/lzio.c
+)
+set_source_files_properties(${MG_LUA_SOURCES} PROPERTIES LANGUAGE CXX COMPILE_OPTIONS "-w")
+list(APPEND MG_CORE_SOURCES ${MG_LUA_SOURCES})
 
 add_library(mgcore STATIC ${MG_CORE_SOURCES})
 target_include_directories(mgcore PUBLIC src third_party)
