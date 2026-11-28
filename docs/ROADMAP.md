@@ -112,8 +112,10 @@ Attack) como herói da Fase 4 e moedas 3D girando.
 beirada; blocos barram só quem está abaixo do topo (e acima da base: dá para passar sob pontes); quem
 começa em cima de um bloco já nasce apoiado; animações de pulo/queda; sombra no chão embaixo.
 
-**Ainda não incluído (próximas partes da etapa 6):** mistura suave entre animações (troca é imediata),
-morph targets, materiais PBR completos, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
+**Transição suave entre animações ✅**: ao trocar de estado, a pose anterior (continuando no tempo) é
+misturada com a nova durante um intervalo configurável por tipo (padrão 0,18 s).
+
+**Ainda não incluído (próximas partes da etapa 6):** morph targets, materiais PBR completos, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
 editar diretamente na vista 3D, céu/neblina.
 
 ## O que não será prometido

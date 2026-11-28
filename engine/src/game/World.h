@@ -71,6 +71,7 @@ struct TypeRT {
     std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
     float modelScale = 1, modelYaw = 0;
     std::map<std::string, std::string> modelAnims;   // estado -> nome da animação do modelo ("" = automático)
+    float modelBlend = 0.18f;       // transição entre animações do modelo (s; 0 = troca imediata)
     float shadowScale = 1;
     ProjectileP proj{};
     ShooterP shoot{};
@@ -139,6 +140,9 @@ struct Instance {
     bool animEndFired = false;
     float heading = 0;              // direção do movimento (graus; 0 = sul), para girar modelos 3D
     float stateTime = 0;            // tempo no estado de animação atual (animações dos modelos 3D)
+    AnimState prevState = AnimState::Idle;   // estado anterior (transição suave)
+    float prevStateTime = 0;        // tempo em que o estado anterior estava ao trocar
+    float blendTime = 1e9f;         // tempo desde a troca de estado
     float vz = 0;                   // fases 3D: velocidade vertical (z para cima)
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }

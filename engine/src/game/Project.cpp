@@ -201,6 +201,7 @@ void normalizeProject(Json& p) {
         setDefault(t, "model", "");          // modelo 3D usado em fases 3D
         setDefault(t, "modelScale", 1.0);
         setDefault(t, "modelYaw", 0.0);
+        setDefault(t, "modelBlend", 0.18);   // transição suave entre animações do modelo (s)
         if (!t.get("modelAnims").isObject()) t["modelAnims"] = Json::object();   // estado -> animação do modelo
         setDefault(t, "shadowScale", 1.0);
         if (!t.get("anims").isObject()) t["anims"] = Json::object();

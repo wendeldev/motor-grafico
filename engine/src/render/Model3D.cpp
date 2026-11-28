@@ -665,6 +665,21 @@ void loadGltf(const std::string& path, Model3D& m) {
 
 } // namespace
 
+void blendPoses(const std::vector<ModelPart>& a, const std::vector<ModelPart>& b, float k, std::vector<ModelPart>& out) {
+    out = b;
+    if (a.size() != b.size()) return;
+    for (size_t p = 0; p < b.size() && p < a.size(); ++p) {
+        if (a[p].verts.size() != b[p].verts.size()) continue;
+        for (size_t v = 0; v < b[p].verts.size(); ++v) {
+            const ModelVertex& va = a[p].verts[v];
+            const ModelVertex& vb = b[p].verts[v];
+            ModelVertex& o = out[p].verts[v];
+            o.pos = va.pos + (vb.pos - va.pos) * k;
+            o.normal = (va.normal + (vb.normal - va.normal) * k).normalized();
+        }
+    }
+}
+
 std::shared_ptr<const Model3D> loadModel(const std::string& path) {
     std::lock_guard<std::mutex> l(g_mutex);
     auto it = g_cache.find(path);

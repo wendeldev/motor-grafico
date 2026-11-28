@@ -152,6 +152,8 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   estado do objeto. Nomes comuns são reconhecidos: *Idle* (parado), *Walk*/*Run* (andando), *Jump*,
   *Attack*/*Punch*, *Hit* (levando dano), *Climb*. Se o seu modelo usa outros nomes, escolha em
   **Objetos → Modelo 3D → Animação do modelo em cada estado**. O painel Modelos 3D lista as animações.
+- **Transição**: ao trocar de estado (parado → andando), as animações se misturam por um instante
+  (padrão 0,18 s; ajuste em *Transição entre animações*; 0 = troca imediata).
 
 ## Backup
 

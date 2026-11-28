@@ -89,10 +89,22 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         std::string state = w.previewClock ? "idle" : animStateName(in.state);
         auto ch = t.modelAnims.find(state);
         int anim = m.animationForState(state, ch == t.modelAnims.end() ? "" : ch->second);
+        auto loops = [](const std::string& st) { return st == "idle" || st == "walk" || st == "climb"; };
         if (anim >= 0) {
-            bool loop = state == "idle" || state == "walk" || state == "climb";
-            m.pose(anim, w.previewClock ? w.time : in.stateTime, loop, posed);
+            m.pose(anim, w.previewClock ? w.time : in.stateTime, loops(state), posed);
             parts = &posed;
+            // Transição suave: nos primeiros instantes do estado novo, mistura com a animação anterior.
+            if (!w.previewClock && t.modelBlend > 0 && in.blendTime < t.modelBlend && in.prevState != in.state) {
+                std::string prev = animStateName(in.prevState);
+                auto pc = t.modelAnims.find(prev);
+                int pa = m.animationForState(prev, pc == t.modelAnims.end() ? "" : pc->second);
+                if (pa >= 0 && pa != anim) {
+                    static thread_local std::vector<ModelPart> from, mixed;
+                    m.pose(pa, in.prevStateTime + in.blendTime, loops(prev), from);
+                    blendPoses(from, posed, in.blendTime / t.modelBlend, mixed);
+                    parts = &mixed;
+                }
+            }
         }
     }
     float mh = std::max(1e-4f, m.max.y - m.min.y);

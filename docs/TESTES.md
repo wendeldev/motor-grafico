@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 943 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 948 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -51,6 +51,8 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Pulo em 3D**: sobe degrau de 8 px andando; barrado por bloco de 32 px; pula e fica em cima (z = 32), com
   animação de pulo; sai pela beirada e cai até 0; muro de 3 tiles não passa nem pulando; "no chão" funciona;
   objeto colocado sobre bloco de 64 px começa em z = 64.
+- **Transição de animações**: a troca parado→andando é registrada; no meio da transição a malha é a média
+  das duas poses; depois da transição, só a nova; com 0 s, troca imediata.
 
 **Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1394 triângulos, 5 chamadas de desenho)
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.

@@ -1689,6 +1689,58 @@ static void testJump3D() {
     CHECK_NEAR(firstOf(w2, "Herói")->z, 64, 0.01);
 }
 
+
+static void testAnimationBlend() {
+    std::string dir = prepareDemoDir("transicao"), err;
+    clearModelCache();
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    World w;
+    w.init(p, dir, true, err);
+    w.loadScene(p["scenes"][3].getStr("id"), err);
+    Instance* h = firstOf(w, "Herói (visto de cima)");
+    const TypeRT& t = w.types[(size_t)h->type];
+    CHECK_NEAR(t.modelBlend, 0.18, 1e-5);
+    // Começa a andar: a troca parado -> andando é registrada.
+    w.setInput(In_Up, true);
+    w.step(1.f / 60);
+    h = firstOf(w, "Herói (visto de cima)");
+    CHECK(h->state == AnimState::Walk && h->prevState == AnimState::Idle && h->blendTime < 0.05f);
+    // Metade da transição: malha = média entre a pose de "parado" e a de "andando".
+    auto m = loadModel(t.modelPath);
+    h->blendTime = 0.09f;
+    h->stateTime = 0.09f;
+    h->prevStateTime = 0.5f;
+    std::vector<ModelPart> idle, walk, mid;
+    m->pose(m->findAnimation("Idle"), 0.5f + 0.09f, true, idle);
+    m->pose(m->findAnimation("Walk"), 0.09f, true, walk);
+    blendPoses(idle, walk, 0.5f, mid);
+    CHECK_NEAR(mid[4].verts[0].pos.z, (idle[4].verts[0].pos.z + walk[4].verts[0].pos.z) * 0.5f, 1e-5);
+    View3D v = makeView3D(w.cam3d.target, 0, 55, 224, 60, 1280, 800);
+    auto bonecoVerts = [&]() {
+        DrawList3D d;
+        buildScene3D(w, v, d);
+        for (auto& b : d.batches) if (b.tex < 0 && !b.translucent) return b.verts;
+        return std::vector<Vertex3D>();
+    };
+    auto during = bonecoVerts();
+    h->blendTime = 10;                      // transição já acabou
+    auto after = bonecoVerts();
+    int diff = 0;
+    for (size_t i = 0; i < during.size() && i < after.size(); ++i)
+        if (std::fabs(during[i].x - after[i].x) + std::fabs(during[i].y - after[i].y) + std::fabs(during[i].z - after[i].z) > 0.05f) ++diff;
+    CHECK(diff > 20);                       // durante a transição a pose é diferente da animação "pura"
+    // Sem transição (0 s): troca imediata.
+    w.types[(size_t)h->type].modelBlend = 0;
+    h->blendTime = 0.09f;
+    auto noBlend = bonecoVerts();
+    int same = 0;
+    for (size_t i = 0; i < noBlend.size() && i < after.size(); ++i)
+        if (std::fabs(noBlend[i].x - after[i].x) + std::fabs(noBlend[i].z - after[i].z) < 1e-4f) ++same;
+    CHECK(same == (int)after.size());
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1722,6 +1774,7 @@ int main(int argc, char** argv) {
         {"Etapa 6: importar modelos 3D (.glb, .gltf, .obj)", testModels},
         {"Etapa 6: animação de modelos 3D (esqueleto, nós, estados)", testModelAnimation},
         {"Etapa 6: pulo em 3D e chão com alturas", testJump3D},
+        {"Etapa 6: transição suave entre animações", testAnimationBlend},
     };
     for (auto& t : tests) {
         int before = g_fail;

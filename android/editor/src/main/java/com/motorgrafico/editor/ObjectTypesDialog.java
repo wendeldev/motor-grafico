@@ -145,6 +145,8 @@ public class ObjectTypesDialog extends EditDialog {
                     values.add(anims.optJSONObject(i).optString("name"));
                     labels.add(anims.optJSONObject(i).optString("name"));
                 }
+                into.addView(Ui.stepper(ctx, "Transição entre animações (s; 0 = imediata)", t.optDouble("modelBlend", 0.18),
+                        0, 2, 0.05, setter(t, "modelBlend")));
                 final JSONObject ma = Proj.obj(t, "modelAnims");
                 JSONArray states = Proj.catalog().optJSONArray("animStates");
                 for (int i = 0; states != null && i < states.length(); i++) {

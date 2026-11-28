@@ -81,6 +81,9 @@ struct Model3D {
     void pose(int anim, float time, bool loop, std::vector<ModelPart>& out) const;
 };
 
+// Mistura duas poses do mesmo modelo: k = 0 -> a, k = 1 -> b (posições e normais interpoladas).
+void blendPoses(const std::vector<ModelPart>& a, const std::vector<ModelPart>& b, float k, std::vector<ModelPart>& out);
+
 // Carrega (com cache por caminho). Nunca retorna nulo: em erro, Model3D::error explica o motivo.
 std::shared_ptr<const Model3D> loadModel(const std::string& path);
 void clearModelCache();
