@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "../render/Image.h"
 
 #include <algorithm>
 #include <cmath>
@@ -882,6 +883,22 @@ Json Editor::command(const Json& c) {
         layer_ = c.getInt("layer");
         validateSelection();
         ++changes_;
+    } else if (cmd == "analyzeSheet") {
+        // Corte automático: {file} (relativo ao projeto) -> frameW, frameH, cols, rows, rows[[frames]].
+        Image img;
+        std::string f = c.getStr("file");
+        bool loaded = loadImage(f.empty() || f[0] == '/' ? f : joinPath(dir_, f), img);
+        SheetGuess sg = loaded ? guessSheetGrid(img) : SheetGuess();
+        r["ok"] = loaded && sg.ok;
+        r["frameW"] = sg.frameW; r["frameH"] = sg.frameH; r["cols"] = sg.cols; r["rows"] = sg.rows;
+        r["fromGaps"] = sg.fromGaps;
+        Json rows = Json::array();
+        for (auto& rf : sg.rowFrames) {
+            Json a = Json::array();
+            for (int i : rf) a.push(i);
+            rows.push(a);
+        }
+        r["frames"] = rows;
     } else if (cmd == "setPath") {
         pathId_ = c.getStr("path");
         ++changes_;

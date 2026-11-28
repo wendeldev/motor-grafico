@@ -72,6 +72,7 @@ com textura embutida).*
 | Caminhos de patrulha (ferramenta Caminho, comportamento Seguir caminho) | pronto |
 | Menu de pausa e inventário (usar e equipar itens) | pronto |
 | Controle bluetooth (gamepad) e teclado | pronto |
+| Corte automático de spritesheet (quadros e animações por linha) | pronto |
 | Qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

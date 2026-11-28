@@ -2932,6 +2932,71 @@ static void testPauseInventory() {
     CHECK(p.dump().find("\"pocao\"") != std::string::npos);
 }
 
+static void testSheetSlicing() {
+    // Desenha retângulos de "sprite" numa folha transparente (ou num fundo de cor).
+    auto sheet = [](int w, int h, bool alpha, Color bg) {
+        Image im;
+        im.w = w; im.h = h;
+        im.rgba.assign((size_t)w * h * 4, 0);
+        for (size_t i = 0; i < im.rgba.size(); i += 4) {
+            im.rgba[i] = (uint8_t)(bg.r * 255); im.rgba[i + 1] = (uint8_t)(bg.g * 255); im.rgba[i + 2] = (uint8_t)(bg.b * 255);
+            im.rgba[i + 3] = alpha ? 0 : 255;
+        }
+        return im;
+    };
+    auto blob = [](Image& im, int x0, int y0, int x1, int y1) {
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) {
+                uint8_t* p = &im.rgba[((size_t)y * im.w + x) * 4];
+                p[0] = 200; p[1] = 60; p[2] = 40; p[3] = 255;
+            }
+    };
+    // 1) 4x2 células de 32 px, sprites de 20x24 centrados; a última célula da 2ª linha vazia.
+    Image a = sheet(128, 64, true, Color(0, 0, 0, 0));
+    for (int r = 0; r < 2; ++r)
+        for (int c = 0; c < 4; ++c)
+            if (!(r == 1 && c == 3)) blob(a, c * 32 + 6, r * 32 + 4, c * 32 + 26, r * 32 + 28);
+    SheetGuess g = guessSheetGrid(a);
+    CHECK(g.ok && g.fromGaps && g.frameW == 32 && g.frameH == 32 && g.cols == 4 && g.rows == 2);
+    CHECK(g.rowFrames.size() == 2 && g.rowFrames[0].size() == 4 && g.rowFrames[1].size() == 3);
+    CHECK(g.rowFrames[1][0] == 4 && g.rowFrames[1][2] == 6);
+    // 2) Desenho pequeno no canto da célula (não confunde com células menores).
+    Image b = sheet(128, 32, true, Color(0, 0, 0, 0));
+    for (int c = 0; c < 4; ++c) blob(b, c * 32 + 2, 2, c * 32 + 12, 14);
+    g = guessSheetGrid(b);
+    CHECK(g.frameW == 32 && g.cols == 4 && g.rowFrames.size() == 1 && g.rowFrames[0].size() == 4);
+    // 3) Tira sem espaço entre quadros (desenhos colados): quadros quadrados do tamanho da altura.
+    Image c = sheet(96, 24, true, Color(0, 0, 0, 0));
+    blob(c, 0, 0, 96, 24);
+    g = guessSheetGrid(c);
+    CHECK(g.ok && !g.fromGaps && g.frameW == 24 && g.frameH == 24 && g.cols == 4);
+    CHECK(g.rowFrames.size() == 1 && g.rowFrames[0].size() == 4);
+    // 4) Fundo de cor (sem transparência): usa a cor do canto.
+    Image d = sheet(96, 32, false, Color(1, 0, 1, 1));
+    for (int i = 0; i < 3; ++i) blob(d, i * 32 + 8, 4, i * 32 + 24, 30);
+    g = guessSheetGrid(d);
+    CHECK(g.frameW == 32 && g.frameH == 32 && g.cols == 3 && g.rowFrames.size() == 1 && g.rowFrames[0].size() == 3);
+    // 5) Tira vertical sem espaços.
+    Image e = sheet(16, 64, true, Color(0, 0, 0, 0));
+    blob(e, 0, 0, 16, 64);
+    g = guessSheetGrid(e);
+    CHECK(g.frameW == 16 && g.frameH == 16 && g.rows == 4);
+    // 6) Pelo editor: comando analyzeSheet num arquivo (a folha do herói do exemplo: 6 quadros de 32x32).
+    std::string dir = prepareDemoDir("corte"), err;
+    Editor ed;
+    CHECK(ed.createDemo(dir, err));
+    Json c1 = Json::object();
+    c1["cmd"] = "analyzeSheet"; c1["file"] = "images/player.png";
+    Json r = ed.command(c1);
+    Image pl;
+    CHECK(loadImage(dir + "/images/player.png", pl));
+    CHECK(r.getBool("ok") && r.getInt("frameH") == pl.h && r.getInt("frameW") > 0 && pl.w % r.getInt("frameW") == 0);
+    CHECK(r.get("frames").size() >= 1 && r.get("frames")[0].size() >= 2);
+    Json c2 = Json::object();
+    c2["cmd"] = "analyzeSheet"; c2["file"] = "images/nao_existe.png";
+    CHECK(!ed.command(c2).getBool("ok"));
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2961,6 +3026,7 @@ int main(int argc, char** argv) {
         {"Partículas", testParticles},
         {"Caminhos de patrulha", testPatrolPaths},
         {"Pausa e inventário", testPauseInventory},
+        {"Corte automático de spritesheet", testSheetSlicing},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

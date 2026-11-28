@@ -12,6 +12,16 @@ struct Image {
     bool ok() const { return w > 0 && h > 0; }
 };
 
+// Corte automático de spritesheet: tamanho do quadro e quais células têm desenho.
+struct SheetGuess {
+    bool ok = false;
+    int frameW = 0, frameH = 0, cols = 0, rows = 0;
+    bool fromGaps = false;            // achou pelos espaços vazios entre os desenhos (senão: regra da tira)
+    std::vector<std::vector<int>> rowFrames;   // por linha, os índices (na grade) das células com desenho
+};
+// Fundo = transparente (se a imagem tiver alfa) ou a cor do canto superior esquerdo.
+SheetGuess guessSheetGrid(const Image& img);
+
 // Retorna false e uma imagem xadrez magenta se o arquivo não puder ser lido.
 // Caminhos "builtin:..." são imagens geradas pela engine (ver makeBuiltin).
 bool loadImage(const std::string& path, Image& out);

@@ -213,6 +213,11 @@ com zona morta, A/B/X/Y/L1/R1, Start = pausa; várias fontes segurando a mesma e
 espaço, Z/X/C/V, Esc); menus navegáveis com o direcional (A confirma, B volta); botões de toque escondidos ao
 usar o controle.
 
+**Corte automático de spritesheet ✅**: fundo pelo alfa ou pela cor do canto; tamanho do quadro escolhido
+entre os divisores da imagem em que nenhum desenho atravessa a borda e cada célula tem no máximo um (o que
+deixa menos células vazias); sem espaços, tira de quadros quadrados; células com desenho por linha; no editor,
+"Detectar quadros" e "Criar animações (uma por linha)".
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido

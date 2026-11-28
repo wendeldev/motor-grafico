@@ -226,6 +226,14 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
     Inimigos com gravidade (de plataforma) seguem só a posição horizontal dos pontos.
 - No exemplo, a Fase 4 tem um **Guarda** fazendo a ronda num retângulo, que só persegue o herói se o enxergar.
 
+## Corte automático de spritesheet
+
+- Em **Sprites**, depois de importar uma folha de animação: **Detectar quadros** acha a largura e a altura do
+  quadro sozinho (pelos espaços vazios entre os desenhos; fundo transparente ou da cor do canto). Se os desenhos
+  estiverem colados, usa quadros quadrados do tamanho da altura (tira) — confira na grade.
+- **Criar animações (uma por linha)**: cria uma animação para cada linha da folha, só com os quadros que têm
+  desenho (8 quadros/s, repetindo). Depois renomeie e ajuste em **Animações**.
+
 ## Linha de visão e animação manual
 
 - **Condição "Tem linha de visão"**: verdadeira se nada sólido estiver entre quem olha e o alvo (plataformas

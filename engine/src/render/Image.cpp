@@ -77,6 +77,84 @@ bool loadImage(const std::string& path, Image& out) {
     return true;
 }
 
+// ---------------------------------------------------------------------------- corte de spritesheet
+
+namespace {
+// Melhor tamanho de célula num eixo: entre os divisores do tamanho total em que nenhum desenho atravessa a
+// borda entre células e cada célula tem no máximo um trecho de desenho. 0 = não achou.
+int bestPitch(const std::vector<char>& used, int total) {
+    std::vector<std::pair<int, int>> segs;
+    for (int i = 0; i < total;) {
+        if (!used[(size_t)i]) { ++i; continue; }
+        int j = i;
+        while (j < total && used[(size_t)j]) ++j;
+        segs.push_back({i, j - 1});
+        i = j;
+    }
+    if (segs.size() < 2) return 0;
+    // Entre os tamanhos válidos, o que deixa menos células vazias (empate: o maior).
+    int best = 0;
+    float bestFill = -1;
+    for (int p = 4; p <= total / 2; ++p) {
+        if (total % p) continue;
+        bool okp = true;
+        std::vector<int> perCell((size_t)(total / p), 0);
+        for (auto& s : segs) {
+            if (s.first / p != s.second / p) { okp = false; break; }   // atravessa a borda
+            if (++perCell[(size_t)(s.first / p)] > 1) { okp = false; break; }
+        }
+        if (!okp) continue;
+        float fill = (float)segs.size() / (float)(total / p);
+        if (fill >= bestFill - 1e-6f) { bestFill = fill; best = p; }
+    }
+    return best;
+}
+} // namespace
+
+SheetGuess guessSheetGrid(const Image& img) {
+    SheetGuess g;
+    if (!img.ok()) return g;
+    const int W = img.w, H = img.h;
+    bool hasAlpha = false;
+    for (size_t i = 3; i < img.rgba.size(); i += 4) if (img.rgba[i] < 250) { hasAlpha = true; break; }
+    const uint8_t* bg = img.rgba.data();
+    auto isBg = [&](int x, int y) {
+        const uint8_t* p = &img.rgba[((size_t)y * W + x) * 4];
+        if (hasAlpha) return p[3] < 16;
+        return std::abs(p[0] - bg[0]) + std::abs(p[1] - bg[1]) + std::abs(p[2] - bg[2]) < 24;
+    };
+    std::vector<char> colUsed((size_t)W, 0), rowUsed((size_t)H, 0);
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x)
+            if (!isBg(x, y)) { colUsed[(size_t)x] = 1; rowUsed[(size_t)y] = 1; }
+    // Nada diferente do "fundo" (imagem toda preenchida, sem transparência): tudo é desenho.
+    bool any = false;
+    for (char u : colUsed) any = any || u;
+    bool allContent = !any;
+    if (allContent) { std::fill(colUsed.begin(), colUsed.end(), 1); std::fill(rowUsed.begin(), rowUsed.end(), 1); }
+    int fw = bestPitch(colUsed, W), fh = bestPitch(rowUsed, H);
+    g.fromGaps = fw > 0 || fh > 0;
+    // Sem espaço entre os desenhos: tira de quadros quadrados (o lado menor da imagem).
+    if (fw == 0) fw = (fh == 0 && H < W && W % H == 0) ? H : (fh > 0 && W % fh == 0 && fh < W ? fh : W);
+    if (fh == 0) fh = (W < H && H % fw == 0 && fw < H) ? fw : H;
+    g.frameW = fw;
+    g.frameH = fh;
+    g.cols = W / fw;
+    g.rows = H / fh;
+    for (int r = 0; r < g.rows; ++r) {
+        std::vector<int> frames;
+        for (int col = 0; col < g.cols; ++col) {
+            bool any = false;   // célula com desenho
+            for (int y = r * fh; y < (r + 1) * fh && !any; ++y)
+                for (int x = col * fw; x < (col + 1) * fw && !any; ++x) any = allContent || !isBg(x, y);
+            if (any) frames.push_back(r * g.cols + col);
+        }
+        if (!frames.empty()) g.rowFrames.push_back(frames);
+    }
+    g.ok = g.cols * g.rows > 1 || !g.rowFrames.empty();
+    return g;
+}
+
 bool writePng(const std::string& path, int w, int h, const uint8_t* rgba) {
     return stbi_write_png(path.c_str(), w, h, 4, rgba, w * 4) != 0;
 }

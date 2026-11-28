@@ -87,6 +87,14 @@ public class SpritesDialog extends EditDialog {
     }
 
     @Override
+    private JSONObject analyze(JSONObject s) {
+        JSONObject c = new JSONObject();
+        Proj.put(c, "cmd", "analyzeSheet");
+        Proj.put(c, "file", s.optString("file"));
+        JSONObject r = act.cmd(c);
+        return r == null ? new JSONObject() : r;
+    }
+
     protected void buildDetail(final JSONObject s, int index, LinearLayout into) {
         if (index != lastIndex) {
             mode = "view";
@@ -147,6 +155,50 @@ public class SpritesDialog extends EditDialog {
         HorizontalScrollView qs = new HorizontalScrollView(ctx);
         qs.addView(quick);
         into.addView(qs);
+        // Corte automático: acha o tamanho do quadro pelos espaços entre os desenhos (ou a regra da tira).
+        LinearLayout auto = Ui.hbox(ctx);
+        auto.addView(Ui.button(ctx, "Detectar quadros", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject r = analyze(s);
+                if (!r.optBoolean("ok")) {
+                    Ui.error(ctx, "Não consegui detectar os quadros desta imagem. Ajuste a largura e a altura à mão.");
+                    return;
+                }
+                Proj.put(s, "frameW", r.optInt("frameW"));
+                Proj.put(s, "frameH", r.optInt("frameH"));
+                Ui.toast(ctx, "Quadros de " + r.optInt("frameW") + "×" + r.optInt("frameH") + " (" + r.optInt("cols") + " × "
+                        + r.optInt("rows") + ")" + (r.optBoolean("fromGaps") ? "" : " — sem espaço entre os desenhos: confira"));
+                select(selected);
+            }
+        }));
+        auto.addView(Ui.button(ctx, "Criar animações (uma por linha)", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject r = analyze(s);
+                JSONArray rows = r.optJSONArray("frames");
+                if (!r.optBoolean("ok") || rows == null || rows.length() == 0) {
+                    Ui.error(ctx, "Não achei quadros com desenho nesta imagem.");
+                    return;
+                }
+                Proj.put(s, "frameW", r.optInt("frameW"));
+                Proj.put(s, "frameH", r.optInt("frameH"));
+                JSONArray anims = Proj.list(project, "animations");
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject a = new JSONObject();
+                    Proj.put(a, "id", Proj.nextId(project, "anim"));
+                    Proj.put(a, "name", s.optString("name") + (rows.length() > 1 ? " linha " + (i + 1) : ""));
+                    Proj.put(a, "sheet", s.optString("id"));
+                    Proj.put(a, "frames", rows.optJSONArray(i));
+                    Proj.put(a, "fps", 8);
+                    Proj.put(a, "loop", true);
+                    anims.put(a);
+                }
+                Ui.toast(ctx, rows.length() + " animação(ões) criada(s); renomeie e ajuste em Animações.");
+                select(selected);
+            }
+        }));
+        into.addView(auto);
         into.addView(Ui.header(ctx, "Grade e tiles"));
         List<String> mv = Arrays.asList("view", "collision", "anim");
         List<String> ml = Arrays.asList("Só ver a grade", "Colisão por tile (tileset)", "Tile animado (tileset)");
