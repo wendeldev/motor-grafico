@@ -79,6 +79,9 @@ static void normalizeLayer(Json& l, int cols, int rows) {
         setDefault(l, "height3d", l.getBool("solid", false) ? 1.0 : 0.0);
         setDefault(l, "elevation3d", 0.0);
         setDefault(l, "water", false);
+        setDefault(l, "waterDepth", 1.5);
+        setDefault(l, "waterColor", "#10384f");
+        setDefault(l, "caustics", true);
         Json& t = l["tiles"];
         if (!t.isArray()) t = Json::array();
         size_t need = (size_t)cols * (size_t)rows;

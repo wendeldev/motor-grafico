@@ -806,6 +806,86 @@ int main(int argc, char** argv) {
         std::printf("%s Qualidade gráfica\n", okq ? "[ok]   " : "[FALHA]");
         ok = ok && okq;
     }
+    // Cáusticas e profundidade: lago 5x5 sobre chão claro, sol alto, câmera de cima.
+    {
+        auto scene = [&](bool caustics, double depth, float time, std::vector<uint8_t>& img, View3D& v) {
+            Json p = newProject("lago");
+            Json& sc = p["scenes"][0];
+            sc["cols"] = 9; sc["rows"] = 9; sc["projection"] = "3d";
+            normalizeProject(p);
+            Json& L = sc["lighting"];
+            L["sunPitch"] = 85.0; L["sunIntensity"] = 0.8; L["ambient"] = 0.4; L["shadows"] = false; L["sky"] = false;
+            L["reflections"] = false; L["ao"] = 0.0;
+            Json& fl = sc["layers"][1];
+            fl["solid"] = false; fl["height3d"] = 0.0;
+            for (int i = 0; i < 81; ++i) fl["tiles"][(size_t)i] = 0;
+            Json wt = fl;
+            wt["id"] = "agua"; wt["water"] = true; wt["opacity"] = 0.7; wt["elevation3d"] = 0.06;
+            wt["waterDepth"] = depth; wt["caustics"] = caustics; wt["waterColor"] = "#0a2a40";
+            for (int i = 0; i < 81; ++i) wt["tiles"][(size_t)i] = -1;
+            for (int r = 2; r < 7; ++r) for (int c = 2; c < 7; ++c) wt["tiles"][(size_t)(r * 9 + c)] = 0;
+            Json layers = Json::array();
+            layers.push(sc["layers"][0]); layers.push(fl); layers.push(sc["layers"][2]); layers.push(wt);
+            sc["layers"] = layers;
+            normalizeProject(p);
+            World w;
+            std::string e;
+            w.init(p, "", true, e);
+            w.loadScene(sc.getStr("id"), e);
+            w.time = time;
+            v = makeView3D(World::to3D(4.5f * 32, 4.5f * 32, 0), 0, 85, 330, 60, W, H);
+            DrawList3D d;
+            buildScene3D(w, v, d);
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        // Brilho numa faixa de pixels do fundo: média e variação (as cáusticas desenham linhas claras).
+        auto stripe = [&](const std::vector<uint8_t>& img, const View3D& v, float& mean, float& var) {
+            float sx0, sy0, sx1, sy1, dd;
+            v.toScreen(World::to3D(3.f * 32, 4.5f * 32, 0), sx0, sy0, dd);
+            v.toScreen(World::to3D(6.f * 32, 4.5f * 32, 0), sx1, sy1, dd);
+            std::vector<float> ls;
+            for (int x = (int)sx0; x <= (int)sx1; ++x) {
+                const uint8_t* px = &img[((size_t)sy0 * W + (size_t)x) * 4];
+                ls.push_back((px[0] + px[1] + px[2]) / 3.f);
+            }
+            mean = 0;
+            for (float l : ls) mean += l;
+            mean /= (float)ls.size();
+            var = 0;
+            for (float l : ls) var += (l - mean) * (l - mean);
+            var /= (float)ls.size();
+        };
+        auto lumAt = [&](const std::vector<uint8_t>& img, const View3D& v, float tx, float ty) {
+            float sx, sy, dd;
+            v.toScreen(World::to3D(tx * 32, ty * 32, 2), sx, sy, dd);
+            const uint8_t* px = &img[((size_t)sy * W + (size_t)sx) * 4];
+            return (px[0] + px[1] + px[2]) / 3.f;
+        };
+        std::vector<uint8_t> img, img2;
+        View3D v;
+        float m0, v0, m1, v1;
+        scene(false, 0.0, 1.f, img, v);
+        stripe(img, v, m0, v0);
+        scene(true, 0.0, 1.f, img, v);
+        writePng(out + "/screenshot_causticas.png", W, H, img.data());
+        stripe(img, v, m1, v1);
+        scene(true, 0.0, 2.f, img2, v);
+        int moved = 0;
+        for (size_t i = 0; i < img.size(); i += 4) moved += std::abs((int)img[i] - (int)img2[i]) > 12;
+        bool okc = v1 > v0 * 4 + 20 && m1 > m0 && moved > 2000;
+        std::printf("cáusticas: variação no fundo %.0f (sem: %.0f), brilho médio %.0f (sem: %.0f), %d pixels mudaram com o tempo\n",
+                    v1, v0, m1, m0, moved);
+        // Profundidade: com 2 tiles, o meio do lago fica mais escuro que a margem; com 0, igual.
+        scene(false, 2.0, 1.f, img, v);
+        float shore = lumAt(img, v, 2.3f, 4.5f), mid = lumAt(img, v, 4.5f, 4.5f);
+        scene(false, 0.0, 1.f, img, v);
+        float shore0 = lumAt(img, v, 2.3f, 4.5f), mid0 = lumAt(img, v, 4.5f, 4.5f);
+        bool okd = mid < shore * 0.8f && std::fabs(mid0 - shore0) < 8;
+        std::printf("profundidade: margem %.0f x meio %.0f (rasa: %.0f x %.0f)\n", shore, mid, shore0, mid0);
+        std::printf("%s Cáusticas e profundidade da água\n", okc && okd ? "[ok]   " : "[FALHA]");
+        ok = ok && okc && okd;
+    }
     // Maratona: todas as fases do exemplo, nas 3 qualidades, com botões aleatórios (sequência fixa),
     // diálogos respondidos, fim de jogo reiniciado, salvar/carregar; cada quadro desenhado é conferido.
     {

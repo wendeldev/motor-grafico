@@ -163,6 +163,9 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   fundo de pedras aparecendo). Quem anda passa por dentro da água (o chão é o fundo). Modelos .glb seguem o
   modo de transparência do material (*Blend Mode* no Blender): **Opaque** ignora o alfa, **Alpha Clip**
   recorta (folhas, grades) e **Alpha Blend** mistura (vidro) — vidro reflete mais nos ângulos rasantes.
+- **Profundidade e cáusticas**: numa camada de água, *profundidade* (tiles) faz a água ficar rasa e clara na
+  margem e funda e escura no meio (na *cor do fundo*); *cáusticas* desenham a luz do sol dançando no chão
+  embaixo da água (não aparecem na sombra nem na qualidade baixa).
 - **Refração**: a água distorce o fundo conforme ondula. Modelos com vidro físico do Blender (*Transmission*
   no material, exportado como `KHR_materials_transmission`) também distorcem o que está atrás conforme o
   relevo do mapa de normais (vidro liso não desloca, como na vida real).

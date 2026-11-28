@@ -335,6 +335,9 @@ bool World::loadScene(const std::string& id, std::string& err) {
             r.height3d = f(l, "height3d", r.solid ? 1.f : 0.f) * tileSize;
             r.elevation3d = f(l, "elevation3d", 0) * tileSize;
             r.water = l.getBool("water", false);
+            r.waterDepth = std::max(0.f, f(l, "waterDepth", 1.5f));
+            r.waterColor = Color::fromHex(l.getStr("waterColor", "#10384f").c_str(), r.waterColor);
+            r.caustics = l.getBool("caustics", true);
             r.tiles.assign((size_t)(cols * rows), -1);
             // Tabela de colisão por tile: padrão da camada, sobrescrito pelo tileset.
             int8_t def = !r.solid ? 0 : (r.oneWay ? 2 : 1);

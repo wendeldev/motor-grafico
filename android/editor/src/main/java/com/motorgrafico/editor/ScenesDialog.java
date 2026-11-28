@@ -373,6 +373,24 @@ public class ScenesDialog extends EditDialog {
                                 Proj.put(l, "water", v);
                             }
                         }));
+                if (l.optBoolean("water", false)) {
+                    box.addView(Ui.stepper(ctx, "Água: profundidade (tiles; rasa na margem, funda no meio)",
+                            l.optDouble("waterDepth", 1.5), 0, 20, 0.5, ObjectTypesDialog.setter(l, "waterDepth")));
+                    box.addView(Ui.textField(ctx, "Água: cor do fundo (#rrggbb)", l.optString("waterColor", "#10384f"),
+                            new Ui.Callback<String>() {
+                                @Override
+                                public void on(String v) {
+                                    Proj.put(l, "waterColor", v.trim());
+                                }
+                            }));
+                    box.addView(Ui.check(ctx, "Água: cáusticas (luz dançando no fundo)", l.optBoolean("caustics", true),
+                            new Ui.Callback<Boolean>() {
+                                @Override
+                                public void on(Boolean v) {
+                                    Proj.put(l, "caustics", v);
+                                }
+                            }));
+                }
                 box.addView(Ui.hint(ctx, "Em 3D, opacidade menor que 1 deixa a camada transparente (vidro, gelo, água)."));
             }
         } else if (kind.equals("objects")) {

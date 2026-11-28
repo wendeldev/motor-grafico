@@ -107,7 +107,63 @@ struct AoGrid {
     }
 };
 
-void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStrength, DrawList3D& out) {
+// Água: por célula, a altura da superfície (ou -1) e a distância até a margem (em tiles, até 4).
+struct WaterInfo {
+    std::vector<float> surface, dist;
+    float caustics = 0;   // força das cáusticas (0 = desligadas)
+    explicit WaterInfo(const World& w, bool allowCaustics) {
+        size_t n = (size_t)(w.cols * w.rows);
+        surface.assign(n, -1.f);
+        dist.assign(n, 0.f);
+        for (const LayerRT& l : w.layers) {
+            if (l.kind != LayerKind::Tiles || !l.water || !l.visible) continue;
+            for (size_t i = 0; i < n; ++i)
+                if (l.tiles[i] >= 0) surface[i] = std::max(surface[i], l.elevation3d + std::max(0.f, l.height3d));
+            if (allowCaustics && l.caustics) caustics = 1;
+        }
+        // Distância até a margem: 1 na borda, cresce para dentro (busca em largura, até 4).
+        std::vector<size_t> frontier;
+        for (int r = 0; r < w.rows; ++r)
+            for (int c = 0; c < w.cols; ++c) {
+                size_t i = (size_t)(r * w.cols + c);
+                if (surface[i] < 0) continue;
+                bool edge = false;
+                for (int k = 0; k < 4; ++k) {
+                    int cc = c + (k == 0) - (k == 1), rr = r + (k == 2) - (k == 3);
+                    if (cc < 0 || rr < 0 || cc >= w.cols || rr >= w.rows || surface[(size_t)(rr * w.cols + cc)] < 0) edge = true;
+                }
+                if (edge) { dist[i] = 1; frontier.push_back(i); }
+            }
+        for (int step = 2; step <= 4 && !frontier.empty(); ++step) {
+            std::vector<size_t> next;
+            for (size_t i : frontier) {
+                int c = (int)i % w.cols, r = (int)i / w.cols;
+                for (int k = 0; k < 4; ++k) {
+                    int cc = c + (k == 0) - (k == 1), rr = r + (k == 2) - (k == 3);
+                    if (cc < 0 || rr < 0 || cc >= w.cols || rr >= w.rows) continue;
+                    size_t j = (size_t)(rr * w.cols + cc);
+                    if (surface[j] >= 0 && dist[j] == 0) { dist[j] = (float)step; next.push_back(j); }
+                }
+            }
+            frontier.swap(next);
+        }
+        for (size_t i = 0; i < n; ++i) if (surface[i] >= 0 && dist[i] == 0) dist[i] = 5;
+    }
+    // Distância (tiles) num canto do mapa (x, y em px): a menor das 4 células em volta (fora da água = 0).
+    float cornerDist(const World& w, float x, float y) const {
+        int c = (int)std::lround(x / w.tileSize), r = (int)std::lround(y / w.tileSize);
+        float m = 99;
+        for (int dr = -1; dr <= 0; ++dr)
+            for (int dc = -1; dc <= 0; ++dc) {
+                int cc = c + dc, rr = r + dr;
+                float v = (cc < 0 || rr < 0 || cc >= w.cols || rr >= w.rows) ? 0.f : (surface[(size_t)(rr * w.cols + cc)] < 0 ? 0.f : dist[(size_t)(rr * w.cols + cc)]);
+                m = std::min(m, v);
+            }
+        return m;
+    }
+};
+
+void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStrength, const WaterInfo& water, DrawList3D& out) {
     int tex = sheetTex(w, out, l.sheet);
     const SheetRT* sh = l.sheet >= 0 ? &w.sheets[(size_t)l.sheet] : nullptr;
     const float ts = (float)w.tileSize;
@@ -127,13 +183,34 @@ void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStre
             tmat.refract = 1;          // o fundo aparece distorcido pelas ondas
         }
     }
+    // Fundo de água (chão embaixo da superfície): cáusticas.
+    Material3D bedMat;
+    bedMat.caustics = water.caustics;
     auto face = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 nMap, float u0, float v0, float u1, float v1, Color col) {
         Vec3 m = (a + b + c + d) * 0.25f;
         float o[4] = {ao.at(a, nMap, m, aoStrength), ao.at(b, nMap, m, aoStrength), ao.at(c, nMap, m, aoStrength),
                       ao.at(d, nMap, m, aoStrength)};
         auto P = [](Vec3 p) { return World::to3D(p.x, p.y, p.z); };
-        out.quad(tex, see, P(a), P(b), P(c), P(d), u0, v0, u1, v1, col, Vec3(nMap.x, -nMap.y, nMap.z), !see, false, o,
-                 see ? &tmat : nullptr);
+        const Material3D* mat = see ? &tmat : nullptr;
+        if (!see && water.caustics > 0 && nMap.z > 0.5f) {
+            int cc = (int)std::floor(m.x / w.tileSize), rr = (int)std::floor(m.y / w.tileSize);
+            if (cc >= 0 && rr >= 0 && cc < w.cols && rr < w.rows && water.surface[(size_t)(rr * w.cols + cc)] > m.z) mat = &bedMat;
+        }
+        out.quad(tex, see, P(a), P(b), P(c), P(d), u0, v0, u1, v1, col, Vec3(nMap.x, -nMap.y, nMap.z), !see, false, o, mat);
+        if (l.water && nMap.z > 0.5f) {
+            // Profundidade: absorção da luz (Beer-Lambert) pela distância até a margem: rasa e clara na margem,
+            // funda, opaca e com a cor da água funda no meio.
+            Batch3D& b = out.batch(tex, true, false, &tmat);
+            for (size_t k = b.verts.size() - 6; k < b.verts.size(); ++k) {
+                Vertex3D& vx = b.verts[k];
+                float dd = l.waterDepth * clampf(water.cornerDist(w, vx.x, -vx.y) / 2.f, 0.f, 1.f);
+                float absorb = 1.f - std::exp(-1.1f * dd);
+                vx.r *= 1.f + (l.waterColor.r - 1.f) * absorb;
+                vx.g *= 1.f + (l.waterColor.g - 1.f) * absorb;
+                vx.b *= 1.f + (l.waterColor.b - 1.f) * absorb;
+                vx.a = clampf(l.opacity * 0.35f + 0.6f * absorb, 0.08f, 0.96f);
+            }
+        }
     };
     for (int r = 0; r < w.rows; ++r) {
         for (int c = 0; c < w.cols; ++c) {
@@ -394,10 +471,11 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     lt.aoStrength = aoStrength;
     lt.time = w.time;
     AoGrid aoGrid(w);
+    WaterInfo waterInfo(w, quality >= 1);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
         if (!l.visible) continue;
-        if (l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, aoStrength, out);
+        if (l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, aoStrength, waterInfo, out);
         else if (l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
     }
     assignLights(out, 4.f * w.tileSize);

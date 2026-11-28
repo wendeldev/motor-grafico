@@ -84,6 +84,7 @@ static const char* kFS3 =
     "uniform float u_hasAo;\n"
     "uniform float u_aoStrength;\n"
     "uniform float u_waves;\n"
+    "uniform float u_caustics;\n"
 
     "#if REFRACT\n"
     "uniform sampler2D u_scene;\n"
@@ -251,7 +252,15 @@ static const char* kFS3 =
     "        alpha = clamp(alpha + (1.0 - alpha) * mix(0.04, 1.0, fr) * (1.0 - rough), 0.0, 1.0);\n"    "        outc = mix(outc, env * ao, fr * (1.0 - rough));\n"
     "      }\n"
     "    }\n"
-    "    outc += shade(n, v, u_sunDir, u_sunColor * sh, albedo, metal, rough);\n"
+    "    outc += shade(n, v, u_sunDir, u_sunColor * sh, albedo, metal, rough);\n"    // Cáusticas: a luz do sol focada pelas ondas forma linhas claras que dançam no fundo da água.
+    "    if (u_caustics > 0.0) {\n"
+    "      vec2 cq = v_world.xy * 0.045;\n"
+    "      vec2 wq = cq + 0.45 * vec2(sin(cq.y * 2.3 + u_time * 1.4), cos(cq.x * 2.1 - u_time * 1.2));\n"
+    "      float c1 = abs(sin(wq.x * 3.1 + u_time * 0.9) + sin(wq.y * 2.7 - u_time * 1.1));\n"
+    "      float c2 = abs(sin((wq.x + wq.y) * 2.2 - u_time * 1.3) + sin((wq.x - wq.y) * 2.6 + u_time * 0.7));\n"
+    "      float cau = pow(max(0.0, 1.0 - min(c1, c2) * 0.9), 5.0);\n"
+    "      outc += albedo * u_sunColor * sh * cau * 1.6 * u_caustics * max(dot(n, u_sunDir), 0.2);\n"
+    "    }\n"
     "    for (int i = 0; i < 8; i++) {\n"
     "      if (i >= u_lightCount) break;\n"
     "      vec3 d = u_lightPos[i] - v_world;\n"
@@ -872,7 +881,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
           uRough = glGetUniformLocation(program3d_, "u_roughness"), uNS = glGetUniformLocation(program3d_, "u_normalScale"),
           uEm = glGetUniformLocation(program3d_, "u_emissive"), uPush = glGetUniformLocation(program3d_, "u_shadowPush"),
           uWaves = glGetUniformLocation(program3d_, "u_waves"), uBlend = glGetUniformLocation(program3d_, "u_blend"),
-          uRefr = glGetUniformLocation(program3d_, "u_refract");
+          uRefr = glGetUniformLocation(program3d_, "u_refract"), uCaus = glGetUniformLocation(program3d_, "u_caustics");
     bool refractOn = false;   // só na tela, depois de copiar a cena opaca
     glUniform1i(glGetUniformLocation(program3d_, "u_scene"), 7);
     glUniform1f(glGetUniformLocation(program3d_, "u_time"), L.time);
@@ -894,6 +903,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         glUniform1f(uPush, b.shadowPush);
         glUniform1f(uAoS, m.aoStrength);
         glUniform1f(uWaves, m.waves);
+        glUniform1f(uCaus, m.caustics);
         glUniform1f(uRefr, refractOn ? m.refract : 0.f);
         glUniform1f(uBlend, m.blend ? 1.f : 0.f);
         const int texs[4] = {m.normalTex, m.mrTex, m.emissiveTex, m.aoTex};

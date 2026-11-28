@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1129 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1136 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -84,6 +84,9 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Animação manual**: "Acenar" (1,0,1 a 10 fps) entra por cima do "parado", passa pelos quadros e volta ao
   automático depois de 0,3 s; com 1 s e repetir, continua aos 0,6 s e para depois; no boneco 3D, "Attack" pelo
   nome muda a malha e, ao terminar, volta ao automático.
+- **Profundidade e cáusticas**: lago 5x5: canto no meio mais opaco e mais escuro que o da margem; profundidade
+  0 = tudo igual; só os 25 tiles de chão embaixo da água recebem cáusticas; cáusticas desligadas na camada ou
+  qualidade baixa = nenhuma.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -110,7 +113,9 @@ muro azul: opaco = vermelho (230,26,26), recorte 0,5 = some e aparece o muro (26
 metade azul: 15 px à esquerda da divisa aparece azul (59/234) com refração e vermelho (233/59) sem ela ou com
 vidro liso. **Qualidade gráfica**: a Fase 4 jogando sai com 11 chamadas de desenho na baixa, 19 na
 média e 30 na alta, sem erros de GL ao trocar (os mapas de sombra são refeitos no tamanho novo). Na ponte JNI,
-o comando `graphics` responde o nível aplicado. **Maratona do jogo**: as 4 fases do exemplo nas 3 qualidades,
+o comando `graphics` responde o nível aplicado. **Cáusticas**: o fundo do lago ganha linhas claras (variação de brilho 46 contra 0) que se movem com o
+tempo; **profundidade**: o meio do lago fica mais escuro que a margem (62 contra 149) e, rasa, tudo igual.
+**Maratona do jogo**: as 4 fases do exemplo nas 3 qualidades,
 com botões aleatórios (sequência fixa), diálogos respondidos, salvar e carregar no meio: 1080 quadros
 desenhados, 0 erros de GL, 0 vértices inválidos, sem erros de memória (AddressSanitizer). **Maratona do
 editor**: 480 movimentos de toque com todas as ferramentas, em 2D e na vista 3D, com pinça; desfazer tudo
@@ -160,6 +165,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Lago da Fase 4: cáusticas no fundo, meio mais escuro; FPS com e sem cáusticas.
 - [ ] Linha de visão e animação manual: um guarda que só persegue vendo; uma regra que faz o herói acenar.
 - [ ] Qualidade gráfica: FPS da Fase 4 em baixa, média e alta; toques certos com a resolução reduzida (editor em 3D).
 - [ ] Refração e sombra de contato: fundo do lago distorcendo; pés do herói na Fase 4; FPS.

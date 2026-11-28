@@ -2535,6 +2535,79 @@ static void testManualAnimation() {
     CHECK(b4 && !b4->manualActive);                            // acabou a animação: volta ao automático
 }
 
+static void testWaterDepthCaustics() {
+    // Fase 3D 9x9: chão e um lago de 5x5 no meio (camada de água, profundidade 2 tiles).
+    auto make = [](bool caustics, double depth, World& w) {
+        Json p = newProject("lago");
+        Json& sc = p["scenes"][0];
+        sc["cols"] = 9; sc["rows"] = 9; sc["projection"] = "3d";
+        normalizeProject(p);
+        Json& fl = sc["layers"][1];
+        fl["solid"] = false; fl["height3d"] = 0.0;
+        for (int i = 0; i < 81; ++i) fl["tiles"][(size_t)i] = 0;
+        Json wt = fl;
+        wt["id"] = "agua"; wt["water"] = true; wt["opacity"] = 0.7; wt["elevation3d"] = 0.06;
+        wt["waterDepth"] = depth; wt["caustics"] = caustics; wt["waterColor"] = "#000000";
+        for (int i = 0; i < 81; ++i) wt["tiles"][(size_t)i] = -1;
+        for (int r = 2; r < 7; ++r) for (int c = 2; c < 7; ++c) wt["tiles"][(size_t)(r * 9 + c)] = 0;
+        Json layers = Json::array();
+        layers.push(sc["layers"][0]); layers.push(fl); layers.push(sc["layers"][2]); layers.push(wt);
+        sc["layers"] = layers;
+        normalizeProject(p);
+        std::string err;
+        w.init(p, "", true, err);
+        w.loadScene(sc.getStr("id"), err);
+    };
+    View3D v = makeView3D(World::to3D(4.5f * 32, 4.5f * 32, 0), 0, 70, 400, 60, 1280, 800);
+    World w;
+    make(true, 2.0, w);
+    DrawList3D d;
+    buildScene3D(w, v, d);
+    // Profundidade: canto na margem (2,2) x canto no meio (4,4): o meio é mais opaco e mais escuro (cor funda preta).
+    const Batch3D* water = nullptr;
+    const Batch3D* bed = nullptr;
+    for (auto& b : d.batches) {
+        if (b.translucent && b.mat.waves > 0) water = &b;
+        if (!b.translucent && b.mat.caustics > 0) bed = &b;
+    }
+    CHECK(water != nullptr && bed != nullptr);
+    if (!water || !bed) return;
+    auto at = [&](float x, float y, float& a, float& r) {
+        for (auto& vx : water->verts)
+            if (std::fabs(vx.x - x) < 0.5f && std::fabs(vx.y + y) < 0.5f) { a = vx.a; r = vx.r; }
+    };
+    float aShore = -1, rShore = -1, aMid = -1, rMid = -1;
+    at(2 * 32, 2 * 32, aShore, rShore);
+    at(4 * 32, 4 * 32, aMid, rMid);
+    CHECK(aShore > 0 && aMid > aShore + 0.3f);
+    CHECK(rMid < rShore - 0.3f);
+    // O fundo com cáusticas é só a parte do chão embaixo da água (5x5 = 25 tiles = 150 vértices).
+    CHECK(bed->verts.size() == 25 * 6);
+    // Profundidade 0: tudo raso (transparente) por igual.
+    World w0;
+    make(true, 0.0, w0);
+    DrawList3D d0;
+    buildScene3D(w0, v, d0);
+    float amin = 1, amax = 0;
+    for (auto& b : d0.batches) if (b.translucent && b.mat.waves > 0) for (auto& vx : b.verts) { amin = std::min(amin, vx.a); amax = std::max(amax, vx.a); }
+    CHECK(amax - amin < 1e-4f);
+    // Cáusticas desligadas na camada, ou qualidade baixa: nenhum fundo com cáusticas.
+    World w1;
+    make(false, 2.0, w1);
+    DrawList3D d1;
+    buildScene3D(w1, v, d1);
+    int caus = 0;
+    for (auto& b : d1.batches) caus += b.mat.caustics > 0;
+    CHECK(caus == 0);
+    setGraphicsQuality(0);
+    DrawList3D d2;
+    buildScene3D(w, v, d2);
+    caus = 0;
+    for (auto& b : d2.batches) caus += b.mat.caustics > 0;
+    CHECK(caus == 0);
+    setGraphicsQuality(2);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2560,6 +2633,7 @@ int main(int argc, char** argv) {
         {"Qualidade gráfica (baixa, média, alta)", testGraphicsQuality},
         {"Linha de visão", testLineOfSight},
         {"Trocar animação manualmente", testManualAnimation},
+        {"Profundidade da água e cáusticas", testWaterDepthCaustics},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

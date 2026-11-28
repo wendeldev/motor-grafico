@@ -189,7 +189,12 @@ por um tempo ou repetindo; volta sozinha ao automático.
 
 Com isso, o catálogo não tem mais itens "planejados".
 
-**Ainda não incluído:** profundidade/absorção da água, cáusticas; qualidade automática pelo FPS.
+**Profundidade da água e cáusticas ✅**: distância de cada canto até a margem (busca em largura, até 4 tiles)
+vira profundidade; absorção exponencial (Beer-Lambert) escurece a cor para a do fundo e aumenta a opacidade;
+chão embaixo da água recebe cáusticas animadas (padrão procedural de ondas cruzadas) proporcionais ao sol e à
+sombra. Limite: a profundidade é visual (o chão continua plano embaixo), não a distância real até o fundo.
+
+**Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido
 
