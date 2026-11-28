@@ -223,6 +223,11 @@ própria; zoom/mover com dois dedos; quadros (navegar, novo, duplicar, excluir, 
 desfazer/refazer; salva PNG e cria a animação. Lógica de pixels em Java puro (PixelCanvas), testada fora do
 aparelho.
 
+**Cutscenes ✅**: passos no catálogo (grupo "steps": esperar, diálogo, texto, câmera, mover, escurecer) mais
+qualquer ação; ação "Tocar cutscene"; controle do jogador bloqueado, câmera da cutscene (2D, iso e 3D),
+movimentos com animação de andar, escurecimento com cor, pular (termina tudo na hora); painel no editor com os
+mesmos formulários das regras.
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido

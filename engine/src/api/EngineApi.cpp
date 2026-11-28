@@ -1,4 +1,6 @@
 #include "EngineApi.h"
+
+#include <cstdio>
 #include "../render/Scene3D.h"
 
 #include "../../third_party/stb_image.h"
@@ -212,6 +214,14 @@ std::string EngineApi::pollGame() {
     r["stats"] = st;
     r["ended"] = w->ended;
     r["paused"] = w->paused;
+    r["cutscene"] = w->cutscene.active;
+    r["cutsceneSkippable"] = w->cutscene.active && w->cutscene.skippable;
+    r["fade"] = w->fade;
+    {
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "#%02x%02x%02x", (int)(w->fadeColor.r * 255), (int)(w->fadeColor.g * 255), (int)(w->fadeColor.b * 255));
+        r["fadeColor"] = std::string(hex);
+    }
     r["endedText"] = w->endedText;
     Json msgs = Json::array();
     for (auto& m : w->messages) msgs.push(m.text);
@@ -246,6 +256,7 @@ std::string EngineApi::gameCommand(const std::string& json) {
     World* w = editor_.play();
     if (!w) { r["ok"] = false; return r.dump(); }
     if (cmd == "pause") w->paused = c.getBool("on", true);
+    else if (cmd == "skipCutscene") w->skipCutscene();
     else if (cmd == "useItem") r["ok"] = w->useItem(c.getStr("item"));
     else if (cmd == "equip") r["ok"] = w->equipItem(c.getStr("item"), c.getBool("on", true));
     else if (cmd == "dialog") w->dialogAdvance(c.getInt("choice", -1));

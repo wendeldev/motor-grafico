@@ -166,7 +166,7 @@ void normalizeProject(Json& p) {
     setDefault(p, "name", "Projeto");
     setDefault(p, "nextId", 1);
     const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs",
-                           "models", "paths"};
+                           "models", "paths", "cutscenes"};
     for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
     if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();
     if (!p.get("settings").isObject()) p["settings"] = Json::object();
@@ -223,6 +223,12 @@ void normalizeProject(Json& p) {
         setDefault(it, "usable", false);   // aparece "Usar" no inventário
         setDefault(it, "heal", 0);         // cura ao usar
         setDefault(it, "consume", true);   // gasta 1 ao usar
+    }
+    // Cutscenes: {id, name, skippable, steps: [passos e ações]}.
+    for (auto& cs : p["cutscenes"].items()) {
+        setDefault(cs, "name", cs.getStr("id"));
+        setDefault(cs, "skippable", true);
+        if (!cs.get("steps").isArray()) cs["steps"] = Json::array();
     }
     // Caminhos de patrulha: {id, name, scene, points: [[x, y], ...], loop}.
     for (auto& pa : p["paths"].items()) {
@@ -830,6 +836,21 @@ bool createDemoProject(const std::string& dir, std::string& err) {
                 ft["behaviors"].push(b);
             }
             addInstance(s4, tFire, ol, 8.5 * 32, 7.5 * 32);
+            // Cutscene curta ao encostar na fogueira: câmera aproxima, texto, câmera volta.
+            Json cs = Json::object();
+            cs["id"] = makeId(p, "cutscene");
+            cs["name"] = "Descanso na fogueira";
+            cs["skippable"] = true;
+            Json steps = Json::array();
+            steps.push(block("csCamera", {{"target", "object"}, {"object", tFire}, {"zoom", 1.6}, {"seconds", 1.0}, {"wait", true}}));
+            steps.push(block("csText", {{"text", "Que fogueira quentinha... hora de descansar."}, {"seconds", 2.0}}));
+            steps.push(block("heal", {{"target", "self"}, {"amount", 10}}));
+            steps.push(block("csCamera", {{"target", "back"}, {"zoom", 1.0}, {"seconds", 0.8}, {"wait", true}}));
+            cs["steps"] = steps;
+            p["cutscenes"].push(cs);
+            Json r2 = rule(p, "Fogueira: cutscene", block("collision", {{"a", tWalker}, {"b", tFire}}), {},
+                           {block("playCutscene", {{"cutscene", cs.getStr("id")}})}, s4.getStr("id"));
+            p["events"].push(r2);
         }
         p["scenes"].push(s4);
         std::string s4id = p["scenes"][3].getStr("id");

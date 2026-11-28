@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1244 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1261 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -103,6 +103,9 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Corte de spritesheet**: grade 4×2 de 32 px com uma célula vazia (acha 32×32 e as 7 células com desenho);
   desenho pequeno no canto da célula não engana; tira sem espaços vira quadros de 24×24; fundo de cor (sem
   transparência); tira vertical; comando do editor na folha do herói do exemplo; arquivo inexistente recusado.
+- **Cutscenes**: durante a cena segurar "direita" não move o herói; a câmera chega ao guarda; o guarda anda 2
+  tiles; a cena espera o diálogo; escurece e clareia; a ação do meio roda; no fim o controle volta; pular termina
+  na hora sem abrir o diálogo, roda a ação e põe o guarda no destino; encostar na fogueira do exemplo toca a cena.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -192,6 +195,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Cutscenes: encostar na fogueira da Fase 4; criar uma cutscene de abertura numa fase sua.
 - [ ] Pixel art: desenhar um personagem de 4 quadros, prévia, salvar e usar num objeto.
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.
 - [ ] Controle bluetooth: parear um controle, jogar a fase 1, Start pausa e navegar no menu com o direcional + A.

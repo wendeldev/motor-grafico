@@ -1063,7 +1063,9 @@ void World::snapCamera() {
 }
 
 void World::updateCamera(float dt) {
-    if (is3d) {
+    if (is3d && camOverride_) {
+        cam3d.target = to3D(camOx_, camOy_, cellTopAt(camOx_, camOy_) + tileSize * 0.5f);
+    } else if (is3d) {
         for (auto& in : instances) {
             const TypeRT& t = types[(size_t)in.type];
             if (!t.camera || in.dead) continue;
@@ -1090,7 +1092,13 @@ void World::updateCamera(float dt) {
     }
     camera.scale = scale;
     float vw = viewW_ / scale, vh = viewH_ / scale;
+    if (camOverride_) {   // cutscene: centro da visão no ponto pedido
+        Vec2 pp = project(camOx_, camOy_);
+        camBaseX_ = pp.x - vw * 0.5f;
+        camBaseY_ = pp.y - vh * 0.5f;
+    }
     for (auto& in : instances) {
+        if (camOverride_) break;
         const TypeRT& t = types[(size_t)in.type];
         if (!t.camera || in.dead) continue;
         Vec2 pp = project(in.x, in.y);
@@ -1357,6 +1365,8 @@ void World::runAction(const Json& a, int self, int other) {
         }
     } else if (ty == "loadGame") {
         pendingLoad_ = true;
+    } else if (ty == "playCutscene") {
+        startCutscene(a.getStr("cutscene"));
     } else if (ty == "showDialog") {
         if (findById(proj_->get("dialogs"), a.getStr("dialog"))) {
             dialog.active = true;
@@ -1826,6 +1836,8 @@ void World::step(float dt) {
     } timer{stepStart, &lastStepMs};
     time += dt;
     for (int i = 0; i < In_Count; ++i) { pressed_[i] = pressedLatch_[i]; pressedLatch_[i] = false; }
+    if (cutscene.active)   // durante a cutscene o jogador não controla
+        for (int i = 0; i < In_Count; ++i) { pressed_[i] = false; held_[i] = false; }
 
     if (!started_) {
         started_ = true;
@@ -1911,6 +1923,7 @@ void World::step(float dt) {
     detectCollisions();
     processDeaths();
 
+    if (cutscene.active || fadeDur_ > 0) updateCutscene(dt);
     for (auto& in : instances) if (!in.dead) updateAnim(in, types[(size_t)in.type], dt);
     if (!animEnds_.empty()) {
         std::vector<std::pair<int, AnimState>> ends;
@@ -1928,6 +1941,181 @@ void World::step(float dt) {
     applySceneChange();
     updateCamera(dt);
     updateParticles(dt);
+}
+
+// ---------------------------------------------------------------------------- cutscenes
+
+bool World::startCutscene(const std::string& id) {
+    const Json* cs = findById(proj_->get("cutscenes"), id);
+    if (!cs || cutscene.active) return false;
+    cutscene = CutsceneRun();
+    cutscene.active = true;
+    cutscene.id = id;
+    cutscene.steps = &cs->get("steps");
+    cutscene.skippable = cs->getBool("skippable", true);
+    for (auto& v : held_) v = false;
+    return true;
+}
+
+void World::skipCutscene() {
+    if (cutscene.active && cutscene.skippable) cutscene.skipping = true;
+}
+
+void World::updateCutscene(float dt) {
+    auto smooth = [](float k) { k = clampf(k, 0.f, 1.f); return k * k * (3 - 2 * k); };
+    // Escurecer/clarear (continua mesmo depois que a cutscene acaba).
+    if (fadeDur_ > 0) {
+        fadeT_ += dt;
+        fade = fadeFrom_ + (fadeTo_ - fadeFrom_) * clampf(fadeT_ / fadeDur_, 0.f, 1.f);
+        if (fadeT_ >= fadeDur_) fadeDur_ = 0;
+    }
+    if (!cutscene.active) return;
+    auto findUid = [&](int uid) -> Instance* {
+        for (auto& in : instances) if (in.uid == uid && !in.dead) return &in;
+        return nullptr;
+    };
+    // Movimentos em andamento (posição forçada depois da física; velocidade para a animação de andar).
+    for (auto& m : cutscene.moves) {
+        Instance* in = findUid(m.uid);
+        if (!in) continue;
+        m.t = cutscene.skipping ? m.dur : m.t + dt;
+        float k = m.dur > 0 ? clampf(m.t / m.dur, 0.f, 1.f) : 1.f;
+        const TypeRT& t = types[(size_t)in->type];
+        float nx = m.x0 + (m.x1 - m.x0) * k, ny = m.y0 + (m.y1 - m.y0) * k;
+        in->vx = k < 1 && m.dur > 0 ? (m.x1 - m.x0) / m.dur : 0;
+        if (t.gravity() <= 0) { in->y = ny; in->vy = k < 1 && m.dur > 0 ? (m.y1 - m.y0) / m.dur : 0; }
+        in->x = nx;
+        if (in->vx < -1) in->facingLeft = true;
+        else if (in->vx > 1) in->facingLeft = false;
+        if (std::fabs(in->vx) + std::fabs(in->vy) > 1) in->heading = std::atan2(in->vx, in->vy) * 57.2957795f;
+    }
+    cutscene.moves.erase(std::remove_if(cutscene.moves.begin(), cutscene.moves.end(), [](const CutsceneMove& m) { return m.t >= m.dur; }),
+                         cutscene.moves.end());
+    // Câmera da cutscene indo até o ponto.
+    if (camOverride_ && camDur_ > 0) {
+        camT_ = cutscene.skipping ? camDur_ : camT_ + dt;
+        float k = smooth(camT_ / camDur_);
+        camOx_ = camFromX_ + (camToX_ - camFromX_) * k;
+        camOy_ = camFromY_ + (camToY_ - camFromY_) * k;
+    }
+    // Objeto de um passo: o primeiro do tipo escolhido, ou o jogador.
+    auto subject = [&](const Json& s) -> int {
+        int ty = typeIndex(s.getStr("object"));
+        if (ty >= 0) {
+            for (size_t i = 0; i < instances.size(); ++i) if (instances[i].type == ty && !instances[i].dead) return (int)i;
+            return -1;
+        }
+        return playerIndex();
+    };
+    // Avança os passos (vários instantâneos no mesmo quadro).
+    for (int guard = 0; guard < 64 && cutscene.active; ++guard) {
+        if (!cutscene.steps || cutscene.step >= (int)cutscene.steps->size()) {
+            // Fim: movimentos pendentes vão para o destino; a câmera volta a seguir.
+            for (auto& m : cutscene.moves)
+                if (Instance* in = findUid(m.uid)) {
+                    in->x = m.x1;
+                    if (types[(size_t)in->type].gravity() <= 0) in->y = m.y1;
+                    in->vx = 0;
+                }
+            cutscene.moves.clear();
+            cutscene.active = false;
+            if (cutscene.skipping) { fade = fadeDur_ > 0 ? fadeTo_ : fade; fadeDur_ = 0; }
+            camOverride_ = false;
+            return;
+        }
+        const Json& s = (*cutscene.steps)[(size_t)cutscene.step];
+        std::string ty = s.getStr("type");
+        bool first = !cutscene.started;
+        if (first) { cutscene.started = true; cutscene.t = 0; }
+        else cutscene.t += dt;
+        bool done = true;
+        float secs = (float)std::max(0.0, s.getNum("seconds", 0));
+        if (ty == "wait") {
+            done = cutscene.skipping || cutscene.t >= secs;
+        } else if (ty == "csDialog") {
+            if (first && !cutscene.skipping) {
+                Json a = Json::object();
+                a["type"] = "showDialog";
+                a["dialog"] = s.getStr("dialog");
+                runAction(a, -1, -1);
+            }
+            done = !dialog.active;
+        } else if (ty == "csText") {
+            if (first && !cutscene.skipping) {
+                messages.push_back({s.getStr("text"), std::max(0.2f, secs)});
+                if (messages.size() > 4) messages.erase(messages.begin());
+            }
+            done = cutscene.skipping || cutscene.t >= secs;
+        } else if (ty == "csCamera") {
+            if (first) {
+                // De onde está agora (ponto da cutscene ou o objeto seguido) até o alvo.
+                float fx = camOx_, fy = camOy_;
+                if (!camOverride_) {
+                    int p = -1;
+                    for (size_t i = 0; i < instances.size(); ++i) if (types[(size_t)instances[i].type].camera && !instances[i].dead) { p = (int)i; break; }
+                    if (p < 0) p = playerIndex();
+                    fx = p >= 0 ? instances[(size_t)p].x : cols * tileSize * 0.5f;
+                    fy = p >= 0 ? instances[(size_t)p].y - types[(size_t)instances[(size_t)p].type].h * 0.5f : rows * tileSize * 0.5f;
+                }
+                std::string target = s.getStr("target", "object");
+                float tx = (float)s.getNum("x", 0) * tileSize, ty2 = (float)s.getNum("y", 0) * tileSize;
+                if (target == "object") {
+                    int o = subject(s);
+                    if (o >= 0) { tx = instances[(size_t)o].x; ty2 = instances[(size_t)o].y - types[(size_t)instances[(size_t)o].type].h * 0.5f; }
+                }
+                if (target == "back") {   // devolve a câmera ao jogador
+                    camOverride_ = false;
+                } else {
+                    camOverride_ = true;
+                    camFromX_ = fx; camFromY_ = fy; camToX_ = tx; camToY_ = ty2;
+                    camOx_ = fx; camOy_ = fy;
+                    camT_ = 0;
+                    camDur_ = std::max(0.001f, secs);
+                }
+                if (s.getNum("zoom", 0) > 0) {
+                    zoomTarget = clampf((float)s.getNum("zoom"), 0.25f, 4.f);
+                    zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
+                }
+            }
+            done = cutscene.skipping || !s.getBool("wait", true) || cutscene.t >= secs;
+        } else if (ty == "csMove") {
+            if (first) {
+                int o = subject(s);
+                if (o >= 0) {
+                    Instance& in = instances[(size_t)o];
+                    CutsceneMove m{in.uid, in.x, in.y, in.x + (float)s.getNum("dx", 0) * tileSize, in.y + (float)s.getNum("dy", 0) * tileSize,
+                                   0, std::max(0.001f, secs)};
+                    cutscene.moves.push_back(m);
+                }
+            }
+            done = cutscene.skipping || !s.getBool("wait", true) || cutscene.t >= secs;
+        } else if (ty == "csFade") {
+            if (first) {
+                fadeFrom_ = fade;
+                fadeTo_ = s.getStr("mode", "out") == "out" ? 1.f : 0.f;
+                fadeColor = Color::fromHex(s.getStr("color", "#000000").c_str(), Color(0, 0, 0, 1));
+                fadeT_ = 0;
+                fadeDur_ = std::max(0.001f, secs);
+                if (cutscene.skipping) { fade = fadeTo_; fadeDur_ = 0; }
+            }
+            done = cutscene.skipping || cutscene.t >= secs;
+        } else {
+            // Qualquer ação do catálogo (som, criar objeto, variável, ir para a fase, animação manual...).
+            if (first) {
+                if (ty == "showDialog" && cutscene.skipping) {
+                    // pulando: não abre diálogos
+                } else {
+                    int p = subject(s);
+                    runAction(s, p, -1);
+                }
+            }
+            done = true;
+        }
+        if (!done) return;
+        cutscene.step++;
+        cutscene.started = false;
+        if (!cutscene.active) return;
+    }
 }
 
 // ---------------------------------------------------------------------------- inventário

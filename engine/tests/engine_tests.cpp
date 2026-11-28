@@ -2997,6 +2997,94 @@ static void testSheetSlicing() {
     CHECK(!ed.command(c2).getBool("ok"));
 }
 
+static void testCutscenes() {
+    CHECK(catalogEntry("actions", "playCutscene") && catalogEntry("actions", "playCutscene")->getStr("status") == "pronto");
+    CHECK(catalog().get("steps").size() >= 6);
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string guard = g.add("decoration", "Guarda");
+    g.place(hero, 100, 320);
+    g.place(guard, 400, 320);
+    Json d = Json::object();
+    d["id"] = "dlg_oi"; d["name"] = "Oi";
+    d["lines"] = Json::parse(R"([{"speaker":"Guarda","text":"Alto lá!"}])");
+    g.p["dialogs"].push(d);
+    Json cs = Json::object();
+    cs["id"] = "cs_ronda"; cs["name"] = "Ronda"; cs["skippable"] = true;
+    Json steps = Json::array();
+    steps.push(blk("csCamera", {{"target", "object"}, {"object", guard}, {"seconds", 0.5}, {"wait", true}}));
+    steps.push(blk("csMove", {{"object", guard}, {"dx", 2.0}, {"dy", 0.0}, {"seconds", 0.5}, {"wait", true}}));
+    steps.push(blk("csDialog", {{"dialog", "dlg_oi"}}));
+    steps.push(blk("csFade", {{"mode", "out"}, {"seconds", 0.25}, {"color", "#000000"}}));
+    steps.push(blk("addGlobal", {{"name", "vistas"}, {"amount", 1}}));
+    steps.push(blk("csFade", {{"mode", "in"}, {"seconds", 0.25}}));
+    steps.push(blk("csCamera", {{"target", "back"}, {"seconds", 0.1}}));
+    cs["steps"] = steps;
+    g.p["cutscenes"].push(cs);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("playCutscene", {{"cutscene", "cs_ronda"}})});
+    World w;
+    g.start(w);
+    w.setViewport(960, 540);
+    for (int i = 0; i < 20; ++i) w.update(1.f / 60);
+    w.setInput(In_Action1, true);
+    w.update(1.f / 60);
+    w.setInput(In_Action1, false);
+    CHECK(w.cutscene.active);
+    // Sem controle: segurar "direita" não move o herói.
+    float hx = firstOf(w, "Herói")->x;
+    w.setInput(In_Right, true);
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);        // 0,5 s: câmera chegou no guarda
+    CHECK(std::fabs(firstOf(w, "Herói")->x - hx) < 1);
+    float camCenter = w.camera.x + 960 * 0.5f / w.camera.scale;
+    CHECK(std::fabs(camCenter - 400) < 40);
+    for (int i = 0; i < 35; ++i) w.update(1.f / 60);        // guarda andou 2 tiles
+    CHECK(std::fabs(firstOf(w, "Guarda")->x - 464) < 2);
+    CHECK(w.dialog.active);                                    // esperando o diálogo
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);
+    CHECK(w.cutscene.active && w.dialog.active);               // continua esperando
+    w.dialogAdvance(-1);
+    for (int i = 0; i < 16; ++i) w.update(1.f / 60);        // escureceu
+    CHECK(w.fade > 0.9f);
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);        // clareou e acabou
+    CHECK(!w.cutscene.active && w.fade < 0.05f && w.state.globals["vistas"] == 1);
+    // Depois da cutscene o controle volta.
+    w.setInput(In_Right, false);
+    w.update(1.f / 60);
+    w.setInput(In_Right, true);
+    hx = firstOf(w, "Herói")->x;
+    for (int i = 0; i < 20; ++i) w.update(1.f / 60);
+    CHECK(firstOf(w, "Herói")->x > hx + 10);
+    // Pular: termina na hora, sem abrir o diálogo; as ações rodam e o guarda chega ao destino.
+    w.setInput(In_Right, false);
+    w.setInput(In_Action1, true);
+    w.update(1.f / 60);
+    w.setInput(In_Action1, false);
+    CHECK(w.cutscene.active);
+    w.skipCutscene();
+    for (int i = 0; i < 3; ++i) w.update(1.f / 60);
+    CHECK(!w.cutscene.active && !w.dialog.active && w.state.globals["vistas"] == 2);
+    CHECK(std::fabs(firstOf(w, "Guarda")->x - 528) < 2 && w.fade < 0.05f);
+    // Exemplo: encostar na fogueira da Fase 4 toca a cutscene.
+    std::string dir = prepareDemoDir("cutscene"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    CHECK(p["cutscenes"].size() >= 1);
+    World w4;
+    w4.init(p, dir, true, err);
+    w4.loadScene(p["scenes"][3].getStr("id"), err);
+    Instance* h4 = firstOf(w4, "Herói (visto de cima)");
+    Instance* f4 = firstOf(w4, "Fogueira");
+    CHECK(h4 && f4);
+    if (h4 && f4) {
+        h4->x = f4->x;
+        h4->y = f4->y;
+        w4.step(1.f / 60);
+        w4.step(1.f / 60);
+        CHECK(w4.cutscene.active);
+    }
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3027,6 +3115,7 @@ int main(int argc, char** argv) {
         {"Caminhos de patrulha", testPatrolPaths},
         {"Pausa e inventário", testPauseInventory},
         {"Corte automático de spritesheet", testSheetSlicing},
+        {"Cutscenes", testCutscenes},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

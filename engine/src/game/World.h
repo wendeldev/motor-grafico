@@ -258,6 +258,21 @@ public:
     const Json* dialogJson() const;
     std::string endedText;          // não vazio = tela de fim
     bool paused = false;            // menu de pausa aberto (o jogo para)
+    // ---- Cutscene: passos em ordem (esperar, diálogo, texto, câmera, mover, animação, escurecer, ações).
+    struct CutsceneMove { int uid; float x0, y0, x1, y1, t, dur; };
+    struct CutsceneRun {
+        bool active = false, skippable = true, skipping = false;
+        std::string id;
+        const Json* steps = nullptr;
+        int step = 0;
+        float t = 0;
+        bool started = false;
+        std::vector<CutsceneMove> moves;
+    } cutscene;
+    float fade = 0;                  // tela escurecida (0 = normal, 1 = toda preta)
+    Color fadeColor{0, 0, 0, 1};
+    bool startCutscene(const std::string& id);
+    void skipCutscene();
     // Inventário: usar um item (cura, gatilho "Quando usar item", gasta 1 se for consumível) e equipar/desequipar.
     // Retornam false se não tiver o item ou ele não puder ser usado/equipado.
     bool useItem(const std::string& id);
@@ -389,6 +404,10 @@ private:
     // self/other podem ser preenchidos pela condição (ex.: linha de visão por tipo: quem enxergou vira "o próprio").
     bool evalCondition(const Json& c, int& self, int& other);
     void updateParticles(float dt);
+    void updateCutscene(float dt);
+    bool camOverride_ = false;      // cutscene controla a câmera (ponto do mapa)
+    float camOx_ = 0, camOy_ = 0, camFromX_ = 0, camFromY_ = 0, camToX_ = 0, camToY_ = 0, camT_ = 0, camDur_ = 0;
+    float fadeFrom_ = 0, fadeTo_ = 0, fadeT_ = 0, fadeDur_ = 0;
     void spawnParticle(const ParticleSpec& s, float x, float y, float z, int layer);
     bool sideView_ = false;   // 2D de lado: partículas não se espalham em y (profundidade)
     void runAction(const Json& a, int self, int other);

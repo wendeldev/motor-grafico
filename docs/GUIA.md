@@ -258,6 +258,18 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   automática e depois volta ao normal. Duração 0 = uma vez inteira; com duração e *Repetir*, repete até o tempo
   acabar. Em modelos 3D, use o nome da animação do arquivo (vazio = o mesmo nome da animação de sprite).
 
+## Cutscenes
+
+- Menu **Cutscenes** → **+ Nova cutscene**: uma lista de **passos** que acontecem sozinhos, na ordem:
+  *Esperar*, *Mostrar diálogo* (espera terminar), *Texto na tela*, *Câmera* (até um objeto, um ponto ou de volta
+  ao jogador, com zoom), *Mover objeto* (em tiles, com duração), *Escurecer/clarear a tela* — e **+ Ação…** para
+  qualquer ação das regras (tocar som, criar objeto, trocar animação, partículas, ir para a fase...). ▲▼ mudam a
+  ordem.
+- Toque a cutscene com a ação **Tocar cutscene** numa regra (ex.: *Quando a fase começar*, ou *Quando o jogador
+  entrar numa área*). Durante ela o jogador fica sem controle e os botões somem; com *Pode pular*, aparece
+  **Pular** (os passos terminam na hora, sem abrir diálogos).
+- No exemplo, encostar na **fogueira** da Fase 4 aproxima a câmera, mostra um texto, cura o herói e volta.
+
 ## Pausa e inventário
 
 - Durante o jogo, o botão **⏸** (canto superior direito) — ou o **voltar** do Android no app exportado — abre a

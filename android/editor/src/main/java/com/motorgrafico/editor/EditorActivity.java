@@ -147,6 +147,7 @@ public class EditorActivity extends Activity {
         addMenu("Itens", new Runnable() { @Override public void run() { new ItemsDialog(EditorActivity.this).show(); } });
         addMenu("Missões", new Runnable() { @Override public void run() { new QuestsDialog(EditorActivity.this).show(); } });
         addMenu("Diálogos", new Runnable() { @Override public void run() { new DialogsDialog(EditorActivity.this).show(); } });
+        addMenu("Cutscenes", new Runnable() { @Override public void run() { new CutscenesDialog(EditorActivity.this).show(); } });
         addMenu("HUD", new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } });
         addMenu("Título", new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } });
         addMenu("Controles", new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } });

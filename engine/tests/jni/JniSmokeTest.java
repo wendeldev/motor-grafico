@@ -64,6 +64,9 @@ public class JniSmokeTest {
         check(NativeBridge.pollGame().contains("\"paused\":true"), "pausa");
         NativeBridge.gameCommand("{\"cmd\":\"pause\",\"on\":false}");
         check(NativeBridge.pollGame().contains("\"paused\":false"), "continuar");
+        String pg = NativeBridge.pollGame();
+        check(pg.contains("\"cutscene\":false") && pg.contains("\"fade\":0"), "estado de cutscene no pollGame");
+        check(NativeBridge.gameCommand("{\"cmd\":\"skipCutscene\"}").contains("\"ok\":true"), "pular cutscene (sem cutscene)");
         check(NativeBridge.gameCommand("{\"cmd\":\"useItem\",\"item\":\"pocao\"}").contains("\"ok\":false"), "usar item que não tem");
         NativeBridge.stopPlay();
         check(NativeBridge.pollGame().contains("\"playing\":false"), "stopPlay");

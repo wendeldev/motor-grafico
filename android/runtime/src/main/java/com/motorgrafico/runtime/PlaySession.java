@@ -60,6 +60,9 @@ public class PlaySession {
     private final TextView stats;
     private final Button gear;
     private LinearLayout pauseMenu;
+    private final View fadeView;           // escurecer/clarear das cutscenes
+    private final Button skipBtn;          // "Pular" cutscene
+    private boolean inCutscene;
     private JSONObject lastHud = new JSONObject();
     // Controle bluetooth e teclado: botões/eixos viram entradas do jogo.
     private final InputMapper pad = new InputMapper(new InputMapper.Sink() {
@@ -194,6 +197,19 @@ public class PlaySession {
                 showPause();
             }
         });
+        fadeView = new View(ctx);
+        fadeView.setBackgroundColor(Color.BLACK);
+        fadeView.setAlpha(0);
+        skipBtn = new Button(ctx);
+        skipBtn.setText("Pular \u23ED");
+        skipBtn.setAllCaps(false);
+        skipBtn.setAlpha(0.85f);
+        skipBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                command("{\"cmd\":\"skipCutscene\"}");
+            }
+        });
         endText = new TextView(ctx);
         endText.setTextColor(Color.WHITE);
         endText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
@@ -312,12 +328,19 @@ public class PlaySession {
         int gs = (int) (48 * dp);
         FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(gs, gs, Gravity.TOP | Gravity.END);
         gl.setMargins(0, (int) (8 * dp), (int) (8 * dp), 0);
+        container.addView(fadeView, new FrameLayout.LayoutParams(-1, -1));
+        fadeView.setAlpha(0);
+        FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        sl.setMargins(0, 0, (int) (16 * dp), (int) (16 * dp));
+        container.addView(skipBtn, sl);
+        skipBtn.setVisibility(View.GONE);
+        inCutscene = false;
         container.addView(gear, gl);
         // Tocar na tela traz de volta os botões de toque escondidos pelo uso do controle.
         container.setOnTouchListener(new View.OnTouchListener() {
             @Override
             public boolean onTouch(View v, MotionEvent e) {
-                if (running && controls.getVisibility() != View.VISIBLE) controls.setVisibility(View.VISIBLE);
+                if (running && !inCutscene && controls.getVisibility() != View.VISIBLE) controls.setVisibility(View.VISIBLE);
                 return false;
             }
         });
@@ -354,6 +377,8 @@ public class PlaySession {
         container.removeView(endScreen);
         container.removeView(stats);
         container.removeView(gear);
+        container.removeView(fadeView);
+        container.removeView(skipBtn);
         container.setOnTouchListener(null);
         pad.releaseAll();
         hidePause(false);
@@ -632,6 +657,18 @@ public class PlaySession {
         sound.setMusic(g.optString("music", ""));
         hud.setData(g.optJSONObject("hud"));
         if (g.optJSONObject("hud") != null) lastHud = g.optJSONObject("hud");
+        // Cutscene: sem botões de toque (o jogador não controla), "Pular" se puder; escurecer a tela.
+        boolean cs = g.optBoolean("cutscene");
+        if (cs != inCutscene) {
+            inCutscene = cs;
+            controls.releaseAll();
+            pad.releaseAll();
+            controls.setVisibility(cs ? View.GONE : View.VISIBLE);
+            gear.setVisibility(cs ? View.GONE : View.VISIBLE);
+        }
+        skipBtn.setVisibility(cs && g.optBoolean("cutsceneSkippable") ? View.VISIBLE : View.GONE);
+        fadeView.setAlpha((float) g.optDouble("fade", 0));
+        fadeView.setBackgroundColor(parse(g.optString("fadeColor", "#000000"), Color.BLACK));
 
         JSONArray msgs = g.optJSONArray("messages");
         StringBuilder m = new StringBuilder();

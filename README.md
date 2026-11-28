@@ -74,6 +74,7 @@ com textura embutida).*
 | Controle bluetooth (gamepad) e teclado | pronto |
 | Corte automático de spritesheet (quadros e animações por linha) | pronto |
 | Editor de pixel art (sprites e tiles, quadros, pele de cebola) | pronto |
+| Cutscenes (câmera, falas, esperas, movimentos, escurecer, ações) | pronto |
 | Qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

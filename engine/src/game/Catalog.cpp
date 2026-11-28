@@ -295,6 +295,9 @@ Json buildCatalog() {
                  {pTarget(), pChoice("preset", "Tipo", {{"sparks", "Faíscas"}, {"dust", "Poeira"}, {"smoke", "Fumaça"},
                                                         {"fire", "Fogo"}}, "sparks"),
                   pNum("count", "Quantidade", 24, 1, 500, 1)}));
+    a.push(entry("playCutscene", "Tocar cutscene", "pronto",
+                 "Toca uma cutscene (painel Cutscenes): o jogador fica sem controle até ela acabar.",
+                 {pRef("cutscene", "Cutscene", "cutscene")}));
     a.push(entry("setAnimation", "Trocar animação manualmente", "pronto",
                  "Toca uma animação por cima da automática (ex.: acenar, dançar) e depois volta ao normal. "
                  "Modelo 3D: nome da animação do arquivo (vazio = mesmo nome da animação de sprite).",
@@ -323,6 +326,29 @@ Json buildCatalog() {
         e["value"] = s[0]; e["label"] = s[1];
         st.push(e);
     }
+    // ------------------------------------------------------------ passos de cutscene
+    // (além destes, uma cutscene aceita qualquer ação do catálogo como passo)
+    Json& cs = c["steps"] = Json::array();
+    cs.push(entry("wait", "Esperar", "pronto", "", {pNum("seconds", "Segundos", 1, 0, 600, 0.25)}));
+    cs.push(entry("csDialog", "Mostrar diálogo", "pronto", "Espera o jogador terminar o diálogo.",
+                  {pRef("dialog", "Diálogo", "dialog")}));
+    cs.push(entry("csText", "Texto na tela", "pronto", "Mostra o texto e espera os segundos.",
+                  {pText("text", "Texto", "..."), pNum("seconds", "Segundos", 2, 0.2, 60, 0.5)}));
+    cs.push(entry("csCamera", "Câmera", "pronto",
+                  "Leva a câmera até um objeto (o primeiro do tipo; vazio = jogador), um ponto (tiles) ou de volta ao jogador.",
+                  {pChoice("target", "Para onde", {{"object", "Um objeto"}, {"point", "Um ponto (tiles)"}, {"back", "De volta ao jogador"}},
+                           "object"),
+                   pRef("object", "Objeto (vazio = jogador)", "type"), pNum("x", "Ponto: x (tiles)", 0, -1000, 10000, 0.5),
+                   pNum("y", "Ponto: y (tiles)", 0, -1000, 10000, 0.5), pNum("zoom", "Zoom (0 = não mudar)", 0, 0, 4, 0.25),
+                   pNum("seconds", "Duração (s)", 1, 0, 60, 0.25), pBool("wait", "Esperar terminar", true)}));
+    cs.push(entry("csMove", "Mover objeto", "pronto", "Desloca um objeto (o primeiro do tipo; vazio = jogador) em tiles.",
+                  {pRef("object", "Objeto (vazio = jogador)", "type"), pNum("dx", "Para a direita (tiles)", 3, -1000, 1000, 0.5),
+                   pNum("dy", "Para baixo (tiles)", 0, -1000, 1000, 0.5), pNum("seconds", "Duração (s)", 1, 0, 60, 0.25),
+                   pBool("wait", "Esperar terminar", true)}));
+    cs.push(entry("csFade", "Escurecer / clarear a tela", "pronto", "",
+                  {pChoice("mode", "Efeito", {{"out", "Escurecer"}, {"in", "Clarear"}}, "out"), pText("color", "Cor", "#000000"),
+                   pNum("seconds", "Duração (s)", 1, 0, 60, 0.25)}));
+
     return c;
 }
 

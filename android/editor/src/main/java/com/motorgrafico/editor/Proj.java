@@ -204,6 +204,7 @@ public final class Proj {
             case "dialog": key = "dialogs"; break;
             case "model": key = "models"; break;
             case "path": key = "paths"; break;
+            case "cutscene": key = "cutscenes"; break;
             case "input": {
                 values.clear();
                 labels.clear();
@@ -328,6 +329,7 @@ public final class Proj {
                 case "dialog": s = nameOf(project, "dialogs", block.optString(n)); break;
                 case "anim": s = nameOf(project, "animations", block.optString(n)); break;
                 case "path": s = nameOf(project, "paths", block.optString(n)); break;
+                case "cutscene": s = nameOf(project, "cutscenes", block.optString(n)); break;
                 case "number": s = Ui.fmt(block.optDouble(n)); break;
                 case "bool": s = block.optBoolean(n) ? "sim" : "não"; break;
                 case "choice": {
