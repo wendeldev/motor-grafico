@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1509 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1562 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -113,6 +113,11 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Sensação de jogo**: vibrar entra na fila do app; câmera lenta a 0,5 = metade da distância e acaba depois de
   1 s real; congelar não avança o tempo do jogo e depois volta; tremor mexe a câmera, diminui e para; em 3D o
   alvo da câmera treme e depois volta.
+- **RPG**: atributos do nível 1 da classe; curva de EXP; equipamento soma ataque, defesa, vida e crítico; fórmula
+  de dano dentro de ±10%, crítico dobra, nunca zero; inimigo na vida do nível; combo de 3 golpes passa pelos passos
+  0, 1 e 2; derrotar dá 40 EXP (nível 2 com 6 de sobra), 5 de ouro, dispara "subir de nível" e enche a vida; MP
+  recupera 2% por segundo; Dar EXP sobe vários níveis; Trocar classe; progresso salvo com classe e nível; inimigo
+  numa fase de nível 10 com vida, ataque e EXP pela curva; contato machuca pela fórmula.
 - **Subir degrau**: com 34 px o herói sobe andando uma rampa de mão única em escadinha até o topo (quase sempre
   no chão) e passa um degrau sólido de 1 tile; sem a opção, a rampa não segura e o degrau barra.
 - **Scripts Lua**: inicio() roda e print vai para o registro; condição por função (falsa sem chave, verdadeira
@@ -257,6 +262,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.
 - [ ] Tremor, câmera lenta, congelar e vibrar: criar uma regra "ao atacar o inimigo" com as quatro ações e
       ver se o golpe ganha peso; vibração no tablet.
+- [ ] RPG: ligar o RPG num projeto, criar um inimigo com Atributos de RPG, subir de nível; ver os números de dano
+      e as barras de MP e EXP; combo de 3 golpes.
 - [ ] Illusia: Importar .zip com `exemplos/illusia-cronicas-de-lumen.zip`.
   - Andar pela vila, aceitar a missão da Ivy, comprar poção da Brida, curar com o Taro.
   - Vencer a 1-1 (todos os monstros) e passar pelo portal.

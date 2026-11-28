@@ -232,6 +232,7 @@ public class ScenesDialog extends EditDialog {
         into.addView(Ui.stepper(ctx, "Tamanho do tile (px)", s.optInt("tileSize", 32), 4, 512, 4, ObjectTypesDialog.setter(s, "tileSize")));
         into.addView(Ui.stepper(ctx, "Altura visível pela câmera (px do mundo)", s.optDouble("viewHeight", 288), 32, 4096, 16,
                 ObjectTypesDialog.setter(s, "viewHeight")));
+        into.addView(Ui.stepper(ctx, "Nível dos monstros (RPG)", s.optDouble("level", 1), 1, 999, 1, ObjectTypesDialog.setter(s, "level")));
         into.addView(Ui.choice(ctx, "Cor de fundo", COLORS, COLOR_NAMES, s.optString("bgColor"), new Ui.Callback<String>() {
             @Override
             public void on(String v) {

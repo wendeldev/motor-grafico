@@ -162,6 +162,39 @@ std::string EngineApi::pollGame() {
         hud["health"] = 0;
         hud["maxHealth"] = 0;
     }
+    // RPG: nível, EXP, MP e atributos.
+    hud["rpg"] = w->rpg.enabled;
+    if (w->rpg.enabled) {
+        RpgStats s = w->rpgStats();
+        const RpgClass* c = w->rpgClass();
+        hud["level"] = w->state.level;
+        hud["exp"] = std::floor(w->state.exp);
+        hud["expNext"] = w->expToNext(w->state.level);
+        hud["mp"] = std::floor(std::max(0.f, w->state.mp));
+        hud["maxMp"] = std::round(s.maxMp);
+        hud["atk"] = std::round(s.atk);
+        hud["def"] = std::round(s.def);
+        hud["crit"] = std::round(s.crit * 1000) / 10;
+        hud["className"] = c ? c->name : std::string();
+    }
+    // Números de dano desde a última consulta (posição na tela, fração 0..1).
+    {
+        Json pops = Json::array();
+        float sc = w->camera.scale > 0 ? w->camera.scale : 1;
+        for (auto& pp : w->popups) {
+            if (w->is3d) break;
+            Vec2 sp = w->project(pp.x, pp.y);
+            Json o = Json::array();
+            o.push(std::round((sp.x - w->camera.x) * sc / std::max(1, w->viewW()) * 1000) / 1000);
+            o.push(std::round((sp.y - w->camera.y) * sc / std::max(1, w->viewH()) * 1000) / 1000);
+            o.push(pp.value);
+            o.push(pp.crit ? 1 : 0);
+            o.push(pp.onPlayer ? 1 : 0);
+            pops.push(o);
+        }
+        w->popups.clear();
+        r["pops"] = pops;
+    }
     const Json& proj = w->project();
     Json items = Json::array();
     for (auto& kv : w->state.items) {
@@ -176,6 +209,23 @@ std::string EngineApi::pollGame() {
         it["equipped"] = eq;
         it["usable"] = def && def->getBool("usable", false);
         it["slot"] = def ? def->getStr("slot") : "";
+        // Atributos do equipamento para o inventário (ex.: "ATQ +12  DEF +3").
+        std::string st;
+        if (def) {
+            auto add = [&](const char* lab, double v, bool pct) {
+                if (v == 0) return;
+                char b[48];
+                if (pct) std::snprintf(b, sizeof b, "%s%s +%g%%", st.empty() ? "" : "  ", lab, std::round(v * 1000) / 10);
+                else std::snprintf(b, sizeof b, "%s%s +%g", st.empty() ? "" : "  ", lab, v);
+                st += b;
+            };
+            add("ATQ", def->getNum("damage") + def->getNum("atk"), false);
+            add("DEF", def->getNum("def"), false);
+            add("VIDA", def->getNum("maxHp"), false);
+            add("MP", def->getNum("mp"), false);
+            add("CRIT", def->getNum("crit"), true);
+        }
+        it["stats"] = st;
         items.push(it);
     }
     hud["items"] = items;

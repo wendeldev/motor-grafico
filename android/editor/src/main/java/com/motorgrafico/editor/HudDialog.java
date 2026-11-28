@@ -14,9 +14,11 @@ import java.util.List;
 
 /** Editor da interface do jogo (HUD): elementos posicionados arrastando na pré-visualização. */
 public class HudDialog extends EditDialog {
-    private static final List<String> KINDS = Arrays.asList("health", "item", "items", "global", "quests", "text", "minimap");
+    private static final List<String> KINDS = Arrays.asList("health", "item", "items", "global", "quests", "text", "minimap",
+            "level", "mp", "exp");
     private static final List<String> KIND_LABELS = Arrays.asList("Vida do jogador", "Um item (com ícone)",
-            "Lista do inventário", "Variável global", "Missões", "Texto fixo", "Minimapa");
+            "Lista do inventário", "Variável global", "Missões", "Texto fixo", "Minimapa", "Nível e classe (RPG)",
+            "Barra de MP (RPG)", "Barra de EXP (RPG)");
 
     public HudDialog(EditorActivity act) {
         super(act, "Interface do jogo (HUD)");
@@ -83,6 +85,13 @@ public class HudDialog extends EditDialog {
         JSONObject d = new JSONObject();
         Proj.put(d, "health", 2);
         Proj.put(d, "maxHealth", 3);
+        Proj.put(d, "rpg", true);
+        Proj.put(d, "level", 5);
+        Proj.put(d, "className", "Guerreiro");
+        Proj.put(d, "mp", 30);
+        Proj.put(d, "maxMp", 60);
+        Proj.put(d, "exp", 40);
+        Proj.put(d, "expNext", 100);
         JSONArray its = new JSONArray();
         JSONArray defs = Proj.list(project, "items");
         for (int i = 0; i < Math.min(3, defs.length()); i++) {

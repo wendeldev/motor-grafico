@@ -148,6 +148,7 @@ public class EditorActivity extends Activity {
         addMenu("Missões", new Runnable() { @Override public void run() { new QuestsDialog(EditorActivity.this).show(); } });
         addMenu("Diálogos", new Runnable() { @Override public void run() { new DialogsDialog(EditorActivity.this).show(); } });
         addMenu("Cutscenes", new Runnable() { @Override public void run() { new CutscenesDialog(EditorActivity.this).show(); } });
+        addMenu("RPG", new Runnable() { @Override public void run() { RpgDialog.show(EditorActivity.this); } });
         addMenu("Scripts (Lua)", new Runnable() { @Override public void run() { new ScriptsDialog(EditorActivity.this).show(); } });
         addMenu("HUD", new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } });
         addMenu("Título e transições", new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } });

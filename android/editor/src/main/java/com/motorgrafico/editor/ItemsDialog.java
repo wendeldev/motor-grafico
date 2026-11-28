@@ -106,6 +106,10 @@ public class ItemsDialog extends EditDialog {
         }));
         into.addView(Ui.stepper(ctx, "Bônus de dano", it.optDouble("damage"), -100, 1000, 1, ObjectTypesDialog.setter(it, "damage")));
         into.addView(Ui.stepper(ctx, "Bônus de vida máxima", it.optDouble("maxHp"), -100, 1000, 1, ObjectTypesDialog.setter(it, "maxHp")));
+        into.addView(Ui.hint(ctx, "Com o RPG ligado, o bônus de dano soma no ataque, e estes também contam:"));
+        into.addView(Ui.stepper(ctx, "Defesa (RPG)", it.optDouble("def"), -1000, 100000, 1, ObjectTypesDialog.setter(it, "def")));
+        into.addView(Ui.stepper(ctx, "MP (RPG)", it.optDouble("mp"), -1000, 100000, 5, ObjectTypesDialog.setter(it, "mp")));
+        into.addView(Ui.stepper(ctx, "Crítico (RPG; 0,05 = +5%)", it.optDouble("crit"), 0, 1, 0.01, ObjectTypesDialog.setter(it, "crit")));
         into.addView(Ui.check(ctx, "Pode ser usado no inventário (botão Usar)", it.optBoolean("usable", false), new Ui.Callback<Boolean>() {
             @Override
             public void on(Boolean v) {

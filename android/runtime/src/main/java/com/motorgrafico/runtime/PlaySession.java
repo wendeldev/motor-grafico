@@ -638,6 +638,15 @@ public class PlaySession {
         if (pauseMenu == null) return;
         pauseMenu.removeAllViews();
         pauseMenu.addView(title("Inventário"));
+        if (lastHud.optBoolean("rpg")) {   // atributos do personagem (RPG)
+            TextView st = new TextView(ctx);
+            st.setText("Nv " + lastHud.optInt("level") + "  " + lastHud.optString("className") + "   ATQ " + lastHud.optInt("atk")
+                    + "   DEF " + lastHud.optInt("def") + "   CRIT " + lastHud.optDouble("crit") + "%   Vida "
+                    + (int) lastHud.optDouble("maxHealth") + "   MP " + lastHud.optInt("maxMp"));
+            st.setTextColor(0xFFBFD8FF);
+            st.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            pauseMenu.addView(st);
+        }
         LinearLayout list = new LinearLayout(ctx);
         list.setOrientation(LinearLayout.VERTICAL);
         JSONArray items = lastHud.optJSONArray("items");
@@ -662,7 +671,8 @@ public class PlaySession {
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             row.addView(icon, new LinearLayout.LayoutParams((int) (40 * dp), (int) (40 * dp)));
             TextView name = new TextView(ctx);
-            name.setText(it.optString("name") + "  ×" + it.optInt("count") + (it.optBoolean("equipped") ? "  (equipado)" : ""));
+            name.setText(it.optString("name") + "  ×" + it.optInt("count") + (it.optBoolean("equipped") ? "  (equipado)" : "")
+                    + (it.optString("stats").isEmpty() ? "" : "\n" + it.optString("stats")));
             name.setTextColor(Color.WHITE);
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
             name.setPadding(pad, 0, pad, 0);
@@ -762,6 +772,7 @@ public class PlaySession {
         if (errorText.getVisibility() == View.VISIBLE && System.currentTimeMillis() > errorUntil) errorText.setVisibility(View.GONE);
         hud.setData(g.optJSONObject("hud"));
         hud.setMinimap(g.optJSONObject("minimap"));
+        hud.addPops(g.optJSONArray("pops"));
         if (g.optJSONObject("hud") != null) lastHud = g.optJSONObject("hud");
         // Cutscene: sem botões de toque (o jogador não controla), "Pular" se puder; escurecer a tela.
         boolean cs = g.optBoolean("cutscene");

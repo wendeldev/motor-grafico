@@ -217,6 +217,15 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**RPG, núcleo ✅**:
+- classes com atributos e ganho por nível, curva de EXP e subir de nível (enche vida e MP, gatilho);
+- fórmula de dano com defesa, variação e crítico;
+- inimigos com atributos no nível da fase (curvas configuráveis), EXP e ouro automáticos;
+- equipamento com ataque, defesa, vida, MP e crítico; MP com regeneração;
+- combo de até 3 golpes (finalizador e animações próprias);
+- progresso salvo com classe, nível, EXP e MP;
+- HUD com nível, barras de MP e EXP e números de dano; editor "RPG".
+
 **Subir degrau ✅**: personagem de plataforma sobe degraus baixos (sólidos ou de mão única) andando e desce colado
 nas rampas em escadinha (opção em px; 0 = desligado).
 

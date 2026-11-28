@@ -228,6 +228,9 @@ void normalizeProject(Json& p) {
         setDefault(it, "usable", false);   // aparece "Usar" no inventário
         setDefault(it, "heal", 0);         // cura ao usar
         setDefault(it, "consume", true);   // gasta 1 ao usar
+        setDefault(it, "def", 0);          // RPG: defesa, MP e crítico do equipamento
+        setDefault(it, "mp", 0);
+        setDefault(it, "crit", 0);
     }
     // Cutscenes: {id, name, skippable, steps: [passos e ações]}.
     for (auto& cs : p["cutscenes"].items()) {
@@ -272,6 +275,29 @@ void normalizeProject(Json& p) {
         for (auto& a : e["actions"].items()) applyCatalogDefaults("actions", a);
     }
     for (auto& t : p["objectTypes"].items()) setDefault(t, "minimap", "auto");   // marca no minimapa
+    // RPG (desligado por padrão): classes, curva de EXP, fórmula de dano e força dos inimigos por nível.
+    if (!p.get("rpg").isObject()) p["rpg"] = Json::object();
+    {
+        Json& r = p["rpg"];
+        setDefault(r, "enabled", false);
+        if (!r.get("classes").isArray() || r["classes"].size() == 0) {
+            r["classes"] = Json::parse(R"([{"id":"aventureiro","name":"Aventureiro","hp":100,"mp":40,"atk":10,"def":3,"crit":0.05,
+                "hpLv":11,"mpLv":4,"atkLv":1.5,"defLv":0.5}])");
+        }
+        setDefault(r, "startClass", r["classes"][0].getStr("id"));
+        setDefault(r, "expBase", 34);
+        setDefault(r, "expPow", 1.27);
+        setDefault(r, "maxLevel", 99);
+        setDefault(r, "defWeight", 0.9);
+        setDefault(r, "critMul", 2);
+        setDefault(r, "enemyPerLevel", 0.105);
+        setDefault(r, "enemyHpPow", 1.42);
+        setDefault(r, "enemyAtkPow", 1.32);
+        setDefault(r, "enemyExpPow", 1.15);
+        setDefault(r, "enemyGoldPow", 1);
+        setDefault(r, "goldItem", "ouro");
+        setDefault(r, "mpRegen", 0.02);
+    }
     for (auto& b : p["touchControls"].items()) {
         setDefault(b, "kind", "button");   // "button" ou "stick" (joystick analógico)
         setDefault(b, "label", "?");
@@ -288,7 +314,8 @@ void normalizeProject(Json& p) {
         setDefault(s, "bgColor", "#6ec6ff");
         setDefault(s, "viewHeight", s.getInt("tileSize", 32) * 9);
         setDefault(s, "music", "");
-        setDefault(s, "projection", "ortho");   // "ortho", "iso" (isométrica) ou "3d"
+        setDefault(s, "projection", "ortho");
+        setDefault(s, "level", 1);   // RPG: nível dos monstros da fase   // "ortho", "iso" (isométrica) ou "3d"
         if (!s.get("lighting").isObject()) {
             // Fases 3D: sol (direção em graus), ambiente, sombras reais, céu e neblina (em tiles; 0 = sem).
             Json l = Json::object();

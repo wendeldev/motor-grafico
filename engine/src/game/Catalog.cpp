@@ -111,7 +111,15 @@ Json buildCatalog() {
                  {pNum("damage", "Dano", 1, 0, 1000, 1),
                   pNum("range", "Alcance", 26, 1, 500, 1),
                   pNum("duration", "Duração do golpe (s)", 0.18, 0.02, 3, 0.02),
-                  pNum("cooldown", "Intervalo entre golpes (s)", 0.35, 0, 10, 0.05)}));
+                  pNum("cooldown", "Intervalo entre golpes (s)", 0.35, 0, 10, 0.05),
+                  pNum("combo", "Golpes no combo (1 a 3)", 1, 1, 3, 1),
+                  pNum("comboWindow", "Tempo para emendar o próximo golpe (s)", 0.6, 0.05, 3, 0.05),
+                  pNum("finisherMul", "Força do último golpe do combo", 1.6, 0, 10, 0.1)}));
+    b.push(entry("rpgEnemy", "Atributos de RPG (inimigo)", "pronto",
+                 "Com o RPG ligado (Configurações do RPG): vida, ataque, defesa, EXP e ouro no nível 1. A fase define o "
+                 "nível dos monstros e eles ficam mais fortes a cada nível. Substitui a vida do comportamento Vida.",
+                 {pNum("hp", "Vida (nível 1)", 30, 1, 1e6, 5), pNum("atk", "Ataque", 6, 0, 1e5, 1),
+                  pNum("def", "Defesa", 1, 0, 1e5, 1), pNum("exp", "EXP", 8, 0, 1e6, 1), pNum("gold", "Ouro", 4, 0, 1e6, 1)}));
     b.push(entry("cameraFollow", "Câmera segue este objeto", "pronto",
                  "A câmera do jogo acompanha este objeto, sem sair dos limites da fase.",
                  {pNum("smoothing", "Suavidade (maior = mais rápido)", 8, 0.5, 60, 0.5),
@@ -204,6 +212,7 @@ Json buildCatalog() {
                   pChoice("state", "Estado", {{"", "Qualquer"}, {"idle", "Parado"}, {"walk", "Andando"}, {"jump", "Pulando"},
                                               {"fall", "Caindo"}, {"attack", "Atacando"}, {"hurt", "Levando dano"},
                                               {"climb", "Subindo escada"}}, "")}));
+    t.push(entry("levelUp", "Quando subir de nível", "pronto", "RPG: o próprio = jogador.", {}));
     t.push(entry("questDone", "Quando concluir missão", "pronto", "Vazio = qualquer missão.",
                  {pRef("quest", "Missão", "quest")}));
     t.push(entry("stateEnter", "Quando o inimigo entrar no estado", "pronto",
@@ -235,6 +244,7 @@ Json buildCatalog() {
                  {pRef("quest", "Missão", "quest"),
                   pChoice("state", "Estado", {{"inactive", "Não iniciada"}, {"active", "Em andamento"}, {"done", "Concluída"}}, "active")}));
     k.push(entry("equipped", "Item está equipado", "pronto", "", {pRef("item", "Item", "item")}));
+    k.push(entry("playerLevel", "Nível do jogador (RPG)", "pronto", "", {pOp(), pNum("value", "Nível", 5, 1, 999, 1)}));
     k.push(entry("scriptCheck", "Script diz que sim (Lua)", "pronto",
                  "Chama uma função dos Scripts com (próprio, outro): verdadeiro se ela devolver true.",
                  {pText("function", "Função", "pode_abrir")}));
@@ -319,6 +329,9 @@ Json buildCatalog() {
     a.push(entry("tweenFade", "Animar: transparência", "pronto", "0 = invisível, 1 = normal.",
                  {pTarget(), pNum("opacity", "Opacidade final", 0, 0, 1, 0.1), pNum("seconds", "Duração (s)", 0.5, 0, 60, 0.1),
                   pEase(), pLoop(), pNum("delay", "Esperar antes (s)", 0, 0, 60, 0.1)}));
+    a.push(entry("addExp", "Dar EXP (RPG)", "pronto", "Pode subir de nível.", {pNum("amount", "EXP", 50, 0, 1e9, 10)}));
+    a.push(entry("setClass", "Trocar classe (RPG)", "pronto", "Ex.: escolha de classe na vila.", {pText("class", "Classe (id)", "")}));
+    a.push(entry("restoreMp", "Recuperar MP (RPG)", "pronto", "", {pNum("amount", "MP", 9999, 0, 1e9, 10)}));
     a.push(entry("runScript", "Rodar script (Lua)", "pronto",
                  "Chama uma função dos Scripts com (próprio, outro). Para quem quer ir além das regras prontas.",
                  {pText("function", "Função", "minha_funcao")}));

@@ -327,6 +327,27 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## RPG: nível, EXP, atributos e combo
+
+Menu **RPG → Ligar o RPG**. Com ele desligado (o padrão), nada muda nos jogos.
+
+- **Classes**: vida, MP, ataque, defesa e crítico no nível 1, mais o ganho por nível. Escolha a classe inicial; a
+  ação **Trocar classe** muda durante o jogo.
+- **Nível e EXP**: EXP para o próximo nível = base × nível ^ expoente. Ao subir de nível, vida e MP enchem,
+  aparece "Nível N!" e dispara **Quando subir de nível**. A ação **Dar EXP** e a condição **Nível do jogador**
+  completam.
+- **Dano**: ataque² ÷ (ataque + defesa × peso), com ±10% de variação e crítico (×2 por padrão). Vale para os
+  golpes do jogador, os projéteis dele e o contato dos inimigos.
+- **Equipamentos** (Itens): dano (ataque), defesa, vida, MP e crítico somam nos atributos. O inventário mostra
+  os atributos de cada peça e os do personagem.
+- **Inimigos**: comportamento **Atributos de RPG (inimigo)** com vida, ataque, defesa, EXP e ouro no nível 1. Cada
+  fase tem **Nível dos monstros** (Fases), e a força cresce com o nível. Derrotar dá EXP e ouro sozinho.
+- **MP** recupera devagar (2% por segundo por padrão). **Recuperar MP** enche.
+- **Combo**: em **Ataque corpo a corpo**, *Golpes no combo* (até 3). Apertar de novo logo depois emenda o próximo
+  golpe, e o último bate mais forte. As animações `attack2` e `attack3` do objeto são usadas no 2º e no 3º golpe.
+- **HUD**: novos elementos **Nível e classe**, **Barra de MP** e **Barra de EXP**. Os números de dano sobem dos
+  inimigos (amarelos no crítico, vermelhos no jogador).
+
 ## Subir degrau (rampas em escadinha)
 
 No comportamento **Personagem de plataforma**, a opção **Subir degrau andando (px)** faz o personagem subir

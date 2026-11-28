@@ -172,6 +172,48 @@ public class HudView extends View {
         fill.setStyle(Paint.Style.FILL);
     }
 
+    // ---------------------------------------------------------------- números de dano
+    private static final class Pop { float x, y; int v; boolean crit, onPlayer; long t0; }
+    private final java.util.ArrayList<Pop> pops = new java.util.ArrayList<>();
+    private final Paint popPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** pollGame.pops: [[x, y (fração da tela), valor, crítico, no jogador], ...] */
+    public void addPops(JSONArray list) {
+        long now = System.currentTimeMillis();
+        for (int i = 0; list != null && i < list.length() && pops.size() < 60; i++) {
+            JSONArray a = list.optJSONArray(i);
+            if (a == null) continue;
+            Pop p = new Pop();
+            p.x = (float) a.optDouble(0); p.y = (float) a.optDouble(1); p.v = a.optInt(2);
+            p.crit = a.optInt(3) != 0; p.onPlayer = a.optInt(4) != 0; p.t0 = now + (long) (Math.random() * 60);
+            pops.add(p);
+        }
+        if (!pops.isEmpty()) invalidate();
+    }
+
+    private void drawPops(Canvas c) {
+        long now = System.currentTimeMillis();
+        popPaint.setTextAlign(Paint.Align.CENTER);
+        popPaint.setFakeBoldText(true);
+        for (java.util.Iterator<Pop> it = pops.iterator(); it.hasNext(); ) {
+            Pop p = it.next();
+            float k = (now - p.t0) / 800f;   // sobe e some em 0,8 s
+            if (k >= 1) { it.remove(); continue; }
+            if (k < 0) continue;
+            float sz = (p.crit ? 24 : 17) * density * (k < 0.15f ? 0.6f + k / 0.15f * 0.4f : 1f);
+            popPaint.setTextSize(sz);
+            int alpha = (int) (255 * Math.min(1, (1 - k) * 2));
+            float x = p.x * getWidth(), y = p.y * getHeight() - k * 40 * density;
+            String s = p.crit ? p.v + "!" : String.valueOf(p.v);
+            popPaint.setColor(Color.argb(alpha, 0, 0, 0));
+            c.drawText(s, x + 1.5f * density, y + 1.5f * density, popPaint);
+            popPaint.setColor(p.onPlayer ? Color.argb(alpha, 255, 90, 90) : p.crit ? Color.argb(alpha, 255, 210, 60)
+                    : Color.argb(alpha, 255, 255, 255));
+            c.drawText(s, x, y, popPaint);
+        }
+        if (!pops.isEmpty()) postInvalidateOnAnimation();
+    }
+
     public void setData(JSONObject hud) {
         data = hud == null ? new JSONObject() : hud;
         invalidate();
@@ -219,6 +261,13 @@ public class HudView extends View {
     private String[] lines(JSONObject e) {
         String kind = e.optString("kind");
         switch (kind) {
+            case "level":
+                return new String[]{data.optBoolean("rpg") ? "Nv " + data.optInt("level", 1)
+                        + (data.optString("className").isEmpty() ? "" : "  " + data.optString("className")) : ""};
+            case "mp":
+                return new String[]{e.optString("label", "MP")};
+            case "exp":
+                return new String[]{e.optString("label", "EXP")};
             case "health": {
                 double max = data.optDouble("maxHealth", 0);
                 int hp = (int) Math.ceil(data.optDouble("health", 0));
@@ -307,6 +356,7 @@ public class HudView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        drawPops(c);
         for (int i = 0; i < elements.length(); i++) {
             JSONObject e = elements.optJSONObject(i);
             if (e == null) continue;
@@ -315,16 +365,27 @@ public class HudView extends View {
             int col = color(e.optString("color", "#ffffff"), Color.WHITE);
             text.setTextSize(size);
             text.setColor(col);
-            if ("minimap".equals(e.optString("kind"))) {
+            String kind = e.optString("kind");
+            boolean bar = ("health".equals(kind) && "bar".equals(e.optString("style"))) || "mp".equals(kind) || "exp".equals(kind);
+            if ("minimap".equals(kind)) {
                 drawMinimap(c, e);
-            } else if ("health".equals(e.optString("kind")) && "bar".equals(e.optString("style"))) {
-                double max = Math.max(1, data.optDouble("maxHealth", 1));
-                float frac = (float) Math.max(0, Math.min(1, data.optDouble("health", 0) / max));
+            } else if (bar) {
+                double val = "mp".equals(kind) ? data.optDouble("mp", 0) : "exp".equals(kind) ? data.optDouble("exp", 0)
+                        : data.optDouble("health", 0);
+                double max = Math.max(1, "mp".equals(kind) ? data.optDouble("maxMp", 1) : "exp".equals(kind)
+                        ? data.optDouble("expNext", 1) : data.optDouble("maxHealth", 1));
+                float frac = (float) Math.max(0, Math.min(1, val / max));
                 float w = size * 6, h = size * 0.7f;
                 fill.setColor(0x99000000);
                 c.drawRect(x, y, x + w, y + h, fill);
                 fill.setColor(col);
                 c.drawRect(x + 2, y + 2, x + 2 + (w - 4) * frac, y + h - 2, fill);
+                // número por cima da barra (ex.: "Vida 90/111")
+                text.setTextSize(h * 0.8f);
+                text.setColor(Color.WHITE);
+                c.drawText(lines(e)[0] + " " + (long) Math.floor(val) + "/" + (long) Math.round(max), x + 6, y + h * 0.78f, text);
+                text.setTextSize(size);
+                text.setColor(col);
             } else {
                 float ix = x;
                 Bitmap icon = "item".equals(e.optString("kind")) ? itemIcon(e.optString("item")) : null;

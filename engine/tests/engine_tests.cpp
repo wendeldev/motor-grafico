@@ -4145,6 +4145,124 @@ static void testStepUp() {
     CHECK(x0 < 24 * 32 + 1);                  // sem subir degrau: a rampa de mão única não segura e o degrau barra
 }
 
+// RPG: atributos por classe e nível, equipamento, fórmula de dano, inimigos pelo nível da fase, EXP, ouro,
+// subir de nível, combo, MP e progresso salvo.
+static void testRpgCore() {
+    TestGame g;
+    g.p["rpg"] = Json::parse(R"J({"enabled":true,"startClass":"guerreiro","classes":[
+      {"id":"guerreiro","name":"Guerreiro","hp":100,"mp":40,"atk":10,"def":3,"crit":0.05,"hpLv":11,"mpLv":4,"atkLv":1.5,"defLv":0.5},
+      {"id":"maga","name":"Maga","hp":80,"mp":72,"atk":10.5,"def":2.25,"crit":0.05,"hpLv":8.8,"mpLv":7.2,"atkLv":1.6,"defLv":0.4}]})J");
+    std::string hero = g.add("platformPlayer", "Herói");
+    g.type(hero)["behaviors"][2]["combo"] = 3;
+    g.type(hero)["behaviors"][2]["cooldown"] = 0.1;
+    g.type(hero)["behaviors"][2]["duration"] = 0.1;
+    std::string en = g.add("enemy", "Lodo");
+    g.type(en)["behaviors"][0]["mode"] = "idle";
+    g.type(en)["behaviors"][0]["contactDamage"] = 1;
+    g.behavior(en, blk("rpgEnemy", {{"hp", 30}, {"atk", 6}, {"def", 1}, {"exp", 40}, {"gold", 5}}));
+    Json sword = Json::parse(R"J({"id":"espada","name":"Espada","slot":"weapon","damage":4,"def":2,"maxHp":10,"crit":0.05})J");
+    g.p["items"].push(sword);
+    g.rule(blk("levelUp", {}), {}, {blk("addGlobal", {{"name", "subiu"}, {"amount", 1}})});
+    g.place(hero, 100, 320);
+    int enUid = g.place(en, 300, 320);
+    World w;
+    g.start(w);
+    // Atributos do nível 1.
+    RpgStats s = w.rpgStats();
+    CHECK_NEAR(s.maxHp, 111, 0.01);
+    CHECK_NEAR(s.atk, 11.5, 0.01);
+    CHECK_NEAR(s.def, 3.5, 0.01);
+    CHECK_NEAR(w.expToNext(1), 34, 0.01);
+    CHECK_NEAR(w.expToNext(2), std::floor(34 * std::pow(2.0, 1.27)), 0.01);
+    Instance* h = firstOf(w, "Herói");
+    CHECK_NEAR(h->hp, 111, 0.01);
+    // Equipamento soma ataque, defesa, vida e crítico.
+    w.state.items["espada"] = 1;
+    w.state.equipped["weapon"] = "espada";
+    s = w.rpgStats();
+    CHECK_NEAR(s.atk, 15.5, 0.01);
+    CHECK_NEAR(s.def, 5.5, 0.01);
+    CHECK_NEAR(s.maxHp, 121, 0.01);
+    CHECK_NEAR(s.crit, 0.1, 0.001);
+    CHECK_NEAR(w.effectiveMaxHp(*h), 121, 0.01);
+    // Fórmula: a² / (a + 0,9·def) com ±10%; crítico dobra.
+    float base = 12.f * 12.f / (12.f + 0.9f * 4.f);
+    for (int i = 0; i < 20; ++i) {
+        float d = w.rpgDamage(12, 4, 1);
+        CHECK(d >= std::floor(base * 0.9f) && d <= std::ceil(base * 1.1f));
+    }
+    bool crit = false;
+    float dc = w.rpgDamage(12, 4, 1, &crit, 1.f);
+    CHECK(crit && dc >= std::floor(base * 1.8f));
+    CHECK(w.rpgDamage(1, 1000, 1) == 1);   // nunca zero
+    // Inimigo no nível da fase (1): vida 30; contato machuca pela fórmula.
+    Instance* e = w.findInstance(enUid);
+    CHECK_NEAR(e->hp, 30, 0.01);
+    CHECK_NEAR(e->rpgAtk, 6, 0.01);
+    // Golpe do jogador (combo de 3): perto do inimigo, três toques seguidos.
+    h->x = e->x - 22;
+    float hp0 = e->hp;
+    int steps[3];
+    for (int k = 0; k < 3; ++k) {
+        w.setInput(In_Attack, true); w.step(1.f / 60); w.setInput(In_Attack, false);
+        steps[k] = firstOf(w, "Herói")->comboStep;
+        for (int i = 0; i < 16; ++i) w.step(1.f / 60);
+    }
+    CHECK(steps[0] == 0 && steps[1] == 1 && steps[2] == 2);
+    e = w.findInstance(enUid);
+    CHECK(e == nullptr || e->hp < hp0);
+    // Mata (se ainda não morreu) e recebe EXP e ouro; 40 EXP no nível 1 (34 para subir) = nível 2 com 6 de sobra.
+    if ((e = w.findInstance(enUid))) {
+        e->hp = 1;
+        firstOf(w, "Herói")->x = e->x - 22;
+        for (int i = 0; i < 40 && w.findInstance(enUid); ++i) {
+            w.setInput(In_Attack, i % 10 == 0); w.step(1.f / 60);
+        }
+    }
+    CHECK(w.findInstance(enUid) == nullptr);
+    CHECK(w.state.level == 2 && std::fabs(w.state.exp - 6) < 0.01);
+    CHECK(w.state.items["ouro"] == 5);
+    CHECK(w.state.globals["subiu"] == 1);
+    CHECK_NEAR(firstOf(w, "Herói")->hp, w.rpgStats().maxHp, 0.01);    // subir de nível enche a vida
+    CHECK_NEAR(w.rpgStats().maxHp, 100 + 11 * 2 + 10, 0.01);
+    // MP: gasta e regenera 2% do máximo por segundo.
+    float maxMp = w.rpgStats().maxMp;
+    w.state.mp = 0;
+    stepN(w, 60);
+    CHECK_NEAR(w.state.mp, maxMp * 0.02f, 0.5);
+    // Ações: dar EXP (sobe vários níveis), trocar classe, recuperar MP.
+    w.runAction(blk("addExp", {{"amount", 500}}), -1, -1);
+    CHECK(w.state.level >= 5);
+    w.runAction(blk("setClass", {{"class", "maga"}}), -1, -1);
+    CHECK(w.rpgClass()->id == "maga" && w.state.mp >= w.rpgStats().maxMp - 0.01f);
+    // Condição de nível.
+    Json cond = blk("playerLevel", {{"op", ">="}, {"value", 5}});
+    // Progresso salvo guarda classe, nível e EXP.
+    w.savePath = g_out + "/rpg_save.json";
+    CHECK(w.saveGame());
+    int lv = w.state.level;
+    w.state.level = 1; w.state.cls = "guerreiro";
+    CHECK(w.loadGame());
+    CHECK(w.state.level == lv && w.state.cls == "maga");
+    // Inimigo numa fase de nível 10: vida e ataque pela curva.
+    g.p["scenes"][0]["level"] = 10;
+    World w10;
+    g.start(w10);
+    float pw = 1 + 9 * 0.105f;
+    CHECK_NEAR(w10.findInstance(enUid)->hp, 30 * std::pow(pw, 1.42f), 0.05);
+    CHECK_NEAR(w10.findInstance(enUid)->rpgAtk, 6 * std::pow(pw, 1.32f), 0.05);
+    CHECK_NEAR(w10.findInstance(enUid)->rpgExp, 40 * std::pow(pw, 1.15f), 0.05);
+    // Contato do inimigo machuca pela fórmula (ataque contra a defesa do jogador).
+    Instance* h10 = firstOf(w10, "Herói");
+    float before = h10->hp;
+    h10->x = w10.findInstance(enUid)->x;
+    stepN(w10, 3);
+    float lost = before - firstOf(w10, "Herói")->hp;
+    float a10 = 6 * std::pow(pw, 1.32f), exp10 = a10 * a10 / (a10 + 0.9f * 3.5f);
+    CHECK(lost >= std::floor(exp10 * 0.9f) && lost <= std::ceil(exp10 * 1.1f));
+    (void)cond;
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4189,6 +4307,7 @@ int main(int argc, char** argv) {
         {"Efeitos sonoros gerados e som posicional", testSfxAndSpatial},
         {"Scripts Lua opcionais", testLuaScripts},
         {"Subir degrau andando (rampas em escadinha)", testStepUp},
+        {"RPG: atributos, dano, nível e EXP", testRpgCore},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

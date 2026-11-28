@@ -91,6 +91,8 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));
+    o.comboAnims[0] = animIndex(t.get("anims").getStr("attack2"));
+    o.comboAnims[1] = animIndex(t.get("anims").getStr("attack3"));
     for (auto& m : t.get("vars").members()) o.vars[m.first] = m.second.num();
     for (auto& b : t.get("behaviors").items()) {
         Json bb = b;
@@ -153,7 +155,12 @@ void World::compileType(const Json& t, TypeRT& o) {
                     f(bb, "invulnTime", 0.8f), bb.getBool("destroyOnDeath", true)};
         } else if (ty == "meleeAttack") {
             o.melee = true;
-            o.mel = {f(bb, "damage", 1), f(bb, "range", 26), std::max(0.02f, f(bb, "duration", 0.18f)), f(bb, "cooldown", 0.35f)};
+            o.mel = {f(bb, "damage", 1), f(bb, "range", 26), std::max(0.02f, f(bb, "duration", 0.18f)), f(bb, "cooldown", 0.35f),
+                     std::max(1, std::min(3, bb.getInt("combo", 1))), std::max(0.05f, f(bb, "comboWindow", 0.6f)),
+                     std::max(0.f, f(bb, "finisherMul", 1.6f))};
+        } else if (ty == "rpgEnemy") {
+            o.rpgEnemy = true;
+            o.rpgE = {std::max(1.f, f(bb, "hp", 30)), f(bb, "atk", 6), f(bb, "def", 1), f(bb, "exp", 8), f(bb, "gold", 4)};
         } else if (ty == "cameraFollow") {
             o.camera = true;
             o.cam = {std::max(0.5f, f(bb, "smoothing", 8)), f(bb, "offsetY", -16)};
@@ -295,6 +302,29 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         ty.mapMark = mm == "player" ? 1 : mm == "enemy" ? 2 : mm == "item" ? 3 : mm == "goal" ? 4 : mm == "npc" ? 5
                    : mm == "hide" ? 0 : ty.isPlayer() ? 1 : ty.ai ? 2 : 0;
     }
+    // RPG (opcional).
+    {
+        const Json& rj = p.get("rpg");
+        rpg = RpgConfig();
+        rpg.enabled = rj.getBool("enabled", false);
+        for (auto& cj : rj.get("classes").items()) {
+            RpgClass c;
+            c.id = cj.getStr("id"); c.name = cj.getStr("name", c.id);
+            c.hp = f(cj, "hp", 100); c.mp = f(cj, "mp", 40); c.atk = f(cj, "atk", 10); c.def = f(cj, "def", 3);
+            c.crit = f(cj, "crit", 0.05f); c.hpLv = f(cj, "hpLv", 11); c.mpLv = f(cj, "mpLv", 4);
+            c.atkLv = f(cj, "atkLv", 1.5f); c.defLv = f(cj, "defLv", 0.5f);
+            rpg.classes.push_back(c);
+        }
+        if (rpg.classes.empty()) rpg.classes.push_back(RpgClass{"padrao", "Aventureiro"});
+        rpg.expBase = f(rj, "expBase", 34); rpg.expPow = f(rj, "expPow", 1.27f);
+        rpg.maxLevel = std::max(1, rj.getInt("maxLevel", 99));
+        rpg.defWeight = f(rj, "defWeight", 0.9f); rpg.critMul = f(rj, "critMul", 2);
+        rpg.lvPower = f(rj, "enemyPerLevel", 0.105f); rpg.hpPow = f(rj, "enemyHpPow", 1.42f);
+        rpg.atkPow = f(rj, "enemyAtkPow", 1.32f); rpg.expPow2 = f(rj, "enemyExpPow", 1.15f);
+        rpg.goldPow = f(rj, "enemyGoldPow", 1); rpg.goldItem = rj.getStr("goldItem", "ouro");
+        rpg.mpRegen = f(rj, "mpRegen", 0.02f);
+        if (state.cls.empty()) state.cls = rj.getStr("startClass", rpg.classes[0].id);
+    }
     // Raio revelado pelo minimapa "só o explorado" (elemento do HUD).
     for (auto& e : p.get("hud").get("elements").items())
         if (e.getStr("kind") == "minimap") revealRadius = clampf((float)e.getNum("reveal", 6), 1.f, 50.f);
@@ -348,6 +378,8 @@ void World::compileRules() {
         } else if (ty == "useItem") {
             r.kind = TriggerKind::UseItem;
             r.str = tr.getStr("item");
+        } else if (ty == "levelUp") {
+            r.kind = TriggerKind::LevelUp;
         } else if (ty == "questDone") {
             r.kind = TriggerKind::QuestDone;
             r.str = tr.getStr("quest");
@@ -377,6 +409,19 @@ Instance World::makeInstance(const Json& j) {
         const TypeRT& t = types[(size_t)in.type];
         in.vars = t.vars;
         if (t.health) in.hp = in.maxHp = t.hp.max;
+        if (rpg.enabled && t.rpgEnemy) {
+            // Atributos no nível da fase (ou no nível da instância, se tiver a variável "nivel").
+            int lv = sceneLevel;
+            for (auto& m : j.get("vars").members()) if (m.first == "nivel") lv = std::max(1, (int)m.second.num());
+            float pw = 1.f + (lv - 1) * rpg.lvPower;
+            in.hp = in.maxHp = t.rpgE.hp * std::pow(pw, rpg.hpPow);
+            in.rpgAtk = t.rpgE.atk * std::pow(pw, rpg.atkPow);
+            in.rpgDef = t.rpgE.def * std::sqrt(pw);
+            in.rpgExp = t.rpgE.exp * std::pow(pw, rpg.expPow2);
+            in.rpgGold = t.rpgE.gold * std::pow(pw, rpg.goldPow);
+        } else if (rpg.enabled && t.isPlayer()) {
+            in.hp = in.maxHp = rpgStats().maxHp;
+        }
     }
     for (auto& m : j.get("vars").members()) in.vars[m.first] = m.second.num();
     in.aiDir = in.facingLeft ? -1 : 1;
@@ -441,6 +486,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
     }
     zoom = zoomTarget = 1;
     zoomRate = 0;
+    sceneLevel = std::max(1, s->getInt("level", 1));
     music.clear();
     const Json* m = findById(proj_->get("sounds"), s->getStr("music"));
     if (m && !m->getStr("file").empty()) music = joinPath(dir_, m->getStr("file"));
@@ -573,7 +619,92 @@ int World::playerIndex() const {
     return -1;
 }
 
+// ------------------------------------------------------------------ RPG
+
+const RpgClass* World::rpgClass() const {
+    for (auto& c : rpg.classes) if (c.id == state.cls) return &c;
+    return rpg.classes.empty() ? nullptr : &rpg.classes[0];
+}
+
+double World::expToNext(int level) const {
+    return std::floor(rpg.expBase * std::pow((double)std::max(1, level), (double)rpg.expPow));
+}
+
+RpgStats World::rpgStats() const {
+    RpgStats s;
+    const RpgClass* c = rpgClass();
+    if (!c) return s;
+    int lv = std::max(1, state.level);
+    s.maxHp = c->hp + c->hpLv * lv;
+    s.maxMp = c->mp + c->mpLv * lv;
+    s.atk = c->atk + c->atkLv * lv;
+    s.def = c->def + c->defLv * lv;
+    s.crit = c->crit;
+    // Equipamento: ataque ("damage" ou "atk"), defesa, vida, MP e crítico.
+    for (auto& e : state.equipped) {
+        const Json* it = findById(proj_->get("items"), e.second);
+        if (!it) continue;
+        s.atk += (float)(it->getNum("damage") + it->getNum("atk"));
+        s.def += (float)it->getNum("def");
+        s.maxHp += (float)it->getNum("maxHp");
+        s.maxMp += (float)it->getNum("mp");
+        s.crit += (float)it->getNum("crit");
+    }
+    return s;
+}
+
+float World::rpgDamage(float atk, float def, float mul, bool* crit, float critChance) {
+    float a = std::max(0.f, atk * mul);
+    float base = std::max(1.f, a * a / std::max(0.001f, a + std::max(0.f, def) * rpg.defWeight));
+    rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
+    base *= 0.9f + (rng_ % 1000) / 1000.f * 0.2f;   // ±10%
+    bool c = false;
+    if (critChance > 0) {
+        rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
+        c = (rng_ % 10000) / 10000.f < critChance;
+        if (c) base *= rpg.critMul;
+    }
+    if (crit) *crit = c;
+    return std::max(1.f, std::round(base));
+}
+
+float World::attackDamage(int attacker, int target, float base, float mul, bool playerSide) {
+    if (!rpg.enabled || target < 0) return base * mul;
+    Instance& tg = instances[(size_t)target];
+    const TypeRT& tt = types[(size_t)tg.type];
+    bool crit = false;
+    float dmg;
+    if (playerSide) {
+        RpgStats s = rpgStats();
+        dmg = rpgDamage(s.atk, tt.rpgEnemy ? tg.rpgDef : 0.f, mul, &crit, s.crit);
+    } else if (attacker >= 0 && types[(size_t)instances[(size_t)attacker].type].rpgEnemy) {
+        float def = tt.isPlayer() ? rpgStats().def : 0.f;
+        dmg = rpgDamage(instances[(size_t)attacker].rpgAtk, def, mul);
+    } else {
+        return base * mul;
+    }
+    if (popups.size() < 40) popups.push_back({tg.x, tg.y - tt.h, (int)dmg, crit, tt.isPlayer()});
+    return dmg;
+}
+
+void World::gainExp(double amount) {
+    if (amount <= 0) return;
+    state.exp += amount;
+    int p = playerIndex();
+    while (state.level < rpg.maxLevel && state.exp >= expToNext(state.level)) {
+        state.exp -= expToNext(state.level);
+        ++state.level;
+        RpgStats s = rpgStats();
+        if (p >= 0) { instances[(size_t)p].maxHp = s.maxHp; instances[(size_t)p].hp = s.maxHp; }
+        state.mp = s.maxMp;
+        messages.push_back({"Nível " + std::to_string(state.level) + "!", 2.5f});
+        if (messages.size() > 4) messages.erase(messages.begin());
+        for (auto& r : rules_) if (r.kind == TriggerKind::LevelUp) runRule(r, p, -1);
+    }
+}
+
 float World::effectiveMaxHp(const Instance& in) const {
+    if (rpg.enabled && in.type >= 0 && types[(size_t)in.type].isPlayer()) return rpgStats().maxHp;
     float m = in.maxHp;
     if (types[(size_t)in.type].isPlayer()) {
         for (auto& e : state.equipped) {
@@ -1109,9 +1240,13 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
 
 void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
     in.attackCooldown -= dt;
+    in.comboTimer -= dt;
     if (t.isPlayer() && pressed_[In_Attack] && in.attackCooldown <= 0 && in.hurtTimer <= 0) {
+        // Combo: apertar de novo logo depois do golpe passa para o próximo (o último bate mais forte).
+        in.comboStep = (t.mel.combo > 1 && in.comboTimer > 0) ? (in.comboStep + 1) % t.mel.combo : 0;
         in.attackTimer = t.mel.duration;
         in.attackCooldown = t.mel.cooldown + t.mel.duration;
+        in.comboTimer = t.mel.cooldown + t.mel.duration + t.mel.comboWindow;
         in.hitThisSwing.clear();
     }
     if (in.attackTimer <= 0) return;
@@ -1121,12 +1256,16 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
                              : Rect(b.cx(), b.y, t.mel.range + b.w * 0.5f, b.h);
     Team myTeam = t.health ? t.hp.team : (t.isPlayer() ? Team::Player : Team::Enemy);
     float dmg = t.mel.damage;
-    if (t.isPlayer()) {
+    if (t.isPlayer() && !rpg.enabled) {
         for (auto& e : state.equipped) {
             const Json* it = findById(proj_->get("items"), e.second);
             if (it) dmg += (float)it->getNum("damage");
         }
     }
+    // Multiplicador do golpe do combo (1º, 2º = 1,1×, último = finalizador).
+    float mul = 1.f;
+    if (t.mel.combo > 1) mul = in.comboStep == t.mel.combo - 1 ? t.mel.finisherMul : 1.f + 0.1f * in.comboStep;
+    int selfIdx = (int)(&in - instances.data());
     for (size_t i = 0; i < instances.size(); ++i) {
         Instance& o = instances[i];
         if (&o == &in || o.dead) continue;
@@ -1135,7 +1274,8 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
         if (std::find(in.hitThisSwing.begin(), in.hitThisSwing.end(), o.uid) != in.hitThisSwing.end()) continue;
         if (!hit.overlaps(o.box(ot))) continue;
         in.hitThisSwing.push_back(o.uid);
-        damage((int)i, dmg, in.x);
+        if (o.invuln > 0) continue;
+        damage((int)i, attackDamage(selfIdx, (int)i, dmg, mul, t.isPlayer()), in.x);
     }
 }
 
@@ -1299,6 +1439,8 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
     else if (std::fabs(in.vx) > 5 || (!gravityBody && std::fabs(in.vy) > 5)) s = AnimState::Walk;
     // Cadeia de substituição quando o estado não tem animação.
     int a = t.anims[(int)s];
+    if (s == AnimState::Attack && in.comboStep > 0 && in.comboStep <= 2 && t.comboAnims[in.comboStep - 1] >= 0)
+        a = t.comboAnims[in.comboStep - 1];
     if (a < 0 && s == AnimState::Fall) a = t.anims[(int)AnimState::Jump];
     if (a < 0 && s == AnimState::Climb) a = t.anims[(int)AnimState::Walk];
     if (a < 0) a = t.anims[(int)AnimState::Idle];
@@ -1506,6 +1648,8 @@ bool World::evalCondition(const Json& c, int& self, int& other) {
         }
     } else if (ty == "hasSave") {
         r = hasSave();
+    } else if (ty == "playerLevel") {
+        r = compare(state.level, op, c.getNum("value", 1));
     } else if (ty == "scriptCheck") {
         r = scripts && scripts->call(c.getStr("function"), self, other);
     } else if (ty == "tweening") {
@@ -1923,6 +2067,16 @@ void World::runAction(const Json& a, int self, int other) {
                 addTween(in.uid, Tween::Alpha, in.alpha, clampf((float)a.getNum("opacity", 0), 0.f, 1.f), secs, ease, loop, delay);
             }
         }
+    } else if (ty == "addExp") {
+        gainExp(a.getNum("amount", 10));
+    } else if (ty == "setClass") {
+        for (auto& c : rpg.classes) if (c.id == a.getStr("class")) {
+            state.cls = c.id;
+            int p = playerIndex();
+            if (p >= 0) { RpgStats s = rpgStats(); instances[(size_t)p].maxHp = s.maxHp; instances[(size_t)p].hp = s.maxHp; state.mp = s.maxMp; }
+        }
+    } else if (ty == "restoreMp") {
+        state.mp = std::min(rpgStats().maxMp, std::max(0.f, state.mp) + (float)a.getNum("amount", 9999));
     } else if (ty == "runScript") {
         if (scripts) scripts->call(a.getStr("function"), self, other);
         else if (!a.getStr("function").empty()) lastError = "Script: nenhum script no projeto";
@@ -2020,6 +2174,12 @@ void World::processDeaths() {
             int idx = -1;
             for (size_t i = 0; i < instances.size(); ++i) if (instances[i].uid == uid) idx = (int)i;
             if (idx < 0) continue;
+            // RPG: EXP e ouro do inimigo derrotado.
+            if (rpg.enabled && types[(size_t)instances[(size_t)idx].type].rpgEnemy) {
+                const Instance& d = instances[(size_t)idx];
+                if (d.rpgGold > 0 && !rpg.goldItem.empty()) state.items[rpg.goldItem] += (int)std::lround(d.rpgGold);
+                gainExp(std::round(d.rpgExp));
+            }
             for (auto& r : rules_) {
                 if (r.kind == TriggerKind::Death && (r.typeA < 0 || r.typeA == instances[(size_t)idx].type))
                     runRule(r, idx, -1);
@@ -2292,7 +2452,11 @@ void World::updateProjectile(int idx, float dt) {
         Team other = ot.hp.team;
         if (other == mine) continue;
         if (!b.overlaps(o.box(ot))) continue;
-        damage((int)i, t.proj.damage, p.x - (p.vx > 0 ? 1.f : -1.f) * 8);
+        if (o.invuln > 0) { if (t.proj.destroyOnHit) { p.dead = true; return; } continue; }
+        // Com RPG, o dano do projétil do jogador é multiplicador do ataque.
+        damage((int)i, attackDamage(-1, (int)i, t.proj.damage, rpg.enabled && mine == Team::Player ? t.proj.damage : 1.f,
+                                    mine == Team::Player),
+               p.x - (p.vx > 0 ? 1.f : -1.f) * 8);
         if (t.proj.destroyOnHit) { p.dead = true; return; }
     }
 }
@@ -2657,6 +2821,7 @@ bool World::saveGame() {
     for (auto& kv : state.quests) q[kv.first] = kv.second;
     for (auto& kv : state.equipped) eq[kv.first] = kv.second;
     j["globals"] = g; j["items"] = it; j["quests"] = q; j["equipped"] = eq;
+    j["class"] = state.cls; j["level"] = state.level; j["exp"] = state.exp; j["mp"] = state.mp;
     return writeTextFile(savePath, j.dump(1));
 }
 
@@ -2670,6 +2835,10 @@ bool World::loadGame() {
     for (auto& m : j.get("items").members()) state.items[m.first] = m.second.integer();
     for (auto& m : j.get("quests").members()) state.quests[m.first] = m.second.integer();
     for (auto& m : j.get("equipped").members()) state.equipped[m.first] = m.second.str("");
+    state.cls = j.getStr("class", rpg.classes.empty() ? "" : rpg.classes[0].id);
+    state.level = std::max(1, j.getInt("level", 1));
+    state.exp = j.getNum("exp", 0);
+    state.mp = (float)j.getNum("mp", -1);
     std::string scene = j.getStr("scene");
     if (!findById(proj_->get("scenes"), scene)) scene = proj_->get("settings").getStr("startScene");
     dialog = DialogState();
@@ -2683,6 +2852,7 @@ bool World::loadGame() {
 void World::newGame() {
     transition = Transition();
     state = GameState();
+    state.cls = proj_->get("rpg").getStr("startClass", rpg.classes.empty() ? "" : rpg.classes[0].id);
     messages.clear();
     dialog = DialogState();
     ended = false;
@@ -2735,6 +2905,11 @@ void World::step(float dt) {
         return;
     }
     time += dt;
+    if (rpg.enabled) {
+        float maxMp = rpgStats().maxMp;
+        if (state.mp < 0) state.mp = maxMp;
+        state.mp = std::min(maxMp, state.mp + maxMp * rpg.mpRegen * dt);
+    }
     for (int i = 0; i < In_Count; ++i) { pressed_[i] = pressedLatch_[i]; pressedLatch_[i] = false; }
     if (cutscene.active)   // durante a cutscene o jogador não controla
         for (int i = 0; i < In_Count; ++i) { pressed_[i] = false; held_[i] = false; }
@@ -2830,7 +3005,7 @@ void World::step(float dt) {
             const TypeRT& ot = types[(size_t)o.type];
             if (i == j || o.dead || !ot.health || ot.hp.team == myTeam || o.invuln > 0) continue;
             if (!eb.overlaps(o.box(ot))) continue;
-            damage((int)j, et.aiP.contactDamage, e.x);
+            damage((int)j, attackDamage((int)i, (int)j, et.aiP.contactDamage, 1.f, false), e.x);
             float dir = o.x >= e.x ? 1.f : -1.f;
             o.vx = dir * et.aiP.knockback;
         }

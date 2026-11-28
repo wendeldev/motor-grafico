@@ -91,7 +91,25 @@ struct PathRT {
 };
 struct LadderP { float climbSpeed; };
 struct HealthP { float max; Team team; float invulnTime; bool destroyOnDeath; };
-struct MeleeP { float damage, range, duration, cooldown; };
+struct MeleeP { float damage, range, duration, cooldown; int combo = 1; float comboWindow = 0.6f, finisherMul = 1.6f; };
+// RPG (opcional, project.rpg): classes, nível e EXP, atributos e fórmula de dano.
+struct RpgClass {
+    std::string id, name;
+    float hp = 100, mp = 40, atk = 10, def = 3, crit = 0.05f;      // nível 1
+    float hpLv = 11, mpLv = 4, atkLv = 1.5f, defLv = 0.5f;        // ganho por nível
+};
+struct RpgConfig {
+    bool enabled = false;
+    std::vector<RpgClass> classes;
+    float expBase = 34, expPow = 1.27f;      // EXP para o próximo nível = base × nível^pow
+    int maxLevel = 99;
+    float defWeight = 0.9f, critMul = 2.f;   // dano = a² / (a + defesa × peso); crítico multiplica
+    float lvPower = 0.105f, hpPow = 1.42f, atkPow = 1.32f, expPow2 = 1.15f, goldPow = 1.f;   // inimigos por nível
+    std::string goldItem = "ouro";
+    float mpRegen = 0.02f;                   // fração do MP máximo por segundo
+};
+struct RpgEnemyP { float hp = 30, atk = 6, def = 1, exp = 8, gold = 4; };
+struct RpgStats { float maxHp = 0, maxMp = 0, atk = 0, def = 0, crit = 0; };
 struct CameraP { float smoothing, offsetY; };
 
 // Partículas: fogo, fumaça, poeira, faíscas, chuva, neve (ou personalizadas).
@@ -125,6 +143,9 @@ struct TypeRT {
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
     bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
     std::vector<SMState> states;    // inimigo com "Máquina de estados" (o primeiro é o inicial)
+    bool rpgEnemy = false;          // atributos de RPG (vida, ataque, defesa, EXP, ouro) no nível 1
+    RpgEnemyP rpgE;
+    int comboAnims[2] = {-1, -1};   // animações do 2º e 3º golpe do combo (anims.attack2 / attack3)
     std::string ambientPath;        // som ambiente em loop (arquivo) e alcance em tiles
     float ambientRange = 0;
     // Marca no minimapa: 0 nenhuma, 1 jogador, 2 inimigo, 3 item, 4 saída/objetivo, 5 personagem (NPC).
@@ -237,6 +258,11 @@ struct Instance {
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     // Aparência animável (ações de animação suave): tamanho, giro (graus) e opacidade. Não mudam a colisão.
     float look = 1, rot = 0, alpha = 1;
+    // RPG: inimigo com atributos no nível da fase; combo do golpe.
+    float rpgAtk = 0, rpgDef = 0, rpgExp = 0, rpgGold = 0;
+    int comboStep = 0;
+    float comboTimer = 0;
+    bool lastHitCrit = false;
     // Máquina de estados: estado atual, tempo nele, direção de "vagar", dano recebido neste passo.
     int smState = -1;
     float smTime = 0, smWanderT = 0, smWx = 0, smWy = 0;
@@ -249,6 +275,11 @@ struct GameState {
     std::map<std::string, int> items;
     std::map<std::string, int> quests;          // 0 = não iniciada, 1 = em andamento, 2 = concluída
     std::map<std::string, std::string> equipped; // encaixe -> item
+    // RPG: classe, nível, EXP e MP do jogador (ficam entre fases e no progresso salvo).
+    std::string cls;
+    int level = 1;
+    double exp = 0;
+    float mp = -1;   // -1 = cheio ao começar
 };
 
 struct Message { std::string text; float timeLeft; };
@@ -258,7 +289,7 @@ struct Camera2D {
     float scale = 1;        // pixels de tela por pixel do mundo
 };
 
-enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, QuestDone, Unknown };
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, QuestDone, LevelUp, Unknown };
 
 struct RuleRT {
     const Json* json = nullptr;
@@ -299,6 +330,8 @@ public:
     float axisY() const { return axisY_; }
     static constexpr float kAnalogDeadZone = 0.15f;
     void setViewport(int w, int h) { viewW_ = w; viewH_ = h; }
+    int viewW() const { return viewW_; }
+    int viewH() const { return viewH_; }
     void snapCamera();
 
     // ---- Etapa 4: diálogos, salvar/carregar, fim de jogo
@@ -508,6 +541,21 @@ public:
     int currentFrame(const Instance& in, int* sheetOut) const;
     bool tileSolidAt(int col, int row, bool* oneWay) const;
     float effectiveMaxHp(const Instance& in) const;
+public:
+    // ---- RPG
+    RpgConfig rpg;
+    int sceneLevel = 1;                       // nível dos monstros da fase atual
+    RpgStats rpgStats() const;                // atributos do jogador (classe + nível + equipamento)
+    const RpgClass* rpgClass() const;
+    double expToNext(int level) const;
+    float rpgDamage(float atk, float def, float mul, bool* crit = nullptr, float critChance = 0);
+    void gainExp(double amount);
+    // Dano de um ataque: sem RPG, o valor do comportamento; com RPG, a fórmula (ataque do atacante × mul contra a
+    // defesa do alvo, crítico do jogador). attacker = índice ou -1 (projétil: atacante = time).
+    float attackDamage(int attacker, int target, float base, float mul, bool playerSide);
+    struct DmgPop { float x, y; int value; bool crit, onPlayer; };
+    std::vector<DmgPop> popups;
+private:
     void smEnter(int idx, int state);
     bool smCond(const Instance& in, const TypeRT& t, const SMTrans& tr, int target, float dt);
 
