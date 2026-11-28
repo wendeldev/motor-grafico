@@ -14,6 +14,7 @@
 #include "game/Project.h"
 #include "game/World.h"
 #include "render/Image.h"
+#include "render/Model3D.h"
 #include "render/Scene3D.h"
 #include "render/SceneRenderer.h"
 #include "render/SoftRenderer.h"
@@ -46,6 +47,8 @@ static std::string prepareDemoDir(const std::string& name) {
     for (auto f : {"player.png", "slime.png", "coin.png", "tiles.png", "background.png", "hills.png", "iso.png", "blocos3d.png"})
         copyFile(kDemo + "/images/" + f, dir + "/images/" + f);
     for (auto f : {"coin.wav", "jump.wav", "hit.wav"}) copyFile(kDemo + "/sounds/" + f, dir + "/sounds/" + f);
+    makeDirs(dir + "/models");
+    for (auto f : {"arvore.glb", "bau.glb", "pedra.obj", "pedra.mtl"}) copyFile(kDemo + "/models/" + f, dir + "/models/" + f);
     return dir;
 }
 
@@ -1382,6 +1385,111 @@ static void test3D() {
     ed.stopPlay();
 }
 
+
+static std::string base64(const std::vector<unsigned char>& d) {
+    static const char* t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string o;
+    for (size_t i = 0; i < d.size(); i += 3) {
+        unsigned v = d[i] << 16 | (i + 1 < d.size() ? d[i + 1] << 8 : 0) | (i + 2 < d.size() ? d[i + 2] : 0);
+        o += t[v >> 18 & 63]; o += t[v >> 12 & 63];
+        o += i + 1 < d.size() ? t[v >> 6 & 63] : '='; o += i + 2 < d.size() ? t[v & 63] : '=';
+    }
+    return o;
+}
+
+static void testModels() {
+    std::string dir = prepareDemoDir("modelos"), err;
+    clearModelCache();
+    // .glb com dois nós (copa é filha com translação 0,8) e cores por material.
+    auto tree = loadModel(dir + "/models/arvore.glb");
+    CHECK(tree->ok());
+    CHECK(tree->parts.size() == 2);
+    CHECK(tree->triangles() == 12 + 16);
+    CHECK_NEAR(tree->max.y, 0.8 + 1.9, 1e-3);           // topo do cone de cima (0,7+1,2) + translação 0,8 do nó-filho
+    CHECK_NEAR(tree->min.y, 0, 1e-3);
+    CHECK_NEAR(tree->parts[1].color.g, 0.6, 1e-3);
+    // .glb com textura PNG embutida.
+    auto chest = loadModel(dir + "/models/bau.glb");
+    CHECK(chest->ok() && chest->triangles() == 12);
+    CHECK(chest->parts[0].texture.compare(0, 6, "model:") == 0);
+    Image img;
+    CHECK(loadImage(chest->parts[0].texture, img) && img.w == 64 && img.h == 64);
+    // .obj + .mtl
+    auto rock = loadModel(dir + "/models/pedra.obj");
+    CHECK(rock->ok() && rock->triangles() == 8);
+    CHECK_NEAR(rock->parts.back().color.r, 0.55, 1e-3);
+    CHECK(rock->parts.back().verts[0].normal.length() > 0.9f);   // normais calculadas (o .obj não tem)
+    // .gltf com buffer em data: URI e nós com escala, rotação (90° em Y) e matriz.
+    {
+        std::vector<float> pos = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+        std::vector<unsigned char> bytes((const unsigned char*)pos.data(), (const unsigned char*)pos.data() + pos.size() * 4);
+        Json g = Json::parse(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0,1]}],
+          "nodes":[{"mesh":0,"scale":[2,2,2]},{"mesh":0,"rotation":[0,0.7071068,0,0.7071068],
+                   "children":[2]},{"mesh":0,"matrix":[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,5,0,1]}],
+          "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+          "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+          "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36}],
+          "buffers":[{"byteLength":36}]})");
+        g["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64(bytes);
+        writeTextFile(dir + "/models/tri.gltf", g.dump());
+        auto tri = loadModel(dir + "/models/tri.gltf");
+        CHECK(tri->ok() && tri->triangles() == 3);
+        CHECK_NEAR(tri->parts[0].verts[1].pos.x, 2, 1e-4);           // escala 2
+        CHECK_NEAR(tri->parts[1].verts[1].pos.z, -1, 1e-4);          // (1,0,0) girado 90° em Y -> (0,0,-1)
+        CHECK_NEAR(tri->max.y, 6, 1e-4);                             // filho: matriz com translação y=5 (+1 do vértice)
+    }
+    auto bad = loadModel(dir + "/models/nao-existe.glb");
+    CHECK(!bad->ok() && !bad->error.empty());
+    auto txt = loadModel(dir + "/project.json");
+    CHECK(!txt->ok());
+
+    // Na cena 3D: o modelo substitui o sprite, apoiado no chão e virado para onde anda.
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    World w;
+    w.init(p, dir, true, err);
+    w.loadScene(p["scenes"][3].getStr("id"), err);
+    DrawList3D d;
+    View3D v = makeView3D(w.cam3d.target, 0, 55, 224, 60, 1280, 800);
+    buildScene3D(w, v, d);
+    size_t withModels = d.triangles();
+    CHECK(withModels > 1394);
+    int modelTex = -1;
+    for (size_t i = 0; i < d.textures.size(); ++i) if (d.textures[i].compare(0, 6, "model:") == 0) modelTex = (int)i;
+    CHECK(modelTex >= 0);                                          // textura do baú no lote 3D
+    // Girar: um baú olhando para o sul vs. para o leste.
+    Instance* chestIn = nullptr;
+    for (auto& in : w.instances) if (w.types[(size_t)in.type].name == "Baú 3D") chestIn = &in;
+    CHECK(chestIn != nullptr);
+    auto chestVerts = [&]() {
+        DrawList3D dd;
+        buildScene3D(w, v, dd);
+        for (auto& b : dd.batches) if (b.tex == modelTex) return b.verts;
+        return std::vector<Vertex3D>();
+    };
+    chestIn->heading = 0;
+    auto south = chestVerts();
+    chestIn->heading = 90;
+    auto east = chestVerts();
+    CHECK(!south.empty() && south.size() == east.size());
+    float sx = 0, sy = 0, ex = 0, ey = 0;   // extensão em X e Y do baú (1,0 x 0,7 no arquivo)
+    for (auto& a : south) for (auto& b : south) { sx = std::max(sx, a.x - b.x); sy = std::max(sy, a.y - b.y); }
+    for (auto& a : east) for (auto& b : east) { ex = std::max(ex, a.x - b.x); ey = std::max(ey, a.y - b.y); }
+    CHECK(sx > sy * 1.3f);       // largo no eixo leste-oeste olhando para o sul
+    CHECK(ey > ex * 1.3f);       // girado 90°: largo no eixo norte-sul
+    float minZ = 1e9f;
+    for (auto& a : south) minZ = std::min(minZ, a.z);
+    CHECK_NEAR(minZ, 0, 0.01);   // apoiado no chão
+    // Editor: informações do modelo para o painel.
+    Editor ed;
+    CHECK(ed.openProject(dir, err));
+    Json info = ed.command(Json::parse(R"({"cmd":"modelInfo","file":"models/arvore.glb"})"));
+    CHECK(info.getBool("ok") && info.getInt("triangles") == 28 && info.getInt("parts") == 2);
+    Json infoBad = ed.command(Json::parse(R"({"cmd":"modelInfo","file":"models/x.obj"})"));
+    CHECK(!infoBad.getBool("ok") && !infoBad.getStr("error").empty());
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1412,6 +1520,7 @@ int main(int argc, char** argv) {
         {"Etapa 5: zoom de câmera e descarte fora da tela", testCameraZoomAndCulling},
         {"Etapa 5: editor isométrico (tocar, pintar, colocar, selecionar)", testIsoEditor},
         {"Etapa 6: 3D de blocos (câmera, malha, controles, editor)", test3D},
+        {"Etapa 6: importar modelos 3D (.glb, .gltf, .obj)", testModels},
     };
     for (auto& t : tests) {
         int before = g_fail;

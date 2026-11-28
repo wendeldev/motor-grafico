@@ -3,6 +3,7 @@
 #include <sys/stat.h>
 #include <algorithm>
 #include <cerrno>
+#include <cstdlib>
 
 #include "Catalog.h"
 
@@ -160,7 +161,8 @@ void normalizeProject(Json& p) {
     setDefault(p, "format", kProjectFormat);
     setDefault(p, "name", "Projeto");
     setDefault(p, "nextId", 1);
-    const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs"};
+    const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs",
+                           "models"};
     for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
     if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();
     if (!p.get("settings").isObject()) p["settings"] = Json::object();
@@ -196,6 +198,9 @@ void normalizeProject(Json& p) {
         setDefault(t, "h", 24);
         setDefault(t, "scale", 1.0);
         setDefault(t, "shadow", false);
+        setDefault(t, "model", "");          // modelo 3D usado em fases 3D
+        setDefault(t, "modelScale", 1.0);
+        setDefault(t, "modelYaw", 0.0);
         setDefault(t, "shadowScale", 1.0);
         if (!t.get("anims").isObject()) t["anims"] = Json::object();
         if (!t.get("behaviors").isArray()) t["behaviors"] = Json::array();
@@ -209,6 +214,10 @@ void normalizeProject(Json& p) {
         setDefault(it, "slot", "");
         setDefault(it, "damage", 0);
         setDefault(it, "maxHp", 0);
+    }
+    for (auto& md : p["models"].items()) {
+        setDefault(md, "name", md.getStr("id"));
+        setDefault(md, "file", "");
     }
     for (auto& d : p["dialogs"].items()) {
         setDefault(d, "name", d.getStr("id"));
@@ -691,6 +700,28 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         Json& cr = l4[3];
         T(cr, 12, 4, 2); T(cr, 13, 4, 2); T(cr, 12, 5, 2); T(cr, 6, 12, 2); T(cr, 15, 9, 2);
         std::string ol = l4[4].getStr("id");
+        // Modelos 3D importados (gerados por tools/gen_demo_models.py): .glb com cores, .glb com
+        // textura embutida e .obj + .mtl. Em fases 2D esses objetos usam o sprite indicado.
+        const char* models[][3] = {{"Árvore", "models/arvore.glb", "5"}, {"Baú", "models/bau.glb", "6"},
+                                   {"Pedra", "models/pedra.obj", "2"}};
+        std::string modelType[3];
+        for (int i = 0; i < 3; ++i) {
+            Json md = Json::object();
+            md["id"] = makeId(p, "model"); md["name"] = models[i][0]; md["file"] = models[i][1];
+            p["models"].push(md);
+            modelType[i] = addPresetType(p, i == 1 ? "decoration" : "solidBlock", (std::string(models[i][0]) + " 3D").c_str(),
+                                         shTiles.getStr("id"), std::atoi(models[i][2]));
+            Json& t = *findById(p["objectTypes"], modelType[i]);
+            t["model"] = md.getStr("id");
+            t["w"] = i == 0 ? 24 : 26; t["h"] = i == 0 ? 56 : 20;
+            t["shadow"] = true;
+            t["shadowScale"] = i == 0 ? 1.6 : 1.0;
+        }
+        const int treesAt[][2] = {{3, 8}, {15, 13}, {17, 7}, {6, 17}};
+        for (auto& tr : treesAt) addInstance(s4, modelType[0], ol, (tr[0] + 0.5) * 32, (tr[1] + 1) * 32);
+        addInstance(s4, modelType[1], ol, 11.5 * 32, 12 * 32);
+        addInstance(s4, modelType[2], ol, 7.5 * 32, 8 * 32);
+        addInstance(s4, modelType[2], ol, 16.5 * 32, 17 * 32);
         addInstance(s4, tWalker, ol, 9.5 * 32, 14.5 * 32);
         addInstance(s4, tGhost, ol, 15.5 * 32, 3.5 * 32);
         const int gems[][2] = {{4, 3}, {16, 15}, {2, 10}, {11, 8}, {17, 2}};

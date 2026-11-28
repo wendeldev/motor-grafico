@@ -1,4 +1,5 @@
 #include "Image.h"
+#include "Model3D.h"
 
 #include <cmath>
 
@@ -43,7 +44,15 @@ bool loadImage(const std::string& path, Image& out) {
         if (makeBuiltin(path.substr(8), out)) return true;
     }
     int w = 0, h = 0, n = 0;
-    unsigned char* data = stbi_load(path.c_str(), &w, &h, &n, 4);
+    unsigned char* data = nullptr;
+    if (path.compare(0, 6, "model:") == 0) {
+        // Textura embutida num modelo 3D (.glb ou data: URI).
+        std::vector<unsigned char> bytes;
+        if (modelEmbeddedImage(path, bytes))
+            data = stbi_load_from_memory(bytes.data(), (int)bytes.size(), &w, &h, &n, 4);
+    } else {
+        data = stbi_load(path.c_str(), &w, &h, &n, 4);
+    }
     if (!data) {
         out.w = out.h = 2;
         out.rgba = {255, 0, 255, 255, 40, 0, 40, 255, 40, 0, 40, 255, 255, 0, 255, 255};

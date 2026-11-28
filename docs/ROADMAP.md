@@ -92,8 +92,15 @@ fato no tablet com o contador de FPS.
 - Renderer: segundo programa GLES2 (matriz 4×4, profundidade, recorte de transparência dos sprites,
   sombras translúcidas depois), reaproveitando o atlas. Exemplo: "Fase 4 (3D)".
 
-**Ainda não incluído (próximas partes da etapa 6):** importar modelos 3D (.obj/.glTF), animação de
-esqueleto, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
+**Importação de modelos 3D ✅** (botão *Modelos 3D*): glTF 2.0 (.glb, ou .gltf com dados em arquivo ou
+data: URI) e Wavefront .obj com .mtl. Malhas de triângulos, hierarquia de nós (matriz ou posição/rotação/
+escala), cor e textura base do material (inclusive PNG embutido no .glb), normais (calculadas se faltarem),
+luz fixa calculada pelas normais. Um tipo de objeto escolhe um modelo: em fases 3D ele substitui o sprite,
+apoiado no chão, com altura ajustada à caixa de colisão (× escala) e virado para onde anda; em fases 2D
+continua o sprite. Mensagens claras para arquivos não suportados (ex.: compressão Draco).
+
+**Ainda não incluído (próximas partes da etapa 6):** animações dos modelos e esqueleto (skin),
+materiais PBR completos, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
 editar diretamente na vista 3D, céu/neblina.
 
 ## O que não será prometido

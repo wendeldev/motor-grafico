@@ -135,6 +135,16 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   Use a ação **Câmera 3D** (ex.: num botão) para girar a câmera.
 - O exemplo tem a **Fase 4 (3D)** (abra pelo botão Fase); o botão ⟳ gira a câmera.
 
+### Modelos 3D
+
+- **Modelos 3D → + Importar modelo…**: escolha um **.glb** (recomendado: um arquivo com tudo, como os
+  exportados pelo Blender ou de pacotes gratuitos low-poly), ou selecione **juntos** o **.obj**, o **.mtl**
+  e as texturas. O painel mostra triângulos, partes e tamanho — ou o motivo, se o arquivo não for suportado.
+- Em **Objetos**, escolha o **Modelo 3D** de um tipo, a **escala** (1 = altura da caixa de colisão) e o
+  **giro** (para corrigir a frente do modelo). Em fases 3D o objeto aparece como o modelo, virado para onde
+  anda; em fases 2D continua usando o sprite.
+- Use modelos leves (até alguns milhares de triângulos cada). Animações de modelos ainda não são suportadas.
+
 ## Backup
 
 Na tela inicial, **Backup .zip** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

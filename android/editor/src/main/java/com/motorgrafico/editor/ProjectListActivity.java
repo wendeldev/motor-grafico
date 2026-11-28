@@ -160,6 +160,7 @@ public class ProjectListActivity extends Activity {
         try {
             ProjectFiles.copyAssetDir(getAssets(), "demo/images", new File(d, "images"));
             ProjectFiles.copyAssetDir(getAssets(), "demo/sounds", new File(d, "sounds"));
+            ProjectFiles.copyAssetDir(getAssets(), "demo/models", new File(d, "models"));
         } catch (Exception e) {
             Ui.error(this, "Falha ao copiar arquivos de exemplo: " + e.getMessage());
             return;

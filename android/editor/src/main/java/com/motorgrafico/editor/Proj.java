@@ -202,6 +202,7 @@ public final class Proj {
             case "sheet": key = "sheets"; break;
             case "anim": key = "animations"; break;
             case "dialog": key = "dialogs"; break;
+            case "model": key = "models"; break;
             case "input": {
                 values.clear();
                 labels.clear();

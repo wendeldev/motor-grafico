@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "../game/Project.h"
+#include "../render/Model3D.h"
 #include "../render/Scene3D.h"
 #include "../render/SceneRenderer.h"
 
@@ -72,6 +73,7 @@ bool Editor::setProjectJson(const std::string& json, std::string& err) {
     pushUndo(proj_.dump());
     proj_ = std::move(p);
     texturesDirty_ = true;
+    clearModelCache();   // modelo reimportado com o mesmo nome
     markChanged();
     validateSelection();
     return true;
@@ -775,6 +777,19 @@ Json Editor::command(const Json& c) {
             selected_ = uid;
             markChanged();
         } else r["ok"] = false;
+    } else if (cmd == "modelInfo") {
+        // Informações de um modelo importado (para o painel Modelos 3D).
+        std::shared_ptr<const Model3D> m = loadModel(joinPath(dir_, c.getStr("file")));
+        r["ok"] = m->ok();
+        r["error"] = m->error;
+        r["triangles"] = (int)m->triangles();
+        r["parts"] = (int)m->parts.size();
+        Json size = Json::array();
+        size.push(m->max.x - m->min.x); size.push(m->max.y - m->min.y); size.push(m->max.z - m->min.z);
+        r["size"] = size;
+        int textured = 0;
+        for (auto& p : m->parts) textured += !p.texture.empty();
+        r["texturedParts"] = textured;
     } else if (cmd == "selectUid") {
         selected_ = instanceJson(c.getInt("uid")) ? c.getInt("uid") : -1;
         ++changes_;

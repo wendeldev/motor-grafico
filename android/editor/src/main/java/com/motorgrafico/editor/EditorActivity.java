@@ -43,6 +43,8 @@ public class EditorActivity extends Activity {
     public static final String EXTRA_DIR = "dir";
     private static final int REQ_PICK = 42;
     private static final int REQ_CREATE = 43;
+    private static final int REQ_PICK_MANY = 44;
+    private Ui.Callback<List<Uri>> pickManyCallback;
 
     private String dir;
     private GameView gameView;
@@ -146,6 +148,7 @@ public class EditorActivity extends Activity {
         addMenu("HUD", new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } });
         addMenu("Título", new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } });
         addMenu("Controles", new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } });
+        addMenu("Modelos 3D", new Runnable() { @Override public void run() { new ModelsDialog(EditorActivity.this).show(); } });
         addMenu("Exportar APK", new Runnable() { @Override public void run() { new ExportDialog(EditorActivity.this).show(); } });
         HorizontalScrollView ts = new HorizontalScrollView(this);
         ts.addView(topBar);
@@ -752,6 +755,42 @@ public class EditorActivity extends Activity {
         startActivityForResult(i, REQ_PICK);
     }
 
+    /** Escolher vários arquivos de uma vez (ex.: .obj + .mtl + texturas). */
+    void pickFiles(String mime, Ui.Callback<List<Uri>> cb) {
+        pickManyCallback = cb;
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType(mime);
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        startActivityForResult(i, REQ_PICK_MANY);
+    }
+
+    /** Nome de exibição de um arquivo escolhido. */
+    String displayName(Uri uri) {
+        String name = "arquivo";
+        try (Cursor c = getContentResolver().query(uri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) name = c.getString(idx);
+            }
+        } catch (Exception ignored) {
+        }
+        return name.replace('/', '_').replace('\\', '_');
+    }
+
+    /** Copia mantendo o nome original (o .mtl e o .gltf citam os outros arquivos pelo nome). */
+    boolean copyInto(Uri uri, File folder, String name) {
+        //noinspection ResultOfMethodCallIgnored
+        folder.mkdirs();
+        try (InputStream in = getContentResolver().openInputStream(uri); OutputStream os = new FileOutputStream(new File(folder, name))) {
+            if (in == null) return false;
+            ProjectFiles.copy(in, os);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** Pede ao usuário onde salvar um arquivo novo (seletor do sistema). */
     void createDocument(String name, String mime, Ui.Callback<Uri> cb) {
         pickCallback = cb;
@@ -773,7 +812,17 @@ public class EditorActivity extends Activity {
                 && pickCallback != null) {
             pickCallback.on(data.getData());
         }
+        if (req == REQ_PICK_MANY && res == RESULT_OK && data != null && pickManyCallback != null) {
+            List<Uri> uris = new ArrayList<>();
+            if (data.getClipData() != null) {
+                for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+            } else if (data.getData() != null) {
+                uris.add(data.getData());
+            }
+            pickManyCallback.on(uris);
+        }
         pickCallback = null;
+        pickManyCallback = null;
     }
 
     /** Copia um arquivo escolhido pelo usuário para dentro do projeto. Retorna o caminho relativo. */

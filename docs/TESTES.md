@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 869 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 897 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -39,6 +39,10 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Etapa 6**: projeção da câmera 3D (centro, direita, norte); malha (bloco isolado = 10 triângulos; vizinhos
   escondem a face comum; chão = 2); "cima" anda para o norte e, com a câmera girada 90°, para o leste;
   "Ver em 3D" só em fase 3D, arrastar gira a órbita sem pintar nada; jogar uma fase 3D usa o caminho 3D.
+- **Modelos 3D**: .glb com hierarquia (translação do nó-filho aplicada) e cores de material; .glb com PNG
+  embutido carregado como textura; .obj + .mtl com cor e normais calculadas; .gltf com buffer em base64 e nós
+  com escala, rotação (quaternion) e matriz; erros para arquivo inexistente/inválido; na cena 3D o modelo
+  substitui o sprite, apoia no chão e gira 90° com a direção do movimento; informações no editor.
 
 **Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1394 triângulos, 5 chamadas de desenho)
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.
@@ -83,6 +87,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Salvamento automático ao trocar de app / girar a tela; reabrir projeto após fechar o app.
 - [ ] Backup e importação .zip.
 - [ ] App `player` com um projeto copiado manualmente para `assets/game`.
+- [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
+      juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Etapa 6: Fase 4 (3D) jogando (FPS, botão ⟳), "Ver em 3D" com um dedo e pinça, sprites e sombras.
 - [ ] Etapa 5: fase isométrica (toques nos losangos, botões ▲ ▼), sombras, FPS real no tablet com o
       contador (anote o modelo e os números).

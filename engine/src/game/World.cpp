@@ -73,6 +73,10 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.h = std::max(1.f, f(t, "h", 24));
     o.scale = std::max(0.05f, f(t, "scale", 1));
     o.shadow = t.getBool("shadow", false);
+    if (const Json* md = findById(proj_->get("models"), t.getStr("model")))
+        if (!md->getStr("file").empty()) o.modelPath = joinPath(dir_, md->getStr("file"));
+    o.modelScale = std::max(0.01f, f(t, "modelScale", 1));
+    o.modelYaw = f(t, "modelYaw", 0);
     o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));
@@ -1489,7 +1493,11 @@ void World::step(float dt) {
         if (t.platformer) controlPlatformer(in, t, dt);
         else if (t.topdown) controlTopdown(in, t, dt);
         else if (t.ai) controlAI(in, t, dt);
-        if (t.moves()) moveAndCollide(instances[i], t, dt);
+        if (t.moves()) {
+            moveAndCollide(instances[i], t, dt);
+            Instance& mv = instances[i];
+            if (std::fabs(mv.vx) + std::fabs(mv.vy) > 5) mv.heading = std::atan2(mv.vx, mv.vy) * 57.2957795f;
+        }
     }
     for (size_t i = 0; i < instances.size(); ++i) {
         const TypeRT& t = types[(size_t)instances[i].type];

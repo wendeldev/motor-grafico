@@ -15,7 +15,8 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 ![Fase 3D de blocos do exemplo](docs/img/fase4-3d.png)
 
 *Fase 3D do exemplo (etapa 6), desenhada pelo renderer OpenGL ES da engine: blocos em perspectiva,
-sprites em pé virados para a câmera e sombras.*
+sprites em pé virados para a câmera, sombras e modelos 3D importados (árvores e pedras .glb/.obj, baú
+com textura embutida).*
 
 ## O que já funciona (etapas 1 a 6)
 
@@ -51,7 +52,8 @@ sprites em pé virados para a câmera e sombras.*
 | Atlas de texturas (fase inteira em 1 chamada de desenho), descarte fora da tela, contador de FPS | pronto (etapa 5) |
 | Exportar APK independente do jogo, no próprio tablet (nome, identificador, versão, ícone, chave pessoal) | pronto (etapa 3) |
 | Fases 3D de blocos: perspectiva, profundidade, sprites em pé, câmera que segue/gira, "Ver em 3D" no editor | pronto (etapa 6) |
-| Importar modelos 3D, animação de esqueleto, iluminação dinâmica, pulo/altura do chão em 3D | planejado |
+| Importar modelos 3D estáticos (.glb/.gltf com cores e texturas embutidas, .obj + .mtl) | pronto (etapa 6) |
+| Animação de modelos/esqueleto, iluminação dinâmica, pulo/altura do chão em 3D | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

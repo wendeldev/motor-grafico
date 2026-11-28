@@ -116,6 +116,20 @@ public class ObjectTypesDialog extends EditDialog {
         }));
         into.addView(Ui.stepper(ctx, "Tamanho da sombra", t.optDouble("shadowScale", 1), 0.1, 5, 0.1, setter(t, "shadowScale")));
 
+        // ---- Modelo 3D
+        into.addView(Ui.header(ctx, "Modelo 3D (fases 3D)"));
+        into.addView(Ui.hint(ctx, "Em fases 3D o objeto aparece como este modelo, virado para onde anda. Em fases 2D, "
+                + "continua usando o sprite. Importe modelos no botão \"Modelos 3D\"."));
+        into.addView(Proj.refChoice(ctx, project, "Modelo", "model", t.optString("model"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(t, "model", v);
+            }
+        }));
+        into.addView(Ui.stepper(ctx, "Escala do modelo (1 = altura da caixa)", t.optDouble("modelScale", 1), 0.05, 50, 0.1,
+                setter(t, "modelScale")));
+        into.addView(Ui.stepper(ctx, "Girar modelo (graus)", t.optDouble("modelYaw", 0), -180, 180, 15, setter(t, "modelYaw")));
+
         // ---- Colisão
         into.addView(Ui.header(ctx, "Caixa de colisão"));
         into.addView(Ui.hint(ctx, "A posição do objeto é o centro da base (os pés). A caixa verde no editor mostra o tamanho."));

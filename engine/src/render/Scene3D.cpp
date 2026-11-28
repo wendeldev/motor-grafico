@@ -5,6 +5,7 @@
 
 #include "../game/Project.h"
 #include "Image.h"
+#include "Model3D.h"
 
 namespace mg {
 
@@ -88,6 +89,32 @@ float groundAt(const World& w, float x, float y) {
     return z;
 }
 
+// Modelo 3D no lugar do objeto: altura ajustada à caixa de colisão (× escala do tipo), base no chão,
+// girado para a direção do movimento. Luz fixa calculada pelas normais (vem do sudeste, de cima).
+void drawModel(const Model3D& m, const TypeRT& t, const Instance& in, float gz, DrawList3D& out) {
+    float mh = std::max(1e-4f, m.max.y - m.min.y);
+    float s = t.h * 1.2f / mh * t.modelScale;
+    float cx = (m.min.x + m.max.x) * 0.5f, cz = (m.min.z + m.max.z) * 0.5f;
+    float th = (in.heading + t.modelYaw) * 3.14159265f / 180.f;
+    float c = std::cos(th), sn = std::sin(th);
+    const Vec3 light = Vec3(0.45f, 0.55f, 0.7f).normalized();
+    for (const ModelPart& p : m.parts) {
+        int tex = p.texture.empty() ? -1 : out.texture(p.texture);
+        Batch3D& b = out.batch(tex, false);
+        b.verts.reserve(b.verts.size() + p.verts.size());
+        for (const ModelVertex& v : p.verts) {
+            // Arquivo: Y para cima, frente em +Z. Mapa: x leste, y sul (frente do modelo), z para cima.
+            float lx = (v.pos.x - cx) * s, ly = (v.pos.z - cz) * s, lz = (v.pos.y - m.min.y) * s;
+            float x = lx * c + ly * sn, y = -lx * sn + ly * c;
+            float nx = v.normal.x * c + v.normal.z * sn, ny = -v.normal.x * sn + v.normal.z * c, nz = v.normal.y;
+            // Iluminação dos dois lados: arquivos .obj com faces "viradas para dentro" não ficam escuros.
+            float k = 0.45f + 0.55f * std::fabs(nx * light.x + ny * light.y + nz * light.z);
+            Vec3 pos = World::to3D(in.x + x, in.y + y, gz + in.z + lz);
+            b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r * k, p.color.g * k, p.color.b * k, p.color.a});
+        }
+    }
+}
+
 void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& out) {
     Vec3 right = view.right;
     right.z = 0;
@@ -104,6 +131,13 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
             float hx = sw * 0.5f, hy = sw * 0.35f, z = gz + 0.6f;
             out.quad(shadowTex, true, World::to3D(in.x - hx, in.y + hy, z), World::to3D(in.x + hx, in.y + hy, z),
                      World::to3D(in.x + hx, in.y - hy, z), World::to3D(in.x - hx, in.y - hy, z), 0, 0, 1, 1, Color(0, 0, 0, 0.4f));
+        }
+        if (!t.modelPath.empty()) {
+            std::shared_ptr<const Model3D> m = loadModel(t.modelPath);
+            if (m->ok()) {
+                drawModel(*m, t, in, gz, out);
+                continue;
+            }
         }
         int sheet = -1;
         int frame = w.currentFrame(in, &sheet);

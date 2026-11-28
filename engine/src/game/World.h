@@ -68,6 +68,8 @@ struct TypeRT {
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
     bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
     bool shadow = false;            // sombra projetada no chão (2.5D)
+    std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
+    float modelScale = 1, modelYaw = 0;
     float shadowScale = 1;
     ProjectileP proj{};
     ShooterP shoot{};
@@ -134,6 +136,7 @@ struct Instance {
     std::vector<int> path;          // busca de caminho: células a visitar
     float pathTimer = 0;
     bool animEndFired = false;
+    float heading = 0;              // direção do movimento (graus; 0 = sul), para girar modelos 3D
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
 

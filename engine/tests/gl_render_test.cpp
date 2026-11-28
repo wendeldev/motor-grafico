@@ -78,6 +78,12 @@ int main(int argc, char** argv) {
         readTextFile(src + "/images/" + f, data);
         writeTextFile(dir + "/images/" + f, data);
     }
+    makeDirs(dir + "/models");
+    for (auto f : {"arvore.glb", "bau.glb", "pedra.obj", "pedra.mtl"}) {
+        std::string data;
+        readTextFile(src + "/models/" + f, data);
+        writeTextFile(dir + "/models/" + f, data);
+    }
     if (!createDemoProject(dir, err)) { std::printf("[FALHA] %s\n", err.c_str()); return 1; }
     Json p;
     loadProject(dir, p, err);
