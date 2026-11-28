@@ -143,7 +143,11 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - Em **Objetos**, escolha o **Modelo 3D** de um tipo, a **escala** (1 = altura da caixa de colisão) e o
   **giro** (para corrigir a frente do modelo). Em fases 3D o objeto aparece como o modelo, virado para onde
   anda; em fases 2D continua usando o sprite.
-- Use modelos leves (até alguns milhares de triângulos cada). Animações de modelos ainda não são suportadas.
+- Use modelos leves (até alguns milhares de triângulos cada).
+- **Animações**: modelos .glb com animações (ex.: personagens com esqueleto) animam sozinhos conforme o
+  estado do objeto. Nomes comuns são reconhecidos: *Idle* (parado), *Walk*/*Run* (andando), *Jump*,
+  *Attack*/*Punch*, *Hit* (levando dano), *Climb*. Se o seu modelo usa outros nomes, escolha em
+  **Objetos → Modelo 3D → Animação do modelo em cada estado**. O painel Modelos 3D lista as animações.
 
 ## Backup
 

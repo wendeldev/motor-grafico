@@ -108,6 +108,19 @@ public class ModelsDialog extends EditDialog {
             t = Ui.label(ctx, String.format(Locale.US, "%d triângulos · %d partes · %d com textura · tamanho %.2f × %.2f × %.2f",
                     info.optInt("triangles"), info.optInt("parts"), info.optInt("texturedParts"),
                     size.optDouble(0), size.optDouble(1), size.optDouble(2)));
+            JSONArray anims = info.optJSONArray("animations");
+            if (anims != null && anims.length() > 0) {
+                StringBuilder sb = new StringBuilder(info.optBoolean("skinned") ? "Animações (com esqueleto): " : "Animações: ");
+                for (int i = 0; i < anims.length(); i++) {
+                    if (i > 0) sb.append(", ");
+                    sb.append(anims.optJSONObject(i).optString("name"))
+                            .append(String.format(Locale.US, " (%.1f s)", anims.optJSONObject(i).optDouble("duration")));
+                }
+                into.addView(Ui.hint(ctx, sb.toString() + ". Nomes como Idle, Walk/Run, Jump, Attack, Hit e Climb são "
+                        + "ligados sozinhos aos estados do objeto; dá para escolher outros em Objetos."));
+            } else {
+                into.addView(Ui.hint(ctx, "Sem animações (modelo estático)."));
+            }
             if (info.optInt("triangles") > 20000)
                 into.addView(Ui.hint(ctx, "Atenção: modelo pesado. Prefira modelos low-poly (até alguns milhares de triângulos)."));
         } else {

@@ -91,14 +91,27 @@ float groundAt(const World& w, float x, float y) {
 
 // Modelo 3D no lugar do objeto: altura ajustada à caixa de colisão (× escala do tipo), base no chão,
 // girado para a direção do movimento. Luz fixa calculada pelas normais (vem do sudeste, de cima).
-void drawModel(const Model3D& m, const TypeRT& t, const Instance& in, float gz, DrawList3D& out) {
+void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance& in, float gz, DrawList3D& out) {
+    // Animação do estado atual (ou repouso). Parado/andando/escada repetem; pulo, ataque e dano tocam uma vez.
+    const std::vector<ModelPart>* parts = &m.parts;
+    static thread_local std::vector<ModelPart> posed;
+    if (!m.animations.empty()) {
+        std::string state = w.previewClock ? "idle" : animStateName(in.state);
+        auto ch = t.modelAnims.find(state);
+        int anim = m.animationForState(state, ch == t.modelAnims.end() ? "" : ch->second);
+        if (anim >= 0) {
+            bool loop = state == "idle" || state == "walk" || state == "climb";
+            m.pose(anim, w.previewClock ? w.time : in.stateTime, loop, posed);
+            parts = &posed;
+        }
+    }
     float mh = std::max(1e-4f, m.max.y - m.min.y);
     float s = t.h * 1.2f / mh * t.modelScale;
     float cx = (m.min.x + m.max.x) * 0.5f, cz = (m.min.z + m.max.z) * 0.5f;
     float th = (in.heading + t.modelYaw) * 3.14159265f / 180.f;
     float c = std::cos(th), sn = std::sin(th);
     const Vec3 light = Vec3(0.45f, 0.55f, 0.7f).normalized();
-    for (const ModelPart& p : m.parts) {
+    for (const ModelPart& p : *parts) {
         int tex = p.texture.empty() ? -1 : out.texture(p.texture);
         Batch3D& b = out.batch(tex, false);
         b.verts.reserve(b.verts.size() + p.verts.size());
@@ -135,7 +148,7 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         if (!t.modelPath.empty()) {
             std::shared_ptr<const Model3D> m = loadModel(t.modelPath);
             if (m->ok()) {
-                drawModel(*m, t, in, gz, out);
+                drawModel(w, *m, t, in, gz, out);
                 continue;
             }
         }

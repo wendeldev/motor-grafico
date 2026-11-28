@@ -201,6 +201,7 @@ void normalizeProject(Json& p) {
         setDefault(t, "model", "");          // modelo 3D usado em fases 3D
         setDefault(t, "modelScale", 1.0);
         setDefault(t, "modelYaw", 0.0);
+        if (!t.get("modelAnims").isObject()) t["modelAnims"] = Json::object();   // estado -> animação do modelo
         setDefault(t, "shadowScale", 1.0);
         if (!t.get("anims").isObject()) t["anims"] = Json::object();
         if (!t.get("behaviors").isArray()) t["behaviors"] = Json::array();
@@ -717,6 +718,17 @@ bool createDemoProject(const std::string& dir, std::string& err) {
             t["shadow"] = true;
             t["shadowScale"] = i == 0 ? 1.6 : 1.0;
         }
+        // Modelos animados: o herói vira o boneco com esqueleto (Idle/Walk/Attack) e as moedas giram.
+        const char* animated[][2] = {{"Boneco", "models/boneco.glb"}, {"Moeda 3D", "models/moeda3d.glb"}};
+        std::string animatedId[2];
+        for (int i = 0; i < 2; ++i) {
+            Json md = Json::object();
+            md["id"] = animatedId[i] = makeId(p, "model"); md["name"] = animated[i][0]; md["file"] = animated[i][1];
+            p["models"].push(md);
+        }
+        (*findById(p["objectTypes"], tWalker))["model"] = animatedId[0];
+        (*findById(p["objectTypes"], tWalker))["modelScale"] = 2.2;
+        (*findById(p["objectTypes"], tGem))["model"] = animatedId[1];
         const int treesAt[][2] = {{3, 8}, {15, 13}, {17, 7}, {6, 17}};
         for (auto& tr : treesAt) addInstance(s4, modelType[0], ol, (tr[0] + 0.5) * 32, (tr[1] + 1) * 32);
         addInstance(s4, modelType[1], ol, 11.5 * 32, 12 * 32);

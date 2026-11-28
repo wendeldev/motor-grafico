@@ -99,8 +99,16 @@ luz fixa calculada pelas normais. Um tipo de objeto escolhe um modelo: em fases 
 apoiado no chão, com altura ajustada à caixa de colisão (× escala) e virado para onde anda; em fases 2D
 continua o sprite. Mensagens claras para arquivos não suportados (ex.: compressão Draco).
 
-**Ainda não incluído (próximas partes da etapa 6):** animações dos modelos e esqueleto (skin),
-materiais PBR completos, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
+**Animação de modelos ✅**: animações do glTF por esqueleto (skin: juntas, pesos, matrizes de ligação;
+calculado na CPU) e por nós (peças que giram/movem); interpolação linear, degrau e cúbica (aproximada
+pelos valores). Cada estado do personagem (parado, andando, pulando, caindo, atacando, levando dano,
+escada) toca uma animação: reconhecida pelo nome (Idle, Walk/Run, Jump, Attack/Punch, Hit, Climb) ou
+escolhida no painel Objetos. Parado/andando/escada repetem; pulo, ataque e dano tocam uma vez.
+No "Ver em 3D" do editor os modelos animam o estado "parado". Exemplo: boneco com esqueleto (Idle, Walk,
+Attack) como herói da Fase 4 e moedas 3D girando.
+
+**Ainda não incluído (próximas partes da etapa 6):** mistura suave entre animações (troca é imediata),
+morph targets, materiais PBR completos, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
 editar diretamente na vista 3D, céu/neblina.
 
 ## O que não será prometido

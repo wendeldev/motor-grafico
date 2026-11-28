@@ -129,6 +129,37 @@ public class ObjectTypesDialog extends EditDialog {
         into.addView(Ui.stepper(ctx, "Escala do modelo (1 = altura da caixa)", t.optDouble("modelScale", 1), 0.05, 50, 0.1,
                 setter(t, "modelScale")));
         into.addView(Ui.stepper(ctx, "Girar modelo (graus)", t.optDouble("modelYaw", 0), -180, 180, 15, setter(t, "modelYaw")));
+        JSONObject model = Proj.findById(Proj.list(project, "models"), t.optString("model"));
+        if (model != null) {
+            JSONObject c = new JSONObject();
+            Proj.put(c, "cmd", "modelInfo");
+            Proj.put(c, "file", model.optString("file"));
+            JSONArray anims = act.cmd(c).optJSONArray("animations");
+            if (anims != null && anims.length() > 0) {
+                into.addView(Ui.hint(ctx, "Animação do modelo em cada estado (\"automático\" reconhece Idle, Walk/Run, "
+                        + "Jump, Attack, Hit, Climb pelo nome):"));
+                List<String> values = new ArrayList<>(), labels = new ArrayList<>();
+                values.add("");
+                labels.add("(automático)");
+                for (int i = 0; i < anims.length(); i++) {
+                    values.add(anims.optJSONObject(i).optString("name"));
+                    labels.add(anims.optJSONObject(i).optString("name"));
+                }
+                final JSONObject ma = Proj.obj(t, "modelAnims");
+                JSONArray states = Proj.catalog().optJSONArray("animStates");
+                for (int i = 0; states != null && i < states.length(); i++) {
+                    final String st = states.optJSONObject(i).optString("value");
+                    into.addView(Ui.choice(ctx, "  " + states.optJSONObject(i).optString("label"), values, labels,
+                            ma.optString(st, ""), new Ui.Callback<String>() {
+                                @Override
+                                public void on(String v) {
+                                    if (v.isEmpty()) ma.remove(st);
+                                    else Proj.put(ma, st, v);
+                                }
+                            }));
+                }
+            }
+        }
 
         // ---- Colisão
         into.addView(Ui.header(ctx, "Caixa de colisão"));

@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
         writeTextFile(dir + "/images/" + f, data);
     }
     makeDirs(dir + "/models");
-    for (auto f : {"arvore.glb", "bau.glb", "pedra.obj", "pedra.mtl"}) {
+    for (auto f : {"arvore.glb", "bau.glb", "pedra.obj", "pedra.mtl", "boneco.glb", "moeda3d.glb"}) {
         std::string data;
         readTextFile(src + "/models/" + f, data);
         writeTextFile(dir + "/models/" + f, data);

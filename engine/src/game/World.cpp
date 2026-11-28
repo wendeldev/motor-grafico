@@ -77,6 +77,7 @@ void World::compileType(const Json& t, TypeRT& o) {
         if (!md->getStr("file").empty()) o.modelPath = joinPath(dir_, md->getStr("file"));
     o.modelScale = std::max(0.01f, f(t, "modelScale", 1));
     o.modelYaw = f(t, "modelYaw", 0);
+    for (auto& m : t.get("modelAnims").members()) o.modelAnims[m.first] = m.second.str("");
     o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));
@@ -788,6 +789,8 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
     if (a < 0 && s == AnimState::Fall) a = t.anims[(int)AnimState::Jump];
     if (a < 0 && s == AnimState::Climb) a = t.anims[(int)AnimState::Walk];
     if (a < 0) a = t.anims[(int)AnimState::Idle];
+    if (s != in.state) in.stateTime = 0;
+    in.stateTime += dt;
     if (s != in.state || a != in.curAnim) {
         in.state = s;
         if (a != in.curAnim) { in.curAnim = a; in.animTime = 0; in.animEndFired = false; }

@@ -611,6 +611,7 @@ void Editor::buildDrawList3D(DrawList3D& out) {
     }
     World& w = preview();
     w.time = std::chrono::duration<float>(std::chrono::steady_clock::now() - t0_).count();
+    w.previewClock = true;
     if (orbitDist_ <= 0) {
         orbitYaw_ = w.cam3d.yaw;
         orbitPitch_ = w.cam3d.pitch;
@@ -790,6 +791,15 @@ Json Editor::command(const Json& c) {
         int textured = 0;
         for (auto& p : m->parts) textured += !p.texture.empty();
         r["texturedParts"] = textured;
+        Json anims = Json::array();
+        for (auto& a : m->animations) {
+            Json aj = Json::object();
+            aj["name"] = a.name;
+            aj["duration"] = a.duration;
+            anims.push(aj);
+        }
+        r["animations"] = anims;
+        r["skinned"] = !m->skins.empty();
     } else if (cmd == "selectUid") {
         selected_ = instanceJson(c.getInt("uid")) ? c.getInt("uid") : -1;
         ++changes_;

@@ -48,7 +48,7 @@ static std::string prepareDemoDir(const std::string& name) {
         copyFile(kDemo + "/images/" + f, dir + "/images/" + f);
     for (auto f : {"coin.wav", "jump.wav", "hit.wav"}) copyFile(kDemo + "/sounds/" + f, dir + "/sounds/" + f);
     makeDirs(dir + "/models");
-    for (auto f : {"arvore.glb", "bau.glb", "pedra.obj", "pedra.mtl"}) copyFile(kDemo + "/models/" + f, dir + "/models/" + f);
+    for (auto f : {"arvore.glb", "bau.glb", "pedra.obj", "pedra.mtl", "boneco.glb", "moeda3d.glb"}) copyFile(kDemo + "/models/" + f, dir + "/models/" + f);
     return dir;
 }
 
@@ -1490,6 +1490,132 @@ static void testModels() {
     CHECK(!infoBad.getBool("ok") && !infoBad.getStr("error").empty());
 }
 
+
+static void testModelAnimation() {
+    std::string dir = prepareDemoDir("animacao"), err;
+    clearModelCache();
+    auto b = loadModel(dir + "/models/boneco.glb");
+    CHECK(b->ok());
+    CHECK(b->skins.size() == 1 && b->skins[0].joints.size() == 7);
+    CHECK(b->animations.size() == 3);
+    int walk = b->findAnimation("Walk"), idle = b->findAnimation("Idle"), attack = b->findAnimation("Attack");
+    CHECK(walk >= 0 && idle >= 0 && attack >= 0);
+    CHECK_NEAR(b->animations[(size_t)walk].duration, 0.8, 1e-4);
+    // Pose de repouso = peças como foram modeladas (pernas retas: pé em z = 0).
+    auto legExtentZ = [](const std::vector<ModelPart>& parts, int part, float& minZ, float& maxZ) {
+        minZ = 1e9f; maxZ = -1e9f;
+        for (auto& v : parts[(size_t)part].verts) if (v.pos.y < 0.2f) { minZ = std::min(minZ, v.pos.z); maxZ = std::max(maxZ, v.pos.z); }
+    };
+    float a0, a1;
+    legExtentZ(b->parts, 4, a0, a1);
+    CHECK_NEAR(a0, -0.11, 1e-3);
+    CHECK_NEAR(a1, 0.11, 1e-3);
+    // Andando: em t=0 a perna esquerda está a +30° (pé para a frente); em t=0,4 está a -30°.
+    std::vector<ModelPart> p0, p1, pl;
+    b->pose(walk, 0, true, p0);
+    b->pose(walk, 0.4f, true, p1);
+    float f0min, f0max, f1min, f1max;
+    legExtentZ(p0, 4, f0min, f0max);
+    float s0 = 0, s1 = 0; int n0 = 0;
+    for (auto& v : p0[4].verts) if (v.pos.y < 0.3f) { s0 += v.pos.z; ++n0; }
+    for (auto& v : p1[4].verts) if (v.pos.y < 0.3f) s1 += v.pos.z;
+    CHECK(n0 > 0);
+    CHECK(s0 / n0 < -0.2f && s1 / n0 > 0.2f);       // pé foi de um lado para o outro
+    // Repetição: t = 0,8 (duração) volta à pose de t = 0.
+    b->pose(walk, 0.8f, true, pl);
+    CHECK_NEAR(pl[4].verts[0].pos.z, p0[4].verts[0].pos.z, 1e-4);
+    // Ataque não repete: depois do fim fica na última pose.
+    std::vector<ModelPart> e1, e2;
+    b->pose(attack, 0.3f, false, e1);
+    b->pose(attack, 5.f, false, e2);
+    CHECK_NEAR(e1[3].verts[0].pos.y, e2[3].verts[0].pos.y, 1e-5);
+    // Estados do jogo -> animações (automático pelos nomes) e escolha manual.
+    CHECK(b->animationForState("walk", "") == walk);
+    CHECK(b->animationForState("attack", "") == attack);
+    CHECK(b->animationForState("hurt", "") == idle);   // sem "Hit": usa a de parado
+    CHECK(b->animationForState("walk", "Attack") == attack);
+    auto coin = loadModel(dir + "/models/moeda3d.glb");
+    CHECK(coin->ok() && coin->animations.size() == 1 && coin->skins.empty());
+    CHECK(coin->animationForState("idle", "") == 0);   // única animação vale para "parado"
+    std::vector<ModelPart> c0, c1;
+    coin->pose(0, 0, true, c0);
+    coin->pose(0, 0.25f, true, c1);                    // 90° em Y: a face (normal +Z) passa a apontar para +X
+    CHECK_NEAR(c1[0].verts[0].normal.x, 1, 1e-3);
+
+    // Interpolações num .gltf feito à mão: translação linear, degrau, rotação esférica.
+    {
+        std::vector<float> data = {0, 0, 0, 1, 0, 0, 0, 1, 0,      // triângulo
+                                   0, 1,                           // tempos
+                                   0, 0, 0, 2, 0, 0,               // translações
+                                   0, 0, 0, 1, 0, 0.7071068f, 0, 0.7071068f};   // rotações 0° e 90° em Y
+        std::vector<unsigned char> bytes((const unsigned char*)data.data(), (const unsigned char*)data.data() + data.size() * 4);
+        auto make = [&](const char* interp, const char* path, int outAcc) {
+            Json g = Json::parse(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+              "meshes":[{"primitives":[{"attributes":{"POSITION":0}}]}],
+              "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},
+                           {"bufferView":0,"byteOffset":36,"componentType":5126,"count":2,"type":"SCALAR"},
+                           {"bufferView":0,"byteOffset":44,"componentType":5126,"count":2,"type":"VEC3"},
+                           {"bufferView":0,"byteOffset":68,"componentType":5126,"count":2,"type":"VEC4"}],
+              "bufferViews":[{"buffer":0,"byteLength":100}],"buffers":[{"byteLength":100}]})");
+            g["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64(bytes);
+            Json a = Json::parse(R"({"name":"t","samplers":[{"input":1}],"channels":[{"sampler":0,"target":{"node":0}}]})");
+            a["samplers"][0]["interpolation"] = interp;
+            a["samplers"][0]["output"] = outAcc;
+            a["channels"][0]["target"]["path"] = path;
+            g["animations"] = Json::array();
+            g["animations"].push(a);
+            return g;
+        };
+        std::vector<ModelPart> q;
+        writeTextFile(dir + "/models/lin.gltf", make("LINEAR", "translation", 2).dump());
+        loadModel(dir + "/models/lin.gltf")->pose(0, 0.5f, false, q);
+        CHECK_NEAR(q[0].verts[0].pos.x, 1, 1e-4);           // metade do caminho de 0 a 2
+        writeTextFile(dir + "/models/step.gltf", make("STEP", "translation", 2).dump());
+        loadModel(dir + "/models/step.gltf")->pose(0, 0.5f, false, q);
+        CHECK_NEAR(q[0].verts[0].pos.x, 0, 1e-4);           // degrau: fica no valor anterior
+        writeTextFile(dir + "/models/rot.gltf", make("LINEAR", "rotation", 3).dump());
+        loadModel(dir + "/models/rot.gltf")->pose(0, 0.5f, false, q);
+        CHECK_NEAR(q[0].verts[1].pos.x, 0.7071068, 1e-4);   // (1,0,0) girado 45° em Y
+        CHECK_NEAR(q[0].verts[1].pos.z, -0.7071068, 1e-4);
+    }
+
+    // No jogo: o herói da Fase 4 é o boneco; andando, a malha muda com o tempo no estado.
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    World w;
+    w.init(p, dir, true, err);
+    w.loadScene(p["scenes"][3].getStr("id"), err);
+    Instance* h = firstOf(w, "Herói (visto de cima)");
+    CHECK(h != nullptr && !w.types[(size_t)h->type].modelPath.empty());
+    w.setInput(In_Up, true);
+    for (int i = 0; i < 10; ++i) w.step(1.f / 60);
+    h = firstOf(w, "Herói (visto de cima)");
+    CHECK(h->state == AnimState::Walk && h->stateTime > 0.1f);
+    View3D v = makeView3D(w.cam3d.target, 0, 55, 224, 60, 1280, 800);
+    auto untextured = [&]() {
+        DrawList3D d;
+        buildScene3D(w, v, d);
+        for (auto& bt : d.batches) if (bt.tex < 0 && !bt.translucent) return bt.verts;
+        return std::vector<Vertex3D>();
+    };
+    h->stateTime = 0;
+    auto va = untextured();
+    h->stateTime = 0.4f;
+    auto vb = untextured();
+    CHECK(va.size() == vb.size() && !va.empty());
+    int moved = 0;
+    for (size_t i = 0; i < va.size() && i < vb.size(); ++i)
+        if (std::fabs(va[i].x - vb[i].x) + std::fabs(va[i].y - vb[i].y) + std::fabs(va[i].z - vb[i].z) > 0.5f) ++moved;
+    CHECK(moved > 30);                                    // pernas e braços balançaram
+    // Editor: informações das animações.
+    Editor ed;
+    CHECK(ed.openProject(dir, err));
+    Json info = ed.command(Json::parse(R"({"cmd":"modelInfo","file":"models/boneco.glb"})"));
+    CHECK(info.getBool("skinned") && info["animations"].size() == 3);
+    CHECK(info["animations"][1].getStr("name") == "Walk");
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1521,6 +1647,7 @@ int main(int argc, char** argv) {
         {"Etapa 5: editor isométrico (tocar, pintar, colocar, selecionar)", testIsoEditor},
         {"Etapa 6: 3D de blocos (câmera, malha, controles, editor)", test3D},
         {"Etapa 6: importar modelos 3D (.glb, .gltf, .obj)", testModels},
+        {"Etapa 6: animação de modelos 3D (esqueleto, nós, estados)", testModelAnimation},
     };
     for (auto& t : tests) {
         int before = g_fail;

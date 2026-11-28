@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 897 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 926 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -43,6 +43,11 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   embutido carregado como textura; .obj + .mtl com cor e normais calculadas; .gltf com buffer em base64 e nós
   com escala, rotação (quaternion) e matriz; erros para arquivo inexistente/inválido; na cena 3D o modelo
   substitui o sprite, apoia no chão e gira 90° com a direção do movimento; informações no editor.
+- **Animação de modelos**: boneco com esqueleto de 7 juntas e 3 animações; pose de repouso = modelagem;
+  andar leva o pé de um lado ao outro (t=0 e t=0,4 s) e repete na duração; ataque não repete; estados →
+  animações (automático e escolha manual; "dano" sem animação usa "parado"); moeda com animação de nó;
+  interpolação linear, degrau e esférica (rotação) em .gltf feito à mão; no jogo, o herói da Fase 4 andando
+  muda a malha com o tempo no estado.
 
 **Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1394 triângulos, 5 chamadas de desenho)
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.
@@ -87,6 +92,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Salvamento automático ao trocar de app / girar a tela; reabrir projeto após fechar o app.
 - [ ] Backup e importação .zip.
 - [ ] App `player` com um projeto copiado manualmente para `assets/game`.
+- [ ] Animação 3D: o boneco da Fase 4 parado/andando/atacando (botão B); um personagem .glb animado seu.
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Etapa 6: Fase 4 (3D) jogando (FPS, botão ⟳), "Ver em 3D" com um dedo e pinça, sprites e sombras.

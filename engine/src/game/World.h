@@ -70,6 +70,7 @@ struct TypeRT {
     bool shadow = false;            // sombra projetada no chão (2.5D)
     std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
     float modelScale = 1, modelYaw = 0;
+    std::map<std::string, std::string> modelAnims;   // estado -> nome da animação do modelo ("" = automático)
     float shadowScale = 1;
     ProjectileP proj{};
     ShooterP shoot{};
@@ -137,6 +138,7 @@ struct Instance {
     float pathTimer = 0;
     bool animEndFired = false;
     float heading = 0;              // direção do movimento (graus; 0 = sul), para girar modelos 3D
+    float stateTime = 0;            // tempo no estado de animação atual (animações dos modelos 3D)
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
 
@@ -240,6 +242,8 @@ public:
         fx = std::sin(yr); fy = -std::cos(yr);   // para a frente (yaw 0 = norte = -y)
         rx = std::cos(yr); ry = std::sin(yr);
     }
+    // Pré-visualização do editor: modelos 3D animam "parado" pelo relógio do editor.
+    bool previewClock = false;
     // Estatísticas do último passo (para o contador de desempenho).
     float lastStepMs = 0;
 

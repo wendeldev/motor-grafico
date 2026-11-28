@@ -1,8 +1,9 @@
 // Model3D.h - modelos 3D estáticos importados: glTF 2.0 (.glb / .gltf) e Wavefront OBJ (+ .mtl).
 //
-// Suporte nesta etapa: malhas de triângulos, hierarquia de nós (matriz ou posição/rotação/escala),
-// material com cor base e textura base (embutida no .glb, em data: URI ou arquivo ao lado).
-// Ainda não: animações, esqueleto (skin), morph targets, materiais PBR completos.
+// Suporte: malhas de triângulos, hierarquia de nós (matriz ou posição/rotação/escala), material com
+// cor base e textura base (embutida no .glb, em data: URI ou arquivo ao lado), animações do glTF
+// (nós e esqueleto/skin; interpolação linear, degrau e cúbica aproximada).
+// Ainda não: morph targets, materiais PBR completos, mistura entre animações.
 //
 // Os vértices são guardados no sistema do arquivo (Y para cima, frente em +Z, padrão do glTF);
 // quem desenha converte para o mundo do jogo (Z para cima).
@@ -27,12 +28,57 @@ struct ModelPart {
     std::string texture;              // caminho da textura ("" = sem textura). Pode ser "model:<arquivo>#<n>"
 };
 
+struct ModelNode {
+    int parent = -1;
+    bool useMatrix = false;           // nó com "matrix" fixa (não animável)
+    Mat4 matrix = Mat4::identity();
+    Vec3 t{0, 0, 0}, s{1, 1, 1};
+    float r[4] = {0, 0, 0, 1};        // quaternion x, y, z, w
+};
+
+struct ModelSkin {
+    std::vector<int> joints;          // índices de nós
+    std::vector<Mat4> inverseBind;
+};
+
+struct ModelAnimChannel {
+    int node = -1;
+    int path = 0;                     // 0 translação, 1 rotação, 2 escala
+    int interp = 0;                   // 0 linear, 1 degrau, 2 cúbica (aproximada pelos valores)
+    std::vector<float> times, values;
+};
+
+struct ModelAnimation {
+    std::string name;
+    float duration = 0;
+    std::vector<ModelAnimChannel> channels;
+};
+
+// Malha como está no arquivo (espaço do nó), para posar a cada quadro.
+struct ModelRawPart {
+    ModelPart part;
+    int node = -1;                    // nó da malha (-1 = identidade, ex.: .obj)
+    int skin = -1;
+    std::vector<int> joints;          // 4 por vértice (índices em ModelSkin::joints)
+    std::vector<float> weights;       // 4 por vértice
+};
+
 struct Model3D {
-    std::vector<ModelPart> parts;
-    Vec3 min, max;                    // caixa que envolve o modelo
+    std::vector<ModelPart> parts;     // pose de repouso (sem animação)
+    Vec3 min, max;                    // caixa que envolve o modelo em repouso
     std::string error;                // vazio = carregou
+    std::vector<ModelNode> nodes;
+    std::vector<ModelRawPart> raw;
+    std::vector<ModelSkin> skins;
+    std::vector<ModelAnimation> animations;
     bool ok() const { return error.empty() && !parts.empty(); }
     size_t triangles() const;
+    int findAnimation(const std::string& name) const;
+    // Animação para um estado do jogo ("idle", "walk", ...): nome escolhido pelo usuário ou, se vazio,
+    // reconhecimento automático por nomes comuns (Idle, Walk/Run, Jump, Attack/Punch, Hit, Climb).
+    int animationForState(const std::string& state, const std::string& chosen) const;
+    // Posa o modelo: anim = -1 para repouso; time em segundos; loop repete a animação.
+    void pose(int anim, float time, bool loop, std::vector<ModelPart>& out) const;
 };
 
 // Carrega (com cache por caminho). Nunca retorna nulo: em erro, Model3D::error explica o motivo.

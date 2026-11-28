@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <array>
 #include <map>
 #include <mutex>
 #include <sstream>
@@ -74,15 +75,19 @@ bool decodeBase64(const std::string& in, std::vector<unsigned char>& out) {
 }
 
 void finish(Model3D& m) {
-    bool first = true;
-    for (auto& p : m.parts) {
-        // Normais ausentes (zero): normal da face.
-        for (size_t i = 0; i + 2 < p.verts.size(); i += 3) {
-            ModelVertex* v = &p.verts[i];
+    // Normais ausentes (zero) nos dados do arquivo: normal da face.
+    for (auto& rp : m.raw) {
+        auto& vs = rp.part.verts;
+        for (size_t i = 0; i + 2 < vs.size(); i += 3) {
+            ModelVertex* v = &vs[i];
             if (v[0].normal.length() > 0.001f && v[1].normal.length() > 0.001f && v[2].normal.length() > 0.001f) continue;
             Vec3 n = (v[1].pos - v[0].pos).cross(v[2].pos - v[0].pos).normalized();
             for (int k = 0; k < 3; ++k) if (v[k].normal.length() <= 0.001f) v[k].normal = n;
         }
+    }
+    m.pose(-1, 0, false, m.parts);   // pose de repouso
+    bool first = true;
+    for (auto& p : m.parts) {
         for (auto& v : p.verts) {
             if (first) { m.min = m.max = v.pos; first = false; }
             m.min = Vec3(std::min(m.min.x, v.pos.x), std::min(m.min.y, v.pos.y), std::min(m.min.z, v.pos.z));
@@ -128,7 +133,19 @@ void loadMtl(const std::string& path, std::map<std::string, ObjMaterial>& mats) 
     }
 }
 
+void loadObjParts(const std::string& path, Model3D& m);
+
 void loadObj(const std::string& path, Model3D& m) {
+    loadObjParts(path, m);
+    for (auto& p : m.parts) {
+        ModelRawPart rp;
+        rp.part = std::move(p);
+        m.raw.push_back(std::move(rp));
+    }
+    m.parts.clear();
+}
+
+void loadObjParts(const std::string& path, Model3D& m) {
     std::string text;
     if (!readTextFile(path, text)) { m.error = "não foi possível ler " + path; return; }
     std::vector<Vec3> pos, nrm;
@@ -198,9 +215,172 @@ void loadObj(const std::string& path, Model3D& m) {
     }
 }
 
+// ------------------------------------------------------------------ pose
+
+Mat4 trs(const Vec3& t, const float q[4], const Vec3& sc) {
+    Mat4 m = Mat4::identity();
+    float x = q[0], y = q[1], z = q[2], w = q[3];
+    m.m[0] = (1 - 2 * (y * y + z * z)) * sc.x; m.m[1] = 2 * (x * y + z * w) * sc.x;       m.m[2] = 2 * (x * z - y * w) * sc.x;
+    m.m[4] = 2 * (x * y - z * w) * sc.y;       m.m[5] = (1 - 2 * (x * x + z * z)) * sc.y; m.m[6] = 2 * (y * z + x * w) * sc.y;
+    m.m[8] = 2 * (x * z + y * w) * sc.z;       m.m[9] = 2 * (y * z - x * w) * sc.z;       m.m[10] = (1 - 2 * (x * x + y * y)) * sc.z;
+    m.m[12] = t.x; m.m[13] = t.y; m.m[14] = t.z;
+    return m;
+}
+
+void slerp(const float* a, const float* b, float t, float* out) {
+    float d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    float bb[4] = {b[0], b[1], b[2], b[3]};
+    if (d < 0) { d = -d; for (float& v : bb) v = -v; }
+    float k0 = 1 - t, k1 = t;
+    if (d < 0.9995f) {
+        float th = std::acos(std::min(1.f, d)), sn = std::sin(th);
+        k0 = std::sin((1 - t) * th) / sn;
+        k1 = std::sin(t * th) / sn;
+    }
+    float l = 0;
+    for (int i = 0; i < 4; ++i) { out[i] = a[i] * k0 + bb[i] * k1; l += out[i] * out[i]; }
+    l = std::sqrt(l);
+    if (l > 0) for (int i = 0; i < 4; ++i) out[i] /= l;
+}
+
+// Valor do canal no instante t (3 componentes; 4 para rotação).
+void sampleChannel(const ModelAnimChannel& c, float t, float* out) {
+    int n = c.path == 1 ? 4 : 3;
+    size_t keys = c.times.size();
+    if (!keys) return;
+    // Cúbica: os valores vêm em trincas (tangente de entrada, valor, tangente de saída); usamos o valor.
+    int stride = c.interp == 2 ? 3 : 1, mid = c.interp == 2 ? 1 : 0;
+    if (c.values.size() < keys * (size_t)stride * (size_t)n) return;
+    auto val = [&](size_t k, int i) { return c.values[(k * (size_t)stride + (size_t)mid) * (size_t)n + (size_t)i]; };
+    if (t <= c.times[0] || keys == 1) { for (int i = 0; i < n; ++i) out[i] = val(0, i); return; }
+    if (t >= c.times[keys - 1]) { for (int i = 0; i < n; ++i) out[i] = val(keys - 1, i); return; }
+    size_t k = (size_t)(std::upper_bound(c.times.begin(), c.times.end(), t) - c.times.begin()) - 1;
+    float t0 = c.times[k], t1 = c.times[k + 1];
+    float f = t1 > t0 ? (t - t0) / (t1 - t0) : 0;
+    if (c.interp == 1) f = 0;   // degrau
+    float a[4], b[4];
+    for (int i = 0; i < n; ++i) { a[i] = val(k, i); b[i] = val(k + 1, i); }
+    if (n == 4) slerp(a, b, f, out);
+    else for (int i = 0; i < n; ++i) out[i] = a[i] + (b[i] - a[i]) * f;
+}
+
+} // namespace
+
+int Model3D::findAnimation(const std::string& name) const {
+    for (size_t i = 0; i < animations.size(); ++i) if (animations[i].name == name) return (int)i;
+    return -1;
+}
+
+int Model3D::animationForState(const std::string& state, const std::string& chosen) const {
+    if (!chosen.empty()) return findAnimation(chosen);
+    static const std::map<std::string, std::vector<std::string>> words = {
+        {"idle", {"idle", "parado", "stand"}}, {"walk", {"walk", "run", "andar", "correr"}},
+        {"jump", {"jump", "pulo", "pular"}}, {"fall", {"fall", "jump", "cair"}},
+        {"attack", {"attack", "punch", "sword", "slash", "ataque", "atacar"}},
+        {"hurt", {"hit", "hurt", "damage", "dano"}}, {"climb", {"climb", "subir", "escada"}}};
+    auto it = words.find(state);
+    if (it == words.end()) return -1;
+    for (auto& w : it->second)
+        for (size_t i = 0; i < animations.size(); ++i)
+            if (lower(animations[i].name).find(w) != std::string::npos) return (int)i;
+    // Parado sem nome reconhecível: se o modelo tem uma única animação (ex.: moeda girando), usa ela.
+    if (state == "idle") return animations.size() == 1 ? 0 : -1;
+    if (state == "walk") return -1;
+    return animationForState("idle", "");   // sem animação própria: usa a de parado
+}
+
+void Model3D::pose(int anim, float time, bool loop, std::vector<ModelPart>& out) const {
+    // 1) Transformações locais (com a animação aplicada) e globais de cada nó.
+    std::vector<Vec3> T(nodes.size()), S(nodes.size());
+    std::vector<std::array<float, 4>> R(nodes.size());
+    for (size_t i = 0; i < nodes.size(); ++i) {
+        T[i] = nodes[i].t;
+        S[i] = nodes[i].s;
+        for (int k = 0; k < 4; ++k) R[i][(size_t)k] = nodes[i].r[k];
+    }
+    std::vector<char> animated(nodes.size(), 0);
+    if (anim >= 0 && anim < (int)animations.size()) {
+        const ModelAnimation& a = animations[(size_t)anim];
+        float t = time;
+        if (a.duration > 0) t = loop ? std::fmod(std::max(0.f, time), a.duration) : std::min(std::max(0.f, time), a.duration);
+        for (const ModelAnimChannel& c : a.channels) {
+            if (c.node < 0 || c.node >= (int)nodes.size()) continue;
+            float v[4] = {0, 0, 0, 1};
+            sampleChannel(c, t, v);
+            size_t n = (size_t)c.node;
+            if (c.path == 0) T[n] = Vec3(v[0], v[1], v[2]);
+            else if (c.path == 1) for (int k = 0; k < 4; ++k) R[n][(size_t)k] = v[k];
+            else S[n] = Vec3(v[0], v[1], v[2]);
+            animated[n] = 1;
+        }
+    }
+    std::vector<Mat4> world(nodes.size(), Mat4::identity());
+    std::vector<char> done(nodes.size(), 0);
+    // Pais antes dos filhos (a ordem do arquivo nem sempre garante isso).
+    for (size_t pass = 0; pass <= nodes.size(); ++pass) {
+        bool pending = false;
+        for (size_t i = 0; i < nodes.size(); ++i) {
+            if (done[i]) continue;
+            int p = nodes[i].parent;
+            if (p >= 0 && !done[(size_t)p]) { pending = true; continue; }
+            Mat4 local = nodes[i].useMatrix && !animated[i] ? nodes[i].matrix : trs(T[i], R[i].data(), S[i]);
+            world[i] = p >= 0 ? world[(size_t)p] * local : local;
+            done[i] = 1;
+        }
+        if (!pending) break;
+    }
+    // 2) Vértices: esqueleto (soma ponderada das juntas) ou transformação do nó.
+    out.resize(raw.size());
+    for (size_t pi = 0; pi < raw.size(); ++pi) {
+        const ModelRawPart& rp = raw[pi];
+        ModelPart& dst = out[pi];
+        dst.color = rp.part.color;
+        dst.texture = rp.part.texture;
+        dst.verts.resize(rp.part.verts.size());
+        std::vector<Mat4> jm;
+        const ModelSkin* sk = rp.skin >= 0 && rp.skin < (int)skins.size() ? &skins[(size_t)rp.skin] : nullptr;
+        if (sk) {
+            jm.resize(sk->joints.size());
+            for (size_t j = 0; j < sk->joints.size(); ++j) {
+                int jn = sk->joints[j];
+                Mat4 jw = jn >= 0 && jn < (int)world.size() ? world[(size_t)jn] : Mat4::identity();
+                jm[j] = j < sk->inverseBind.size() ? jw * sk->inverseBind[j] : jw;
+            }
+        }
+        Mat4 nodeM = rp.node >= 0 && rp.node < (int)world.size() ? world[(size_t)rp.node] : Mat4::identity();
+        for (size_t v = 0; v < rp.part.verts.size(); ++v) {
+            const ModelVertex& src = rp.part.verts[v];
+            Mat4 M = nodeM;
+            if (sk && rp.joints.size() >= (v + 1) * 4) {
+                Mat4 acc{};
+                float wsum = 0;
+                for (int k = 0; k < 4; ++k) {
+                    float w = rp.weights[v * 4 + (size_t)k];
+                    int j = rp.joints[v * 4 + (size_t)k];
+                    if (w <= 0 || j < 0 || j >= (int)jm.size()) continue;
+                    for (int e = 0; e < 16; ++e) acc.m[e] += jm[(size_t)j].m[e] * w;
+                    wsum += w;
+                }
+                if (wsum > 0) M = acc;
+            }
+            float o[4];
+            M.transform(src.pos, o);
+            ModelVertex& d = dst.verts[v];
+            d = src;
+            d.pos = Vec3(o[0], o[1], o[2]);
+            const Vec3& n = src.normal;
+            d.normal = Vec3(M.m[0] * n.x + M.m[4] * n.y + M.m[8] * n.z, M.m[1] * n.x + M.m[5] * n.y + M.m[9] * n.z,
+                            M.m[2] * n.x + M.m[6] * n.y + M.m[10] * n.z).normalized();
+        }
+    }
+}
+
+namespace {
+
 // ------------------------------------------------------------------ glTF
 
 Mat4 nodeMatrix(const Json& node) {
+
     const Json& mm = node.get("matrix");
     if (mm.isArray() && mm.size() == 16) {
         Mat4 r{};
@@ -231,7 +411,7 @@ struct Gltf {
     // Lê um acessor como floats (n componentes por elemento) ou como índices.
     bool accessor(int index, std::vector<float>& out, int& comps) {
         const Json& acc = doc.get("accessors")[(size_t)index];
-        static const std::map<std::string, int> kComps = {{"SCALAR", 1}, {"VEC2", 2}, {"VEC3", 3}, {"VEC4", 4}};
+        static const std::map<std::string, int> kComps = {{"SCALAR", 1}, {"VEC2", 2}, {"VEC3", 3}, {"VEC4", 4}, {"MAT4", 16}};
         auto it = kComps.find(acc.getStr("type"));
         if (it == kComps.end()) { err = "tipo de acessor não suportado: " + acc.getStr("type"); return false; }
         comps = it->second;
@@ -293,12 +473,74 @@ struct Gltf {
     void addNode(int ni, const Mat4& parent, Model3D& m, int depth) {
         if (depth > 64) return;
         const Json& node = doc.get("nodes")[(size_t)ni];
-        Mat4 world = parent * nodeMatrix(node);
-        if (node.has("mesh")) addMesh(node.getInt("mesh"), world, m);
-        for (auto& c : node.get("children").items()) addNode(c.integer(), world, m, depth + 1);
+        if (node.has("mesh")) addMesh(node.getInt("mesh"), Mat4::identity(), m, ni, node.getInt("skin", -1));
+        for (auto& c : node.get("children").items()) addNode(c.integer(), parent, m, depth + 1);
     }
 
-    void addMesh(int mi, const Mat4& world, Model3D& m) {
+    // Nós, esqueletos e animações (a malha é guardada no espaço do nó e posada depois).
+    void readStructure(Model3D& m) {
+        const Json& nodes = doc.get("nodes");
+        m.nodes.resize(nodes.size());
+        for (size_t i = 0; i < nodes.size(); ++i) {
+            const Json& n = nodes[i];
+            ModelNode& d = m.nodes[i];
+            if (n.get("matrix").size() == 16) { d.useMatrix = true; d.matrix = nodeMatrix(n); }
+            const Json& t = n.get("translation");
+            if (t.size() == 3) d.t = Vec3((float)t[0].num(), (float)t[1].num(), (float)t[2].num());
+            const Json& r = n.get("rotation");
+            if (r.size() == 4) for (int k = 0; k < 4; ++k) d.r[k] = (float)r[(size_t)k].num();
+            const Json& sc = n.get("scale");
+            if (sc.size() == 3) d.s = Vec3((float)sc[0].num(), (float)sc[1].num(), (float)sc[2].num());
+        }
+        for (size_t i = 0; i < nodes.size(); ++i)
+            for (auto& c : nodes[i].get("children").items())
+                if (c.integer() >= 0 && c.integer() < (int)m.nodes.size()) m.nodes[(size_t)c.integer()].parent = (int)i;
+        for (auto& sk : doc.get("skins").items()) {
+            ModelSkin s;
+            for (auto& j : sk.get("joints").items()) s.joints.push_back(j.integer());
+            if (sk.has("inverseBindMatrices")) {
+                std::vector<float> ib;
+                int c = 0;
+                if (accessor(sk.getInt("inverseBindMatrices"), ib, c) && c == 16) {
+                    for (size_t k = 0; k + 16 <= ib.size(); k += 16) {
+                        Mat4 mm{};
+                        for (int e = 0; e < 16; ++e) mm.m[e] = ib[k + (size_t)e];
+                        s.inverseBind.push_back(mm);
+                    }
+                }
+            }
+            m.skins.push_back(s);
+        }
+        int idx = 0;
+        for (auto& an : doc.get("animations").items()) {
+            ModelAnimation a;
+            a.name = an.getStr("name", "animação " + std::to_string(idx + 1));
+            ++idx;
+            const Json& samplers = an.get("samplers");
+            for (auto& ch : an.get("channels").items()) {
+                const Json& target = ch.get("target");
+                std::string path = target.getStr("path");
+                if (path != "translation" && path != "rotation" && path != "scale") continue;   // pesos (morph): não
+                int si = ch.getInt("sampler", -1);
+                if (si < 0 || si >= (int)samplers.size()) continue;
+                const Json& smp = samplers[(size_t)si];
+                ModelAnimChannel c;
+                c.node = target.getInt("node", -1);
+                c.path = path == "translation" ? 0 : path == "rotation" ? 1 : 2;
+                std::string in = smp.getStr("interpolation", "LINEAR");
+                c.interp = in == "STEP" ? 1 : in == "CUBICSPLINE" ? 2 : 0;
+                int n1 = 0, n2 = 0;
+                if (!accessor(smp.getInt("input"), c.times, n1) || !accessor(smp.getInt("output"), c.values, n2)) continue;
+                if (!c.times.empty()) a.duration = std::max(a.duration, c.times.back());
+                a.channels.push_back(std::move(c));
+            }
+            m.animations.push_back(std::move(a));
+        }
+        err.clear();   // falhas em partes opcionais (ex.: uma animação) não impedem o modelo de abrir
+    }
+
+    void addMesh(int mi, const Mat4& world, Model3D& m, int nodeIndex = -1, int skin = -1) {
+
         const Json& mesh = doc.get("meshes")[(size_t)mi];
         for (auto& prim : mesh.get("primitives").items()) {
             if (prim.getInt("mode", 4) != 4) continue;   // só triângulos
@@ -310,6 +552,17 @@ struct Gltf {
             if (attrs.has("NORMAL") && !accessor(attrs.getInt("NORMAL"), N, nc)) return;
             if (attrs.has("TEXCOORD_0") && !accessor(attrs.getInt("TEXCOORD_0"), T, tc)) return;
             if (prim.has("indices") && !accessor(prim.getInt("indices"), I, ic)) return;
+            std::vector<float> J, W;
+            int jc = 0, wc = 0;
+            if (skin >= 0 && attrs.has("JOINTS_0") && attrs.has("WEIGHTS_0")) {
+                if (!accessor(attrs.getInt("JOINTS_0"), J, jc) || !accessor(attrs.getInt("WEIGHTS_0"), W, wc) || jc != 4 || wc != 4) {
+                    J.clear();
+                    W.clear();
+                }
+            }
+            ModelRawPart rp;
+            rp.node = nodeIndex;
+            rp.skin = J.empty() ? -1 : skin;
             ModelPart part;
             if (prim.has("material")) {
                 const Json& mat = doc.get("materials")[(size_t)prim.getInt("material")];
@@ -337,17 +590,24 @@ struct Gltf {
                 if (tc >= 2 && k * tc + 1 < T.size()) { v.u = T[k * tc]; v.v = T[k * tc + 1]; }
                 return v;
             };
-            if (!I.empty()) {
-                for (size_t i = 0; i + 2 < I.size(); i += 3)
-                    for (int c = 0; c < 3; ++c) {
-                        size_t k = (size_t)I[i + (size_t)c];
-                        if (k < nverts) part.verts.push_back(vertex(k));
+            auto emit = [&](size_t k) {
+                part.verts.push_back(vertex(k));
+                if (!J.empty())
+                    for (int e = 0; e < 4; ++e) {
+                        rp.joints.push_back((int)J[k * 4 + (size_t)e]);
+                        rp.weights.push_back(W[k * 4 + (size_t)e]);
                     }
+            };
+            if (!I.empty()) {
+                for (size_t i = 0; i + 2 < I.size(); i += 3) {
+                    size_t a = (size_t)I[i], b = (size_t)I[i + 1], c = (size_t)I[i + 2];
+                    if (a < nverts && b < nverts && c < nverts) { emit(a); emit(b); emit(c); }
+                }
             } else {
-                for (size_t k = 0; k + 2 < nverts + 2 && k < nverts; ++k) part.verts.push_back(vertex(k));
-                part.verts.resize(part.verts.size() / 3 * 3);
+                for (size_t k = 0; k + 2 < nverts; k += 3) { emit(k); emit(k + 1); emit(k + 2); }
             }
-            m.parts.push_back(std::move(part));
+            rp.part = std::move(part);
+            m.raw.push_back(std::move(rp));
         }
     }
 };
@@ -391,6 +651,7 @@ void loadGltf(const std::string& path, Model3D& m) {
         else if (!readFile(g.dir + uri, bytes)) { m.error = "arquivo de dados não encontrado: " + uri; return; }
         g.buffers.push_back(std::move(bytes));
     }
+    g.readStructure(m);
     int scene = g.doc.getInt("scene", 0);
     const Json& scenes = g.doc.get("scenes");
     Mat4 id = Mat4::identity();

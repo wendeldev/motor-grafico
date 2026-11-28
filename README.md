@@ -53,7 +53,8 @@ com textura embutida).*
 | Exportar APK independente do jogo, no próprio tablet (nome, identificador, versão, ícone, chave pessoal) | pronto (etapa 3) |
 | Fases 3D de blocos: perspectiva, profundidade, sprites em pé, câmera que segue/gira, "Ver em 3D" no editor | pronto (etapa 6) |
 | Importar modelos 3D estáticos (.glb/.gltf com cores e texturas embutidas, .obj + .mtl) | pronto (etapa 6) |
-| Animação de modelos/esqueleto, iluminação dinâmica, pulo/altura do chão em 3D | planejado |
+| Animação de modelos 3D (esqueleto e nós do glTF) ligada aos estados do personagem | pronto (etapa 6) |
+| Iluminação dinâmica, pulo/altura do chão em 3D, mistura suave entre animações | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.
