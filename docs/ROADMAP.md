@@ -180,6 +180,15 @@ nível inicial do jogo exportado no projeto. Cada nível desliga efeitos na mont
 luzes com sombra, reflexos, refração, oclusão), reduz os mapas de sombra (2048/1024, cubos 256/128) e a
 resolução de desenho (100/85/70%, com os toques corrigidos).
 
+**Linha de visão ✅** (condição e opção do inimigo): segmento entre os olhos e o alvo, percorrido em passos de
+¼ de tile; 2D: tiles sólidos tapam (mão única não); 3D: só blocos acima da linha dos olhos (e abaixo da base de
+pontes não); alcance e cone frontal; por tipo, quem enxerga vira "o próprio" nas ações.
+
+**Trocar animação manualmente ✅**: animação de sprite e/ou do modelo 3D por cima da automática; uma vez,
+por um tempo ou repetindo; volta sozinha ao automático.
+
+Com isso, o catálogo não tem mais itens "planejados".
+
 **Ainda não incluído:** profundidade/absorção da água, cáusticas; qualidade automática pelo FPS.
 
 ## O que não será prometido

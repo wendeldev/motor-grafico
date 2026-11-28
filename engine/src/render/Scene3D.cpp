@@ -175,7 +175,11 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         m.pose(-1, 0, false, posed, mo);
         parts = &posed;
     }
-    if (!m.animations.empty()) {
+    int manual = in.manualActive && !w.previewClock ? m.findAnimation(in.manualModelAnim) : -1;
+    if (manual >= 0) {
+        m.pose(manual, in.manualTime, in.manualLoop, posed, mo);   // animação manual por cima da automática
+        parts = &posed;
+    } else if (!m.animations.empty()) {
         std::string state = w.previewClock ? "idle" : animStateName(in.state);
         auto ch = t.modelAnims.find(state);
         int anim = m.animationForState(state, ch == t.modelAnims.end() ? "" : ch->second);

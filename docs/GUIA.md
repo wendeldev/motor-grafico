@@ -197,6 +197,19 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - **Transição**: ao trocar de estado (parado → andando), as animações se misturam por um instante
   (padrão 0,18 s; ajuste em *Transição entre animações*; 0 = troca imediata).
 
+## Linha de visão e animação manual
+
+- **Condição "Tem linha de visão"**: verdadeira se nada sólido estiver entre quem olha e o alvo (plataformas
+  de mão única não tapam; em 3D, só blocos mais altos que os olhos — dá para ver por cima de caixas baixas).
+  Ajuste o **alcance** (tiles) e **só olhando para a frente**. Em regras "A todo momento" ou "A cada X
+  segundos", escolha o **Tipo de quem olha**: vale se *algum* objeto desse tipo enxergar, e ele vira "o próprio"
+  nas ações. Ex.: *A todo momento — se algum Guarda enxerga o jogador — o próprio toca a animação "Alarme"*.
+- **Inimigo**: marque *Só persegue se enxergar o alvo* no comportamento Inimigo para ele não "farejar" atrás
+  de paredes.
+- **Ação "Trocar animação manualmente"**: toca uma animação escolhida (acenar, dançar, comemorar) por cima da
+  automática e depois volta ao normal. Duração 0 = uma vez inteira; com duração e *Repetir*, repete até o tempo
+  acabar. Em modelos 3D, use o nome da animação do arquivo (vazio = o mesmo nome da animação de sprite).
+
 ## Qualidade gráfica
 
 - Durante o jogo, o botão **⚙** (canto superior direito) escolhe a **qualidade gráfica** e liga o contador de FPS.

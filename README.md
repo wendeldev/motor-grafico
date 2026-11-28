@@ -66,6 +66,7 @@ com textura embutida).*
 | Transparência (vidro em modelos, camadas transparentes, água que reflete e ondula) | pronto (etapa 6) |
 | Refração (água, vidro com transmissão) e sombra de contato sob os objetos | pronto (etapa 6) |
 | Qualidade gráfica ajustável no jogo (baixa, média, alta) | pronto (etapa 6) |
+| Linha de visão (condição e inimigo) e troca manual de animação | pronto |
 | Profundidade da água, cáusticas, qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

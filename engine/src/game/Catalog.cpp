@@ -94,7 +94,8 @@ Json buildCatalog() {
                   pRef("targetType", "Alvo (vazio = jogador)", "type"),
                   pNum("contactDamage", "Dano ao encostar", 1, 0, 100, 1),
                   pNum("knockback", "Empurrão ao causar dano", 220, 0, 2000, 10),
-                  pBool("pathfinding", "Desviar de paredes (busca de caminho; só sem gravidade)", false)}));
+                  pBool("pathfinding", "Desviar de paredes (busca de caminho; só sem gravidade)", false),
+                  pBool("needSight", "Só persegue se enxergar o alvo (paredes tapam a vista)", false)}));
     b.push(entry("health", "Vida", "pronto",
                  "Pontos de vida, time e invencibilidade temporária depois de levar dano. "
                  "Dispara o gatilho 'Quando morrer'.",
@@ -199,7 +200,13 @@ Json buildCatalog() {
     k.push(entry("touching", "Está tocando em", "pronto", "Ex.: jogador perto de um NPC.",
                  {pTarget("target", "Quem", "player"), pRef("object", "Tipo de objeto", "type")}));
     k.push(entry("hasSave", "Existe progresso salvo", "pronto", "", {}));
-    k.push(entry("lineOfSight", "Tem linha de visão", "planejado", "Ainda não implementado.", {}));
+    k.push(entry("lineOfSight", "Tem linha de visão", "pronto",
+                 "Verdadeiro se nada sólido estiver entre os dois (em 3D, só blocos mais altos que os olhos tapam). "
+                 "Com um tipo escolhido: algum objeto desse tipo enxerga; ele vira 'o próprio' nas ações.",
+                 {pRef("object", "Tipo de quem olha (vazio = usar 'Quem olha')", "type"),
+                  pTarget("target", "Quem olha", "self"), pTarget("to", "Enxerga", "player"),
+                  pNum("range", "Alcance (tiles; 0 = sem limite)", 10, 0, 500, 1),
+                  pBool("front", "Só olhando para a frente", false)}));
 
     // ------------------------------------------------------------ ações
     Json& a = c["actions"] = Json::array();
@@ -252,7 +259,13 @@ Json buildCatalog() {
                  "Morph target do modelo (ex.: Sorriso, Piscar): 0 = sem, 1 = completo. Os nomes aparecem em Modelos 3D.",
                  {pTarget(), pText("morph", "Nome da deformação", "Sorriso"), pNum("weight", "Intensidade (0 a 1)", 1, 0, 1, 0.1),
                   pNum("seconds", "Transição (s)", 0.3, 0, 10, 0.05)}));
-    a.push(entry("setAnimation", "Trocar animação manualmente", "planejado", "Ainda não implementado.", {}));
+    a.push(entry("setAnimation", "Trocar animação manualmente", "pronto",
+                 "Toca uma animação por cima da automática (ex.: acenar, dançar) e depois volta ao normal. "
+                 "Modelo 3D: nome da animação do arquivo (vazio = mesmo nome da animação de sprite).",
+                 {pTarget(), pRef("animation", "Animação (sprite)", "anim"),
+                  pText("modelAnim", "Animação do modelo 3D (nome)", ""),
+                  pNum("seconds", "Duração (s; 0 = uma vez inteira)", 0, 0, 600, 0.1),
+                  pBool("loop", "Repetir durante a duração", false)}));
 
     // ------------------------------------------------------------ botões / ações de entrada
     Json& in = c["inputs"] = Json::array();

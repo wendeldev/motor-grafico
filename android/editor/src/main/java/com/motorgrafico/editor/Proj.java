@@ -325,6 +325,7 @@ public final class Proj {
                 case "item": s = nameOf(project, "items", block.optString(n)); break;
                 case "quest": s = nameOf(project, "quests", block.optString(n)); break;
                 case "dialog": s = nameOf(project, "dialogs", block.optString(n)); break;
+                case "anim": s = nameOf(project, "animations", block.optString(n)); break;
                 case "number": s = Ui.fmt(block.optDouble(n)); break;
                 case "bool": s = block.optBoolean(n) ? "sim" : "não"; break;
                 case "choice": {

@@ -91,11 +91,15 @@ static void testJson() {
 static void testCatalog() {
     const Json& c = catalog();
     CHECK(c.get("behaviors").size() >= 7);
-    int ready = 0, planned = 0;
+    int ready = 0, invalid = 0;
     for (auto g : {"behaviors", "triggers", "conditions", "actions"})
-        for (auto& e : c.get(g).items()) (e.getStr("status") == "pronto" ? ready : planned)++;
-    CHECK(ready > 45);
-    CHECK(planned >= 2);   // linha de visão e trocar animação manualmente continuam planejados
+        for (auto& e : c.get(g).items()) {
+            ready += e.getStr("status") == "pronto";
+            invalid += e.getStr("status") != "pronto" && e.getStr("status") != "planejado";
+        }
+    CHECK(ready > 45 && invalid == 0);
+    CHECK(catalogEntry("conditions", "lineOfSight")->getStr("status") == "pronto");
+    CHECK(catalogEntry("actions", "setAnimation")->getStr("status") == "pronto");
     for (auto t : {"projectile", "shooter", "movingPlatform", "ladder"})
         CHECK(catalogEntry("behaviors", t) && catalogEntry("behaviors", t)->getStr("status") == "pronto");
     for (auto t : {"enterArea", "animationEnd", "dialogChoice"})
@@ -2370,6 +2374,167 @@ static void testGraphicsQuality() {
     setGraphicsQuality(2);
 }
 
+static void testLineOfSight() {
+    // 2D de lado: herói à esquerda, guarda parado à direita, muro de 2 tiles no meio.
+    TestGame g;
+    Json& sc = g.p["scenes"][0];
+    for (int r = 8; r < 10; ++r) sc["layers"][1]["tiles"][(size_t)(r * 40 + 7)] = 0;   // muro em x 224..256
+    Json oneWay = sc["layers"][1];
+    oneWay["id"] = "plat"; oneWay["solid"] = true; oneWay["oneWay"] = true;
+    for (size_t i = 0; i < oneWay["tiles"].size(); ++i) oneWay["tiles"][i] = -1;
+    oneWay["tiles"][(size_t)(9 * 40 + 11)] = 0;   // plataforma de mão única em x 352..384 (não tapa a vista)
+    Json layers = Json::array();
+    layers.push(sc["layers"][0]); layers.push(sc["layers"][1]); layers.push(oneWay); layers.push(sc["layers"][2]);
+    sc["layers"] = layers;
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string guard = g.add("enemy", "Guarda");
+    for (auto& b : g.type(guard)["behaviors"].items()) if (b.getStr("type") == "enemyAI") { b["mode"] = "idle"; b["contactDamage"] = 0.0; }
+    g.place(hero, 100, 320);
+    g.place(guard, 480, 320);
+    World w;
+    g.start(w);
+    Instance* h = firstOf(w, "Herói");
+    Instance* gd = firstOf(w, "Guarda");
+    CHECK(h && gd);
+    if (!h || !gd) return;
+    CHECK(!w.lineOfSight(*h, *gd, 0, false));                  // muro no meio
+    CHECK(!w.lineOfSight(*gd, *h, 0, false));
+    w.layers[1].tiles[(size_t)(8 * 40 + 7)] = -1;
+    w.layers[1].tiles[(size_t)(9 * 40 + 7)] = -1;
+    CHECK(w.lineOfSight(*h, *gd, 0, false));                   // sem muro (a plataforma de mão única não tapa)
+    CHECK(!w.lineOfSight(*h, *gd, 5 * 32, false));             // fora do alcance (5 tiles)
+    CHECK(w.lineOfSight(*h, *gd, 20 * 32, false));
+    h->facingLeft = false;
+    CHECK(w.lineOfSight(*h, *gd, 0, true));                    // olhando para ele
+    h->facingLeft = true;
+    CHECK(!w.lineOfSight(*h, *gd, 0, true));                   // de costas
+    // Condição numa regra global: "algum Guarda enxerga o jogador" -> o guarda (o próprio) ganha uma variável.
+    TestGame g2;
+    Json& sc2 = g2.p["scenes"][0];
+    for (int r = 8; r < 10; ++r) sc2["layers"][1]["tiles"][(size_t)(r * 40 + 7)] = 0;
+    std::string hero2 = g2.add("platformPlayer", "Herói");
+    std::string guard2 = g2.add("enemy", "Guarda");
+    for (auto& b : g2.type(guard2)["behaviors"].items()) if (b.getStr("type") == "enemyAI") { b["mode"] = "idle"; b["contactDamage"] = 0.0; }
+    g2.place(hero2, 100, 320);
+    g2.place(guard2, 480, 320);
+    g2.place(guard2, 40, 320);                                 // outro guarda, do mesmo lado do herói
+    g2.rule(blk("everyFrame", {}), {blk("lineOfSight", {{"object", guard2}, {"to", "player"}, {"range", 0.0}})},
+            {blk("setSelfVar", {{"target", "self"}, {"name", "viu"}, {"value", 1.0}})});
+    World w2;
+    g2.start(w2);
+    w2.step(1.f / 60);
+    int saw = 0, blind = 0;
+    for (auto& in : w2.instances)
+        if (w2.types[(size_t)in.type].name == "Guarda") (in.vars.count("viu") ? saw : blind)++;
+    CHECK(saw == 1 && blind == 1);                             // só o guarda do lado de cá enxerga
+    // Inimigo que só persegue se enxergar: com o muro no meio fica parado; sem muro, vai até o herói.
+    TestGame g3;
+    Json& sc3 = g3.p["scenes"][0];
+    for (int r = 7; r < 10; ++r) sc3["layers"][1]["tiles"][(size_t)(r * 40 + 7)] = 0;
+    std::string hero3 = g3.add("platformPlayer", "Herói");
+    std::string dog = g3.add("enemy", "Cão");
+    for (auto& b : g3.type(dog)["behaviors"].items())
+        if (b.getStr("type") == "enemyAI") { b["mode"] = "chase"; b["chaseRange"] = 400.0; b["needSight"] = true; }
+    g3.place(hero3, 100, 320);
+    g3.place(dog, 300, 320);
+    World w3;
+    g3.start(w3);
+    for (int i = 0; i < 60; ++i) w3.step(1.f / 60);
+    Instance* dg = firstOf(w3, "Cão");
+    CHECK(dg && std::fabs(dg->x - 300) < 2);                   // não viu: não persegue
+    for (int r = 7; r < 10; ++r) w3.layers[1].tiles[(size_t)(r * 40 + 7)] = -1;
+    for (int i = 0; i < 60; ++i) w3.step(1.f / 60);
+    dg = firstOf(w3, "Cão");
+    CHECK(dg && dg->x < 280);                                  // viu: veio atrás do herói
+}
+
+static void testManualAnimation() {
+    // Sprite: "Acenar" (quadros 1,0,1 a 10 fps = 0,3 s) por cima da animação de parado (quadro 0).
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    Json idle = Json::object();
+    idle["id"] = "anim_parado"; idle["name"] = "Parado"; idle["sheet"] = "sh_t"; idle["fps"] = 4.0; idle["loop"] = true;
+    idle["frames"] = Json::array(); idle["frames"].push(0);
+    Json wave = Json::object();
+    wave["id"] = "anim_acenar"; wave["name"] = "Acenar"; wave["sheet"] = "sh_t"; wave["fps"] = 10.0; wave["loop"] = false;
+    wave["frames"] = Json::array(); wave["frames"].push(1); wave["frames"].push(0); wave["frames"].push(1);
+    g.p["animations"].push(idle);
+    g.p["animations"].push(wave);
+    g.type(hero)["sheet"] = "sh_t";
+    g.type(hero)["anims"]["idle"] = "anim_parado";
+    g.place(hero, 100, 320);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("setAnimation", {{"target", "player"}, {"animation", "anim_acenar"}})});
+    g.rule(blk("button", {{"input", "action2"}}), {},
+           {blk("setAnimation", {{"target", "player"}, {"animation", "anim_acenar"}, {"seconds", 1.0}, {"loop", true}})});
+    World w;
+    g.start(w);
+    for (int i = 0; i < 10; ++i) w.step(1.f / 60);
+    Instance* h = firstOf(w, "Herói");
+    int sheet = -1;
+    CHECK(h && w.currentFrame(*h, &sheet) == 0);               // parado
+    w.setInput(In_Action1, true);
+    w.step(1.f / 60);
+    w.setInput(In_Action1, false);
+    h = firstOf(w, "Herói");
+    CHECK(h->manualActive && w.currentFrame(*h, &sheet) == 1);  // acenando (1º quadro)
+    for (int i = 0; i < 7; ++i) w.step(1.f / 60);            // ~0,13 s: 2º quadro
+    h = firstOf(w, "Herói");
+    CHECK(w.currentFrame(*h, &sheet) == 0 && h->manualActive);
+    for (int i = 0; i < 20; ++i) w.step(1.f / 60);            // passou de 0,3 s: volta ao automático
+    h = firstOf(w, "Herói");
+    CHECK(!h->manualActive && w.currentFrame(*h, &sheet) == 0);
+    // Com duração e repetição: continua acenando por 1 s (repetindo) e depois para.
+    w.setInput(In_Action2, true);
+    w.step(1.f / 60);
+    w.setInput(In_Action2, false);
+    for (int i = 0; i < 36; ++i) w.step(1.f / 60);            // ~0,6 s: ainda ativa (repetindo)
+    h = firstOf(w, "Herói");
+    CHECK(h->manualActive && h->manualLoop);
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);
+    h = firstOf(w, "Herói");
+    CHECK(!h->manualActive);
+    // Modelo 3D (boneco do exemplo): "Attack" por nome, a malha muda; depois da animação, volta ao automático.
+    std::string dir = prepareDemoDir("animacao_manual"), err;
+    clearModelCache();
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    Json r = Json::object();
+    r["id"] = "ev_dancar"; r["name"] = "dançar"; r["enabled"] = true; r["scene"] = "";
+    r["trigger"] = blk("button", {{"input", "action2"}});
+    r["conditions"] = Json::array();
+    r["actions"] = Json::array();
+    r["actions"].push(blk("setAnimation", {{"target", "player"}, {"modelAnim", "Attack"}}));
+    p["events"].push(r);
+    normalizeProject(p);
+    World w4;
+    w4.init(p, dir, true, err);
+    w4.loadScene(p["scenes"][3].getStr("id"), err);
+    View3D v = makeView3D(w4.cam3d.target, 0, 55, 224, 60, 1280, 800);
+    auto verts = [&]() {
+        DrawList3D d;
+        buildScene3D(w4, v, d);
+        for (auto& b : d.batches) if (isBonecoBatch(b)) return b.verts;
+        return std::vector<Vertex3D>();
+    };
+    for (int i = 0; i < 6; ++i) w4.step(1.f / 60);
+    auto before = verts();
+    w4.setInput(In_Action2, true);
+    w4.step(1.f / 60);
+    w4.setInput(In_Action2, false);
+    for (int i = 0; i < 12; ++i) w4.step(1.f / 60);
+    Instance* b4 = firstOf(w4, "Herói (visto de cima)");
+    CHECK(b4 && b4->manualActive && b4->manualModelAnim == "Attack");
+    auto during = verts();
+    int diff = 0;
+    for (size_t i = 0; i < during.size() && i < before.size(); ++i)
+        diff += std::fabs(during[i].x - before[i].x) + std::fabs(during[i].z - before[i].z) > 0.5f;
+    CHECK(diff > 10);                                          // pose do ataque, não a de parado
+    for (int i = 0; i < 180; ++i) w4.step(1.f / 60);
+    b4 = firstOf(w4, "Herói (visto de cima)");
+    CHECK(b4 && !b4->manualActive);                            // acabou a animação: volta ao automático
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2393,6 +2558,8 @@ int main(int argc, char** argv) {
         {"Oclusão de ambiente", testAmbientOcclusion},
         {"Transparência (vidro, água)", testTransparency},
         {"Qualidade gráfica (baixa, média, alta)", testGraphicsQuality},
+        {"Linha de visão", testLineOfSight},
+        {"Trocar animação manualmente", testManualAnimation},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

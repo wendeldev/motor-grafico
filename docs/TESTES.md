@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1108 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1129 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -77,6 +77,13 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Qualidade gráfica**: baixa = sem sombras reais (volta a sombra redonda), luzes com sombra, reflexos,
   refração nem oclusão; média = sombra do sol, 1 luz com sombra, refração e oclusão, sem reflexos; alta = tudo;
   valores fora da faixa limitados.
+- **Linha de visão**: muro de 2 tiles tapa nos dois sentidos; sem ele enxerga (a plataforma de mão única não
+  tapa); alcance de 5 tiles não chega, de 20 chega; de frente vê, de costas não; regra "A todo momento" por tipo:
+  só o guarda do lado de cá do muro enxerga e recebe a variável; inimigo com "só persegue se enxergar" fica
+  parado atrás do muro e vem quando o muro some.
+- **Animação manual**: "Acenar" (1,0,1 a 10 fps) entra por cima do "parado", passa pelos quadros e volta ao
+  automático depois de 0,3 s; com 1 s e repetir, continua aos 0,6 s e para depois; no boneco 3D, "Attack" pelo
+  nome muda a malha e, ao terminar, volta ao automático.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -153,6 +160,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Linha de visão e animação manual: um guarda que só persegue vendo; uma regra que faz o herói acenar.
 - [ ] Qualidade gráfica: FPS da Fase 4 em baixa, média e alta; toques certos com a resolução reduzida (editor em 3D).
 - [ ] Refração e sombra de contato: fundo do lago distorcendo; pés do herói na Fase 4; FPS.
 - [ ] Água e vidro: lago da Fase 4 (ondulação, reflexo do céu ao olhar rasante); um .glb seu com vidro.

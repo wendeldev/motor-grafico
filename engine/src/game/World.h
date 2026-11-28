@@ -51,7 +51,7 @@ struct AnimRT {
 struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; };
 struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d; };   // pulo/gravidade: só fases 3D
 enum class AIMode { Patrol, Chase, PatrolChase, Idle };
-struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; bool pathfinding; };
+struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; bool pathfinding; bool needSight; };
 struct ProjectileP { float speed, gravity, lifetime, damage; int team; bool destroyOnHit, destroyOnWall; };  // team: -1 = do atirador
 struct ShooterP { int projectileType; float cooldown, offsetY, range; int input; };
 struct PlatformP { float dx, dy, speed; };
@@ -152,6 +152,12 @@ struct Instance {
     // Deformações do modelo 3D (morph targets) pedidas pelas regras: valor atual, alvo e velocidade.
     struct Morph { float value = 0, target = 0, rate = 0; };
     std::map<std::string, Morph> morphs;
+    // Animação manual (ação "Trocar animação manualmente"): toca por cima da automática enquanto ativa.
+    bool manualActive = false;
+    int manualAnim = -1;            // animação de sprite (índice em World::anims) ou -1
+    std::string manualModelAnim;    // animação do modelo 3D (nome) ou vazio
+    float manualTime = 0, manualDur = 0;   // duração 0 = uma vez inteira
+    bool manualLoop = false;
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
@@ -311,6 +317,9 @@ public:
     int layerIndex(const std::string& id) const;
     Instance* findInstance(int uid);
     int playerIndex() const;
+    // Linha de visão de a até b: nenhum bloco sólido no caminho (em 3D, só os mais altos que a linha dos olhos);
+    // range em px (0 = sem limite); front = só se b estiver à frente de a (cone de 120° em 3D; lado em 2D).
+    bool lineOfSight(const Instance& a, const Instance& b, float range, bool front) const;
     // Quadro atual (índice na folha) de uma instância para desenhar.
     int currentFrame(const Instance& in, int* sheetOut) const;
     bool tileSolidAt(int col, int row, bool* oneWay) const;
@@ -322,7 +331,8 @@ private:
     void compileRules();
     void runRules(TriggerKind kind, int input = -1);
     void runRule(RuleRT& r, int self, int other);
-    bool evalCondition(const Json& c, int self, int other);
+    // self/other podem ser preenchidos pela condição (ex.: linha de visão por tipo: quem enxergou vira "o próprio").
+    bool evalCondition(const Json& c, int& self, int& other);
     void runAction(const Json& a, int self, int other);
     int resolveTarget(const std::string& t, int self, int other) const;
 

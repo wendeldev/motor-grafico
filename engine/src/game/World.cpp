@@ -1,4 +1,5 @@
 #include "World.h"
+#include "../render/Model3D.h"
 
 #include <algorithm>
 #include <chrono>
@@ -103,7 +104,7 @@ void World::compileType(const Json& t, TypeRT& o) {
                         : AIMode::PatrolChase;
             o.aiP = {mode, f(bb, "speed", 60), f(bb, "chaseSpeed", 100), f(bb, "chaseRange", 160), f(bb, "gravity", 1100),
                      bb.getBool("turnAtLedges", true), -1, f(bb, "contactDamage", 1), f(bb, "knockback", 220),
-                     bb.getBool("pathfinding", false)};
+                     bb.getBool("pathfinding", false), bb.getBool("needSight", false)};
             // targetType é resolvido depois que todos os tipos existem (ver init).
         } else if (ty == "health") {
             o.health = true;
@@ -435,6 +436,16 @@ float World::effectiveMaxHp(const Instance& in) const {
 
 int World::currentFrame(const Instance& in, int* sheetOut) const {
     const TypeRT& t = types[(size_t)in.type];
+    if (in.manualActive && in.manualAnim >= 0) {
+        const AnimRT& a = anims[(size_t)in.manualAnim];
+        if (!a.frames.empty() && a.sheet >= 0) {
+            int n = (int)a.frames.size();
+            int i = (int)std::floor(in.manualTime * a.fps);
+            i = in.manualLoop ? (i % n) : std::min(i, n - 1);
+            *sheetOut = a.sheet;
+            return a.frames[(size_t)i];
+        }
+    }
     if (in.curAnim >= 0) {
         const AnimRT& a = anims[(size_t)in.curAnim];
         if (!a.frames.empty() && a.sheet >= 0) {
@@ -447,6 +458,51 @@ int World::currentFrame(const Instance& in, int* sheetOut) const {
     }
     *sheetOut = t.sheet;
     return t.frame;
+}
+
+bool World::lineOfSight(const Instance& a, const Instance& b, float range, bool front) const {
+    if (a.dead || b.dead) return false;
+    const TypeRT& ta = types[(size_t)a.type];
+    const TypeRT& tb = types[(size_t)b.type];
+    // Olhos: centro da caixa (em 3D, a 60% da altura); alvo: centro da caixa (em 3D, meia altura).
+    float ax = a.x, ay = a.y - ta.h * 0.5f, bx = b.x, by = b.y - tb.h * 0.5f;
+    float az = 0, bz = 0;
+    if (is3d) {
+        ay = a.y; by = b.y;   // em 3D a caixa é a pegada no chão; a altura é z
+        az = a.z + ta.h * 0.6f;
+        bz = b.z + tb.h * 0.5f;
+    }
+    float dx = bx - ax, dy = by - ay;
+    float dist = std::sqrt(dx * dx + dy * dy);
+    if (range > 0 && dist > range) return false;
+    if (front && dist > 1e-3f) {
+        if (is3d) {
+            float h = a.heading / 57.2957795f;
+            if (std::sin(h) * dx / dist + std::cos(h) * dy / dist < 0.5f) return false;   // fora do cone de 120°
+        } else if (a.facingLeft ? dx > 0 : dx < 0) {
+            return false;
+        }
+    }
+    // Percorre o segmento em passos de 1/4 de tile; ignora a célula de partida e a de chegada.
+    int c0 = (int)std::floor(ax / tileSize), r0 = (int)std::floor(ay / tileSize);
+    int c1 = (int)std::floor(bx / tileSize), r1 = (int)std::floor(by / tileSize);
+    int steps = std::max(1, (int)std::ceil(dist / (tileSize * 0.25f)));
+    for (int i = 1; i < steps; ++i) {
+        float k = (float)i / (float)steps;
+        float x = ax + dx * k, y = ay + dy * k;
+        int c = (int)std::floor(x / tileSize), r = (int)std::floor(y / tileSize);
+        if ((c == c0 && r == r0) || (c == c1 && r == r1)) continue;
+        if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+        if (is3d) {
+            size_t ci = (size_t)(r * cols + c);
+            float z = az + (bz - az) * k;
+            if (ci < solidTop3d.size() && solidTop3d[ci] > z && solidBottom3d[ci] <= z) return false;
+        } else {
+            bool oneWay = false;
+            if (tileSolidAt(c, r, &oneWay) && !oneWay) return false;   // plataforma de mão única não tapa a vista
+        }
+    }
+    return true;
 }
 
 bool World::tileSolidAt(int c, int r, bool* oneWay) const {
@@ -648,6 +704,8 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
         dyT = (tg.y - types[(size_t)tg.type].h * 0.5f) - (in.y - t.h * 0.5f);
         float vertTol = p.gravity > 0 ? std::max(48.f, t.h * 2.f) : p.chaseRange;
         chasing = std::fabs(dxT) <= p.chaseRange && std::fabs(dyT) <= vertTol;
+        // "Só persegue se enxergar": parede no meio = continua patrulhando.
+        if (chasing && p.needSight) chasing = lineOfSight(in, tg, 0, false);
     }
     float targetVx = 0, targetVy = 0;
     bool hurt = in.hurtTimer > 0;
@@ -857,6 +915,22 @@ void World::moveAndCollide(Instance& in, const TypeRT& t, float dt) {
 }
 
 void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
+    if (in.manualActive) {
+        in.manualTime += dt;
+        // Fim: duração pedida; sem duração, quando a animação (de sprite, ou a do modelo) termina uma vez.
+        float len = in.manualDur;
+        if (len <= 0) {
+            if (in.manualAnim >= 0) {
+                const AnimRT& a = anims[(size_t)in.manualAnim];
+                len = a.fps > 0 ? (float)a.frames.size() / a.fps : 0;
+            } else if (!t.modelPath.empty()) {
+                auto m = loadModel(t.modelPath);
+                int ai = m->findAnimation(in.manualModelAnim);
+                len = ai >= 0 ? m->animations[(size_t)ai].duration : 0;
+            }
+        }
+        if (in.manualTime >= len) in.manualActive = false;   // volta para a animação automática
+    }
     AnimState s = AnimState::Idle;
     bool gravityBody = t.gravity() > 0;
     if (in.hurtTimer > 0) s = AnimState::Hurt;
@@ -990,7 +1064,7 @@ static bool compare(double a, const std::string& op, double b) {
     return a >= b;
 }
 
-bool World::evalCondition(const Json& c, int self, int other) {
+bool World::evalCondition(const Json& c, int& self, int& other) {
     const std::string ty = c.getStr("type");
     const std::string op = c.getStr("op", ">=");
     bool r = false;
@@ -1039,6 +1113,26 @@ bool World::evalCondition(const Json& c, int self, int other) {
             Rect ab = a.box(types[(size_t)a.type]);
             for (auto& o : instances)
                 if (&o != &a && !o.dead && o.type == type && ab.overlaps(o.box(types[(size_t)o.type]))) r = true;
+        }
+    } else if (ty == "lineOfSight") {
+        int to = resolveTarget(c.getStr("to", "player"), self, other);
+        float range = (float)c.getNum("range", 10) * tileSize;
+        bool front = c.getBool("front", false);
+        int watcherType = typeIndex(c.getStr("object"));
+        if (watcherType >= 0) {
+            // Algum objeto desse tipo enxerga o alvo? Quem enxergou vira "o próprio" (e o alvo "o outro")
+            // quando a regra ainda não tem esses papéis (gatilhos "A todo momento", "A cada X segundos"...).
+            for (size_t i = 0; i < instances.size() && to >= 0 && !r; ++i) {
+                if (instances[i].type != watcherType || (int)i == to) continue;
+                if (lineOfSight(instances[i], instances[(size_t)to], range, front)) {
+                    r = true;
+                    if (self < 0) self = (int)i;
+                    if (other < 0) other = to;
+                }
+            }
+        } else {
+            int from = resolveTarget(c.getStr("target", "self"), self, other);
+            r = from >= 0 && to >= 0 && from != to && lineOfSight(instances[(size_t)from], instances[(size_t)to], range, front);
         }
     } else if (ty == "hasSave") {
         r = hasSave();
@@ -1145,6 +1239,21 @@ void World::runAction(const Json& a, int self, int other) {
         cam3d.yaw = std::fmod(cam3d.yaw + (float)a.getNum("turn", 0) + 360.f, 360.f);
         if (a.getNum("pitch", 0) > 0) cam3d.pitch = clampf((float)a.getNum("pitch"), 5, 89);
         if (a.getNum("distance", 0) > 0) cam3d.distance = (float)a.getNum("distance") * tileSize;
+    } else if (ty == "setAnimation") {
+        int t = target();
+        if (t >= 0) {
+            Instance& in = instances[(size_t)t];
+            in.manualAnim = animIndex(a.getStr("animation"));
+            in.manualModelAnim = a.getStr("modelAnim");
+            // Sem nome de animação do modelo: usa o nome da animação de sprite (ex.: "Dançar" nos dois).
+            if (in.manualModelAnim.empty() && in.manualAnim >= 0)
+                if (const Json* an = findById(proj_->get("animations"), a.getStr("animation"))) in.manualModelAnim = an->getStr("name");
+            in.manualTime = 0;
+            in.manualDur = (float)std::max(0.0, a.getNum("seconds", 0));
+            in.manualLoop = a.getBool("loop", false);
+            in.manualActive = in.manualAnim >= 0 || !in.manualModelAnim.empty();
+            in.animEndFired = false;
+        }
     } else if (ty == "modelMorph") {
         int t = target();
         std::string name = a.getStr("morph");
@@ -1184,7 +1293,7 @@ void World::runAction(const Json& a, int self, int other) {
 }
 
 void World::runRule(RuleRT& r, int self, int other) {
-    for (auto& c : r.json->get("conditions").items())
+    for (auto& c : r.json->get("conditions").items())   // (a condição pode definir self/other)
         if (!evalCondition(c, self, other)) return;
     for (auto& a : r.json->get("actions").items()) runAction(a, self, other);
 }
