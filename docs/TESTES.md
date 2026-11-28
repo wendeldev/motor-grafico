@@ -103,7 +103,11 @@ muro azul: opaco = vermelho (230,26,26), recorte 0,5 = some e aparece o muro (26
 metade azul: 15 px à esquerda da divisa aparece azul (59/234) com refração e vermelho (233/59) sem ela ou com
 vidro liso. **Qualidade gráfica**: a Fase 4 jogando sai com 11 chamadas de desenho na baixa, 19 na
 média e 30 na alta, sem erros de GL ao trocar (os mapas de sombra são refeitos no tamanho novo). Na ponte JNI,
-o comando `graphics` responde o nível aplicado.
+o comando `graphics` responde o nível aplicado. **Maratona do jogo**: as 4 fases do exemplo nas 3 qualidades,
+com botões aleatórios (sequência fixa), diálogos respondidos, salvar e carregar no meio: 1080 quadros
+desenhados, 0 erros de GL, 0 vértices inválidos, sem erros de memória (AddressSanitizer). **Maratona do
+editor**: 480 movimentos de toque com todas as ferramentas, em 2D e na vista 3D, com pinça; desfazer tudo
+devolve o projeto idêntico ao original e refazer volta tudo.
 
 **Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
 desenho e 1 página, com a imagem igual à referência.

@@ -4,6 +4,7 @@
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -804,6 +805,137 @@ int main(int argc, char** argv) {
         std::printf("qualidade: chamadas de desenho baixa %d, média %d, alta %d\n", calls[0], calls[1], calls[2]);
         std::printf("%s Qualidade gráfica\n", okq ? "[ok]   " : "[FALHA]");
         ok = ok && okq;
+    }
+    // Maratona: todas as fases do exemplo, nas 3 qualidades, com botões aleatórios (sequência fixa),
+    // diálogos respondidos, fim de jogo reiniciado, salvar/carregar; cada quadro desenhado é conferido.
+    {
+        Editor em;
+        em.setViewport(W, H, 1);
+        std::string e;
+        bool okm = em.openProject(dir, e);
+        unsigned rng = 12345;
+        auto rnd = [&]() { rng = rng * 1103515245u + 12345u; return (rng >> 16) & 0x7fff; };
+        int framesDrawn = 0, glErrors = 0, badVerts = 0, dialogs = 0, endings = 0, sceneChanges = 0;
+        double worstMs = 0;
+        const Json scenes = em.project().get("scenes");
+        for (size_t si = 0; si < scenes.size() && okm; ++si) {
+            for (int q = 0; q < 3 && okm; ++q) {
+                setGraphicsQuality(q);
+                gl.setQuality(q);
+                Json c = Json::object();
+                c["cmd"] = "setScene"; c["scene"] = scenes[si].getStr("id");
+                em.command(c);
+                if (!em.startPlay("", e)) { okm = false; std::printf("startPlay falhou: %s\n", e.c_str()); break; }
+                World* w = em.play();
+                w->savePath = out + "/maratona_save.json";
+                w->setViewport(W, H);
+                std::string startScene = scenes[si].getStr("id");
+                const int frames = 360;
+                for (int f = 0; f < frames; ++f) {
+                    if (f % 12 == 0)
+                        for (int in = 0; in < In_Count; ++in) w->setInput(in, (rnd() % 100) < (in == In_Up || in == In_Right ? 45 : 20));
+                    if (w->dialog.active) {
+                        ++dialogs;
+                        w->dialogAdvance(-1);
+                        if (w->dialog.active) w->dialogAdvance(0);
+                    }
+                    if (w->ended) { ++endings; w->newGame(); }
+                    if (f == 120) w->saveGame();
+                    if (f == 240) w->loadGame();
+                    w->update(1.f / 60);
+                    if (f % 4 != 0) continue;   // desenha 1 a cada 4 quadros (llvmpipe é lento)
+                    auto t0 = std::chrono::steady_clock::now();
+                    if (em.wants3D()) {
+                        DrawList3D d;
+                        em.buildDrawList3D(d);
+                        for (auto& b : d.batches)
+                            for (auto& vx : b.verts)
+                                if (!std::isfinite(vx.x) || !std::isfinite(vx.y) || !std::isfinite(vx.z) || !std::isfinite(vx.nx)) ++badVerts;
+                        gl.render3D(d, W, H);
+                    } else {
+                        DrawList d;
+                        em.buildDrawList(d);
+                        for (auto& qd : d.quads) if (!std::isfinite(qd.x0) || !std::isfinite(qd.y0)) ++badVerts;
+                        gl.render(d, W, H);
+                    }
+                    glFinish();
+                    worstMs = std::max(worstMs, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+                    ++framesDrawn;
+                    GLenum ge = glGetError();
+                    if (ge != GL_NO_ERROR) { ++glErrors; std::printf("erro GL 0x%x na fase %zu, qualidade %d, quadro %d\n", ge, si, q, f); }
+                }
+                if (em.play() && em.play()->sceneId != startScene) ++sceneChanges;
+                em.stopPlay();
+            }
+        }
+        setGraphicsQuality(2);
+        gl.setQuality(2);
+        okm = okm && glErrors == 0 && badVerts == 0 && framesDrawn > 0;
+        std::printf("maratona do jogo: %zu fases x 3 qualidades, %d quadros desenhados (pior %.0f ms no llvmpipe), "
+                    "%d erros GL, %d vértices inválidos, %d diálogos, %d fins de jogo, %d trocas de fase\n",
+                    scenes.size(), framesDrawn, worstMs, glErrors, badVerts, dialogs, endings, sceneChanges);
+        std::printf("%s Maratona do jogo (todas as fases, todas as qualidades)\n", okm ? "[ok]   " : "[FALHA]");
+        ok = ok && okm;
+
+        // Editor: toques aleatórios com cada ferramenta, em 2D (fase 1) e na vista 3D (fase 4); desfazer tudo
+        // tem de devolver o projeto exatamente como era.
+        bool oke = em.openProject(dir, e);
+        std::string original = em.project().dump();
+        int touches = 0, glErr2 = 0;
+        const char* tools[] = {"paint", "erase", "fill", "rect", "pick", "place", "select", "pan"};
+        for (int sc : {0, 3}) {
+            Json c = Json::object();
+            c["cmd"] = "setScene"; c["scene"] = em.project().get("scenes")[(size_t)sc].getStr("id");
+            em.command(c);
+            Json o = Json::object();
+            o["cmd"] = "setOption"; o["view3d"] = sc == 3;
+            em.command(o);
+            std::string firstType = em.project().get("objectTypes")[0].getStr("id");
+            Json pt = Json::object();
+            pt["cmd"] = "setPlaceType"; pt["type"] = firstType;
+            em.command(pt);
+            size_t nLayers = em.project().get("scenes")[(size_t)sc].get("layers").size();
+            for (int round = 0; round < 40; ++round) {
+                Json t = Json::object();
+                t["cmd"] = "setTool"; t["tool"] = tools[rnd() % 8];
+                em.command(t);
+                Json l = Json::object();
+                l["cmd"] = "setLayer"; l["layer"] = (int)(rnd() % nLayers);
+                em.command(l);
+                Json tl = Json::object();
+                tl["cmd"] = "setTile"; tl["tile"] = (int)(rnd() % 4);
+                em.command(tl);
+                float x = (float)(rnd() % W), y = (float)(rnd() % H);
+                em.touch(Touch_Down, 0, x, y);
+                for (int m = 0; m < 6; ++m) {
+                    x = std::min((float)W - 1, std::max(0.f, x + (float)((int)(rnd() % 81) - 40)));
+                    y = std::min((float)H - 1, std::max(0.f, y + (float)((int)(rnd() % 81) - 40)));
+                    em.touch(Touch_Move, 0, x, y);
+                    ++touches;
+                }
+                if (rnd() % 5 == 0) {   // às vezes um segundo dedo (pinça)
+                    em.touch(Touch_Down, 1, x + 100, y);
+                    em.touch(Touch_Move, 1, x + 180, y + 20);
+                    em.touch(Touch_Up, 1, x + 180, y + 20);
+                }
+                em.touch(Touch_Up, 0, x, y);
+                if (round % 8 == 0) {
+                    if (em.wants3D()) { DrawList3D d; em.buildDrawList3D(d); gl.render3D(d, W, H); }
+                    else { DrawList d; em.buildDrawList(d); gl.render(d, W, H); }
+                    if (glGetError() != GL_NO_ERROR) ++glErr2;
+                }
+            }
+        }
+        int undos = 0;
+        while (em.state().getBool("canUndo") && undos < 10000) { em.command(Json::parse(R"({"cmd":"undo"})")); ++undos; }
+        bool same = em.project().dump() == original;
+        int redos = 0;
+        while (em.state().getBool("canRedo") && redos < 10000) { em.command(Json::parse(R"({"cmd":"redo"})")); ++redos; }
+        oke = oke && same && glErr2 == 0 && undos > 0 && redos == undos;
+        std::printf("maratona do editor: %d movimentos de toque, %d desfazer (projeto %s ao original), %d refazer, %d erros GL\n",
+                    touches, undos, same ? "igual" : "DIFERENTE", redos, glErr2);
+        std::printf("%s Maratona do editor (2D e 3D, desfazer tudo)\n", oke ? "[ok]   " : "[FALHA]");
+        ok = ok && oke;
     }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
