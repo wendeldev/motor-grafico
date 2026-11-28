@@ -83,6 +83,9 @@ static const char* kFS3 =
     "uniform vec4 u_aoRect;\n"
     "uniform float u_hasAo;\n"
     "uniform float u_aoStrength;\n"
+    "uniform float u_waves;\n"
+    "uniform float u_blend;\n"
+    "uniform float u_time;\n"
     "varying float v_ao;\n"
     "uniform float u_cutout;\n"
     "uniform float u_lit;\n"
@@ -186,7 +189,7 @@ static const char* kFS3 =
     "  vec4 c = texture2D(u_tex, v_uv) * v_color;\n"
     "  if (c.a < u_cutout) discard;\n"
     "  vec3 toEye = u_eye - v_world;\n"
-    "  vec3 rgb = c.rgb;\n"
+    "  vec3 rgb = c.rgb;\n"    "  float alpha = c.a;\n"
     "  if (u_lit > 0.5) {\n"
     "    vec3 v = normalize(toEye);\n"
     "    vec3 n = normalize(v_normal);\n"
@@ -198,6 +201,13 @@ static const char* kFS3 =
     "      vec3 tn = texture2D(u_nrmTex, sub(u_nrmRect)).xyz * 2.0 - 1.0;\n"
     "      tn.xy *= u_normalScale;\n"
     "      n = normalize(t * tn.x + b * tn.y + n * tn.z);\n"
+    "    }\n"
+    // Água: ondulação animada (duas ondas cruzadas perturbam a normal da superfície).
+    "    if (u_waves > 0.0) {\n"
+    "      vec2 q = v_world.xy * 0.09;\n"
+    "      vec2 wv = vec2(sin(q.x * 1.3 + u_time * 1.7) + sin((q.x + q.y) * 0.8 + u_time * 1.1),\n"
+    "                     cos(q.y * 1.5 - u_time * 1.4) + cos((q.x - q.y) * 0.9 + u_time * 0.9));\n"
+    "      n = normalize(n + vec3(wv * 0.06 * u_waves, 0.0));\n"
     "    }\n"
     "    float metal = u_metallic, rough = u_roughness;\n"
     "    if (u_hasMr > 0.5) {\n"
@@ -229,7 +239,11 @@ static const char* kFS3 =
     // Mapa de ambiente: reflexo da cena; quanto mais áspero, mais borrado (nível de mip maior).
     "      if (u_useEnv > 0.5) env = textureCube(u_env, r, rough * 7.0).rgb;\n"
     "#endif\n"
-    "      outc = (u_ambient * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough)) * ao;\n"
+    "      outc = (u_ambient * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough)) * ao;\n"    // Vidro/água: nos ângulos rasantes reflete mais e fica menos transparente (Fresnel).
+    "      if (u_blend > 0.5) {\n"
+    "        float fr = pow(1.0 - max(dot(n, v), 0.0), 5.0);\n"
+    "        alpha = clamp(alpha + (1.0 - alpha) * mix(0.04, 1.0, fr) * (1.0 - rough), 0.0, 1.0);\n"    "        outc = mix(outc, env * ao, fr * (1.0 - rough));\n"
+    "      }\n"
     "    }\n"
     "    outc += shade(n, v, u_sunDir, u_sunColor * sh, albedo, metal, rough);\n"
     "    for (int i = 0; i < 8; i++) {\n"
@@ -257,7 +271,7 @@ static const char* kFS3 =
     "    float f = clamp((length(toEye) - u_fogStart) / (u_fogEnd - u_fogStart), 0.0, 1.0);\n"
     "    rgb = mix(rgb, u_fogColor, f);\n"
     "  }\n"
-    "  gl_FragColor = vec4(rgb, c.a);\n"
+    "  gl_FragColor = vec4(rgb, alpha);\n"
     "}\n";
 
 // Sombra das luzes pontuais: distância até a luz (÷ alcance) em RGBA, numa face do cubo por vez.
@@ -818,7 +832,9 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     // Material do lote (PBR) e texturas extras nas unidades 2 (normais), 3 (metal/rugosidade) e 4 (emissivo).
     GLint uPbr = glGetUniformLocation(program3d_, "u_pbr"), uMet = glGetUniformLocation(program3d_, "u_metallic"),
           uRough = glGetUniformLocation(program3d_, "u_roughness"), uNS = glGetUniformLocation(program3d_, "u_normalScale"),
-          uEm = glGetUniformLocation(program3d_, "u_emissive"), uPush = glGetUniformLocation(program3d_, "u_shadowPush");
+          uEm = glGetUniformLocation(program3d_, "u_emissive"), uPush = glGetUniformLocation(program3d_, "u_shadowPush"),
+          uWaves = glGetUniformLocation(program3d_, "u_waves"), uBlend = glGetUniformLocation(program3d_, "u_blend");
+    glUniform1f(glGetUniformLocation(program3d_, "u_time"), L.time);
     glUniform1i(glGetUniformLocation(program3d_, "u_nrmTex"), 2);
     glUniform1i(glGetUniformLocation(program3d_, "u_mrTex"), 3);
     glUniform1i(glGetUniformLocation(program3d_, "u_emTex"), 4);
@@ -836,6 +852,8 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         glUniform3f(uEm, m.emissive.r, m.emissive.g, m.emissive.b);
         glUniform1f(uPush, b.shadowPush);
         glUniform1f(uAoS, m.aoStrength);
+        glUniform1f(uWaves, m.waves);
+        glUniform1f(uBlend, m.blend ? 1.f : 0.f);
         const int texs[4] = {m.normalTex, m.mrTex, m.emissiveTex, m.aoTex};
         for (int k = 0; k < 4; ++k) {
             const Entry* x = texs[k] >= 0 && texs[k] < (int)ents.size() ? ents[(size_t)texs[k]] : nullptr;
@@ -880,7 +898,10 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
             for (const Batch3D& b : list.batches) {
                 if (b.translucent != translucent || b.shadowOnly || b.verts.empty()) continue;
                 sendMaterial(b);
-                if (!translucent) sendLights(b);
+                // Transparentes iluminados (vidro, água) recebem luz; sombras redondas não.
+                if (translucent) glUniform1f(uLit, b.mat.blend ? 1.f : 0.f);
+                else glUniform1f(uCut, b.mat.cutoff >= 0 ? b.mat.cutoff : 0.5f);
+                if (!translucent || b.mat.blend) sendLights(b);
                 const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
                 glBindTexture(GL_TEXTURE_2D, e->tex);
                 uploadBatch(b, e);

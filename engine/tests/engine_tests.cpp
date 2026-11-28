@@ -1837,7 +1837,7 @@ static void testLighting3D() {
         DrawList3D dd;
         buildScene3D(ww, v, dd);
         size_t n = 0;
-        for (auto& bt : dd.batches) if (bt.translucent) n += bt.verts.size();
+        for (auto& bt : dd.batches) if (bt.translucent && !bt.mat.blend) n += bt.verts.size();
         return n;
     };
     size_t withShadows = translucentTris(w);
@@ -2079,7 +2079,7 @@ static void testPbrShadowsLights() {
     int silhouettes = 0, blobs = 0;
     for (auto& b : d.batches) {
         if (b.shadowOnly) silhouettes += (int)b.verts.size() / 6;
-        if (b.translucent) blobs += (int)b.verts.size() / 6;
+        if (b.translucent && !b.mat.blend) blobs += (int)b.verts.size() / 6;   // sombras redondas (não a água)
     }
     CHECK(silhouettes > 0 && blobs == 0);
     for (auto& b : d.batches) if (b.shadowOnly) CHECK(b.caster && !b.translucent);
@@ -2184,6 +2184,95 @@ static void testAmbientOcclusion() {
     CHECK(notOne == 0);
 }
 
+static void testTransparency() {
+    std::string dir = prepareDemoDir("transparencia"), err;
+    clearModelCache();
+    // glTF com três materiais: vidro (BLEND), folhas (MASK 0,3) e opaco.
+    std::vector<float> pos = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    std::vector<unsigned char> bytes((const unsigned char*)pos.data(), (const unsigned char*)pos.data() + pos.size() * 4);
+    Json g = Json::parse(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+      "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0},{"attributes":{"POSITION":0},"material":1},
+                               {"attributes":{"POSITION":0},"material":2}]}],
+      "materials":[{"alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorFactor":[0.6,0.8,1,0.3],"metallicFactor":0,"roughnessFactor":0.05}},
+                   {"alphaMode":"MASK","alphaCutoff":0.3,"pbrMetallicRoughness":{"metallicFactor":0}},
+                   {"pbrMetallicRoughness":{"baseColorFactor":[1,1,1,0.2],"metallicFactor":0}}],
+      "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+      "bufferViews":[{"buffer":0,"byteLength":36}],"buffers":[{"byteLength":36}]})");
+    g["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64(bytes);
+    std::string path = dir + "/models/vidro.gltf";
+    writeTextFile(path, g.dump());
+    auto m = loadModel(path);
+    CHECK(m->ok() && m->parts.size() == 3);
+    if (m->parts.size() != 3) return;
+    CHECK(m->parts[0].mat.alphaMode == 2 && m->parts[1].mat.alphaMode == 1 && m->parts[2].mat.alphaMode == 0);
+    CHECK_NEAR(m->parts[1].mat.alphaCutoff, 0.3, 1e-5);
+    // Na cena: vidro num lote translúcido iluminado (sem sombra), folhas com recorte 0,3, opaco ignora o alfa.
+    TestGame tg(false);
+    tg.p["scenes"][0]["projection"] = "3d";
+    Json md = Json::object();
+    md["id"] = "model_vidro"; md["name"] = "Vidro"; md["file"] = path;
+    tg.p["models"].push(md);
+    std::string t = tg.add("decoration", "Janela");
+    tg.type(t)["model"] = "model_vidro";
+    tg.place(t, 5 * 32, 5 * 32);
+    tg.place(t, 9 * 32, 5 * 32);
+    World w;
+    tg.start(w);
+    View3D v = makeView3D(World::to3D(7 * 32, 5 * 32, 0), 0, 40, 300, 60, 1280, 800);
+    DrawList3D d;
+    buildScene3D(w, v, d);
+    int glass = 0, mask = 0, opaque = 0;
+    for (auto& b : d.batches) {
+        if (b.translucent && b.mat.blend) { ++glass; CHECK(!b.caster && b.lightsAssigned); }
+        if (!b.translucent && std::fabs(b.mat.cutoff - 0.3f) < 1e-5f) ++mask;
+        if (!b.translucent && b.mat.cutoff == 0.f && b.mat.pbr) ++opaque;
+    }
+    CHECK(glass == 1 && mask == 1 && opaque == 1);
+    // Translúcidos iluminados vêm por último, triângulos do mais longe para o mais perto.
+    bool last = !d.batches.empty() && d.batches.back().mat.blend;
+    CHECK(last);
+    if (last) {
+        const auto& vs = d.batches.back().verts;
+        float prev = 1e30f;
+        bool sorted = true;
+        for (size_t i = 0; i + 2 < vs.size(); i += 3) {
+            Vec3 c((vs[i].x + vs[i + 1].x + vs[i + 2].x) / 3, (vs[i].y + vs[i + 1].y + vs[i + 2].y) / 3, (vs[i].z + vs[i + 1].z + vs[i + 2].z) / 3);
+            float dist = (c - v.eye).length();
+            sorted = sorted && dist <= prev + 1e-3f;
+            prev = dist;
+        }
+        CHECK(sorted && vs.size() == 6);
+    }
+    // Camada de água no exemplo (Fase 4): translúcida, com ondas e reflexo; quem anda não sobe nela.
+    Json p;
+    createDemoProject(dir, err);
+    loadProject(dir, p, err);
+    World w4;
+    w4.init(p, dir, true, err);
+    w4.loadScene(p["scenes"][3].getStr("id"), err);
+    const LayerRT* water = nullptr;
+    for (auto& l : w4.layers) if (l.water) water = &l;
+    CHECK(water != nullptr);
+    CHECK_NEAR(w4.cellTopAt(4.5f * 32, 15.5f * 32), 0, 1e-5);       // lago: chão continua no fundo
+    DrawList3D d4;
+    buildScene3D(w4, makeView3D(w4.cam3d.target, 0, 55, 400, 60, 1280, 800), d4);
+    bool waterBatch = false;
+    for (auto& b : d4.batches)
+        if (b.translucent && b.mat.blend && b.mat.waves > 0 && b.mat.pbr && !b.caster) waterBatch = !b.verts.empty();
+    CHECK(waterBatch);
+    // Camada com opacidade 0,5 (sem ser água): transparente, sem ondas.
+    Json& sc = tg.p["scenes"][0];
+    sc["layers"][1]["opacity"] = 0.5;
+    for (int c = 0; c < 10; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+    World w5;
+    tg.start(w5);
+    DrawList3D d5;
+    buildScene3D(w5, v, d5);
+    bool half = false;
+    for (auto& b : d5.batches) if (b.translucent && b.mat.blend && b.mat.waves == 0 && !b.mat.pbr && !b.verts.empty()) half = true;
+    CHECK(half);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2205,6 +2294,7 @@ int main(int argc, char** argv) {
         {"Morph targets (deformações)", testMorphTargets},
         {"PBR, sombra de sprites e muitas luzes", testPbrShadowsLights},
         {"Oclusão de ambiente", testAmbientOcclusion},
+        {"Transparência (vidro, água)", testTransparency},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

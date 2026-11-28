@@ -78,6 +78,7 @@ static void normalizeLayer(Json& l, int cols, int rows) {
         // Fases 3D: altura dos blocos e elevação da base, em tiles (sólido = bloco de 1 tile).
         setDefault(l, "height3d", l.getBool("solid", false) ? 1.0 : 0.0);
         setDefault(l, "elevation3d", 0.0);
+        setDefault(l, "water", false);
         Json& t = l["tiles"];
         if (!t.isArray()) t = Json::array();
         size_t need = (size_t)cols * (size_t)rows;
@@ -702,7 +703,8 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         l4.insert(3, crates);
         auto T = [&](Json& layer, int c, int r, int v) { layer["tiles"][(size_t)(r * n + c)] = v; };
         for (int r = 0; r < n; ++r) for (int c = 0; c < n; ++c) T(l4[1], c, r, (c == 9 || r == 10) ? 4 : 0);
-        for (int r = 14; r < 17; ++r) for (int c = 3; c < 6; ++c) T(l4[1], c, r, 3);   // lago
+        // Lago: fundo de pedras e, por cima, uma camada de água (transparente, reflete e ondula).
+        for (int r = 14; r < 17; ++r) for (int c = 3; c < 6; ++c) T(l4[1], c, r, 4);
         Json& wl = l4[2];
         for (int i = 0; i < n; ++i) { T(wl, i, 0, 1); T(wl, 0, i, 1); T(wl, i, n - 1, 1); T(wl, n - 1, i, 1); }
         for (int c = 3; c <= 7; ++c) T(wl, c, 5, 1);                                     // muro interno
@@ -710,6 +712,16 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         Json& cr = l4[3];
         T(cr, 12, 4, 2); T(cr, 13, 4, 2); T(cr, 12, 5, 2); T(cr, 6, 12, 2); T(cr, 15, 9, 2);
         std::string ol = l4[4].getStr("id");
+        {
+            Json water = newLayer(p, "tiles", "Água");
+            normalizeLayer(water, n, n);
+            water["tileset"] = shB.getStr("id");
+            water["water"] = true;
+            water["opacity"] = 0.7;
+            water["elevation3d"] = 0.06;
+            for (int r = 14; r < 17; ++r) for (int c = 3; c < 6; ++c) T(water, c, r, 3);
+            l4.push(water);   // depois da camada de objetos: não muda os índices das outras
+        }
         // Modelos 3D importados (gerados por tools/gen_demo_models.py): .glb com cores, .glb com
         // textura embutida e .obj + .mtl. Em fases 2D esses objetos usam o sprite indicado.
         const char* models[][3] = {{"Árvore", "models/arvore.glb", "5"}, {"Baú", "models/bau.glb", "6"},

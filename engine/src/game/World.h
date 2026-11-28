@@ -107,6 +107,7 @@ struct LayerRT {
     float offsetX = 0, offsetY = 0, imageScale = 1;
     // Modo 3D: altura dos blocos (0 = chão plano) e elevação da base, em pixels do mundo.
     float height3d = 0, elevation3d = 0;
+    bool water = false;             // 3D: água (transparente, reflete, ondula; não serve de chão)
 };
 
 struct Instance {

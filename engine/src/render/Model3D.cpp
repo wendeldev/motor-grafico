@@ -690,6 +690,9 @@ struct Gltf {
                 mt.emissiveTexture = texOf(mat.get("emissiveTexture"));
                 mt.occlusionTexture = texOf(mat.get("occlusionTexture"));
                 mt.occlusionStrength = (float)mat.get("occlusionTexture").getNum("strength", 1);
+                std::string am = mat.getStr("alphaMode", "OPAQUE");
+                mt.alphaMode = am == "BLEND" ? 2 : am == "MASK" ? 1 : 0;
+                mt.alphaCutoff = (float)mat.getNum("alphaCutoff", 0.5);
                 const Json& ef = mat.get("emissiveFactor");
                 if (ef.size() == 3) mt.emissive = Color((float)ef[0].num(), (float)ef[1].num(), (float)ef[2].num(), 1);
                 else if (!mt.emissiveTexture.empty()) mt.emissive = Color(0, 0, 0, 1);   // spec: fator padrão 0

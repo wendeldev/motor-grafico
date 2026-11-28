@@ -27,9 +27,13 @@ struct Material3D {
     int normalTex = -1, mrTex = -1, emissiveTex = -1;
     int aoTex = -1;                          // oclusão do glTF (canal R)
     float aoStrength = 1;
+    // Transparência: blend = mistura (vidro, água; lote translúcido iluminado); cutoff = recorte do alfa nos
+    // opacos (-1 = padrão 0,5 dos sprites; 0 = alfa ignorado, glTF "OPAQUE"). waves = ondulação de água.
+    bool blend = false;
+    float cutoff = -1, waves = 0;
     bool operator==(const Material3D& o) const {
         return pbr == o.pbr && metallic == o.metallic && roughness == o.roughness && normalScale == o.normalScale &&
-               aoTex == o.aoTex && aoStrength == o.aoStrength &&
+               aoTex == o.aoTex && aoStrength == o.aoStrength && blend == o.blend && cutoff == o.cutoff && waves == o.waves &&
                emissive.r == o.emissive.r && emissive.g == o.emissive.g && emissive.b == o.emissive.b &&
                normalTex == o.normalTex && mrTex == o.mrTex && emissiveTex == o.emissiveTex;
     }
@@ -72,6 +76,7 @@ struct Lighting3D {
     Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
     float horizonY = 0.6f;                   // altura do horizonte na tela (0 = topo, 1 = base)
     float aoStrength = 0.6f;                 // oclusão de ambiente dos blocos (0 = desligada)
+    float time = 0;                          // segundos (ondulação da água)
     // Reflexos (mapa de ambiente): de onde a cena é vista para o cubo de reflexo.
     bool reflections = false;
     Vec3 probe;
@@ -106,8 +111,9 @@ struct DrawList3D {
     // Quadrilátero a-b-c-d (sentido anti-horário visto de frente), com a normal n.
     // ao: oclusão por vértice (a, b, c, d) ou nulo (sem oclusão).
     void quad(int tex, bool translucent, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float v0, float u1, float v1, Color col,
-              Vec3 n = Vec3(0, 0, 1), bool caster = true, bool shadowOnly = false, const float* ao = nullptr) {
-        Batch3D& bt = batch(tex, translucent, caster && !translucent, nullptr, shadowOnly);
+              Vec3 n = Vec3(0, 0, 1), bool caster = true, bool shadowOnly = false, const float* ao = nullptr,
+              const Material3D* mat = nullptr) {
+        Batch3D& bt = batch(tex, translucent, caster && !translucent, mat, shadowOnly);
         auto mk = [&](Vec3 p, float u, float v, int i) {
             Vertex3D vx{p.x, p.y, p.z, u, v, col.r, col.g, col.b, col.a, n.x, n.y, n.z};
             if (ao) vx.ao = ao[i];

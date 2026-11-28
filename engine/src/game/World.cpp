@@ -333,6 +333,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
             r.oneWay = l.getBool("oneWay", false);
             r.height3d = f(l, "height3d", r.solid ? 1.f : 0.f) * tileSize;
             r.elevation3d = f(l, "elevation3d", 0) * tileSize;
+            r.water = l.getBool("water", false);
             r.tiles.assign((size_t)(cols * rows), -1);
             // Tabela de colisão por tile: padrão da camada, sobrescrito pelo tileset.
             int8_t def = !r.solid ? 0 : (r.oneWay ? 2 : 1);
@@ -363,7 +364,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
     stepUp3d = tileSize * 0.34f;
     if (is3d) {
         for (auto& l : layers) {
-            if (l.kind != LayerKind::Tiles) continue;
+            if (l.kind != LayerKind::Tiles || l.water) continue;   // água: quem anda passa por dentro (molha os pés)
             for (size_t i = 0; i < l.tiles.size(); ++i) {
                 if (l.tiles[i] < 0) continue;
                 float top = l.elevation3d + std::max(0.f, l.height3d);

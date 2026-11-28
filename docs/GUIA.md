@@ -158,6 +158,11 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - **Oclusão de ambiente**: cantos, a base dos muros e o chão encostado nos blocos ficam mais escuros, como na
   vida real (a luz do céu chega menos ali). Ajuste a força em Fases (*Oclusão de ambiente*, 0 = desligada).
   Modelos .glb com textura de oclusão (*Ambient Occlusion* assada no Blender) também a usam.
+- **Transparência e água**: numa camada de tiles, **opacidade** menor que 1 a deixa transparente em 3D;
+  marque **3D: água** para ela também refletir o céu e o cenário e ondular (o exemplo tem um lago assim, com o
+  fundo de pedras aparecendo). Quem anda passa por dentro da água (o chão é o fundo). Modelos .glb seguem o
+  modo de transparência do material (*Blend Mode* no Blender): **Opaque** ignora o alfa, **Alpha Clip**
+  recorta (folhas, grades) e **Alpha Blend** mistura (vidro) — vidro reflete mais nos ângulos rasantes.
 - **Céu e neblina**: no mesmo lugar, *Céu em degradê* (cor do alto e do horizonte; o horizonte acompanha a
   inclinação da câmera) e a **neblina** (início e fim em tiles a partir da câmera; fim 0 = sem). A neblina
   usa a cor do horizonte, então o que está longe se funde ao céu. Para noite: céu escuro, ambiente baixo e

@@ -74,7 +74,7 @@ struct AoGrid {
     std::vector<std::vector<std::pair<float, float>>> cells;   // intervalos [base, topo) sólidos por célula
     explicit AoGrid(const World& world) : w(world), ts((float)world.tileSize), cells((size_t)(world.cols * world.rows)) {
         for (const LayerRT& l : w.layers) {
-            if (l.kind != LayerKind::Tiles || !l.visible || l.height3d <= 0) continue;
+            if (l.kind != LayerKind::Tiles || !l.visible || l.height3d <= 0 || l.water || l.opacity < 0.99f) continue;
             for (int i = 0; i < w.cols * w.rows; ++i)
                 if (l.tiles[(size_t)i] >= 0) cells[(size_t)i].push_back({l.elevation3d, l.elevation3d + l.height3d});
         }
@@ -109,12 +109,25 @@ void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStre
     const float z0 = l.elevation3d, h = l.height3d;
     auto at = [&](int c, int r) { return (c < 0 || r < 0 || c >= w.cols || r >= w.rows) ? -1 : l.tiles[(size_t)(r * w.cols + c)]; };
     // Face com os cantos em coordenadas do mapa (x, y, z), normal do mapa (y para o sul) e oclusão por canto.
+    // Camada transparente (opacidade < 1) ou de água: lote translúcido iluminado, sem sombra projetada.
+    bool see = l.water || l.opacity < 0.99f;
+    Material3D tmat;
+    if (see) {
+        tmat.blend = true;
+        if (l.water) {
+            tmat.pbr = true;          // reflete o céu/cenário com Fresnel
+            tmat.metallic = 0;
+            tmat.roughness = 0.06f;
+            tmat.waves = 1;
+        }
+    }
     auto face = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 nMap, float u0, float v0, float u1, float v1, Color col) {
         Vec3 m = (a + b + c + d) * 0.25f;
         float o[4] = {ao.at(a, nMap, m, aoStrength), ao.at(b, nMap, m, aoStrength), ao.at(c, nMap, m, aoStrength),
                       ao.at(d, nMap, m, aoStrength)};
         auto P = [](Vec3 p) { return World::to3D(p.x, p.y, p.z); };
-        out.quad(tex, false, P(a), P(b), P(c), P(d), u0, v0, u1, v1, col, Vec3(nMap.x, -nMap.y, nMap.z), true, false, o);
+        out.quad(tex, see, P(a), P(b), P(c), P(d), u0, v0, u1, v1, col, Vec3(nMap.x, -nMap.y, nMap.z), !see, false, o,
+                 see ? &tmat : nullptr);
     };
     for (int r = 0; r < w.rows; ++r) {
         for (int c = 0; c < w.cols; ++c) {
@@ -196,7 +209,12 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         mat.emissiveTex = p.mat.emissiveTexture.empty() ? -1 : out.texture(p.mat.emissiveTexture);
         mat.aoTex = p.mat.occlusionTexture.empty() ? -1 : out.texture(p.mat.occlusionTexture);
         mat.aoStrength = p.mat.occlusionStrength;
-        Batch3D& b = out.batch(tex, false, true, &mat);
+        // Transparência do glTF: OPAQUE ignora o alfa; MASK recorta; BLEND mistura (sem projetar sombra).
+        bool blendPart = p.mat.pbr ? p.mat.alphaMode == 2 : p.color.a < 0.99f;
+        if (p.mat.pbr) mat.cutoff = p.mat.alphaMode == 1 ? p.mat.alphaCutoff : 0.f;
+        mat.blend = blendPart;
+        if (blendPart) mat.cutoff = -1;
+        Batch3D& b = out.batch(tex, blendPart, !blendPart, &mat);
         b.verts.reserve(b.verts.size() + p.verts.size());
         // Arquivo: Y para cima, frente em +Z. Mapa: x leste, y sul (frente do modelo), z para cima.
         // Direções (normal, tangente) giram com o modelo; no espaço 3D o y do mapa é invertido.
@@ -346,6 +364,7 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         if (lights[i].second.shadow && lt.shadowLights.size() < kMaxShadowLights) lt.shadowLights.push_back((int)i);
     }
     lt.aoStrength = L.ao;
+    lt.time = w.time;
     AoGrid aoGrid(w);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
@@ -354,6 +373,37 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         else if (l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
     }
     assignLights(out, 4.f * w.tileSize);
+    sortTranslucent(out, view.eye);
+}
+
+void sortTranslucent(DrawList3D& out, Vec3 eye) {
+    // Transparentes iluminados (vidro, água): triângulos do mais longe para o mais perto, e os lotes também,
+    // para a mistura sair certa. Sombras redondas (não iluminadas, no chão) vão antes de todos.
+    auto dist = [&](const Vertex3D* t) {
+        Vec3 c((t[0].x + t[1].x + t[2].x) / 3.f, (t[0].y + t[1].y + t[2].y) / 3.f, (t[0].z + t[1].z + t[2].z) / 3.f);
+        return (c - eye).length();
+    };
+    std::vector<std::pair<float, size_t>> order;
+    for (size_t i = 0; i < out.batches.size(); ++i) {
+        Batch3D& b = out.batches[i];
+        if (!b.translucent || !b.mat.blend || b.verts.size() < 3) continue;
+        size_t n = b.verts.size() / 3;
+        std::vector<std::pair<float, size_t>> tris(n);
+        for (size_t k = 0; k < n; ++k) tris[k] = {dist(&b.verts[k * 3]), k};
+        std::sort(tris.begin(), tris.end(), [](const auto& a, const auto& c) { return a.first > c.first; });
+        std::vector<Vertex3D> sorted;
+        sorted.reserve(b.verts.size());
+        for (auto& t : tris) sorted.insert(sorted.end(), b.verts.begin() + (long)(t.second * 3), b.verts.begin() + (long)(t.second * 3 + 3));
+        b.verts.swap(sorted);
+        order.push_back({tris.front().first, i});
+    }
+    if (order.empty()) return;
+    std::sort(order.begin(), order.end(), [](const auto& a, const auto& c) { return a.first > c.first; });
+    std::vector<Batch3D> res;
+    res.reserve(out.batches.size());
+    for (Batch3D& b : out.batches) if (!(b.translucent && b.mat.blend)) res.push_back(std::move(b));
+    for (auto& o : order) res.push_back(std::move(out.batches[o.second]));
+    out.batches = std::move(res);
 }
 
 void assignLights(DrawList3D& out, float chunk) {
@@ -371,7 +421,7 @@ void assignLights(DrawList3D& out, float chunk) {
         Vec3 q(clampf(p.pos.x, lo.x, hi.x), clampf(p.pos.y, lo.y, hi.y), clampf(p.pos.z, lo.z, hi.z));
         return (q - p.pos).length() / std::max(1.f, p.radius);
     };
-    auto needs = [&](const Batch3D& b) { return !b.translucent && !b.shadowOnly && !b.verts.empty(); };
+    auto needs = [&](const Batch3D& b) { return (!b.translucent || b.mat.blend) && !b.shadowOnly && !b.verts.empty(); };
     auto count = [&](const Batch3D& b) {
         Vec3 lo, hi;
         bounds(b.verts, lo, hi);

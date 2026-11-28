@@ -366,6 +366,14 @@ public class ScenesDialog extends EditDialog {
                         0, 20, 0.25, ObjectTypesDialog.setter(l, "height3d")));
                 box.addView(Ui.stepper(ctx, "3D: elevação da base (tiles)", l.optDouble("elevation3d", 0), 0, 20, 0.25,
                         ObjectTypesDialog.setter(l, "elevation3d")));
+                box.addView(Ui.check(ctx, "3D: água (transparente, reflete e ondula; use opacidade < 1 e elevação ~0,05)",
+                        l.optBoolean("water", false), new Ui.Callback<Boolean>() {
+                            @Override
+                            public void on(Boolean v) {
+                                Proj.put(l, "water", v);
+                            }
+                        }));
+                box.addView(Ui.hint(ctx, "Em 3D, opacidade menor que 1 deixa a camada transparente (vidro, gelo, água)."));
             }
         } else if (kind.equals("objects")) {
             box.addView(Ui.check(ctx, "Ordenar por Y (2.5D: quem está mais abaixo fica na frente)", l.optBoolean("ySort"),

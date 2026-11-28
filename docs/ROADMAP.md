@@ -160,8 +160,14 @@ degradê não entortar; força ajustável por fase; textura de oclusão do glTF 
 Afeta só a luz indireta (ambiente, reflexos, luz de preenchimento das tochas), não a luz direta.
 Não há oclusão em espaço de tela (SSAO): pesada demais para GLES2 no tablet e exigiria textura de profundidade.
 
-**Ainda não incluído:** transparência parcial em modelos (alfa misturado), contato modelo-chão além da
-sombra.
+**Transparência (vidro, água) ✅**: modos do glTF — OPAQUE (alfa ignorado), MASK (recorte com alphaCutoff) e
+BLEND (mistura); transparentes iluminados (luz, sombras recebidas, reflexo, Fresnel que aumenta reflexo e
+opacidade nos ângulos rasantes), ordenados de trás para a frente por triângulo e por lote, sem projetar
+sombra; camadas de tiles com opacidade < 1 transparentes; camada de **água** (reflete, ondulação animada na
+normal, não serve de chão). Exemplo: lago da Fase 4. Limite: a ordenação é por triângulo (peças que se
+cruzam podem trocar de ordem num quadro); a água não refrata nem tem espuma.
+
+**Ainda não incluído:** contato modelo-chão além da sombra; refração.
 
 ## O que não será prometido
 

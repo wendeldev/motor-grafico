@@ -676,6 +676,47 @@ int main(int argc, char** argv) {
         std::printf("%s Oclusão de ambiente\n", oka ? "[ok]   " : "[FALHA]");
         ok = ok && oka;
     }
+    // Transparência: placa vermelha com alfa 0,4 na frente de um muro azul, nos três modos do glTF.
+    {
+        View3D v = makeView3D(Vec3(0, 0, 60), 0, 10, 300, 60, W, H);
+        auto scene = [&](int mode, std::vector<uint8_t>& img) {   // 0 OPAQUE, 1 MASK (0,5), 2 BLEND
+            DrawList3D d;
+            d.clear = Color(0, 0, 0, 1);
+            d.viewProj = v.viewProj;
+            d.lighting.sun = Color(0, 0, 0, 1);
+            d.lighting.ambient = Color(1, 1, 1, 1);
+            d.lighting.shadows = false;
+            d.lighting.sky = false;
+            d.lighting.eye = v.eye;
+            d.quad(-1, false, Vec3(-400, 200, 0), Vec3(400, 200, 0), Vec3(400, 200, 300), Vec3(-400, 200, 300), 0, 0, 1, 1,
+                   Color(0.1f, 0.2f, 0.9f, 1), Vec3(0, -1, 0));
+            Material3D m;
+            m.blend = mode == 2;
+            m.cutoff = mode == 1 ? 0.5f : mode == 0 ? 0.f : -1.f;
+            Batch3D& b = d.batch(-1, mode == 2, mode != 2, &m);
+            Color c(0.9f, 0.1f, 0.1f, 0.4f);
+            auto vx = [&](float x, float z) { return Vertex3D{x, 0, z, 0, 0, c.r, c.g, c.b, c.a, 0, -1, 0}; };
+            b.verts = {vx(-100, 0), vx(100, 0), vx(100, 120), vx(-100, 0), vx(100, 120), vx(-100, 120)};
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        float sx, sy, dd;
+        v.toScreen(Vec3(0, 0, 60), sx, sy, dd);
+        std::vector<uint8_t> img;
+        int px[3][3];
+        for (int mode = 0; mode < 3; ++mode) {
+            scene(mode, img);
+            const uint8_t* p = &img[((size_t)sy * W + (size_t)sx) * 4];
+            for (int k = 0; k < 3; ++k) px[mode][k] = p[k];
+        }
+        bool okt = px[0][0] > 200 && px[0][2] < 40           // OPAQUE: alfa ignorado, vermelho cheio
+                   && px[1][2] > 200 && px[1][0] < 40        // MASK: 0,4 < 0,5, recortado: aparece o muro
+                   && px[2][0] > 80 && px[2][2] > 80;        // BLEND: mistura vermelho e azul
+        std::printf("transparência: opaco %d,%d,%d; recorte %d,%d,%d; mistura %d,%d,%d\n", px[0][0], px[0][1], px[0][2],
+                    px[1][0], px[1][1], px[1][2], px[2][0], px[2][1], px[2][2]);
+        std::printf("%s Transparência dos modelos (opaco, recorte, mistura)\n", okt ? "[ok]   " : "[FALHA]");
+        ok = ok && okt;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

@@ -29,5 +29,7 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out);
 // kMaxBatchLights que o alcançam. Lotes alcançados por mais luzes são divididos em pedaços do mapa.
 constexpr size_t kMaxSceneLights = 64, kMaxBatchLights = 8, kMaxShadowLights = 4;
 void assignLights(DrawList3D& out, float chunk);
+// Ordena os transparentes iluminados de trás para a frente (vista de eye).
+void sortTranslucent(DrawList3D& out, Vec3 eye);
 
 } // namespace mg
