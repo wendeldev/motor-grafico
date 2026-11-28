@@ -303,6 +303,19 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - Nos menus (pausa, inventário, diálogo, fim): direcional move entre os botões, **A** confirma, **B** volta.
 - Vale no editor (ao testar) e no jogo exportado.
 
+## Andar em 360° (analógico)
+
+- O **analógico** do controle e o **joystick na tela** andam em **qualquer ângulo**, não só nas 8 direções,
+  e a velocidade acompanha a inclinação: pouco inclinado anda devagar, até o fim corre.
+- Vale para personagens *visto de cima*, fases **isométricas** e **3D** (a direção segue a câmera).
+  No *personagem de plataforma*, o eixo horizontal dá a velocidade (andar devagar ou correr).
+- Joystick na tela: **Controles touch → + Joystick analógico**. Posicione e ajuste o raio na
+  pré-visualização. Dica: tire os botões ◀ ▶ se usar o joystick.
+- Perto do centro há uma pequena **zona morta** (o personagem não escorrega com o dedo parado no meio).
+  Botões e direcional continuam funcionando e têm prioridade quando apertados.
+- Escadas e a condição *Botão segurado* entendem o analógico (inclinar mais da metade conta como apertar).
+- Durante cutscenes o analógico é ignorado.
+
 ## Qualidade gráfica
 
 - Durante o jogo, no menu de pausa (**⏸**), *Qualidade gráfica e FPS* escolhe a **qualidade gráfica** e liga o contador de FPS.

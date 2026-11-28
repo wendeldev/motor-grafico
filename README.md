@@ -72,6 +72,7 @@ com textura embutida).*
 | Caminhos de patrulha (ferramenta Caminho, comportamento Seguir caminho) | pronto |
 | Menu de pausa e inventário (usar e equipar itens) | pronto |
 | Controle bluetooth (gamepad) e teclado | pronto |
+| Andar em 360° (joystick na tela e analógico, velocidade pela inclinação) | pronto |
 | Corte automático de spritesheet (quadros e animações por linha) | pronto |
 | Editor de pixel art (sprites e tiles, quadros, pele de cebola) | pronto |
 | Cutscenes (câmera, falas, esperas, movimentos, escurecer, ações) | pronto |

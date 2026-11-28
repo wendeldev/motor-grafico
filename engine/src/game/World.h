@@ -250,6 +250,12 @@ public:
     void update(float dt);
     void step(float dt);
     void setInput(int input, bool down);
+    // Entrada analógica (joystick virtual, analógico do controle): x direita, y baixo, de -1 a 1; o comprimento é a
+    // intensidade (velocidade proporcional). Abaixo de kAnalogDeadZone, conta como solto.
+    void setAxis(float x, float y);
+    float axisX() const { return axisX_; }
+    float axisY() const { return axisY_; }
+    static constexpr float kAnalogDeadZone = 0.15f;
     void setViewport(int w, int h) { viewW_ = w; viewH_ = h; }
     void snapCamera();
 
@@ -457,6 +463,11 @@ private:
     std::vector<Instance> pending_;
     std::vector<int> deathQueue_;
     bool held_[In_Count] = {};
+    float axisX_ = 0, axisY_ = 0;
+    // Direção apertada: botão digital ou analógico inclinado mais da metade naquela direção.
+    bool dirHeld(int input) const;
+    // Analógico ativo: intensidade já sem a zona morta (0..1) e direção normalizada.
+    bool analog(float& dx, float& dy, float& mag) const;
     bool pressedLatch_[In_Count] = {};
     bool pressed_[In_Count] = {};
     float accumulator_ = 0;

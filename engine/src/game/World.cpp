@@ -739,6 +739,35 @@ bool World::solidBelow(float x, float y) const {
 
 // ------------------------------------------------------------------ entrada
 
+void World::setAxis(float x, float y) {
+    float len = std::sqrt(x * x + y * y);
+    if (len > 1) { x /= len; y /= len; }
+    if (!std::isfinite(x) || !std::isfinite(y)) x = y = 0;
+    axisX_ = x;
+    axisY_ = y;
+}
+
+bool World::analog(float& dx, float& dy, float& mag) const {
+    float len = std::sqrt(axisX_ * axisX_ + axisY_ * axisY_);
+    if (len <= kAnalogDeadZone || cutscene.active) return false;
+    dx = axisX_ / len;
+    dy = axisY_ / len;
+    mag = std::min(1.f, (len - kAnalogDeadZone) / (1 - kAnalogDeadZone));
+    return true;
+}
+
+bool World::dirHeld(int input) const {
+    if (input >= 0 && input < In_Count && held_[input]) return true;
+    if (cutscene.active) return false;
+    switch (input) {
+        case In_Left: return axisX_ < -0.5f;
+        case In_Right: return axisX_ > 0.5f;
+        case In_Up: return axisY_ < -0.5f;
+        case In_Down: return axisY_ > 0.5f;
+        default: return false;
+    }
+}
+
 void World::setInput(int input, bool down) {
     if (input < 0 || input >= In_Count) return;
     if (down && !held_[input]) pressedLatch_[input] = true;
@@ -759,16 +788,16 @@ void World::controlPlatformer(Instance& in, const TypeRT& t, float dt) {
         }
     }
     if (ladderSpeed <= 0) in.climbing = false;
-    else if (held_[In_Up] || held_[In_Down]) in.climbing = true;
+    else if (dirHeld(In_Up) || dirHeld(In_Down)) in.climbing = true;
     if (in.climbing) {
         if (pressed_[In_Jump]) {
             in.climbing = false;
             in.vy = -p.jumpSpeed * 0.7f;
             in.jumpCut = true;
         } else {
-            float dir = (held_[In_Right] ? 1.f : 0.f) - (held_[In_Left] ? 1.f : 0.f);
+            float dir = (dirHeld(In_Right) ? 1.f : 0.f) - (dirHeld(In_Left) ? 1.f : 0.f);
             in.vx = dir * p.speed * 0.5f;
-            in.vy = ((held_[In_Down] ? 1.f : 0.f) - (held_[In_Up] ? 1.f : 0.f)) * ladderSpeed;
+            in.vy = ((dirHeld(In_Down) ? 1.f : 0.f) - (dirHeld(In_Up) ? 1.f : 0.f)) * ladderSpeed;
             if (dir < 0) in.facingLeft = true;
             else if (dir > 0) in.facingLeft = false;
             in.coyoteTimer = p.coyote;
@@ -779,7 +808,12 @@ void World::controlPlatformer(Instance& in, const TypeRT& t, float dt) {
     else in.coyoteTimer -= dt;
     bool canControl = p.controlled && in.hurtTimer <= 0;
     float dir = 0;
-    if (canControl) dir = (held_[In_Right] ? 1.f : 0.f) - (held_[In_Left] ? 1.f : 0.f);
+    if (canControl) {
+        dir = (held_[In_Right] ? 1.f : 0.f) - (held_[In_Left] ? 1.f : 0.f);
+        // Analógico: velocidade proporcional à inclinação horizontal (andar devagar ou correr).
+        float ax, ay, am;
+        if (dir == 0 && analog(ax, ay, am) && std::fabs(ax) > 0.2f) dir = (ax > 0 ? 1.f : -1.f) * std::min(1.f, std::fabs(ax) * am * 1.15f);
+    }
     float accel = dir != 0 ? p.accel : p.decel;
     if (!in.onGround) accel *= p.airControl;
     if (in.hurtTimer <= 0) in.vx = approach(in.vx, dir * p.speed, accel * dt);
@@ -809,10 +843,13 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
         in.vz = p.jumpSpeed;   // pulo em 3D
         in.airborne = true;
     }
-    float dx = 0, dy = 0;
+    float dx = 0, dy = 0, mag = 1;
     if (p.controlled && in.hurtTimer <= 0) {
         dx = (held_[In_Right] ? 1.f : 0.f) - (held_[In_Left] ? 1.f : 0.f);
         dy = (held_[In_Down] ? 1.f : 0.f) - (held_[In_Up] ? 1.f : 0.f);
+        // Analógico: qualquer ângulo (360°), velocidade proporcional à inclinação.
+        float ax, ay, am;
+        if (dx == 0 && dy == 0 && analog(ax, ay, am)) { dx = ax; dy = ay; mag = am; }
     }
     float screenDx = dx;
     if (is3d && (dx != 0 || dy != 0)) {
@@ -831,8 +868,8 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
     float len = std::sqrt(dx * dx + dy * dy);
     if (len > 0) { dx /= len; dy /= len; }
     if (in.hurtTimer <= 0) {
-        in.vx = approach(in.vx, dx * p.speed, p.accel * dt);
-        in.vy = approach(in.vy, dy * p.speed, p.accel * dt);
+        in.vx = approach(in.vx, dx * p.speed * mag, p.accel * dt);
+        in.vy = approach(in.vy, dy * p.speed * mag, p.accel * dt);
     } else {
         in.vx = approach(in.vx, 0, p.accel * dt);
         in.vy = approach(in.vy, 0, p.accel * dt);
@@ -1268,7 +1305,7 @@ bool World::evalCondition(const Json& c, int& self, int& other) {
         r = t >= 0 && instances[(size_t)t].onGround;
     } else if (ty == "buttonHeld") {
         int i = inputFromName(c.getStr("input"));
-        r = i >= 0 && held_[i];
+        r = i >= 0 && dirHeld(i);
     } else if (ty == "questState") {
         auto it = state.quests.find(c.getStr("quest"));
         int s = it == state.quests.end() ? 0 : it->second;

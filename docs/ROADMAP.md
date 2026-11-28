@@ -213,6 +213,12 @@ com zona morta, A/B/X/Y/L1/R1, Start = pausa; várias fontes segurando a mesma e
 espaço, Z/X/C/V, Esc); menus navegáveis com o direcional (A confirma, B volta); botões de toque escondidos ao
 usar o controle.
 
+**Andar em 360° (analógico) ✅**: entrada analógica contínua no motor (direção + intensidade, zona morta
+radial de 15 %, comprimento limitado a 1); visto de cima/isométrico/3D andam em qualquer ângulo com velocidade
+proporcional; plataforma com velocidade horizontal proporcional; escadas e *Botão segurado* aceitam o eixo;
+analógico do controle bluetooth contínuo (o direcional segue digital); joystick virtual na tela
+("kind":"stick" nos controles touch) com base e bolinha, criado em *Controles touch*.
+
 **Corte automático de spritesheet ✅**: fundo pelo alfa ou pela cor do canto; tamanho do quadro escolhido
 entre os divisores da imagem em que nenhum desenho atravessa a borda e cada célula tem no máximo um (o que
 deixa menos células vazias); sem espaços, tira de quadros quadrados; células com desenho por linha; no editor,

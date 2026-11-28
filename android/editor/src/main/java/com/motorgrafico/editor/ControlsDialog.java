@@ -18,13 +18,19 @@ public class ControlsDialog extends EditDialog {
 
     @Override
     protected String itemLabel(JSONObject b, int i) {
+        if (isStick(b)) return b.optString("label") + "  →  Joystick analógico (andar em 360°)";
         return b.optString("label") + "  →  " + Proj.nameOfInput(b.optString("action"));
+    }
+
+    static boolean isStick(JSONObject b) {
+        return "stick".equals(b.optString("kind"));
     }
 
     @Override
     protected String emptyHint() {
         return "Cada botão envia uma ação. 'Personagem de plataforma' usa Esquerda, Direita e Pular; "
-                + "'Ataque' usa Atacar; Ação 1 e 2 servem para regras de eventos.";
+                + "'Ataque' usa Atacar; Ação 1 e 2 servem para regras de eventos. O joystick analógico anda em "
+                + "qualquer ângulo (visto de cima, isométrico e 3D), mais rápido quanto mais longe do centro.";
     }
 
     @Override
@@ -38,6 +44,20 @@ public class ControlsDialog extends EditDialog {
                 Proj.put(b, "x", 0.9);
                 Proj.put(b, "y", 0.55);
                 Proj.put(b, "r", 0.07);
+                items().put(b);
+                select(items().length() - 1);
+            }
+        }));
+        into.addView(Ui.button(ctx, "+ Joystick analógico", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject b = new JSONObject();
+                Proj.put(b, "kind", "stick");
+                Proj.put(b, "label", "◎");
+                Proj.put(b, "action", "left");
+                Proj.put(b, "x", 0.15);
+                Proj.put(b, "y", 0.78);
+                Proj.put(b, "r", 0.13);
                 items().put(b);
                 select(items().length() - 1);
             }
@@ -81,6 +101,10 @@ public class ControlsDialog extends EditDialog {
                 refreshLabels();
             }
         }));
+        if (isStick(b)) {
+            into.addView(Ui.hint(ctx, "Joystick: arraste a bolinha para andar em qualquer direção. Funciona junto com os "
+                    + "botões e com o analógico do controle bluetooth. Dica: tire os botões ◀ ▶ se usar o joystick."));
+        } else
         into.addView(Proj.refChoice(ctx, project, "Ação", "input", b.optString("action"), new Ui.Callback<String>() {
             @Override
             public void on(String v) {

@@ -15,11 +15,14 @@ import java.util.List;
 /**
  * Botões touch do jogo, configurados no projeto ("touchControls": label, action, x, y, r
  * normalizados pela tela). Suporta vários dedos ao mesmo tempo (andar + pular) e deslizar
- * o dedo de um botão para outro.
+ * o dedo de um botão para outro. Um controle com "kind":"stick" é um joystick analógico: o dedo arrasta a
+ * "bolinha" dentro da base e o jogo anda em qualquer ângulo, com velocidade pela distância do centro.
  */
 public class TouchControlsView extends View {
     static final class Button {
         String label, action;
+        boolean stick;     // joystick analógico
+        float kx, ky;      // bolinha do joystick: deslocamento de -1 a 1
         float x, y, r;     // normalizados
         float px, py, pr;  // pixels
         int pressedBy;     // quantos dedos estão sobre o botão
@@ -31,6 +34,8 @@ public class TouchControlsView extends View {
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     // pointerId -> botão atual (índice) ; -1 = nenhum
     private final int[] pointerButton = new int[16];
+    // pointerId -> joystick que o dedo está arrastando ; -1 = nenhum
+    private final int[] pointerStick = new int[16];
 
     public TouchControlsView(Context ctx) {
         super(ctx);
@@ -41,6 +46,19 @@ public class TouchControlsView extends View {
         text.setTextAlign(Paint.Align.CENTER);
         text.setFakeBoldText(true);
         for (int i = 0; i < pointerButton.length; i++) pointerButton[i] = -1;
+        for (int i = 0; i < pointerStick.length; i++) pointerStick[i] = -1;
+    }
+
+    /**
+     * Deslocamento do joystick a partir do toque (px, py) relativo ao centro, em raios: limitado ao círculo
+     * (comprimento máximo 1). Puro, para o teste.
+     */
+    static float[] stickVector(float dx, float dy, float radius) {
+        if (radius <= 0) return new float[] {0, 0};
+        float x = dx / radius, y = dy / radius;
+        float len = (float) Math.sqrt(x * x + y * y);
+        if (len > 1) { x /= len; y /= len; }
+        return new float[] {x, y};
     }
 
     /** Lê os botões do JSON do projeto. */
@@ -57,6 +75,7 @@ public class TouchControlsView extends View {
                 b.x = (float) o.optDouble("x", 0.5);
                 b.y = (float) o.optDouble("y", 0.8);
                 b.r = (float) o.optDouble("r", 0.08);
+                b.stick = "stick".equals(o.optString("kind", "button"));
                 buttons.add(b);
             }
         }
@@ -82,6 +101,16 @@ public class TouchControlsView extends View {
     @Override
     protected void onDraw(Canvas c) {
         for (Button b : buttons) {
+            if (b.stick) {
+                fill.setColor(0x44000000);
+                c.drawCircle(b.px, b.py, b.pr, fill);
+                c.drawCircle(b.px, b.py, b.pr, stroke);
+                float kx = b.px + b.kx * b.pr, ky = b.py + b.ky * b.pr;
+                fill.setColor(b.pressedBy > 0 ? 0xCCFFFFFF : 0x88FFFFFF);
+                c.drawCircle(kx, ky, b.pr * 0.42f, fill);
+                c.drawCircle(kx, ky, b.pr * 0.42f, stroke);
+                continue;
+            }
             fill.setColor(b.pressedBy > 0 ? 0x99FFFFFF : 0x55000000);
             c.drawCircle(b.px, b.py, b.pr, fill);
             c.drawCircle(b.px, b.py, b.pr, stroke);
@@ -95,6 +124,7 @@ public class TouchControlsView extends View {
         float bestD = Float.MAX_VALUE;
         for (int i = 0; i < buttons.size(); i++) {
             Button b = buttons.get(i);
+            if (b.stick) continue;
             float dx = x - b.px, dy = y - b.py;
             float d = (float) Math.sqrt(dx * dx + dy * dy);
             // Área de toque 25% maior que o desenho: mais fácil acertar sem olhar.
@@ -124,7 +154,40 @@ public class TouchControlsView extends View {
         invalidate();
     }
 
+    /** Joystick sob o toque (área 50% maior que a base), ou -1. */
+    private int hitStick(float x, float y) {
+        for (int i = 0; i < buttons.size(); i++) {
+            Button b = buttons.get(i);
+            if (!b.stick) continue;
+            float dx = x - b.px, dy = y - b.py;
+            if (dx * dx + dy * dy <= b.pr * b.pr * 2.25f) return i;
+        }
+        return -1;
+    }
+
+    private void moveStick(int s, float x, float y) {
+        Button b = buttons.get(s);
+        float[] v = stickVector(x - b.px, y - b.py, b.pr);
+        b.kx = v[0];
+        b.ky = v[1];
+        NativeBridge.setAxis(v[0], v[1]);
+        invalidate();
+    }
+
+    private void releaseStick(int pointerId) {
+        if (pointerId < 0 || pointerId >= pointerStick.length) return;
+        int s = pointerStick[pointerId];
+        pointerStick[pointerId] = -1;
+        if (s < 0 || s >= buttons.size()) return;
+        Button b = buttons.get(s);
+        b.pressedBy = 0;
+        b.kx = b.ky = 0;
+        NativeBridge.setAxis(0, 0);
+        invalidate();
+    }
+
     public void releaseAll() {
+        for (int i = 0; i < pointerStick.length; i++) if (pointerStick[i] >= 0) releaseStick(i);
         for (int i = 0; i < pointerButton.length; i++) {
             if (pointerButton[i] >= 0 && pointerButton[i] < buttons.size()) setPointer(i, -1);
             pointerButton[i] = -1;
@@ -138,16 +201,32 @@ public class TouchControlsView extends View {
         int idx = e.getActionIndex();
         switch (action) {
             case MotionEvent.ACTION_DOWN:
-            case MotionEvent.ACTION_POINTER_DOWN:
-                setPointer(e.getPointerId(idx), hit(e.getX(idx), e.getY(idx)));
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                int id = e.getPointerId(idx);
+                int st = hitStick(e.getX(idx), e.getY(idx));
+                if (st >= 0 && id >= 0 && id < pointerStick.length) {
+                    pointerStick[id] = st;
+                    buttons.get(st).pressedBy = 1;
+                    moveStick(st, e.getX(idx), e.getY(idx));
+                } else {
+                    setPointer(id, hit(e.getX(idx), e.getY(idx)));
+                }
                 break;
+            }
             case MotionEvent.ACTION_MOVE:
-                for (int i = 0; i < e.getPointerCount(); i++) setPointer(e.getPointerId(i), hit(e.getX(i), e.getY(i)));
+                for (int i = 0; i < e.getPointerCount(); i++) {
+                    int id = e.getPointerId(i);
+                    if (id >= 0 && id < pointerStick.length && pointerStick[id] >= 0) moveStick(pointerStick[id], e.getX(i), e.getY(i));
+                    else setPointer(id, hit(e.getX(i), e.getY(i)));
+                }
                 break;
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_POINTER_UP:
-                setPointer(e.getPointerId(idx), -1);
+            case MotionEvent.ACTION_POINTER_UP: {
+                int id = e.getPointerId(idx);
+                if (id >= 0 && id < pointerStick.length && pointerStick[id] >= 0) releaseStick(id);
+                else setPointer(id, -1);
                 break;
+            }
             case MotionEvent.ACTION_CANCEL:
                 releaseAll();
                 break;

@@ -70,6 +70,11 @@ public class PlaySession {
         public void set(String action, boolean down) {
             NativeBridge.setInput(action, down);
         }
+
+        @Override
+        public void axis(float x, float y) {
+            NativeBridge.setAxis(x, y);
+        }
     });
     private JSONObject project = new JSONObject();
 

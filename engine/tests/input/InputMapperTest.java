@@ -32,25 +32,55 @@ public class InputMapperTest {
         check(events.equals(List.of("attack+", "action1+", "action2+")), "B ataca, X ação 1, Y ação 2");
         check("pause".equals(m.key(InputMapper.KEYCODE_BUTTON_START, true, false)), "Start = pausa");
         events.clear();
-        // Analógico: zona morta e direção.
-        m.axes(0.2f, 0.1f, 0, 0);
-        check(events.isEmpty(), "analógico na zona morta não anda");
-        m.axes(0.9f, 0, 0, 0);
-        check(events.equals(List.of("right+")), "analógico para a direita");
-        // Direcional (hat) também para a direita: continua apertado ao soltar só o analógico.
-        m.axes(0.9f, 0, 1, 0);
-        check(events.size() == 1, "duas fontes na mesma direção: um aperto só");
-        m.axes(0, 0, 1, 0);
-        check(events.size() == 1, "soltou o analógico, o direcional segura");
-        m.axes(0, 0, 0, 0);
-        check(events.equals(List.of("right+", "right-")), "soltou os dois: solta");
+        // Analógico: vai contínuo (360°), não vira botão; a zona morta fica no motor.
+        final List<float[]> axes = new ArrayList<>();
+        InputMapper m2 = new InputMapper(new InputMapper.Sink() {
+            @Override
+            public void set(String action, boolean down) {
+                events.add(action + (down ? "+" : "-"));
+            }
+
+            @Override
+            public void axis(float x, float y) {
+                axes.add(new float[] {x, y});
+            }
+        });
+        m2.axes(0.5f, -0.3f, 0, 0);
+        check(events.isEmpty() && axes.size() == 1 && axes.get(0)[0] == 0.5f && axes.get(0)[1] == -0.3f,
+              "analógico manda o valor contínuo (sem apertar direções)");
+        m2.axes(0.502f, -0.301f, 0, 0);
+        check(axes.size() == 1, "mudança mínima não reenvia");
+        m2.axes(3f, 0, 0, 0);
+        check(axes.size() == 2 && axes.get(1)[0] == 1f, "valor limitado a 1");
+        m2.axes(Float.NaN, 0, 0, 0);
+        check(axes.size() == 3 && axes.get(2)[0] == 0 && axes.get(2)[1] == 0, "valor inválido vira centro");
+        m2.axes(0.1f, 0.1f, 0, 0);
+        m2.takeUsed();
+        m2.axes(0.1f, 0.05f, 0, 0);
+        check(!m2.takeUsed(), "analógico quase no centro não esconde os botões de toque");
+        m2.axes(0.8f, 0, 0, 0);
+        check(m2.takeUsed(), "analógico inclinado conta como uso do controle");
+        int n = axes.size();
+        m2.releaseAll();
+        check(axes.size() == n + 1 && axes.get(n)[0] == 0 && axes.get(n)[1] == 0, "soltar tudo centraliza o analógico");
+        // Direcional (hat): continua digital.
         events.clear();
-        m.axes(-1, -1, 0, 0);
+        m2.axes(0, 0, 1, 0);
+        check(events.equals(List.of("right+")), "direcional para a direita");
+        m2.axes(0, 0, 1, 0);
+        check(events.size() == 1, "direcional parado: um aperto só");
+        m2.axes(0, 0, 0, 0);
+        check(events.equals(List.of("right+", "right-")), "soltou o direcional: solta");
+        events.clear();
+        m2.axes(0, 0, -1, -1);
         check(events.contains("left+") && events.contains("up+"), "diagonal: esquerda e cima");
-        // Teclado: setas e WASD.
+        m.axes(-1, -1, -1, -1);
+        check(events.contains("left+"), "sem axis() no Sink o analógico é ignorado sem erro");
+        m2.releaseAll();
+        check(events.contains("left-") && events.contains("up-"), "soltar tudo");
         events.clear();
         m.releaseAll();
-        check(events.contains("left-") && events.contains("up-"), "soltar tudo");
+        // Teclado: setas e WASD.
         events.clear();
         m.key(InputMapper.KEYCODE_D, true, false);
         m.key(InputMapper.KEYCODE_DPAD_RIGHT, true, false);

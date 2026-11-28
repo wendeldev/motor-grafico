@@ -42,6 +42,8 @@ public final class NativeBridge {
     public static native String startPlay(String sceneId);
     public static native void stopPlay();
     public static native void setInput(String action, boolean down);
+    /** Analógico (joystick virtual / controle): x direita, y baixo, -1 a 1; o comprimento é a intensidade. */
+    public static native void setAxis(float x, float y);
     public static native String pollGame();
     /** Comandos do jogo: {"cmd":"dialog","choice":n|-1}, load, save, hasSave, restart, setSavePath. */
     public static native String gameCommand(String json);

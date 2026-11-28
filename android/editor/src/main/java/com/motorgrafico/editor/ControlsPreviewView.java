@@ -64,6 +64,10 @@ public class ControlsPreviewView extends View {
             c.drawCircle(x, y, r, fill);
             ring.setColor(i == selected ? 0xFFFFD21F : 0xCCFFFFFF);
             c.drawCircle(x, y, r, ring);
+            if ("stick".equals(b.optString("kind"))) {   // joystick: base + bolinha no centro
+                c.drawCircle(x, y, r * 0.42f, ring);
+                continue;
+            }
             text.setTextSize(r * 0.8f);
             c.drawText(b.optString("label"), x, y + r * 0.28f, text);
         }

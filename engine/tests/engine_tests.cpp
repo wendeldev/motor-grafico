@@ -3244,6 +3244,101 @@ static void testModelCollision() {
     CHECK(w4.modelShapeCount() >= 2);
 }
 
+// Andar em 360° (analógico): ângulo qualquer, velocidade pela inclinação, zona morta, plataforma proporcional.
+static void testAnalogMovement() {
+    auto makeTopdown = [](const char* projection, World& w) {
+        Json p = newProject("Analog");
+        std::string tPlayer = addPresetType(p, "topdownPlayer", "Herói", "", 0);
+        Json& s = p["scenes"][0];
+        s["cols"] = 80; s["rows"] = 80;
+        if (projection) s["projection"] = projection;
+        std::string layer = s["layers"][2].getStr("id");
+        Json in = Json::object();
+        in["uid"] = s.getInt("nextUid"); s["nextUid"] = s.getInt("nextUid") + 1;
+        in["type"] = tPlayer; in["layer"] = layer; in["x"] = 1200; in["y"] = 1200;
+        s["instances"].push(in);
+        normalizeProject(p);
+        std::string err;
+        w.init(p, "", true, err);
+        w.loadScene(s.getStr("id"), err);
+    };
+    // Mede o deslocamento em regime (depois de acelerar).
+    auto run = [&](const char* proj, float ax, float ay, float& dx, float& dy) {
+        World w;
+        makeTopdown(proj, w);
+        w.setAxis(ax, ay);
+        stepN(w, 30);
+        Instance* h = firstOf(w, "Herói");
+        float x0 = h->x, y0 = h->y;
+        stepN(w, 30);
+        h = firstOf(w, "Herói");
+        dx = h->x - x0; dy = h->y - y0;
+    };
+    const float a30 = 30.f * 3.14159265f / 180.f;
+    float dx, dy;
+    run(nullptr, std::cos(a30), std::sin(a30), dx, dy);
+    float full = std::sqrt(dx * dx + dy * dy);
+    float ang = std::atan2(dy, dx) * 180.f / 3.14159265f;
+    CHECK(full > 20);
+    CHECK_NEAR(ang, 30, 2);                     // anda no ângulo do analógico, não em 8 direções
+    // Meia inclinação (depois da zona morta): metade da velocidade.
+    float half = World::kAnalogDeadZone + 0.5f * (1 - World::kAnalogDeadZone);
+    run(nullptr, half * std::cos(a30), half * std::sin(a30), dx, dy);
+    float mid = std::sqrt(dx * dx + dy * dy);
+    CHECK(mid > full * 0.4f && mid < full * 0.6f);
+    CHECK_NEAR(std::atan2(dy, dx) * 180.f / 3.14159265f, 30, 2);
+    // Zona morta: dedo quase no centro não anda.
+    run(nullptr, 0.1f, 0.05f, dx, dy);
+    CHECK(std::fabs(dx) < 0.01f && std::fabs(dy) < 0.01f);
+    // Diagonal cheia não fica mais rápida que reto (comprimento limitado a 1).
+    run(nullptr, 1, 1, dx, dy);
+    CHECK(std::sqrt(dx * dx + dy * dy) < full * 1.05f);
+    // Isométrico e 3D também andam (direção da câmera/tela).
+    run("iso", 0, -1, dx, dy);
+    CHECK(std::sqrt(dx * dx + dy * dy) > 10);
+    run("3d", 1, 0, dx, dy);
+    CHECK(std::sqrt(dx * dx + dy * dy) > 10);
+    // Valores limitados e inválidos.
+    {
+        World w;
+        makeTopdown(nullptr, w);
+        w.setAxis(3, 4);
+        CHECK_NEAR(std::sqrt(w.axisX() * w.axisX() + w.axisY() * w.axisY()), 1, 0.001);
+        CHECK_NEAR(w.axisX(), 0.6, 0.001);
+        w.setAxis(std::nanf(""), 1);
+        CHECK(w.axisX() == 0 && w.axisY() == 0);
+        // Botão digital tem prioridade sobre o analógico.
+        w.setAxis(-1, 0);
+        w.setInput(In_Right, true);
+        Instance* h = firstOf(w, "Herói");
+        float x0 = h->x;
+        stepN(w, 20);
+        CHECK(firstOf(w, "Herói")->x > x0 + 5);
+    }
+    // Plataforma: eixo horizontal com velocidade proporcional.
+    auto platform = [](float ax, float ay) {
+        std::string dir = prepareDemoDir("analogplat"), err;
+        createDemoProject(dir, err);
+        Json p;
+        loadProject(dir, p, err);
+        World w;
+        w.init(p, dir, true, err);
+        w.loadScene(p["settings"].getStr("startScene"), err);
+        stepN(w, 30);
+        w.setAxis(ax, ay);
+        stepN(w, 20);
+        Instance* h = firstOf(w, "Herói");
+        float x0 = h->x;
+        stepN(w, 15);
+        return firstOf(w, "Herói")->x - x0;
+    };
+    float pf = platform(1, 0.3f), ph = platform(0.5f, 0), p0 = platform(0.1f, 0), pv = platform(0, 0.9f);
+    CHECK(pf > 20);                       // inclinado com um pouco de vertical: anda quase a toda
+    CHECK(ph > 3 && ph < pf * 0.85f);     // meia inclinação: mais devagar
+    CHECK(std::fabs(p0) < 1);             // zona morta
+    CHECK(std::fabs(pv) < 1);             // só vertical: não anda para o lado
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3277,6 +3372,7 @@ int main(int argc, char** argv) {
         {"Cutscenes", testCutscenes},
         {"Terreno com relevo", testTerrain},
         {"Colisão pela forma do modelo", testModelCollision},
+        {"Andar em 360° (analógico)", testAnalogMovement},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

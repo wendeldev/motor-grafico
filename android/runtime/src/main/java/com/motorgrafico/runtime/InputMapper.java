@@ -13,6 +13,9 @@ public class InputMapper {
     /** Quem recebe as mudanças (no app: NativeBridge.setInput). */
     public interface Sink {
         void set(String action, boolean down);
+
+        /** Analógico contínuo (andar em 360°), de -1 a 1 (y para baixo positivo). No app: NativeBridge.setAxis. */
+        default void axis(float x, float y) {}
     }
 
     // Códigos de android.view.KeyEvent.
@@ -24,13 +27,16 @@ public class InputMapper {
     public static final int KEYCODE_W = 51, KEYCODE_A = 29, KEYCODE_S = 47, KEYCODE_D = 32;
     public static final int KEYCODE_Z = 54, KEYCODE_X = 52, KEYCODE_C = 31, KEYCODE_V = 50;
 
-    /** Zona morta do analógico. */
+    /** Zona morta do direcional "hat" (digital). */
     public static final float DEAD_ZONE = 0.4f;
+    /** A partir daqui o analógico conta como "usado" (para esconder os botões de toque). */
+    public static final float STICK_USED = 0.25f;
 
     private final Sink sink;
     private final Map<String, Integer> holders = new HashMap<>();   // quantas fontes seguram cada entrada
     private final Map<String, Boolean> axisState = new HashMap<>();  // "stick:left" etc.
     private boolean used;
+    private float stickX, stickY;   // último valor contínuo enviado
 
     public InputMapper(Sink sink) {
         this.sink = sink;
@@ -64,12 +70,29 @@ public class InputMapper {
 
     /**
      * Eixos: analógico esquerdo (x, y) e direcional "hat" (hx, hy), de -1 a 1 (y para baixo positivo).
-     * Cada direção vira uma fonte separada que segura left/right/up/down.
+     * O analógico vai contínuo (qualquer ângulo, velocidade pela inclinação; a zona morta fica no motor);
+     * o direcional segura left/right/up/down como botões.
      */
     public void axes(float x, float y, float hx, float hy) {
-        axis("stick", x, y);
+        stick(x, y);
         axis("hat", hx, hy);
     }
+
+    /** Só o analógico contínuo. Manda ao Sink apenas quando muda (evita chamadas à toa a cada evento). */
+    public void stick(float x, float y) {
+        if (Float.isNaN(x) || Float.isNaN(y)) { x = 0; y = 0; }
+        x = Math.max(-1, Math.min(1, x));
+        y = Math.max(-1, Math.min(1, y));
+        if (Math.abs(x - stickX) < 0.01f && Math.abs(y - stickY) < 0.01f && !(x == 0 && y == 0 && (stickX != 0 || stickY != 0)))
+            return;
+        if (x * x + y * y > STICK_USED * STICK_USED) used = true;
+        stickX = x;
+        stickY = y;
+        sink.axis(x, y);
+    }
+
+    public float stickX() { return stickX; }
+    public float stickY() { return stickY; }
 
     private void axis(String src, float x, float y) {
         boolean l = x < -DEAD_ZONE, r = x > DEAD_ZONE, u = y < -DEAD_ZONE, d = y > DEAD_ZONE;
@@ -107,6 +130,8 @@ public class InputMapper {
         holders.clear();
         held.clear();
         axisState.clear();
+        if (stickX != 0 || stickY != 0) sink.axis(0, 0);
+        stickX = stickY = 0;
     }
 
     /** O controle/teclado foi usado desde a última vez que perguntaram (para esconder os botões de toque). */

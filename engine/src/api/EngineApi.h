@@ -39,6 +39,7 @@ public:
     std::string startPlay(const std::string& sceneId);
     void stopPlay();
     void setInput(const std::string& action, bool down);
+    void setAxis(float x, float y);
     std::string pollGame();
     // Comandos do jogo em andamento (JSON): {"cmd":"dialog","choice":n|-1}, {"cmd":"load"},
     // {"cmd":"restart"}, {"cmd":"save"}, {"cmd":"hasSave"}. setSavePath vale para os próximos jogos.

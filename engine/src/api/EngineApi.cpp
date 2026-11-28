@@ -129,6 +129,11 @@ void EngineApi::stopPlay() {
     editor_.stopPlay();
 }
 
+void EngineApi::setAxis(float x, float y) {
+    Lock l(m_);
+    if (World* p = editor_.play()) p->setAxis(x, y);
+}
+
 void EngineApi::setInput(const std::string& action, bool down) {
     Lock l(m_);
     if (World* p = editor_.play()) p->setInput(inputFromName(action), down);

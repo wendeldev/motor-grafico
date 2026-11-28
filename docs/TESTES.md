@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1287 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1303 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -110,6 +110,10 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   árvore apoiada na encosta; herói sobe a rampa sem ficar no ar (erro < 3 px); paredão barra; descida sem "voar";
   ferramenta Relevo sobe o centro com a força toda e não mexe longe, desce, suaviza, desfaz; toque na vista 3D acerta
   o topo do morro da Fase 5.
+- **Andar em 360°**: analógico a 30° anda a 30° (±2°); meia inclinação = metade da velocidade no mesmo ângulo;
+  zona morta não anda; diagonal cheia não é mais rápida que reto; isométrico e 3D andam; valor limitado a 1 e
+  inválido vira centro; botão digital tem prioridade; plataforma: velocidade horizontal proporcional, zona morta
+  e só vertical não andam para o lado.
 - **Colisão pela forma do modelo**: a pedra vira uma pegada com topo acima de 20 px; o centro bloqueia e o canto da
   caixa envolvente (fora do losango) fica livre; o herói cai e fica em pé no topo; em cima não bloqueia; com a opção
   desligada volta à caixa; as pedras da Fase 4 usam a forma.
@@ -154,8 +158,9 @@ devolve o projeto idêntico ao original e refazer volta tudo.
 desenho e 1 página, com a imagem igual à referência.
 
 **Controle e teclado** (`engine/tests/input/InputMapperTest.java`, Java puro): A pula, repetição não duplica,
-B/X/Y nas ações certas, Start = pausa, zona morta do analógico, analógico e direcional juntos seguram a mesma
-direção até os dois soltarem, diagonal, teclado (setas e WASD), soltar tudo, uso do controle detectado.
+B/X/Y nas ações certas, Start = pausa, analógico contínuo (sem virar botão, só reenvia quando muda, limitado a 1,
+inválido vira centro, quase no centro não conta como uso), direcional digital (um aperto só, diagonal), teclado
+(setas e WASD), soltar tudo centraliza o analógico, uso do controle detectado.
 
 **Pixel art** (`engine/tests/pixel/PixelCanvasTest.java`, Java puro): linha, balde que para na linha e não sai
 do quadro, retângulo, desfazer/refazer, duplicar quadro (cópia certa, quadros seguintes empurrados), desenhar no
@@ -208,6 +213,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Cutscenes: encostar na fogueira da Fase 4; criar uma cutscene de abertura numa fase sua.
 - [ ] Pixel art: desenhar um personagem de 4 quadros, prévia, salvar e usar num objeto.
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.
+- [ ] Andar em 360°: adicionar o joystick em Controles touch, andar em círculos na fase vista de cima e
+      na 3D; com o analógico do controle, andar devagar inclinando pouco.
 - [ ] Controle bluetooth: parear um controle, jogar a fase 1, Start pausa e navegar no menu com o direcional + A.
 - [ ] Pausa e inventário: botão ⏸, voltar do Android no app exportado, usar a poção, equipar a espada.
 - [ ] Caminhos: criar um caminho no tablet, plataforma e inimigo seguindo; Guarda da Fase 4.

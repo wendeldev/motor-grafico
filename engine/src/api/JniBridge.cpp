@@ -99,6 +99,10 @@ MG_FN(jstring, startPlay)(JNIEnv* env, jclass, jstring scene) {
     return jstr(env, EngineApi::get().startPlay(str(env, scene)));
 }
 MG_FN(void, stopPlay)(JNIEnv*, jclass) { EngineApi::get().stopPlay(); }
+MG_FN(void, setAxis)(JNIEnv*, jclass, jfloat x, jfloat y) {
+    EngineApi::get().setAxis(x, y);
+}
+
 MG_FN(void, setInput)(JNIEnv* env, jclass, jstring action, jboolean down) {
     EngineApi::get().setInput(str(env, action), down == JNI_TRUE);
 }

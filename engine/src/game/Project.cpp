@@ -266,6 +266,7 @@ void normalizeProject(Json& p) {
         for (auto& a : e["actions"].items()) applyCatalogDefaults("actions", a);
     }
     for (auto& b : p["touchControls"].items()) {
+        setDefault(b, "kind", "button");   // "button" ou "stick" (joystick analógico)
         setDefault(b, "label", "?");
         setDefault(b, "action", "action1");
         setDefault(b, "x", 0.5);

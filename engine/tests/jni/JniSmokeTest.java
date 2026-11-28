@@ -57,6 +57,10 @@ public class JniSmokeTest {
         check(NativeBridge.gameCommand("{\"cmd\":\"graphics\",\"quality\":9}").contains("\"quality\":2"), "qualidade limitada a alta");
         check(NativeBridge.startPlay("").isEmpty(), "startPlay");
         NativeBridge.setInput("right", true);
+        NativeBridge.setAxis(0.6f, -0.4f);
+        NativeBridge.setAxis(Float.NaN, 0);
+        NativeBridge.setAxis(0, 0);
+        check(true, "setAxis (joystick analógico)");
         String g = NativeBridge.pollGame();
         check(g.contains("\"playing\":true") && g.contains("\"maxHealth\":3"), "pollGame (HUD)");
         check(NativeBridge.gameCommand("{\"cmd\":\"restart\"}").contains("\"ok\":true"), "gameCommand (restart)");
