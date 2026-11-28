@@ -22,6 +22,7 @@ public:
     std::string openProject(const std::string& dir);
     std::string saveProject();
     std::string getProject();
+    std::string getProjectLite();   // sem tiles nem relevo (painéis do editor); setProject recoloca
     std::string setProject(const std::string& json);
     std::string catalogJson();
     std::string command(const std::string& json);

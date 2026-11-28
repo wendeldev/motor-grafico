@@ -26,6 +26,9 @@ public final class NativeBridge {
     public static native String openProject(String dir);
     public static native String saveProject();
     public static native String getProject();
+
+    /** Projeto sem os tiles das fases e o relevo (bem menor); setProject recoloca essas partes. */
+    public static native String getProjectLite();
     public static native String setProject(String json);
     public static native String catalog();
 

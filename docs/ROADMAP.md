@@ -73,6 +73,12 @@ que conversa, um elevador, salvamento ao chegar na fase 2, tela de fim e tela de
   em 1 chamada de desenho; descarte de tiles/objetos fora da tela; recálculo de caminho espalhado entre
   quadros (pior quadro com 200 inimigos usando A*: 53 ms → ~5 ms); contador de FPS no modo Jogar do
   editor (botão "FPS ao jogar"); benchmark automático (`engine_bench`).
+- **Editor rápido em projetos grandes** (ex.: Crônicas de Lumen, 1,6 milhão de tiles): a interface não
+  copia mais o projeto inteiro a cada toque — o título e a fase vêm do estado, e painéis/diálogos usam uma
+  cópia leve sem os tiles (`getProjectLite`; ao aplicar, os tiles são recolocados pela fase/camada, até em
+  fase duplicada ou redimensionada). O desfazer guarda o projeto em pedaços (uma parte por fase) e
+  reaproveita as fases que não mudaram: pintar não copia mais 5,8 MB por toque, e 60 passos de desfazer
+  deixaram de ocupar ~350 MB.
 
 Ficaram para depois: tiles altos se misturando na ordem de profundidade com os objetos (hoje cada camada
 é desenhada inteira; use blocos em camada abaixo dos objetos), câmera com limites por área, e medir de

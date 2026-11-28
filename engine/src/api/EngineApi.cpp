@@ -45,6 +45,11 @@ std::string EngineApi::getProject() {
     return editor_.project().dump();
 }
 
+std::string EngineApi::getProjectLite() {
+    Lock l(m_);
+    return editor_.projectLiteJson();
+}
+
 std::string EngineApi::setProject(const std::string& json) {
     Lock l(m_);
     std::string err;

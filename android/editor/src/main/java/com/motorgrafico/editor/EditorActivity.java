@@ -325,7 +325,9 @@ public class EditorActivity extends Activity {
 
     JSONObject projectCopy() {
         try {
-            return new JSONObject(NativeBridge.getProject());
+            // Cópia leve (sem os tiles das fases): bem mais rápida em projetos grandes; ao aplicar, o núcleo
+            // recoloca os tiles.
+            return new JSONObject(NativeBridge.getProjectLite());
         } catch (JSONException e) {
             throw new RuntimeException(e);
         }
@@ -392,15 +394,15 @@ public class EditorActivity extends Activity {
         redoBtn.setEnabled(state.optBoolean("canRedo"));
         undoBtn.setAlpha(state.optBoolean("canUndo") ? 1f : 0.4f);
         redoBtn.setAlpha(state.optBoolean("canRedo") ? 1f : 0.4f);
-        JSONObject project = projectCopy();
-        title.setText(project.optString("name") + (state.optBoolean("unsaved") ? " •" : ""));
-        sceneBtn.setText("Fase: " + Proj.nameOf(project, "scenes", state.optString("scene")) + " ▾");
+        // Nome do projeto e da fase vêm do estado (sem copiar o projeto a cada toque).
+        title.setText(state.optString("projectName") + (state.optBoolean("unsaved") ? " •" : ""));
+        sceneBtn.setText("Fase: " + state.optString("sceneName") + " ▾");
         JSONObject sel = state.optJSONObject("selected");
         String key = tool + "|" + state.optString("scene") + "|" + state.optInt("layer") + "|" + state.optString("placeType")
                 + "|" + (sel == null ? "-" : sel.optInt("uid") + "@" + sel.optDouble("x") + "," + sel.optDouble("y"));
         if (forcePanel || !key.equals(lastPanelKey)) {
             lastPanelKey = key;
-            buildRightPanel(project);
+            buildRightPanel(projectCopy());   // o painel só é refeito quando algo dele muda
         }
     }
 

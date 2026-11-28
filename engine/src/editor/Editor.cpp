@@ -65,15 +65,76 @@ bool Editor::save(std::string& err) {
     return true;
 }
 
+std::string Editor::projectLiteJson() const {
+    Json out = Json::object();
+    for (auto& m : proj_.members()) {
+        if (m.first != "scenes") { out[m.first] = m.second; continue; }
+        Json scenes = Json::array();
+        for (auto& sc : m.second.items()) {
+            Json s = Json::object();
+            for (auto& sm : sc.members()) {
+                if (sm.first == "terrainH") continue;
+                if (sm.first != "layers") { s[sm.first] = sm.second; continue; }
+                Json layers = Json::array();
+                for (auto& l : sm.second.items()) {
+                    Json lj = Json::object();
+                    for (auto& lm : l.members()) if (lm.first != "tiles") lj[lm.first] = lm.second;
+                    layers.push(std::move(lj));
+                }
+                s["layers"] = std::move(layers);
+            }
+            s["__src"] = sc.getStr("id");   // fase de origem (para recolocar os tiles mesmo se o painel duplicar a fase)
+            scenes.push(std::move(s));
+        }
+        out["scenes"] = std::move(scenes);
+    }
+    out["__lite"] = true;
+    return out.dump();
+}
+
 bool Editor::setProjectJson(const std::string& json, std::string& err) {
     Json p = Json::parse(json, &err);
     if (!err.empty() || !p.isObject()) {
         if (err.empty()) err = "JSON inválido";
         return false;
     }
+    if (p.getBool("__lite", false)) {
+        // Veio da cópia leve: recoloca tiles e relevo das fases e camadas que já existem (pelo id).
+        Json lite = Json::object();
+        for (auto& m : p.members()) if (m.first != "__lite") lite[m.first] = std::move(m.second);
+        p = std::move(lite);
+        for (auto& sc : p["scenes"].items()) {
+            std::string src = sc.getStr("__src", sc.getStr("id"));
+            if (sc.has("__src")) {
+                Json clean = Json::object();
+                for (auto& m : sc.members()) if (m.first != "__src") clean[m.first] = std::move(m.second);
+                sc = std::move(clean);
+            }
+            const Json* cur = findById(proj_.get("scenes"), src);
+            if (!cur) continue;
+            // Mesmo tamanho: copia; tamanho novo (painel de Fases): cada tile fica na mesma linha e coluna.
+            int oc = cur->getInt("cols"), orow = cur->getInt("rows");
+            int nc = sc.getInt("cols", oc), nr = sc.getInt("rows", orow);
+            auto remap = [&](const Json& old, int ow, int oh, int nw, int nh, double fill) {
+                if (ow == nw && oh == nh) return old;
+                Json a = Json::array();
+                for (int r = 0; r < nh; ++r)
+                    for (int c = 0; c < nw; ++c)
+                        a.push(r < oh && c < ow && (size_t)(r * ow + c) < old.size() ? old[(size_t)(r * ow + c)] : Json(fill));
+                return a;
+            };
+            if (!sc.has("terrainH") && cur->has("terrainH"))
+                sc["terrainH"] = remap(cur->get("terrainH"), oc + 1, orow + 1, nc + 1, nr + 1, 0);
+            for (auto& l : sc["layers"].items()) {
+                if (l.has("tiles")) continue;
+                const Json* cl = findById(cur->get("layers"), l.getStr("id"));
+                if (cl && cl->has("tiles")) l["tiles"] = remap(cl->get("tiles"), oc, orow, nc, nr, -1);
+            }
+        }
+    }
     normalizeProject(p);
     if (p == proj_) return true;
-    pushUndo(proj_.dump());
+    pushUndo(snapshot());
     proj_ = std::move(p);
     texturesDirty_ = true;
     clearModelCache();   // modelo reimportado com o mesmo nome
@@ -107,20 +168,81 @@ void Editor::markChanged() {
     previewDirty_ = true;
 }
 
-void Editor::pushUndo(std::string snapshot) {
+size_t Editor::undoDistinctScenes() const {
+    std::vector<const std::string*> seen;
+    for (auto& u : undo_)
+        for (auto& s : u.scenes)
+            if (std::find(seen.begin(), seen.end(), s.get()) == seen.end()) seen.push_back(s.get());
+    return seen.size();
+}
+
+Editor::Snapshot Editor::snapshot() {
+    Snapshot sn;
+    bool allDirty = changes_ != cleanChanges_ || !restCache_;
+    if (allDirty) {
+        // Mudança fora de um traço no mapa (ou a primeira vez): refaz todos os pedaços.
+        Json rest = Json::object();
+        for (auto& m : proj_.members()) if (m.first != "scenes") rest[m.first] = m.second;
+        restCache_ = std::make_shared<const std::string>(rest.dump());
+    }
+    std::vector<std::pair<std::string, std::shared_ptr<const std::string>>> cache;
+    for (auto& sc : proj_["scenes"].items()) {
+        std::string id = sc.getStr("id");
+        std::shared_ptr<const std::string> part;
+        bool dirty = allDirty || std::find(strokeScenes_.begin(), strokeScenes_.end(), id) != strokeScenes_.end();
+        if (!dirty)
+            for (auto& kv : sceneCache_) if (kv.first == id) part = kv.second;
+        if (!part) part = std::make_shared<const std::string>(sc.dump());
+        cache.emplace_back(id, part);
+        sn.scenes.push_back(part);
+    }
+    sceneCache_ = std::move(cache);
+    sn.rest = restCache_;
+    size_t pos = 0;
+    for (auto& m : proj_.members()) { if (m.first == "scenes") break; ++pos; }
+    sn.scenesPos = pos;
+    cleanChanges_ = changes_;
+    strokeScenes_.clear();
+    return sn;
+}
+
+void Editor::pushUndo(Snapshot snapshot) {
+    if (snapshot.empty()) return;
     undo_.push_back(std::move(snapshot));
     if (undo_.size() > kMaxUndo) undo_.erase(undo_.begin());
     redo_.clear();
 }
 
-void Editor::restore(const std::string& snapshot) {
+void Editor::restore(const Snapshot& snapshot) {
+    if (snapshot.empty()) return;
     std::string err;
-    Json p = Json::parse(snapshot, &err);
-    if (!err.empty()) return;
+    Json rest = Json::parse(*snapshot.rest, &err);
+    if (!err.empty() || !rest.isObject()) return;
+    Json scenes = Json::array();
+    for (auto& part : snapshot.scenes) {
+        Json sc = Json::parse(*part, &err);
+        if (!err.empty()) return;
+        scenes.push(std::move(sc));
+    }
+    // Remonta na ordem original das chaves (a chave "scenes" volta para a mesma posição).
+    Json p = Json::object();
+    size_t i = 0;
+    for (auto& m : rest.members()) {
+        if (i++ == snapshot.scenesPos) p["scenes"] = std::move(scenes);
+        p[m.first] = std::move(m.second);
+    }
+    if (!p.has("scenes")) p["scenes"] = std::move(scenes);
     proj_ = std::move(p);
     texturesDirty_ = true;
     markChanged();
     validateSelection();
+    // O projeto agora é exatamente este passo: os pedaços dele valem como cache.
+    restCache_ = snapshot.rest;
+    sceneCache_.clear();
+    for (size_t i = 0; i < snapshot.scenes.size() && i < proj_["scenes"].size(); ++i)
+        sceneCache_.emplace_back(proj_["scenes"][i].getStr("id"), snapshot.scenes[i]);
+    cleanChanges_ = changes_;
+    strokeScenes_.clear();
 }
 
 void Editor::validateSelection() {
@@ -518,7 +640,7 @@ void Editor::beginStroke(float x, float y) {
     strokeModified_ = false;
     panning_ = false;
     strokeStart_ = std::chrono::steady_clock::now();
-    strokeSnapshot_ = proj_.dump();
+    strokeSnapshot_ = snapshot();   // barato: só refaz o que mudou desde o último passo
     preview();
     Vec2 w = screenToWorld(x, y);
     lastX_ = w.x;
@@ -682,13 +804,21 @@ void Editor::endStroke() {
                 if (paintAt((c + 0.5f) * ts, (r + 0.5f) * ts, tile_)) strokeModified_ = true;
     }
     if (stroke_ && strokeModified_) {
+        // O snapshot do começo do traço deixou o cache em dia; o traço só mexeu nesta fase (menos o Caminho, que
+        // fica no projeto): os outros pedaços continuam valendo.
+        bool sceneOnly = cleanChanges_ >= 0 && tool_ != Tool::Path;
         pushUndo(std::move(strokeSnapshot_));
         markChanged();
+        if (sceneOnly) {
+            if (std::find(strokeScenes_.begin(), strokeScenes_.end(), sceneId_) == strokeScenes_.end())
+                strokeScenes_.push_back(sceneId_);
+            cleanChanges_ = changes_;
+        }
     }
     stroke_ = false;
     strokeModified_ = false;
     panning_ = false;
-    strokeSnapshot_.clear();
+    strokeSnapshot_ = Snapshot();
 }
 
 void Editor::touch(int action, int id, float x, float y) {
@@ -710,7 +840,7 @@ void Editor::touch(int action, int id, float x, float y) {
             if (stroke_) {
                 auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - strokeStart_).count();
                 if (strokeModified_ && ms < kCancelStrokeMs) {
-                    std::string snap = std::move(strokeSnapshot_);
+                    Snapshot snap = std::move(strokeSnapshot_);
                     restore(snap);       // desfaz o toque acidental do primeiro dedo
                     strokeModified_ = false;
                 }
@@ -757,7 +887,7 @@ void Editor::touch(int action, int id, float x, float y) {
     // Up / Cancel
     if (action == Touch_Cancel) rectActive_ = false;
     if (action == Touch_Cancel && stroke_ && strokeModified_) {
-        std::string snap = std::move(strokeSnapshot_);
+        Snapshot snap = std::move(strokeSnapshot_);
         restore(snap);
         strokeModified_ = false;
     }
@@ -961,6 +1091,12 @@ Json Editor::state() const {
     Json s = Json::object();
     s["tool"] = toolName(tool_);
     s["scene"] = sceneId_;
+    // Nome do projeto e da fase (a barra do app usa isto em vez de pedir o projeto inteiro).
+    s["projectName"] = proj_.getStr("name");
+    {
+        const Json* sc = findById(proj_.get("scenes"), sceneId_);
+        s["sceneName"] = sc ? sc->getStr("name") : std::string();
+    }
     s["layer"] = layer_;
     Json* l = self->layerJson();
     s["layerKind"] = l ? l->getStr("kind") : "";
@@ -1045,7 +1181,7 @@ Json Editor::command(const Json& c) {
         ++changes_;
     } else if (cmd == "resetTerrain") {
         if (Json* sc = sceneJson()) {
-            pushUndo(proj_.dump());
+            pushUndo(snapshot());
             (*sc)["terrain"] = Json::object();
             markChanged();
         }
@@ -1088,7 +1224,7 @@ Json Editor::command(const Json& c) {
         const Json* def = terrainDef();
         Json* s = sceneJson();
         if (def && s) {
-            pushUndo(proj_.dump());
+            pushUndo(snapshot());
             for (int r = 0; r < s->getInt("rows"); ++r)
                 for (int cc = 0; cc < s->getInt("cols"); ++cc) retile(cc, r, *def);
             markChanged();
@@ -1098,22 +1234,22 @@ Json Editor::command(const Json& c) {
         placeType_ = c.getStr("type");
     } else if (cmd == "undo") {
         if (!undo_.empty()) {
-            redo_.push_back(proj_.dump());
-            std::string s = std::move(undo_.back());
+            redo_.push_back(snapshot());
+            Snapshot s = std::move(undo_.back());
             undo_.pop_back();
             restore(s);
         } else r["ok"] = false;
     } else if (cmd == "redo") {
         if (!redo_.empty()) {
-            undo_.push_back(proj_.dump());
-            std::string s = std::move(redo_.back());
+            undo_.push_back(snapshot());
+            Snapshot s = std::move(redo_.back());
             redo_.pop_back();
             restore(s);
         } else r["ok"] = false;
     } else if (cmd == "deleteSelected") {
         Json* s = sceneJson();
         if (s && instanceJson(selected_)) {
-            pushUndo(proj_.dump());
+            pushUndo(snapshot());
             Json& list = (*s)["instances"];
             for (size_t i = 0; i < list.size(); ++i)
                 if (list[i].getInt("uid") == selected_) { list.erase(i); break; }
@@ -1124,7 +1260,7 @@ Json Editor::command(const Json& c) {
         Json* s = sceneJson();
         Json* in = instanceJson(selected_);
         if (s && in) {
-            pushUndo(proj_.dump());
+            pushUndo(snapshot());
             Json copy = *in;
             int uid = s->getInt("nextUid", 1);
             (*s)["nextUid"] = uid + 1;
@@ -1137,7 +1273,7 @@ Json Editor::command(const Json& c) {
     } else if (cmd == "updateSelected") {
         Json* in = instanceJson(selected_);
         if (in) {
-            pushUndo(proj_.dump());
+            pushUndo(snapshot());
             const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type"};
             for (auto k : keys) if (c.has(k)) (*in)[k] = c.get(k);
             markChanged();
@@ -1150,7 +1286,7 @@ Json Editor::command(const Json& c) {
         // Cola o objeto copiado no centro da visão (ou em x,y se informados).
         Json* s = sceneJson();
         if (s && clipboard_.isObject() && findById(proj_["objectTypes"], clipboard_.getStr("type"))) {
-            pushUndo(proj_.dump());
+            pushUndo(snapshot());
             Json copy = clipboard_;
             int uid = s->getInt("nextUid", 1);
             (*s)["nextUid"] = uid + 1;

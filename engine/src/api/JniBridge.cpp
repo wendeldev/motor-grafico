@@ -80,6 +80,7 @@ MG_FN(jstring, openProject)(JNIEnv* env, jclass, jstring dir) {
 }
 MG_FN(jstring, saveProject)(JNIEnv* env, jclass) { return jstr(env, EngineApi::get().saveProject()); }
 MG_FN(jstring, getProject)(JNIEnv* env, jclass) { return jstr(env, EngineApi::get().getProject()); }
+MG_FN(jstring, getProjectLite)(JNIEnv* env, jclass) { return jstr(env, EngineApi::get().getProjectLite()); }
 MG_FN(jstring, setProject)(JNIEnv* env, jclass, jstring json) {
     return jstr(env, EngineApi::get().setProject(str(env, json)));
 }

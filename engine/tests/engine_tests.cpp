@@ -4469,6 +4469,90 @@ static void testBossAbilities() {
     }
 }
 
+// Editor leve em projetos grandes: cópia sem tiles para os painéis (ida e volta sem perder nada, redimensionar,
+// duplicar fase) e desfazer em pedaços (só a fase editada é copiada; as outras são compartilhadas).
+static void testEditorLiteAndUndo() {
+    std::string dir = g_out + "/lite_proj", err;
+    std::system(("rm -rf '" + dir + "'").c_str());
+    createDemoProject(dir, err);
+    Editor ed;
+    ed.setViewport(1280, 800, 2);
+    CHECK(ed.openProject(dir, err));
+    Json full = ed.project();
+    std::string lite = ed.projectLiteJson();
+    {
+        Json lp = Json::parse(lite, &err);
+        bool noTiles = true;
+        for (auto& sc : lp["scenes"].items()) for (auto& l : sc["layers"].items()) if (l.has("tiles")) noTiles = false;
+        CHECK(noTiles && lite.size() < full.dump().size());
+    }
+    // Ida e volta: nada muda (nem entra passo de desfazer).
+    size_t u0 = ed.undoCount();
+    CHECK(ed.setProjectJson(lite, err));
+    CHECK(ed.project().dump() == full.dump() && ed.undoCount() == u0);
+    // Mudança feita no painel (nome) com a cópia leve: os tiles continuam.
+    Json lj = Json::parse(lite, &err);
+    lj["name"] = "Outro nome";
+    CHECK(ed.setProjectJson(lj.dump(), err));
+    CHECK(ed.project().getStr("name") == "Outro nome");
+    int tl = -1;
+    for (size_t i = 0; i < full["scenes"][0]["layers"].size() && tl < 0; ++i)
+        if (full["scenes"][0]["layers"][i].getStr("kind") == "tiles") tl = (int)i;
+    CHECK(tl >= 0);
+    if (tl < 0) return;
+    const Json& l0 = full["scenes"][0]["layers"][(size_t)tl];
+    const Json* nl = findById(ed.project().get("scenes")[0].get("layers"), l0.getStr("id"));
+    CHECK(nl && nl->get("tiles") == l0.get("tiles"));
+    // Redimensionar (painel de Fases): os tiles ficam na mesma linha e coluna.
+    lj = Json::parse(ed.projectLiteJson(), &err);
+    int oc = lj["scenes"][0].getInt("cols"), orow = lj["scenes"][0].getInt("rows");
+    lj["scenes"][0]["cols"] = oc + 4;
+    CHECK(ed.setProjectJson(lj.dump(), err));
+    const Json& rs = ed.project().get("scenes")[0];
+    const Json* rl = findById(rs.get("layers"), l0.getStr("id"));
+    CHECK(rs.getInt("cols") == oc + 4 && rl && (int)rl->get("tiles").size() == (oc + 4) * orow);
+    if (!rl) return;
+    bool same = true;
+    for (int r = 0; r < orow; ++r)
+        for (int c = 0; c < oc; ++c)
+            if (rl->get("tiles")[(size_t)(r * (oc + 4) + c)].integer(-2) != l0.get("tiles")[(size_t)(r * oc + c)].integer(-2)) same = false;
+    CHECK(same && rl->get("tiles")[(size_t)(oc + 1)].integer(0) == -1);
+    // Duplicar fase no painel (id novo, mesma origem): a cópia vem com os tiles.
+    lj = Json::parse(ed.projectLiteJson(), &err);
+    Json dup = lj["scenes"][1];
+    dup["id"] = "fase_copia";
+    dup["name"] = "Cópia";
+    lj["scenes"].push(dup);
+    CHECK(ed.setProjectJson(lj.dump(), err));
+    const Json* cp = findById(ed.project().get("scenes"), "fase_copia");
+    const Json* orig = findById(ed.project().get("scenes"), dup.getStr("__src"));
+    CHECK(cp && orig && cp->get("layers")[(size_t)tl].get("tiles") == orig->get("layers")[(size_t)tl].get("tiles") && !cp->has("__src"));
+    // Desfazer em pedaços: pintar 3 vezes na fase aberta; os passos compartilham as outras fases.
+    Json r = Json::object();
+    r["cmd"] = "setTool"; r["tool"] = "paint"; ed.command(r);
+    r = Json::object(); r["cmd"] = "setLayer"; r["layer"] = tl; ed.command(r);
+    r = Json::object(); r["cmd"] = "setTile"; r["tile"] = 2; ed.command(r);
+    r = Json::object(); r["cmd"] = "centerView"; ed.command(r);
+    std::string before = ed.project().dump();
+    size_t nScenes = ed.project().get("scenes").size();
+    size_t uBefore = ed.undoCount(), dBefore = ed.undoDistinctScenes();
+    for (int k = 0; k < 3; ++k) {
+        Vec2 a = scr(ed, (3 + k) * 32 + 16, 2 * 32 + 16);
+        ed.touch(Touch_Down, 0, a.x, a.y);
+        ed.touch(Touch_Up, 0, a.x, a.y);
+    }
+    CHECK(ed.undoCount() == uBefore + 3);
+    // Cada passo guarda a fase pintada de novo, mas as outras são as mesmas (compartilhadas).
+    // (o 1º passo pode guardar tudo de novo; os seguintes só a fase pintada)
+    CHECK(ed.undoDistinctScenes() <= dBefore + nScenes + 2);
+    for (int k = 0; k < 3; ++k) { r = Json::object(); r["cmd"] = "undo"; ed.command(r); }
+    CHECK(ed.project().dump() == before);
+    for (int k = 0; k < 3; ++k) { r = Json::object(); r["cmd"] = "redo"; ed.command(r); }
+    CHECK(ed.project().dump() != before);
+    for (int k = 0; k < 3; ++k) { r = Json::object(); r["cmd"] = "undo"; ed.command(r); }
+    CHECK(ed.project().dump() == before);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4516,6 +4600,7 @@ int main(int argc, char** argv) {
         {"RPG: atributos, dano, nível e EXP", testRpgCore},
         {"Poderes (MP, recarga e efeitos)", testSkills},
         {"Chefes: habilidades com aviso, fúria e barra", testBossAbilities},
+        {"Editor leve em projetos grandes (cópia sem tiles, desfazer em pedaços)", testEditorLiteAndUndo},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

@@ -33,6 +33,8 @@ public class JniSmokeTest {
         check(NativeBridge.catalog().contains("\"platformer\""), "catalog");
         String proj = NativeBridge.getProject();
         check(proj.contains("Fase 1") && proj.contains("Herói"), "getProject (UTF-8: 'Herói')");
+        String lite = NativeBridge.getProjectLite();
+        check(lite.contains("\"__lite\":true") && lite.length() < proj.length(), "getProjectLite (sem tiles)");
 
         // Edição pelo "painel": renomeia com emoji e devolve.
         String renamed = proj.replace("\"Exemplo de plataforma\"", "\"Meu jogo 🎮\"");

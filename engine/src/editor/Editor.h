@@ -36,9 +36,15 @@ public:
     bool save(std::string& err);
     bool hasProject() const { return !dir_.empty(); }
     const Json& project() const { return proj_; }
+    // Testes: quantos passos de desfazer e quantas fases guardadas são diferentes (o resto é compartilhado).
+    size_t undoCount() const { return undo_.size(); }
+    size_t undoDistinctScenes() const;
     const std::string& dir() const { return dir_; }
     // Substitui o projeto inteiro (edição feita pelos painéis do app). Entra no desfazer.
     bool setProjectJson(const std::string& json, std::string& err);
+    // Cópia leve para os painéis do app: sem os tiles das camadas e o relevo (as partes grandes que os painéis
+    // não usam), marcada com "__lite". setProjectJson recoloca essas partes a partir do projeto atual.
+    std::string projectLiteJson() const;
 
     // ---- comandos do editor (JSON in/out, ver Editor.cpp para a lista)
     Json command(const Json& cmd);
@@ -84,8 +90,23 @@ private:
     Json* layerJson();
     Json* instanceJson(int uid);
     void markChanged();
-    void pushUndo(std::string snapshot);
-    void restore(const std::string& snapshot);
+    // Desfazer: o projeto guardado em pedaços (o resto e cada fase), reaproveitando os pedaços que não mudaram
+    // entre um passo e outro. Tocar no mapa só copia a fase que está sendo editada.
+    struct Snapshot {
+        std::shared_ptr<const std::string> rest;                       // projeto sem "scenes"
+        std::vector<std::shared_ptr<const std::string>> scenes;        // cada fase, em ordem
+        size_t scenesPos = 0;                                           // posição da chave "scenes" (mantém a ordem)
+        bool empty() const { return !rest; }
+    };
+    Snapshot snapshot();
+    void pushUndo(Snapshot snapshot);
+    void restore(const Snapshot& snapshot);
+    // Cache dos pedaços do estado atual: válido enquanto changes_ == cleanChanges_ (mais as fases editadas
+    // por traços, que ficam em strokeScenes_).
+    std::shared_ptr<const std::string> restCache_;
+    std::vector<std::pair<std::string, std::shared_ptr<const std::string>>> sceneCache_;
+    int cleanChanges_ = -1;
+    std::vector<std::string> strokeScenes_;
     void validateSelection();
     void centerView();
     int hitInstance(float wx, float wy);
@@ -148,7 +169,7 @@ private:
     std::vector<Pointer> ptrs_;
     bool stroke_ = false, strokeModified_ = false, pinch_ = false, panning_ = false, blocked_ = false;
     std::chrono::steady_clock::time_point strokeStart_;
-    std::string strokeSnapshot_;
+    Snapshot strokeSnapshot_;
     float lastX_ = 0, lastY_ = 0;
     float lastPX_ = 0, lastPY_ = 0;   // último ponto no plano de desenho (pan)
     bool iso_ = false;
@@ -158,7 +179,7 @@ private:
     float pinchDist0_ = 1, pinchScale0_ = 1;
     Vec2 pinchWorld_;
 
-    std::vector<std::string> undo_, redo_;
+    std::vector<Snapshot> undo_, redo_;
     int changes_ = 0, savedChanges_ = 0;
     bool texturesDirty_ = false;
 };
