@@ -18,6 +18,8 @@ struct RenderOptions {
     int activeLayer = -1;         // camada destacada no editor
     bool dimOtherLayers = false;
     float pixel = 1;              // espessura de linha (densidade da tela)
+    bool showPaths = false;       // caminhos de patrulha (editor)
+    std::string activePath;       // caminho em edição (destacado)
 };
 
 void buildSceneDrawList(const World& w, const Camera2D& cam, int viewW, int viewH, const RenderOptions& opt,

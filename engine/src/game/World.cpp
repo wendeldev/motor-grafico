@@ -141,6 +141,13 @@ void World::compileType(const Json& t, TypeRT& o) {
             o.lightIntensity = std::max(0.f, f(bb, "intensity", 1.2f));
             o.lightFlicker = bb.getBool("flicker", false);
             o.lightShadows = bb.getBool("shadows", true);
+        } else if (ty == "followPath") {
+            o.followPath = true;
+            o.fpath.path = bb.getStr("path");
+            o.fpath.speed = std::max(1.f, f(bb, "speed", 60));
+            o.fpath.wait = std::max(0.f, f(bb, "wait", 0));
+            std::string md = bb.getStr("mode", "loop");
+            o.fpath.mode = md == "pingpong" ? 1 : md == "once" ? 2 : 0;
         } else if (ty == "particles") {
             TypeRT::Emitter em;
             std::string pr = bb.getStr("preset", "fire");
@@ -315,6 +322,17 @@ Instance World::makeInstance(const Json& j) {
 
 bool World::loadScene(const std::string& id, std::string& err) {
     particles.clear();
+    paths.clear();
+    for (auto& pa : proj_->get("paths").items()) {
+        if (!pa.getStr("scene").empty() && pa.getStr("scene") != id) continue;
+        PathRT pr;
+        pr.id = pa.getStr("id");
+        pr.name = pa.getStr("name");
+        pr.loop = pa.getBool("loop", false);
+        for (auto& pt : pa.get("points").items())
+            if (pt.size() >= 2) pr.points.push_back(Vec2{(float)pt[0].num(), (float)pt[1].num()});
+        paths.push_back(std::move(pr));
+    }
     const Json* s = findById(proj_->get("scenes"), id);
     if (!s) { err = "Fase não encontrada: " + id; return false; }
     sceneId = id;
@@ -787,6 +805,10 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
             float frontX = in.x + in.aiDir * (t.w * 0.5f + 2);
             if (!solidBelow(frontX, in.y)) targetVx = 0;
         }
+    } else if ((p.mode == AIMode::Patrol || p.mode == AIMode::PatrolChase) && t.followPath &&
+               pathVelocity(in, t, dt, p.gravity > 0, targetVx, targetVy)) {
+        // Patrulha pelo caminho desenhado no editor (com gravidade, só a posição x dos pontos importa).
+        if (targetVx != 0) in.aiDir = targetVx > 0 ? 1 : -1;
     } else if (p.mode == AIMode::Patrol || p.mode == AIMode::PatrolChase) {
         if (in.hitWall) in.aiDir = -in.aiDir;
         if (p.gravity > 0 && p.turnAtLedges && in.onGround) {
@@ -1439,15 +1461,86 @@ Team World::teamOf(const Instance& in) const {
 }
 
 // Plataformas móveis: vão e voltam e carregam quem está em cima.
+const PathRT* World::findPath(const std::string& id) const {
+    for (auto& p : paths) if (p.id == id) return &p;
+    return nullptr;
+}
+
+bool World::pathVelocity(Instance& in, const TypeRT& t, float dt, bool onlyX, float& vx, float& vy) {
+    vx = vy = 0;
+    const PathRT* pa = t.followPath ? findPath(t.fpath.path) : nullptr;
+    if (!pa || pa->points.size() < 2) return false;
+    const auto& pts = pa->points;
+    int n = (int)pts.size();
+    if (in.pathTarget < 0 || in.pathTarget >= n) {
+        // Começa indo para o ponto mais perto.
+        float best = 1e30f;
+        for (int k = 0; k < n; ++k) {
+            float dx = pts[(size_t)k].x - in.x, dy = onlyX ? 0.f : pts[(size_t)k].y - in.y;
+            float d = dx * dx + dy * dy;
+            if (d < best) { best = d; in.pathTarget = k; }
+        }
+        in.pathDir = 1;
+        // Já está em cima do ponto mais perto: parte direto para o próximo (sem esperar no começo).
+        Vec2 st = pts[(size_t)in.pathTarget];
+        float sdx = st.x - in.x, sdy = onlyX ? 0.f : st.y - in.y;
+        if (sdx * sdx + sdy * sdy < 4.f) {
+            int next = in.pathTarget + 1;
+            if (next >= n) { next = t.fpath.mode == 0 ? 0 : n - 2; in.pathDir = t.fpath.mode == 1 ? -1 : 1; }
+            in.pathTarget = std::max(0, next);
+        }
+    }
+    if (in.pathDone) return true;
+    if (in.pathWait > 0) { in.pathWait -= dt; return true; }
+    Vec2 tg = pts[(size_t)in.pathTarget];
+    float dx = tg.x - in.x, dy = onlyX ? 0.f : tg.y - in.y;
+    float d = std::sqrt(dx * dx + dy * dy);
+    float speed = t.fpath.speed;
+    if (d <= std::max(1.5f, speed * dt)) {
+        // Chegou: espera e escolhe o próximo ponto conforme o modo.
+        in.pathWait = t.fpath.wait;
+        int next = in.pathTarget + in.pathDir;
+        if (t.fpath.mode == 0) next = (next % n + n) % n;
+        else if (t.fpath.mode == 1) {
+            if (next >= n || next < 0) { in.pathDir = -in.pathDir; next = in.pathTarget + in.pathDir; }
+        } else if (next >= n) {
+            in.pathDone = true;
+            next = n - 1;
+        }
+        in.pathTarget = next;
+        // Último passo exato até o ponto (sem passar dele).
+        vx = dt > 0 ? dx / dt : 0;
+        vy = dt > 0 ? dy / dt : 0;
+        return true;
+    }
+    vx = dx / d * speed;
+    vy = dy / d * speed;
+    return true;
+}
+
 void World::updatePlatforms(float dt) {
     oneWayRects_.clear();
     for (size_t i = 0; i < instances.size(); ++i) {
         Instance& p = instances[i];
         const TypeRT& t = types[(size_t)p.type];
-        if (p.dead || !t.movingPlatform) continue;
+        // Seguem caminho por conta própria (sem física): plataformas e objetos sem movimento próprio.
+        bool kinematicPath = t.followPath && !t.moves();
+        if (p.dead || (!t.movingPlatform && !kinematicPath)) continue;
         float len = std::sqrt(t.plt.dx * t.plt.dx + t.plt.dy * t.plt.dy);
         Rect before = p.box(t);
-        if (len > 0.01f) {
+        float pvx = 0, pvy = 0;
+        if (kinematicPath && pathVelocity(p, t, dt, false, pvx, pvy)) {
+            p.pdx = pvx * dt;
+            p.pdy = pvy * dt;
+            p.x += p.pdx;
+            p.y += p.pdy;
+            if (std::fabs(pvx) + std::fabs(pvy) > 1) p.heading = std::atan2(pvx, pvy) * 57.2957795f;
+            if (pvx < -1) p.facingLeft = true;
+            else if (pvx > 1) p.facingLeft = false;
+            if (!t.movingPlatform) continue;
+        } else if (!t.movingPlatform) {
+            continue;
+        } else if (len > 0.01f) {
             p.travel = std::fmod(p.travel + t.plt.speed * dt, 2 * len);
             float s = p.travel <= len ? p.travel : 2 * len - p.travel;   // vai e volta
             float nx = p.ox + t.plt.dx * s / len, ny = p.oy + t.plt.dy * s / len;

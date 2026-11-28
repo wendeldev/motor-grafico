@@ -150,6 +150,13 @@ Json buildCatalog() {
                   pNum("intensity", "Intensidade", 1.2, 0, 5, 0.1),
                   pBool("flicker", "Tremeluzir (fogo)", false),
                   pBool("shadows", "Projeta sombras", true)}));
+    b.push(entry("followPath", "Seguir caminho", "pronto",
+                 "Anda pelos pontos de um caminho desenhado no editor (ferramenta Caminho). Plataforma móvel leva quem "
+                 "está em cima; inimigo com patrulha usa o caminho em vez de ir e voltar (e volta a ele depois de perseguir).",
+                 {pRef("path", "Caminho", "path"), pNum("speed", "Velocidade", 60, 1, 2000, 5),
+                  pChoice("mode", "Ao chegar no fim", {{"loop", "Dar a volta (volta ao primeiro)"}, {"pingpong", "Ir e voltar"},
+                                                       {"once", "Parar"}}, "loop"),
+                  pNum("wait", "Espera em cada ponto (s)", 0, 0, 60, 0.25)}));
     b.push(entry("particles", "Partículas", "pronto",
                  "Fogo, fumaça, poeira, faíscas, chuva ou neve saindo do objeto. Chuva e neve cobrem a tela inteira "
                  "(ponha num objeto qualquer da fase). Poeira 'ao pular'/'ao aterrissar' fica ótima no personagem.",

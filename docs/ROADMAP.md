@@ -199,6 +199,11 @@ andar, vários por objeto; chuva e neve na área da câmera; ação de rajada; s
 vento da neve, morrem no chão), até 2500; desenho 2D/iso (quads, brilho aditivo) e 3D (de frente para a câmera,
 chuva em riscos), menos partículas nas qualidades menores.
 
+**Caminhos de patrulha ✅**: caminhos por fase no projeto (pontos, fechado); ferramenta Caminho no editor
+(adicionar, arrastar, desfazer; 2D, iso e 3D; desenho em amarelo/azul); comportamento Seguir caminho (velocidade,
+dar a volta / ir e voltar / parar, espera) para objetos sem física, plataformas móveis (levam quem está em
+cima) e inimigos (patrulha; com gravidade, só em x).
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido

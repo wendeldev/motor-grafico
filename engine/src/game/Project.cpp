@@ -166,7 +166,7 @@ void normalizeProject(Json& p) {
     setDefault(p, "name", "Projeto");
     setDefault(p, "nextId", 1);
     const char* lists[] = {"sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs",
-                           "models"};
+                           "models", "paths"};
     for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
     if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();
     if (!p.get("settings").isObject()) p["settings"] = Json::object();
@@ -220,6 +220,13 @@ void normalizeProject(Json& p) {
         setDefault(it, "slot", "");
         setDefault(it, "damage", 0);
         setDefault(it, "maxHp", 0);
+    }
+    // Caminhos de patrulha: {id, name, scene, points: [[x, y], ...], loop}.
+    for (auto& pa : p["paths"].items()) {
+        setDefault(pa, "name", pa.getStr("id"));
+        setDefault(pa, "scene", "");
+        setDefault(pa, "loop", false);
+        if (!pa.get("points").isArray()) pa["points"] = Json::array();
     }
     for (auto& md : p["models"].items()) {
         setDefault(md, "name", md.getStr("id"));
@@ -772,6 +779,37 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         for (auto& g : gems) {
             addInstance(s4, tGem, ol, (g[0] + 0.5) * 32, (g[1] + 0.5) * 32);
             s4["instances"][s4["instances"].size() - 1]["z"] = 10;
+        }
+        // Guarda: patrulha um caminho retangular e só persegue o herói se o enxergar.
+        {
+            Json pa = Json::object();
+            pa["id"] = makeId(p, "path");
+            pa["name"] = "Ronda do guarda";
+            pa["scene"] = s4.getStr("id");
+            pa["loop"] = true;
+            Json pts = Json::array();
+            const double corners[][2] = {{14.5, 1.5}, {17.5, 1.5}, {17.5, 6.5}, {14.5, 6.5}};
+            for (auto& c : corners) {
+                Json pt = Json::array();
+                pt.push(c[0] * 32);
+                pt.push(c[1] * 32);
+                pts.push(pt);
+            }
+            pa["points"] = pts;
+            p["paths"].push(pa);
+            std::string tGuard = addPresetType(p, "enemy", "Guarda", shSlime.getStr("id"), 0);
+            Json& gt = *findById(p["objectTypes"], tGuard);
+            gt["shadow"] = true;
+            gt["anims"]["idle"] = sWalk; gt["anims"]["walk"] = sWalk; gt["anims"]["hurt"] = sHurt;
+            gt["behaviors"][0]["gravity"] = 0; gt["behaviors"][0]["mode"] = "patrolChase";
+            gt["behaviors"][0]["chaseRange"] = 160; gt["behaviors"][0]["chaseSpeed"] = 70;
+            gt["behaviors"][0]["needSight"] = true;
+            Json fp = behavior("followPath");
+            fp["path"] = pa.getStr("id");
+            fp["speed"] = 50;
+            fp["wait"] = 0.5;
+            gt["behaviors"].push(fp);
+            addInstance(s4, tGuard, ol, 14.5 * 32, 1.5 * 32);
         }
         // Fogueira: pedras com fogo e fumaça (dois comportamentos Partículas).
         {

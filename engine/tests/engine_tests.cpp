@@ -2726,6 +2726,152 @@ static void testParticles() {
     CHECK(sparksRule);
 }
 
+static void testPatrolPaths() {
+    CHECK(catalogEntry("behaviors", "followPath") && catalogEntry("behaviors", "followPath")->getStr("status") == "pronto");
+    // Quadrado 100x100 a partir de (100,100); objeto "Vigia" sem física dando a volta a 100 px/s.
+    auto makePath = [](TestGame& g, const char* id, bool loop) {
+        Json pa = Json::object();
+        pa["id"] = id; pa["name"] = id; pa["scene"] = g.scene; pa["loop"] = loop;
+        pa["points"] = Json::parse("[[100,100],[200,100],[200,200],[100,200]]");
+        g.p["paths"].push(pa);
+    };
+    auto follower = [](TestGame& g, const char* name, const char* path, const char* mode, double wait) {
+        std::string t = g.add("decoration", name);
+        Json b = Json::object();
+        b["type"] = "followPath"; b["path"] = path; b["speed"] = 100.0; b["mode"] = mode; b["wait"] = wait;
+        g.behavior(t, b);
+        return t;
+    };
+    TestGame g(false);
+    makePath(g, "quadrado", true);
+    std::string a = follower(g, "Volta", "quadrado", "loop", 0);
+    std::string b = follower(g, "IdaVolta", "quadrado", "pingpong", 0);
+    std::string c = follower(g, "Uma", "quadrado", "once", 0);
+    std::string d = follower(g, "Espera", "quadrado", "loop", 1.0);
+    g.place(a, 100, 100);
+    g.place(b, 100, 100);
+    g.place(c, 100, 100);
+    g.place(d, 100, 100);
+    World w;
+    g.start(w);
+    CHECK(w.paths.size() == 1 && w.paths[0].points.size() == 4);
+    auto pos = [&](const char* n) { Instance* in = firstOf(w, n); return Vec2{in->x, in->y}; };
+    auto near = [](Vec2 p, float x, float y) { return std::fabs(p.x - x) < 3 && std::fabs(p.y - y) < 3; };
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);            // 1 s = 100 px: chegou no 2º ponto
+    CHECK(near(pos("Volta"), 200, 100));
+    CHECK(near(pos("Espera"), 200, 100));
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);            // +0,5 s
+    CHECK(near(pos("Volta"), 200, 150));                       // descendo
+    CHECK(near(pos("Espera"), 200, 100));                      // ainda esperando no ponto
+    for (int i = 0; i < 150; ++i) w.step(1.f / 60);           // total 4 s: volta completa
+    CHECK(near(pos("Volta"), 100, 100));
+    CHECK(near(pos("IdaVolta"), 200, 200));                    // chegou no fim em 3 s e voltou 1 trecho
+    CHECK(near(pos("Uma"), 100, 200));                         // parou no último ponto
+    for (int i = 0; i < 120; ++i) w.step(1.f / 60);           // +2 s
+    CHECK(near(pos("Uma"), 100, 200));                         // continua parado
+    CHECK(near(pos("IdaVolta"), 100, 100));                    // de volta ao começo (200,200 -> 200,100 -> 100,100)
+    CHECK(near(pos("Volta"), 200, 200));
+    // Plataforma móvel seguindo caminho leva o herói em cima (2D de lado).
+    TestGame g2;
+    Json pa = Json::object();
+    pa["id"] = "trilho"; pa["scene"] = g2.scene; pa["loop"] = false;
+    pa["points"] = Json::parse("[[200,250],[400,250]]");
+    g2.p["paths"].push(pa);
+    std::string plat = g2.add("decoration", "Plataforma");
+    g2.type(plat)["w"] = 64; g2.type(plat)["h"] = 12;
+    Json mp = Json::object();
+    mp["type"] = "movingPlatform"; mp["dx"] = 0.0; mp["dy"] = 0.0;
+    g2.behavior(plat, mp);
+    Json fp = Json::object();
+    fp["type"] = "followPath"; fp["path"] = "trilho"; fp["speed"] = 60.0; fp["mode"] = "pingpong";
+    g2.behavior(plat, fp);
+    std::string hero = g2.add("platformPlayer", "Herói");
+    g2.place(plat, 200, 250);
+    g2.place(hero, 200, 238);
+    World w2;
+    g2.start(w2);
+    for (int i = 0; i < 30; ++i) w2.step(1.f / 60);           // assenta
+    float hx0 = firstOf(w2, "Herói")->x, px0 = firstOf(w2, "Plataforma")->x;
+    for (int i = 0; i < 60; ++i) w2.step(1.f / 60);
+    float hx1 = firstOf(w2, "Herói")->x, px1 = firstOf(w2, "Plataforma")->x;
+    CHECK(px1 - px0 > 50);                                     // a plataforma andou ~60 px
+    CHECK(std::fabs((hx1 - hx0) - (px1 - px0)) < 3);           // e levou o herói junto
+    // Inimigo de plataforma (com gravidade) patrulhando pelo caminho: só a posição x dos pontos importa.
+    TestGame g3;
+    Json pb = Json::object();
+    pb["id"] = "ronda"; pb["scene"] = g3.scene;
+    pb["points"] = Json::parse("[[150,100],[350,0]]");          // y diferente: ignorado
+    g3.p["paths"].push(pb);
+    std::string en = g3.add("enemy", "Ronda");
+    for (auto& bb : g3.type(en)["behaviors"].items()) if (bb.getStr("type") == "enemyAI") { bb["mode"] = "patrol"; bb["contactDamage"] = 0.0; }
+    Json fp3 = Json::object();
+    fp3["type"] = "followPath"; fp3["path"] = "ronda"; fp3["speed"] = 80.0; fp3["mode"] = "pingpong";
+    g3.behavior(en, fp3);
+    g3.place(en, 150, 320);
+    World w3;
+    g3.start(w3);
+    float maxX = 0;
+    for (int i = 0; i < 300; ++i) { w3.step(1.f / 60); maxX = std::max(maxX, firstOf(w3, "Ronda")->x); }
+    Instance* r3 = firstOf(w3, "Ronda");
+    CHECK(maxX > 340 && maxX < 360);                           // foi até x = 350
+    CHECK(r3->onGround && std::fabs(r3->y - 320) < 2);         // e continuou no chão
+    // Editor: ferramenta Caminho adiciona pontos (no centro do tile), arrasta e desfaz.
+    std::string dir = prepareDemoDir("caminhos"), err;
+    Editor ed;
+    ed.setViewport(1280, 800, 1);
+    CHECK(ed.createDemo(dir, err));
+    Json np = ed.project();
+    Json path = Json::object();
+    path["id"] = "p_teste"; path["name"] = "Teste"; path["scene"] = np.get("scenes")[0].getStr("id");
+    path["points"] = Json::array(); path["loop"] = false;
+    np["paths"].push(path);
+    CHECK(ed.setProjectJson(np.dump(), err));
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"path"})"));
+    ed.command(Json::parse(R"({"cmd":"setPath","path":"p_teste"})"));
+    CHECK(ed.state().getStr("tool") == "path" && ed.state().getStr("path") == "p_teste");
+    auto tapWorld = [&](float wx, float wy) {
+        float sx = (wx - ed.camera().x) * ed.camera().scale, sy = (wy - ed.camera().y) * ed.camera().scale;
+        ed.touch(Touch_Down, 0, sx, sy);
+        ed.touch(Touch_Up, 0, sx, sy);
+    };
+    auto points = [&]() { return findById(const_cast<Json&>(ed.project())["paths"], "p_teste")->get("points"); };
+    tapWorld(70, 70);
+    tapWorld(200, 75);
+    CHECK(points().size() == 2);
+    CHECK(points()[0][0].num() == 80 && points()[0][1].num() == 80);   // centro do tile (com grade magnética)
+    // Arrastar o 2º ponto para outro tile.
+    float sx = (208 - ed.camera().x) * ed.camera().scale, sy = (80 - ed.camera().y) * ed.camera().scale;
+    ed.touch(Touch_Down, 0, sx, sy);
+    ed.touch(Touch_Move, 0, sx, sy + 64 * ed.camera().scale);
+    ed.touch(Touch_Up, 0, sx, sy + 64 * ed.camera().scale);
+    CHECK(points().size() == 2 && points()[1][1].num() == 144);
+    // Desenho no editor: quadrados nos pontos.
+    DrawList dl;
+    ed.buildDrawList(dl);
+    int yellow = 0;
+    for (auto& q : dl.quads) yellow += q.tex < 0 && q.color.r > 0.99f && q.color.g > 0.8f && q.color.b < 0.2f;
+    CHECK(yellow >= 2);
+    ed.command(Json::parse(R"({"cmd":"undo"})"));
+    CHECK(points()[1][1].num() == 80);
+    ed.command(Json::parse(R"({"cmd":"undo"})"));
+    ed.command(Json::parse(R"({"cmd":"undo"})"));
+    CHECK(points().size() == 0);
+    // Exemplo: o Guarda da Fase 4 anda pela ronda.
+    Json dp;
+    loadProject(dir, dp, err);
+    World w4;
+    w4.init(dp, dir, true, err);
+    w4.loadScene(dp["scenes"][3].getStr("id"), err);
+    Instance* gd = firstOf(w4, "Guarda");
+    CHECK(gd != nullptr && !w4.paths.empty());
+    if (gd) {
+        float x0 = gd->x;
+        for (int i = 0; i < 60; ++i) w4.step(1.f / 60);
+        gd = firstOf(w4, "Guarda");
+        CHECK(gd && gd->x > x0 + 20);                          // saiu andando pela ronda (para a direita)
+    }
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2753,6 +2899,7 @@ int main(int argc, char** argv) {
         {"Trocar animação manualmente", testManualAnimation},
         {"Profundidade da água e cáusticas", testWaterDepthCaustics},
         {"Partículas", testParticles},
+        {"Caminhos de patrulha", testPatrolPaths},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

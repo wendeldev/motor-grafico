@@ -55,6 +55,13 @@ struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; boo
 struct ProjectileP { float speed, gravity, lifetime, damage; int team; bool destroyOnHit, destroyOnWall; };  // team: -1 = do atirador
 struct ShooterP { int projectileType; float cooldown, offsetY, range; int input; };
 struct PlatformP { float dx, dy, speed; };
+// Seguir caminho: modo 0 = dar a volta (do último volta ao primeiro), 1 = ir e voltar, 2 = uma vez (para no fim).
+struct FollowPathP { std::string path; float speed = 60, wait = 0; int mode = 0; };
+struct PathRT {
+    std::string id, name;
+    std::vector<Vec2> points;
+    bool loop = false;             // fechado: o último ponto liga no primeiro (no desenho do editor)
+};
 struct LadderP { float climbSpeed; };
 struct HealthP { float max; Team team; float invulnTime; bool destroyOnDeath; };
 struct MeleeP { float damage, range, duration, cooldown; };
@@ -105,6 +112,8 @@ struct TypeRT {
     ProjectileP proj{};
     ShooterP shoot{};
     PlatformP plt{};
+    bool followPath = false;
+    FollowPathP fpath;
     LadderP lad{};
     PlatformerP plat{};
     TopdownP td{};
@@ -169,6 +178,9 @@ struct Instance {
     float travel = 0;               // plataforma móvel: distância percorrida (vai e volta)
     float pdx = 0, pdy = 0;         // plataforma móvel: deslocamento no último passo
     std::vector<int> path;          // busca de caminho: células a visitar
+    int pathTarget = -1, pathDir = 1;   // seguir caminho: ponto de destino e sentido
+    float pathWait = 0;
+    bool pathDone = false;
     float pathTimer = 0;
     bool animEndFired = false;
     float heading = 0;              // direção do movimento (graus; 0 = sul), para girar modelos 3D
@@ -327,6 +339,10 @@ public:
     std::vector<LayerRT> layers;
     std::vector<Instance> instances;
     std::vector<Particle> particles;   // ativas (no máximo kMaxParticles)
+    std::vector<PathRT> paths;         // caminhos de patrulha desta fase
+    const PathRT* findPath(const std::string& id) const;
+    // Velocidade para seguir o caminho do tipo (false = sem caminho válido). onlyX: com gravidade, só anda em x.
+    bool pathVelocity(Instance& in, const TypeRT& t, float dt, bool onlyX, float& vx, float& vy);
     static constexpr size_t kMaxParticles = 2500;
     // Emite n partículas do modelo dado a partir de um objeto (ação "Emitir partículas", modos ao pular etc.).
     void emitParticles(const Instance& in, const ParticleSpec& s, int n);

@@ -213,6 +213,19 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   70% das partículas; na baixa, 35%. Limite de 2500 ao mesmo tempo.
 - No exemplo: poeira no pulo e no pouso do herói (fase 1), faíscas ao pegar moedas e uma fogueira na Fase 4.
 
+## Caminhos de patrulha
+
+- Ferramenta **Caminho** (barra da esquerda): no painel, **+ Novo caminho**; depois toque no mapa para adicionar
+  pontos (com a grade magnética, no centro do tile) e arraste um ponto para movê-lo. *Fechado* liga o último ao
+  primeiro; *Apagar último ponto*, *Renomear* e *Excluir* também ficam ali. Funciona em 2D, isométrico e na
+  vista 3D. O caminho escolhido aparece em amarelo; os outros, em azul.
+- Dê a um objeto o comportamento **Seguir caminho**: escolha o caminho, a velocidade, o que fazer no fim (*dar a
+  volta*, *ir e voltar* ou *parar*) e uma espera em cada ponto.
+  - **Plataforma móvel** com caminho leva quem está em cima por qualquer trajeto (não só ida e volta reta).
+  - **Inimigo** com patrulha usa o caminho em vez de ir e voltar; se perseguir alguém, volta à ronda depois.
+    Inimigos com gravidade (de plataforma) seguem só a posição horizontal dos pontos.
+- No exemplo, a Fase 4 tem um **Guarda** fazendo a ronda num retângulo, que só persegue o herói se o enxergar.
+
 ## Linha de visão e animação manual
 
 - **Condição "Tem linha de visão"**: verdadeira se nada sólido estiver entre quem olha e o alvo (plataformas

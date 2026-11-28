@@ -367,6 +367,37 @@ void Editor::moveSelectedTo(float wx, float wy) {
 
 // ------------------------------------------------------------------ gestos
 
+Json* Editor::pathJson() {
+    if (pathId_.empty()) return nullptr;
+    Json* pa = findById(proj_["paths"], pathId_);
+    return pa;
+}
+
+// Ponto do caminho ativo perto do toque (2D: no mapa; vista 3D: na tela), ou -1.
+int Editor::pathPointNear(float sx, float sy, Vec2 world) {
+    Json* pa = pathJson();
+    if (!pa) return -1;
+    const Json& pts = pa->get("points");
+    int best = -1;
+    float bestD = 1e30f;
+    View3D v;
+    if (edit3d_) v = editView3D();
+    for (size_t i = 0; i < pts.size(); ++i) {
+        float px = (float)pts[i][0].num(), py = (float)pts[i][1].num(), d;
+        if (edit3d_) {
+            float qx, qy, dd;
+            if (!v.toScreen(World::to3D(px, py, preview().cellTopAt(px, py)), qx, qy, dd)) continue;
+            d = std::sqrt((qx - sx) * (qx - sx) + (qy - sy) * (qy - sy)) / (24 * density_);
+        } else {
+            Vec2 a = iso_ ? isoWorld_.project(px, py) : Vec2{px, py};
+            Vec2 b = iso_ ? isoWorld_.project(world.x, world.y) : world;
+            d = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)) / (16 * density_ / cam_.scale);
+        }
+        if (d < 1 && d < bestD) { bestD = d; best = (int)i; }
+    }
+    return best;
+}
+
 void Editor::beginStroke(float x, float y) {
     stroke_ = true;
     strokeModified_ = false;
@@ -415,6 +446,24 @@ void Editor::beginStroke(float x, float y) {
         case Tool::Erase:
             if (eraseAt(w.x, w.y)) strokeModified_ = true;
             break;
+        case Tool::Path: {
+            // Caminho: tocar perto de um ponto o arrasta; longe, adiciona um ponto novo no fim.
+            Json* pa = pathJson();
+            if (!pa) break;
+            dragPoint_ = pathPointNear(x, y, w);
+            if (dragPoint_ < 0) {
+                float ts = (float)sceneJson()->getInt("tileSize", 32);
+                float px = snap_ ? (std::floor(w.x / ts) + 0.5f) * ts : w.x, py = snap_ ? (std::floor(w.y / ts) + 0.5f) * ts : w.y;
+                Json pt = Json::array();
+                pt.push((double)px);
+                pt.push((double)py);
+                (*pa)["points"].push(pt);
+                dragPoint_ = (int)(*pa)["points"].size() - 1;
+                strokeModified_ = true;
+                previewDirty_ = true;
+            }
+            break;
+        }
         case Tool::Place:
             if (placeAt(w.x, w.y) >= 0) strokeModified_ = true;
             break;
@@ -450,6 +499,21 @@ void Editor::continueStroke(float x, float y) {
         // Depois de mover a câmera, o mesmo ponto da tela corresponde ao ponto anterior do mundo.
         return;
     }
+    if (tool_ == Tool::Path && dragPoint_ >= 0) {
+        Json* pa = pathJson();
+        if (pa && dragPoint_ < (int)(*pa)["points"].size()) {
+            float ts = (float)sceneJson()->getInt("tileSize", 32);
+            float px = snap_ ? (std::floor(w.x / ts) + 0.5f) * ts : w.x, py = snap_ ? (std::floor(w.y / ts) + 0.5f) * ts : w.y;
+            Json& pt = (*pa)["points"][(size_t)dragPoint_];
+            if (pt[0].num() != px || pt[1].num() != py) {
+                pt[0] = (double)px;
+                pt[1] = (double)py;
+                strokeModified_ = true;
+                previewDirty_ = true;
+            }
+        }
+        return;
+    }
     switch (tool_) {
         case Tool::Paint: paintLine(lastX_, lastY_, w.x, w.y, tile_); break;
         case Tool::Erase: {
@@ -479,6 +543,7 @@ void Editor::continueStroke(float x, float y) {
 }
 
 void Editor::endStroke() {
+    dragPoint_ = -1;
     if (rectActive_) {
         rectActive_ = false;
         Json* s = sceneJson();
@@ -702,6 +767,24 @@ void Editor::buildDrawList3D(DrawList3D& out) {
     w.previewClock = true;
     View3D v = editView3D();
     buildScene3D(w, v, out);
+    // Caminhos: pontos (quadrados) e trilha pontilhada no chão; o ativo em amarelo.
+    for (const PathRT& pa : w.paths) {
+        Color pc = pa.id == pathId_ ? Color(1, 0.85f, 0.1f, 0.95f) : Color(0.3f, 0.85f, 1, 0.75f);
+        auto mark = [&](float x, float y, float r) {
+            float z = w.cellTopAt(x, y) + 2;
+            out.quad(-1, true, World::to3D(x - r, y + r, z), World::to3D(x + r, y + r, z), World::to3D(x + r, y - r, z),
+                     World::to3D(x - r, y - r, z), 0, 0, 1, 1, pc, Vec3(0, 0, 1), false);
+        };
+        size_t n = pa.points.size();
+        for (size_t i = 0; i < n; ++i) {
+            mark(pa.points[i].x, pa.points[i].y, i == 0 ? 7.f : 5.f);
+            if (i + 1 < n || (pa.loop && n > 2)) {
+                Vec2 a = pa.points[i], b = pa.points[(i + 1) % n];
+                float len = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+                for (float s = 8; s < len - 4; s += 10) mark(a.x + (b.x - a.x) * s / len, a.y + (b.y - a.y) * s / len, 1.6f);
+            }
+        }
+    }
     // Objeto selecionado: moldura amarela no chão, embaixo dele.
     for (const Instance& in : w.instances) {
         if (in.uid != selected_) continue;
@@ -732,6 +815,7 @@ static const char* toolName(Tool t) {
         case Tool::Fill: return "fill";
         case Tool::Rect: return "rect";
         case Tool::Pick: return "pick";
+        case Tool::Path: return "path";
     }
     return "select";
 }
@@ -756,6 +840,7 @@ Json Editor::state() const {
     s["hitboxes"] = hitboxes_;
     s["dim"] = dim_;
     s["brush"] = brush_;
+    s["path"] = pathId_;
     s["view3d"] = view3d_;
     Json* sj = self->sceneJson();
     s["is3dScene"] = sj && sj->getStr("projection") == "3d";
@@ -781,7 +866,7 @@ Json Editor::command(const Json& c) {
         std::string t = c.getStr("tool");
         tool_ = t == "paint" ? Tool::Paint : t == "erase" ? Tool::Erase : t == "place" ? Tool::Place
               : t == "pan" ? Tool::Pan : t == "fill" ? Tool::Fill : t == "rect" ? Tool::Rect
-              : t == "pick" ? Tool::Pick : Tool::Select;
+              : t == "pick" ? Tool::Pick : t == "path" ? Tool::Path : Tool::Select;
     } else if (cmd == "setScene") {
         if (findById(proj_["scenes"], c.getStr("scene"))) {
             sceneId_ = c.getStr("scene");
@@ -796,6 +881,9 @@ Json Editor::command(const Json& c) {
     } else if (cmd == "setLayer") {
         layer_ = c.getInt("layer");
         validateSelection();
+        ++changes_;
+    } else if (cmd == "setPath") {
+        pathId_ = c.getStr("path");
         ++changes_;
     } else if (cmd == "setTile") {
         tile_ = c.getInt("tile");
@@ -967,6 +1055,8 @@ void Editor::buildDrawList(DrawList& out) {
     opt.activeLayer = layer_;
     opt.dimOtherLayers = dim_;
     opt.pixel = std::max(1.f, density_);
+    opt.activePath = pathId_;
+    opt.showPaths = true;
     buildSceneDrawList(w, cam_, vw_, vh_, opt, out);
     if (rectActive_ && w.iso) {
         int d = out.texture("builtin:diamondfill");

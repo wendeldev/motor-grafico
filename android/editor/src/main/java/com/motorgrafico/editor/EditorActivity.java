@@ -169,6 +169,7 @@ public class EditorActivity extends Activity {
         addTool("pick", "Conta-gotas");
         addTool("erase", "Apagar");
         addTool("place", "Colocar");
+        addTool("path", "Caminho");
         addTool("pan", "Mover visão");
         leftBar.addView(Ui.divider(this));
         leftBar.addView(Ui.toolButton(this, "Zoom +", new Runnable() {
@@ -441,6 +442,9 @@ public class EditorActivity extends Activity {
             case "select":
                 buildProperties(project, scene);
                 break;
+            case "path":
+                buildPathPanel(project);
+                break;
             case "erase":
                 rightPanel.addView(Ui.hint(this, "Apagar: arraste sobre os tiles da camada selecionada, ou toque num objeto para removê-lo."));
                 rightPanel.addView(brushStepper());
@@ -448,6 +452,107 @@ public class EditorActivity extends Activity {
             default:
                 rightPanel.addView(Ui.hint(this, "Arraste com um dedo para mover a visão. Use dois dedos (pinça) para zoom em qualquer ferramenta."));
         }
+    }
+
+    /** Ferramenta Caminho: caminhos de patrulha desta fase (criar, escolher, fechar, apagar ponto, excluir). */
+    private void buildPathPanel(final JSONObject project) {
+        final String sceneId = state.optString("scene");
+        final String active = state.optString("path");
+        rightPanel.addView(Ui.hint(this, "Toque no mapa para adicionar pontos ao caminho escolhido; arraste um ponto para "
+                + "movê-lo. Depois dê a um objeto o comportamento 'Seguir caminho' (plataformas, inimigos, NPCs)."));
+        final JSONArray paths = Proj.list(project, "paths");
+        JSONObject activePath = null;
+        for (int i = 0; i < paths.length(); i++) {
+            final JSONObject pa = paths.optJSONObject(i);
+            String sc = pa.optString("scene");
+            if (!sc.isEmpty() && !sc.equals(sceneId)) continue;
+            final String id = pa.optString("id");
+            if (id.equals(active)) activePath = pa;
+            JSONArray pts = pa.optJSONArray("points");
+            Button b = Ui.button(this, pa.optString("name") + " (" + (pts == null ? 0 : pts.length()) + " pontos)", new Runnable() {
+                @Override
+                public void run() {
+                    cmd("{\"cmd\":\"setPath\",\"path\":" + JSONObject.quote(id) + "}");
+                    refreshState(true);
+                }
+            });
+            Ui.setActive(b, id.equals(active));
+            rightPanel.addView(b);
+        }
+        rightPanel.addView(Ui.button(this, "+ Novo caminho", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject p = projectCopy();
+                JSONArray list = Proj.list(p, "paths");
+                String id = "path_" + System.currentTimeMillis();
+                JSONObject pa = new JSONObject();
+                Proj.put(pa, "id", id);
+                Proj.put(pa, "name", "Caminho " + (list.length() + 1));
+                Proj.put(pa, "scene", sceneId);
+                Proj.put(pa, "points", new JSONArray());
+                Proj.put(pa, "loop", false);
+                list.put(pa);
+                if (applyProject(p)) {
+                    cmd("{\"cmd\":\"setPath\",\"path\":" + JSONObject.quote(id) + "}");
+                    refreshState(true);
+                }
+            }
+        }));
+        if (activePath == null) return;
+        final String activeId = activePath.optString("id");
+        rightPanel.addView(Ui.divider(this));
+        rightPanel.addView(Ui.check(this, "Fechado (o último ponto liga ao primeiro)", activePath.optBoolean("loop"),
+                new Ui.Callback<Boolean>() {
+                    @Override
+                    public void on(Boolean v) {
+                        editPath(activeId, "loop", v);
+                    }
+                }));
+        rightPanel.addView(Ui.button(this, "Apagar último ponto", new Runnable() {
+            @Override
+            public void run() {
+                editPath(activeId, "removeLast", null);
+            }
+        }));
+        rightPanel.addView(Ui.button(this, "Renomear", new Runnable() {
+            @Override
+            public void run() {
+                Ui.prompt(EditorActivity.this, "Nome do caminho", "", new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        if (!v.trim().isEmpty()) editPath(activeId, "name", v.trim());
+                    }
+                });
+            }
+        }));
+        rightPanel.addView(Ui.button(this, "Excluir caminho", new Runnable() {
+            @Override
+            public void run() {
+                Ui.confirm(EditorActivity.this, "Excluir caminho", "Excluir este caminho? Objetos que o seguem vão parar.",
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                editPath(activeId, "delete", null);
+                            }
+                        });
+            }
+        }));
+    }
+
+    private void editPath(String id, String what, Object value) {
+        JSONObject p = projectCopy();
+        JSONArray list = Proj.list(p, "paths");
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject pa = list.optJSONObject(i);
+            if (!pa.optString("id").equals(id)) continue;
+            if (what.equals("delete")) list.remove(i);
+            else if (what.equals("removeLast")) {
+                JSONArray pts = pa.optJSONArray("points");
+                if (pts != null && pts.length() > 0) pts.remove(pts.length() - 1);
+            } else Proj.put(pa, what, value);
+            break;
+        }
+        applyProject(p);
     }
 
     private void buildPalette(final JSONObject project, final JSONObject layer) {

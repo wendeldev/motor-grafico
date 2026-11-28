@@ -69,6 +69,7 @@ com textura embutida).*
 | Linha de visão (condição e inimigo) e troca manual de animação | pronto |
 | Profundidade da água e cáusticas | pronto (etapa 6) |
 | Partículas (fogo, fumaça, poeira, faíscas, chuva, neve, personalizadas) | pronto |
+| Caminhos de patrulha (ferramenta Caminho, comportamento Seguir caminho) | pronto |
 | Qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

@@ -258,6 +258,26 @@ void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, con
         }
     }
     drawParticles(c, -1, true, cam.x, cam.y);   // chuva e neve por cima de todas as camadas
+    if (opt.editor && opt.showPaths) {
+        // Caminhos de patrulha: quadrado em cada ponto (o primeiro maior) e trilha pontilhada; o ativo em amarelo.
+        float s2 = cam.scale, px = opt.pixel;
+        for (const PathRT& pa : w.paths) {
+            Color pc = pa.id == opt.activePath ? Color(1, 0.85f, 0.1f, 1) : Color(0.3f, 0.85f, 1, 0.8f);
+            auto at = [&](Vec2 m) { Vec2 q = w.project(m.x, m.y); return Vec2{(q.x - cam.x) * s2, (q.y - cam.y) * s2}; };
+            size_t n = pa.points.size();
+            for (size_t i = 0; i < n; ++i) {
+                Vec2 a = at(pa.points[i]);
+                float r = (i == 0 ? 6.f : 4.f) * px;
+                out.rect(a.x - r, a.y - r, 2 * r, 2 * r, pc);
+                if (i + 1 < n || (pa.loop && n > 2)) {
+                    Vec2 b = at(pa.points[(i + 1) % n]);
+                    float len = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+                    for (float t = 7 * px; t < len - 4 * px; t += 7 * px)
+                        out.rect(a.x + (b.x - a.x) * t / len - px, a.y + (b.y - a.y) * t / len - px, 2 * px, 2 * px, pc);
+                }
+            }
+        }
+    }
     if (opt.editor) {
         float s = cam.scale;
         if (w.iso) {
