@@ -397,7 +397,11 @@ class Converter:
         for po in st.get('portals') or []:
             to = po['to']
             if to == '@map':
-                to = self.first_stage_after(st['id'])
+                # Portal do mapa do mundo: abre o menu de regiões e fases (diálogo montado na etapa 4).
+                if self.map_portal is None:
+                    self.map_portal = self.portal_type('Mapa do mundo')
+                place(self.map_portal, po['x'], gy(po['x']))
+                continue
             if to not in names:
                 continue
             t = portal_types.get(to)
@@ -483,6 +487,7 @@ class Converter:
         hero_t = self.hero()
         self.content = Content(self)
         self.portal_rules = []
+        self.map_portal = None
         tilesets, portal_types = {}, {}
         p = self.proj
         # ids das cenas primeiro (os portais apontam para elas)
@@ -520,7 +525,7 @@ class Converter:
         ]
         p.p['nextId'] = p.next + 1
         with open(os.path.join(self.out, 'project.json'), 'w', encoding='utf-8') as f:
-            json.dump(p.p, f, ensure_ascii=False, indent=1)
+            json.dump(p.p, f, ensure_ascii=False, separators=(',', ':'))
         if self.args.zip:
             with zipfile.ZipFile(self.args.zip, 'w', zipfile.ZIP_DEFLATED) as z:
                 for root, _, files in os.walk(self.out):

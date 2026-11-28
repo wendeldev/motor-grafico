@@ -72,10 +72,25 @@ Usa o RPG e os poderes da engine (recursos novos, servem para qualquer jogo):
 - Simplificação: o ataque básico da Maga é corpo a corpo de curto alcance (no jogo é um disparo). Os poderes dela
   são à distância.
 
-## Próximas etapas
+## Etapa 4 (feita): chefes, mapa do mundo e música
 
-4. Sistema de RPG na engine (classes, nível, MP, poderes, equipamentos, loot) e os poderes de cada classe.
-4. Chefes, mapa do mundo e música.
+- **Chefes**: os 9 chefes de região (fase 10), os 9 intermediários (fase 5) e o Minotauro (Ruínas 3-8).
+  - Animações próprias (parado, andando, 3 ataques, dano).
+  - Barra de vida com o nome no alto da tela.
+  - Habilidades do jogo com aviso antes: pancada no chão, investida, rajada de tiros e invocar ajudantes, com os
+    efeitos da prancha de chefes.
+  - Fúria abaixo de 50% nos chefes que têm.
+  - As missões da Ivy (derrotar os chefes) agora concluem.
+- **Mapa do mundo**: o portal do portão leste da vila abre o menu com a vila e as 9 regiões.
+  - Cada região abre ao vencer a última fase da anterior; dentro dela, as fases abrem uma a uma.
+  - As fases 5 e 10 aparecem marcadas como "(chefe)".
+- **Música**: as 11 trilhas do Illusia (vila, 9 regiões e chefe) são geradas por código no jogo.
+  - Gravei cada uma com o próprio tocador do jogo, numa renderização offline no Chromium (`music.ts`), e converti
+    para OGG (ffmpeg): ~0,9 MB no total, em loop sem emenda.
+  - Cada fase toca a música da região; as fases 5 e 10, a de chefe.
+
+Com isso o Illusia roda inteiro na engine: as 91 fases, inimigos e chefes, NPCs, missões, loja, RPG com 3 classes
+e 24 poderes, mapa do mundo e música.
 
 ## Rodar de novo (quando o Illusia mudar)
 
@@ -101,4 +116,6 @@ g++ -std=c++17 -Iengine/src -Iengine/third_party tools/illusia/preview.cpp build
 
 Resultado atual: 91 fases atravessadas e 181 portais funcionando. Também confere uma luta completa na 1-1 (todos
 os monstros derrotados, ouro e EXP, fase vencida), o portal trancado na 1-2, aceitar a 1ª missão da Ivy e comprar
-uma poção da Brida. Na etapa 3 também confere subir de nível na 1-1 usando poderes e trocar para Maga com a Ivy.
+uma poção da Brida. Na etapa 3 também confere subir de nível na 1-1 usando poderes e trocar para Maga com a Ivy. Na etapa 4, derrotar o
+Golem Ancião na 1-10 (com aviso das habilidades, missão da Ivy concluída e música de chefe) e o mapa do mundo
+liberando fases e regiões.

@@ -263,7 +263,15 @@ portais conferidos.
 - troca de classe (aparência, poderes, arma, loja);
 - HUD com nível, MP e EXP.
 
-Próxima etapa: chefes, mapa do mundo e música.
+
+
+**Illusia, etapa 4 ✅**:
+- 19 chefes com animações, habilidades do jogo e barra de vida;
+- mapa do mundo com regiões e fases liberadas aos poucos;
+- 11 músicas gravadas do tocador do jogo (Chromium offline, OGG);
+- project.json compacto (5,7 MB).
+
+O Illusia roda inteiro na engine.
 
 **Scripts em Lua (opcional) ✅**: Lua 5.4.6 embutido (compilado como C++, só bibliotecas seguras, sem
 load/dofile/require); limite de instruções por chamada e de memória; funções chamadas pela ação *Rodar script* e

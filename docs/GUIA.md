@@ -397,7 +397,8 @@ Tem a vila e as 90 fases das 9 regiões: terreno, panoramas, construções, port
 - **HUD** com vida, ouro, EXP, missões e minimapa.
 - **RPG**: nível e EXP, 3 classes (troque com a Ivy), combo de 3 golpes e 4 botões de poder (①②③④) que evoluem
   com o nível, nos 24 poderes do jogo.
-- Ainda não tem chefes nem mapa do mundo (próxima etapa). Detalhes e como converter de novo:
+- **Chefes** com barra de vida e habilidades com aviso, **mapa do mundo** (portal do portão leste) e a **música**
+  de cada região. Detalhes e como converter de novo:
 `tools/illusia/LEIA-ME.md`.
 
 ## Scripts em Lua (opcional)

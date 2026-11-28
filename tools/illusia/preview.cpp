@@ -214,6 +214,77 @@ int main(int argc, char** argv) {
             if (w.state.cls != "mage" || !hh || hh->lookType < 0) ++bad;
         }
     }
+    // Etapa 4: chefe da 1-10 (Golem Ancião) com o herói no nível 12; a missão da Ivy conclui.
+    for (auto& sc : p["scenes"].items()) {
+        if (sc.getStr("name") != "Bosque Sussurrante 1-10") continue;
+        World w;
+        w.init(p, dir, true, err);
+        w.state.quests["ivy1"] = 1;
+        w.loadScene(sc.getStr("id"), err);
+        w.gainExp(5000);
+        w.update(1.f / 60);
+        int heroUid = -1;
+        for (auto& hi : w.instances) if (w.types[(size_t)hi.type].isPlayer()) heroUid = hi.uid;
+        int bossUid = -1;
+        for (auto& e : w.instances) if (w.types[(size_t)e.type].rpgEnemy && w.types[(size_t)e.type].rpgE.boss) bossUid = e.uid;
+        // vai direto ao chefe
+        if (Instance* b = w.findInstance(bossUid)) if (Instance* h = w.findInstance(heroUid)) { h->x = b->x - 120; h->y = b->y; }
+        bool warned = false, shot = false;
+        int frames = 0;
+        float minHp = 1e9f;
+        for (int f = 0; f < 60 * 120 && w.findInstance(bossUid); ++f, ++frames) {
+            Instance* h = w.findInstance(heroUid);
+            Instance* b = w.findInstance(bossUid);
+            if (!h || !b) break;
+            float dx = b->x - h->x;
+            bool close = std::fabs(dx) < 40;
+            w.setInput(In_Right, dx > 20);
+            w.setInput(In_Left, dx < -20);
+            w.setInput(In_Attack, close && (f % 12) < 2);
+            w.setInput(In_Skill1, close && (f % 60) == 5);
+            w.setInput(In_Skill4, close && (f % 200) == 9);
+            for (auto& fx : w.skillFx) if (fx.warn) warned = true;
+            w.update(1.f / 60);
+            if ((h = w.findInstance(heroUid))) { minHp = std::min(minHp, h->hp); if (h->hp < h->maxHp * 0.3f) h->hp = h->maxHp; }
+            if (!shot && warned) {
+                shot = true;
+                w.setViewport(960, 540);
+                DrawList dl;
+                RenderOptions opt;
+                buildSceneDrawList(w, w.camera, 960, 540, opt, dl);
+                std::vector<uint8_t> px;
+                sr.render(dl, 960, 540, px);
+                writePng(out + "/chefe.png", 960, 540, px.data());
+            }
+        }
+        for (int i = 0; i < 10; ++i) w.update(1.f / 60);
+        std::printf("chefe 1-10: derrotado %s em %.0f s, aviso visto %s, missão ivy1 %d, nível %d, música %s\n",
+                    w.findInstance(bossUid) ? "NÃO" : "sim", frames / 60.f, warned ? "sim" : "não", w.state.quests["ivy1"],
+                    w.state.level, w.music.empty() ? "-" : w.music.substr(w.music.rfind('/') + 1).c_str());
+        if (w.findInstance(bossUid) || !warned || w.state.quests["ivy1"] != 2 || w.music.empty()) ++bad;
+    }
+    {   // Mapa do mundo: começa com a 1-1; vencer a 1-1 libera a 1-2; vencer a 1-10 libera a região 2.
+        World w;
+        w.init(p, dir, true, err);
+        w.loadScene(p["settings"].getStr("startScene"), err);
+        w.update(1.f / 60);
+        w.startDialog("dlg_mapa");
+        auto ch = w.dialogChoiceTexts();
+        size_t regions = ch.size();
+        w.dialogAdvance(1);   // região 1
+        size_t s1 = w.dialogChoiceTexts().size();
+        w.state.globals["venceu_s01"] = 1;
+        w.state.globals["venceu_s10"] = 1;
+        w.startDialog("dlg_mapa");
+        size_t regions2 = w.dialogChoiceTexts().size();
+        w.dialogAdvance(1);
+        size_t s2 = w.dialogChoiceTexts().size();
+        w.dialogAdvance(1);   // fase 1-2
+        for (int i = 0; i < 60; ++i) w.update(1.f / 60);
+        std::printf("mapa: regiões %zu -> %zu, fases da região 1 %zu -> %zu, foi para %s\n", regions, regions2, s1, s2,
+                    w.sceneName.c_str());
+        if (!(regions2 == regions + 1 && s2 == s1 + 1 && w.sceneName == "Bosque Sussurrante 1-2")) ++bad;
+    }
     // O editor abre o projeto (validação completa).
     Editor ed;
     ed.setViewport(1280, 800, 2);

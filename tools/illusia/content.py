@@ -41,8 +41,9 @@ class Content:
 
     # ------------------------------------------------------------------ inimigos
     def is_common(self, eid):
+        """Inimigo das ondas que entra no projeto (comuns e chefes da campanha; os míticos de evento ficam de fora)."""
         e = self.enemies.get(eid)
-        return e is not None and not e.get('boss')
+        return e is not None and not eid.startswith('my_')
 
     def region_of_stage(self, st):
         return st.get('region')
@@ -70,6 +71,16 @@ class Content:
         if n > 1:
             an = self.p.anim(e['name'], sh, list(range(n)), 8)
             anims = {'idle': an, 'walk': an}
+        if e.get('bossAnim'):
+            # Chefe: uma animação por estado (prancha de chefes), desenhado a 0,8 da altura do sprite como no jogo.
+            scale *= 0.8
+            for state, key in (('idle', 'idle'), ('walk', 'walk'), ('attack', 'atk1'), ('attack2', 'atk2'),
+                               ('attack3', 'atk3'), ('hurt', 'hit')):
+                name = f'boss_{e["bossAnim"]}_{key}'
+                if name in self.c.atlas:
+                    s2, n2, _, _ = self.c.sprite_sheet(name)
+                    anims[state] = self.p.anim(f'{e["name"]} {key}', s2, list(range(n2)), 6 if key in ('idle', 'walk') else 8,
+                                               key in ('idle', 'walk'))
         beh = [
             {'type': 'enemyAI', 'mode': 'patrolChase', 'speed': round(e['speed'] * 0.6), 'chaseSpeed': e['speed'],
              'chaseRange': 220, 'gravity': 0 if flyer else 1500, 'turnAtLedges': True, 'targetType': '',
@@ -77,8 +88,31 @@ class Content:
             {'type': 'health', 'max': hp, 'team': 'enemy', 'invulnTime': 0.25, 'destroyOnDeath': True},
             # RPG: atributos do Illusia no nível 1; a fase dá o nível (vida, ataque e EXP crescem pela curva do jogo)
             {'type': 'rpgEnemy', 'hp': e['hp'], 'atk': e['atk'], 'def': e['def'], 'exp': round(e['exp'] * 1.2, 2),
-             'gold': e['gold']},
+             'gold': e['gold'], 'boss': bool(e.get('boss')), 'enrage': bool(e.get('enrage'))},
         ]
+        # Habilidades dos chefes (com aviso antes), com os efeitos da prancha do chefe (bfx_<chefe>_N).
+        for k, ab in enumerate(e.get('abilities') or []):
+            b = {'type': 'enemyAbility', 'kind': ab['kind'], 'cooldown': ab.get('cooldown', 6), 'windup': ab.get('windup', 0.8),
+                 'damageMul': ab.get('damageMul', 1.5), 'radius': ab.get('radius', 80), 'speed': ab.get('speed', 400),
+                 'range': ab.get('range', 300), 'count': ab.get('count', 3), 'spread': ab.get('spread', 0.3), 'fx': '',
+                 'summon': ''}
+            if ab['kind'] == 'shoot':
+                b['radius'] = 10
+            if ab['kind'] == 'charge':
+                b['range'] = 260
+            if ab['kind'] == 'summon':
+                st = self.enemy_type(ab['enemyId'], region)
+                b['summon'] = st['id'] if st else ''
+            fxn = f'bfx_{e["bossAnim"]}_{k}' if e.get('bossAnim') else ''
+            if fxn in self.c.atlas and ab['kind'] in ('slam', 'shoot'):
+                s3, n3, _, _ = self.c.sprite_sheet(fxn)
+                b['fx'] = self.p.anim(f'{e["name"]} golpe {k + 1}', s3, list(range(n3)), 8, False)
+                fw = s3['frameW']
+                b['fxScale'] = round(max(0.4, (ab.get('radius', 80) * 2 if ab['kind'] == 'slam' else 40) / fw), 2)
+            beh.append(b)
+        if e.get('boss'):
+            beh[0]['chaseRange'] = 320
+            beh[0]['turnAtLedges'] = True
         t = self.p.otype(e['name'], sh, 0, scale, w=max(10, round(e['radius'] * 1.6)),
                          h=max(10, round(min(h0 * scale * 0.85, e['radius'] * 2.4))), behaviors=beh, anims=anims,
                          minimap='enemy', shadow=False)
@@ -88,7 +122,7 @@ class Content:
         return t
 
     def place_waves(self, st, place, gy):
-        """Inimigos das ondas espalhados logo depois do ponto onde a onda começava (sem chefes por enquanto)."""
+        """Inimigos das ondas (chefes incluídos) espalhados logo depois do ponto onde a onda começava."""
         region = st.get('region')
         if region is None:
             return 0
@@ -232,6 +266,8 @@ class Content:
 
         self.rpg()
         self.quests_and_npcs(scenes, stages)
+        self.world_map(scenes, stages)
+        self.music(scenes, stages)
         self.build_icon_sheet()
 
         # HUD: vida em barra, ouro, EXP, missões e minimapa.
@@ -346,6 +382,76 @@ class Content:
                                     {'type': 'equip', 'item': wpn['id']}]})
         out.append({'text': 'Voltar', 'goto': 'menu'})
         return out
+
+    # ------------------------------------------------------------------ mapa do mundo e música
+    def world_map(self, scenes, stages):
+        """Portal "Mapa do mundo": menu com a vila e as 9 regiões; cada região lista as fases já liberadas
+        (a 1ª fase de cada região abre quando a última da anterior é vencida; dentro dela, fase a fase)."""
+        mp = self.c.map_portal
+        if mp is None:
+            return
+        ids = [s['id'] for s in stages]
+        village = scenes.get(self.d['startStage'])
+        first = {'speaker': 'Mapa do mundo', 'text': 'Para onde?', 'choices': []}
+        if village:
+            first['choices'].append({'text': 'Vila de Lumen', 'goto': 'fim',
+                                     'actions': [{'type': 'goToScene', 'scene': village['id'], 'transition': 'default'}]})
+        lines = [first]
+        for r, reg in enumerate(self.regions):
+            region_stages = [s for s in stages if s.get('region') == r]
+            if not region_stages:
+                continue
+            cond = None if r == 0 else {'var': 'venceu_s%02d' % (r * 10), 'op': '>=', 'value': 1}
+            ch = {'text': f'{r + 1}. {reg["name"]}', 'goto': f'reg{r}'}
+            if cond:
+                ch['if'] = cond
+            first['choices'].append(ch)
+            stage_choices = []
+            for st in region_stages:
+                n = st.get('index', 0)
+                c = {'text': st['name'].replace(reg['name'] + ' ', 'Fase ') + (' (chefe)' if n % 10 in (0, 5) else ''),
+                     'goto': 'fim', 'actions': [{'type': 'goToScene', 'scene': scenes[st['id']]['id'], 'transition': 'default'}]}
+                if n > 1:
+                    c['if'] = {'var': 'venceu_s%02d' % (n - 1), 'op': '>=', 'value': 1}
+                stage_choices.append(c)
+            stage_choices.append({'text': 'Voltar', 'goto': 'inicio'})
+            lines.append({'id': f'reg{r}', 'speaker': reg['name'], 'text': 'Escolha a fase (vença uma para liberar a próxima).',
+                          'choices': stage_choices})
+        first['id'] = 'inicio'
+        first['choices'].append({'text': 'Fechar', 'goto': 'fim'})
+        dlg = {'id': 'dlg_mapa', 'name': 'Mapa do mundo', 'lines': lines, 'choices': []}
+        self.p.p['dialogs'].append(dlg)
+        for inp in ('action1', 'up'):
+            self.rule(f'Mapa do mundo ({inp})', {'type': 'button', 'input': inp},
+                      [{'type': 'touching', 'target': 'player', 'object': mp['id'], 'negate': False}],
+                      [{'type': 'showDialog', 'dialog': 'dlg_mapa'}])
+
+    def music(self, scenes, stages):
+        """Músicas gravadas do Illusia (render.cjs + music.ts): uma por região, a de chefe nas fases 5 e 10."""
+        src = self.c.args.drawn
+        import os
+        import shutil
+        import subprocess
+        added = {}
+        for st in stages:
+            n = st.get('index', 0)
+            track = 'boss' if n and n % 10 in (0, 5) else st.get('theme', 'village')
+            if track not in added:
+                wav = os.path.join(src, f'music_{track}.wav')
+                if not os.path.exists(wav):
+                    continue
+                os.makedirs(os.path.join(self.c.out, 'sounds'), exist_ok=True)
+                rel = f'sounds/musica_{track}.ogg'
+                try:   # OGG (pequeno); sem ffmpeg, fica o WAV
+                    subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', wav, '-c:a', 'libvorbis', '-q:a', '2',
+                                    os.path.join(self.c.out, rel)], check=True)
+                except (OSError, subprocess.CalledProcessError):
+                    rel = f'sounds/musica_{track}.wav'
+                    shutil.copy(wav, os.path.join(self.c.out, rel))
+                sid = 'mus_' + track
+                self.p.p['sounds'].append({'id': sid, 'name': 'Música: ' + track, 'file': rel})
+                added[track] = sid
+            scenes[st['id']]['music'] = added[track]
 
     # ------------------------------------------------------------------ missões e NPCs
     def goal_var(self, q):
