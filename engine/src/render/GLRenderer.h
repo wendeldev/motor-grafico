@@ -34,8 +34,13 @@ private:
     struct Page { unsigned tex = 0; int size = 2048; int x = 0, y = 0, shelfH = 0; };
     const Entry& entryFor(const std::string& path);
     unsigned program_ = 0, vbo_ = 0, white_ = 0;
-    unsigned program3d_ = 0;
-    int a3Pos_ = -1, a3Uv_ = -1, a3Color_ = -1, u3Mvp_ = -1, u3Tex_ = -1, u3Cutout_ = -1;
+    unsigned program3d_ = 0, programShadow_ = 0;
+    unsigned shadowFbo_ = 0, shadowTex_ = 0, shadowDepth_ = 0;
+    int shadowSize_ = 0;
+    bool shadowOk_ = true;
+    void ensureShadowTarget();
+    void uploadBatch(const Batch3D& b, const Entry* e);
+    void renderSkyGradient(Color top, Color horizon, int w, int h);
     int aPos_ = -1, aUv_ = -1, aColor_ = -1, uScreen_ = -1, uTex_ = -1;
     int maxTex_ = 2048;
     std::map<std::string, Entry> entries_;

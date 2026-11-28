@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <string>
 
+#include "game/Catalog.h"
 #include "game/Project.h"
 #include "editor/Editor.h"
 #include "render/GLRenderer.h"
@@ -210,6 +211,81 @@ int main(int argc, char** argv) {
         }
         std::printf("%s Teste de profundidade 3D\n", okd ? "[ok]   " : "[FALHA]");
         ok = ok && okd;
+    }
+    // Iluminação: sombra real do sol e luz pontual.
+    {
+        // Monta uma fase 9x9 com chão, um pilar alto no centro e (opcional) uma luz.
+        auto scene = [&](bool shadows, double sunIntensity, double ambient, bool withLight, std::vector<uint8_t>& img,
+                         View3D& v) {
+            Json p = newProject("luz");
+            Json& sc = p["scenes"][0];
+            sc["cols"] = 9; sc["rows"] = 9; sc["projection"] = "3d";
+            normalizeProject(p);
+            Json& L = sc["lighting"];
+            L["sunYaw"] = 90.0; L["sunPitch"] = 35.0;   // sol a leste: sombra cai para oeste
+            L["sunIntensity"] = sunIntensity; L["ambient"] = ambient; L["shadows"] = shadows; L["sky"] = false;
+            // Camada 1 = chão plano; nova camada com um pilar de 3 tiles no centro.
+            Json floor = sc["layers"][1];
+            floor["solid"] = false;
+            floor["height3d"] = 0.0;
+            for (int i = 0; i < 81; ++i) floor["tiles"][(size_t)i] = 0;
+            Json pillar = floor;
+            pillar["id"] = "pilar";
+            pillar["solid"] = true;
+            pillar["height3d"] = 3.0;
+            for (int i = 0; i < 81; ++i) pillar["tiles"][(size_t)i] = -1;
+            pillar["tiles"][(size_t)(4 * 9 + 4)] = 0;
+            Json layers = Json::array();
+            layers.push(sc["layers"][0]);
+            layers.push(floor);
+            layers.push(pillar);
+            layers.push(sc["layers"][2]);
+            sc["layers"] = layers;
+            if (withLight) {
+                std::string t = addPresetType(p, "decoration", "Lampião", "", 0);
+                Json& ty = *findById(p["objectTypes"], t);
+                Json b = Json::object();
+                b["type"] = "light"; b["radius"] = 3.0; b["intensity"] = 1.5; b["color"] = "#ffffff";
+                applyCatalogDefaults("behaviors", b);
+                ty["behaviors"].push(b);
+                Json in = Json::object();
+                in["uid"] = 1; in["type"] = t; in["layer"] = sc["layers"][3].getStr("id");
+                in["x"] = 2.5 * 32; in["y"] = 6.5 * 32;
+                sc["instances"].push(in);
+            }
+            normalizeProject(p);
+            World w;
+            std::string e;
+            w.init(p, "", true, e);
+            w.loadScene(sc.getStr("id"), e);
+            v = makeView3D(World::to3D(4.5f * 32, 4.5f * 32, 0), 0, 70, 420, 50, W, H);
+            DrawList3D d;
+            buildScene3D(w, v, d);
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        auto lum = [&](const std::vector<uint8_t>& img, const View3D& v, float tx, float ty) {
+            float clip[4];
+            v.viewProj.transform(World::to3D(tx * 32, ty * 32, 0), clip);
+            int sx = (int)((clip[0] / clip[3] * 0.5f + 0.5f) * W), sy = (int)((0.5f - clip[1] / clip[3] * 0.5f) * H);
+            const uint8_t* px = &img[((size_t)sy * W + sx) * 4];
+            return (px[0] + px[1] + px[2]) / 3.f;
+        };
+        std::vector<uint8_t> img;
+        View3D v;
+        scene(true, 0.8, 0.35, false, img, v);
+        float west = lum(img, v, 2.8f, 4.5f), east = lum(img, v, 6.2f, 4.5f);
+        scene(false, 0.8, 0.35, false, img, v);
+        float westNo = lum(img, v, 2.8f, 4.5f), eastNo = lum(img, v, 6.2f, 4.5f);
+        bool oks = west < east * 0.8f && std::fabs(westNo - eastNo) < 6.f;
+        std::printf("sombra do pilar: oeste %.0f x leste %.0f (sem sombras: %.0f x %.0f)\n", west, east, westNo, eastNo);
+        std::printf("%s Sombra real do sol\n", oks ? "[ok]   " : "[FALHA]");
+        scene(false, 0.0, 0.15, true, img, v);
+        float near = lum(img, v, 2.5f, 6.0f), far = lum(img, v, 7.0f, 1.5f);
+        bool okl = near > far + 30.f;
+        std::printf("luz pontual: perto %.0f x longe %.0f\n", near, far);
+        std::printf("%s Luz pontual\n", okl ? "[ok]   " : "[FALHA]");
+        ok = ok && oks && okl;
     }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);

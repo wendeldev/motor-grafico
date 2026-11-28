@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 948 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 962 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -53,9 +53,15 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   objeto colocado sobre bloco de 64 px começa em z = 64.
 - **Transição de animações**: a troca parado→andando é registrada; no meio da transição a malha é a média
   das duas poses; depois da transição, só a nova; com 0 s, troca imediata.
+- **Iluminação 3D**: luz da fase lida do projeto; direção do sol (leste = +X); luz de um objeto com o
+  comportamento *Luz* coletada na posição e alcance certos; normais para cima no chão e horizontais nos
+  muros; a matriz do sol enquadra a câmera; com sombras reais o modelo dispensa a sombra redonda.
 
-**Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1394 triângulos, 5 chamadas de desenho)
+**Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1822 triângulos, 9 chamadas de desenho contando a passada de sombra e o céu)
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.
+**Sombra real**: com o sol a leste, o chão a oeste de um pilar fica escuro (52 contra 118) e, sem sombras,
+os dois lados ficam iguais. **Luz pontual**: numa fase escura, o chão perto de um lampião fica claro (129)
+e longe, escuro (22).
 
 **Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
 desenho e 1 página, com a imagem igual à referência.
@@ -100,6 +106,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Animação 3D: o boneco da Fase 4 parado/andando/atacando (botão B); um personagem .glb animado seu.
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
+- [ ] Iluminação: sombras na Fase 4 sem "serrilhado" ou manchas no tablet; FPS com sombras ligadas e desligadas.
 - [ ] Etapa 6: Fase 4 (3D) jogando (FPS, botão ⟳), "Ver em 3D" com um dedo e pinça, sprites e sombras.
 - [ ] Etapa 5: fase isométrica (toques nos losangos, botões ▲ ▼), sombras, FPS real no tablet com o
       contador (anote o modelo e os números).

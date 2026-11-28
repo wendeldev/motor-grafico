@@ -68,6 +68,10 @@ struct TypeRT {
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
     bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
     bool shadow = false;            // sombra projetada no chão (2.5D)
+    bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
+    Color lightColor{1, 0.75f, 0.45f, 1};
+    float lightRadius = 160, lightIntensity = 1;
+    bool lightFlicker = false;
     std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
     float modelScale = 1, modelYaw = 0;
     std::map<std::string, std::string> modelAnims;   // estado -> nome da animação do modelo ("" = automático)
@@ -241,6 +245,17 @@ public:
         float fov = 60;
         Vec3 target;          // ponto olhado (coordenadas 3D)
     } cam3d;
+    // Iluminação da fase 3D (painel Fases): sol, ambiente, sombras.
+    struct Light3D {
+        float sunYaw = 135, sunPitch = 50;   // graus (yaw: 0 = sol ao norte, 90 = leste)
+        float sunIntensity = 0.65f, ambient = 0.5f;
+        Color sunColor{1, 0.96f, 0.88f, 1}, ambientColor{0.95f, 0.97f, 1, 1};
+        bool shadows = true;
+        // Céu e neblina
+        bool sky = true;
+        Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
+        float fogStart = 0, fogEnd = 0;  // em tiles; end <= start = sem neblina
+    } light3d;
     static Vec3 to3D(float x, float y, float z) { return Vec3(x, -y, z); }
     // Alturas do chão em 3D (px): topo de cada célula (maior topo entre as camadas de tiles) e topo/base
     // dos blocos sólidos. Um bloco só impede a passagem de quem está abaixo do topo (menos o degrau).

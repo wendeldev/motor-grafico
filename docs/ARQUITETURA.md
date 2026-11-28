@@ -46,6 +46,14 @@
   pela base, o que dá a ordenação por Y natural para 2.5D; `z` levanta o desenho sem mudar a base.
 - Câmera do jogo: `viewHeight` (pixels de mundo visíveis na vertical) define a escala em qualquer tela.
 
+## Renderização 3D
+
+`buildScene3D` (CPU, sem GL) monta triângulos com posição, UV, cor e normal, em lotes por textura, e
+preenche a luz (`Lighting3D`: sol, ambiente, até 8 luzes pontuais, matriz do sol, céu e neblina).
+`GLRenderer::render3D` faz três passadas: (1) mapa de sombras visto do sol, com a profundidade gravada em
+RGBA (não depende de extensões de textura de profundidade); (2) céu em degradê; (3) cena com luz por pixel,
+primeiro opacos (recorte de alfa) e depois translúcidos. Estado de framebuffer e viewport é restaurado.
+
 ## Formato do projeto
 
 Ver o cabeçalho de `engine/src/game/Project.h`. Pastas: `project.json`, `images/`, `sounds/`.

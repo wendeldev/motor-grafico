@@ -138,6 +138,10 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   no comportamento). O chão é o topo do bloco embaixo: suba em caixas e muros pulando; degraus de até
   ~1/3 de tile sobem andando; ao sair da beirada, cai. Blocos só barram quem está abaixo do topo.
   Objetos parados ficam sobre o que há na célula (ex.: a moeda em cima de uma caixa na Fase 4).
+- **Luz e sombras**: em *Fases/Camadas* (fase 3D) ajuste o **sol** (direção, altura no céu, força, cor), a
+  **luz ambiente** (baixe para fazer noite) e **Sombras reais** (muros, caixas e modelos 3D projetam sombra
+  conforme a posição do sol; sprites em pé usam a sombra redonda). Para tochas e lampiões, dê a um objeto o
+  comportamento **Luz** (cor, alcance em tiles, força, tremular); até 8 luzes mais próximas da câmera acendem.
 
 ### Modelos 3D
 

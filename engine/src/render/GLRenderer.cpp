@@ -34,25 +34,111 @@ static const char* kVS3 =
     "attribute vec3 a_pos;\n"
     "attribute vec2 a_uv;\n"
     "attribute vec4 a_color;\n"
+    "attribute vec3 a_normal;\n"
     "uniform mat4 u_mvp;\n"
+    "uniform mat4 u_lightMvp;\n"
     "varying vec2 v_uv;\n"
     "varying vec4 v_color;\n"
+    "varying vec3 v_normal;\n"
+    "varying vec3 v_world;\n"
+    "varying vec4 v_shadow;\n"
     "void main() {\n"
     "  v_uv = a_uv;\n"
     "  v_color = a_color;\n"
+    "  v_normal = a_normal;\n"
+    "  v_world = a_pos;\n"
+    "  v_shadow = u_lightMvp * vec4(a_pos, 1.0);\n"
     "  gl_Position = u_mvp * vec4(a_pos, 1.0);\n"
     "}\n";
 
+// Luz por pixel: ambiente + sol (com sombra do mapa de sombras, 4 amostras) + até 8 luzes pontuais;
+// normal virada para a câmera (modelos com faces invertidas não ficam escuros); neblina linear.
 static const char* kFS3 =
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+    "precision highp float;\n"
+    "#else\n"
     "precision mediump float;\n"
+    "#endif\n"
     "uniform sampler2D u_tex;\n"
+    "uniform sampler2D u_shadowMap;\n"
     "uniform float u_cutout;\n"
+    "uniform float u_lit;\n"
+    "uniform float u_shadowOn;\n"
+    "uniform float u_texel;\n"
+    "uniform vec3 u_sunDir;\n"
+    "uniform vec3 u_sunColor;\n"
+    "uniform vec3 u_ambient;\n"
+    "uniform vec3 u_eye;\n"
+    "uniform vec3 u_lightPos[8];\n"
+    "uniform vec3 u_lightColor[8];\n"
+    "uniform float u_lightRadius[8];\n"
+    "uniform int u_lightCount;\n"
+    "uniform vec3 u_fogColor;\n"
+    "uniform float u_fogStart;\n"
+    "uniform float u_fogEnd;\n"
     "varying vec2 v_uv;\n"
     "varying vec4 v_color;\n"
+    "varying vec3 v_normal;\n"
+    "varying vec3 v_world;\n"
+    "varying vec4 v_shadow;\n"
+    "float unpackDepth(vec4 c) { return dot(c, vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0)); }\n"
+    "float lit(vec2 uv, float d) { return d - 0.004 > unpackDepth(texture2D(u_shadowMap, uv)) ? 0.0 : 1.0; }\n"
     "void main() {\n"
     "  vec4 c = texture2D(u_tex, v_uv) * v_color;\n"
     "  if (c.a < u_cutout) discard;\n"
-    "  gl_FragColor = c;\n"
+    "  vec3 toEye = u_eye - v_world;\n"
+    "  vec3 rgb = c.rgb;\n"
+    "  if (u_lit > 0.5) {\n"
+    "    vec3 n = normalize(v_normal);\n"
+    "    if (dot(n, toEye) < 0.0) n = -n;\n"
+    "    float sh = 1.0;\n"
+    "    if (u_shadowOn > 0.5) {\n"
+    "      vec3 p = v_shadow.xyz / v_shadow.w * 0.5 + 0.5;\n"
+    "      if (p.x > 0.0 && p.x < 1.0 && p.y > 0.0 && p.y < 1.0 && p.z < 1.0) {\n"
+    "        float t = u_texel;\n"
+    "        sh = 0.25 * (lit(p.xy + vec2(-t, -t), p.z) + lit(p.xy + vec2(t, -t), p.z) +\n"
+    "                     lit(p.xy + vec2(-t, t), p.z) + lit(p.xy + vec2(t, t), p.z));\n"
+    "      }\n"
+    "    }\n"
+    "    vec3 light = u_ambient + u_sunColor * max(dot(n, u_sunDir), 0.0) * sh;\n"
+    "    for (int i = 0; i < 8; i++) {\n"
+    "      if (i >= u_lightCount) break;\n"
+    "      vec3 d = u_lightPos[i] - v_world;\n"
+    "      float dist = length(d);\n"
+    "      float att = clamp(1.0 - dist / u_lightRadius[i], 0.0, 1.0);\n"
+    "      light += u_lightColor[i] * att * att * (0.35 + 0.65 * max(dot(n, d / max(dist, 0.001)), 0.0));\n"
+    "    }\n"
+    "    rgb *= light;\n"
+    "  }\n"
+    "  if (u_fogEnd > u_fogStart) {\n"
+    "    float f = clamp((length(toEye) - u_fogStart) / (u_fogEnd - u_fogStart), 0.0, 1.0);\n"
+    "    rgb = mix(rgb, u_fogColor, f);\n"
+    "  }\n"
+    "  gl_FragColor = vec4(rgb, c.a);\n"
+    "}\n";
+
+// Passada de sombra: profundidade vista do sol, guardada em RGBA (funciona em qualquer GLES2).
+static const char* kVSShadow =
+    "attribute vec3 a_pos;\n"
+    "attribute vec2 a_uv;\n"
+    "uniform mat4 u_lightMvp;\n"
+    "varying vec2 v_uv;\n"
+    "void main() { v_uv = a_uv; gl_Position = u_lightMvp * vec4(a_pos, 1.0); }\n";
+static const char* kFSShadow =
+    "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+    "precision highp float;\n"
+    "#else\n"
+    "precision mediump float;\n"
+    "#endif\n"
+    "uniform sampler2D u_tex;\n"
+    "varying vec2 v_uv;\n"
+    "vec4 packDepth(float d) {\n"
+    "  vec4 e = fract(vec4(1.0, 255.0, 65025.0, 16581375.0) * d);\n"
+    "  return e - e.yzww * vec4(1.0 / 255.0, 1.0 / 255.0, 1.0 / 255.0, 0.0);\n"
+    "}\n"
+    "void main() {\n"
+    "  if (texture2D(u_tex, v_uv).a < 0.5) discard;\n"
+    "  gl_FragColor = packDepth(gl_FragCoord.z);\n"
     "}\n";
 
 static GLuint compile(GLenum type, const char* src, std::string& err) {
@@ -91,6 +177,8 @@ bool GLRenderer::init(std::string& err) {
     standalone_.clear();
     program_ = 0;
     program3d_ = 0;
+    programShadow_ = 0;
+    shadowFbo_ = shadowTex_ = shadowDepth_ = 0;
     GLuint vs = compile(GL_VERTEX_SHADER, kVS, err);
     if (!vs) return false;
     GLuint fs = compile(GL_FRAGMENT_SHADER, kFS, err);
@@ -115,27 +203,34 @@ bool GLRenderer::init(std::string& err) {
     aColor_ = glGetAttribLocation(p, "a_color");
     uScreen_ = glGetUniformLocation(p, "u_screen");
     uTex_ = glGetUniformLocation(p, "u_tex");
-    // Programa do modo 3D.
+    // Programas do modo 3D: cena (luz, sombra, neblina) e passada de sombra.
     {
-        std::string e3;
-        GLuint v3 = compile(GL_VERTEX_SHADER, kVS3, e3), f3 = v3 ? compile(GL_FRAGMENT_SHADER, kFS3, e3) : 0;
-        if (!v3 || !f3) { err = "shader 3D: " + e3; return false; }
-        GLuint p3 = glCreateProgram();
-        glAttachShader(p3, v3);
-        glAttachShader(p3, f3);
-        glLinkProgram(p3);
-        glDeleteShader(v3);
-        glDeleteShader(f3);
-        GLint ok3 = 0;
-        glGetProgramiv(p3, GL_LINK_STATUS, &ok3);
-        if (!ok3) { err = "shader 3D não ligou"; return false; }
-        program3d_ = p3;
-        a3Pos_ = glGetAttribLocation(p3, "a_pos");
-        a3Uv_ = glGetAttribLocation(p3, "a_uv");
-        a3Color_ = glGetAttribLocation(p3, "a_color");
-        u3Mvp_ = glGetUniformLocation(p3, "u_mvp");
-        u3Tex_ = glGetUniformLocation(p3, "u_tex");
-        u3Cutout_ = glGetUniformLocation(p3, "u_cutout");
+        auto link = [&](const char* vsrc, const char* fsrc, GLuint& out) -> bool {
+            std::string e3;
+            GLuint v3 = compile(GL_VERTEX_SHADER, vsrc, e3), f3 = v3 ? compile(GL_FRAGMENT_SHADER, fsrc, e3) : 0;
+            if (!v3 || !f3) { err = "shader 3D: " + e3; return false; }
+            GLuint p3 = glCreateProgram();
+            glAttachShader(p3, v3);
+            glAttachShader(p3, f3);
+            glBindAttribLocation(p3, 0, "a_pos");
+            glBindAttribLocation(p3, 1, "a_uv");
+            glBindAttribLocation(p3, 2, "a_color");
+            glBindAttribLocation(p3, 3, "a_normal");
+            glLinkProgram(p3);
+            glDeleteShader(v3);
+            glDeleteShader(f3);
+            GLint ok3 = 0;
+            glGetProgramiv(p3, GL_LINK_STATUS, &ok3);
+            if (!ok3) {
+                char log[1024];
+                glGetProgramInfoLog(p3, sizeof log, nullptr, log);
+                err = std::string("shader 3D não ligou: ") + log;
+                return false;
+            }
+            out = p3;
+            return true;
+        };
+        if (!link(kVS3, kFS3, program3d_) || !link(kVSShadow, kFSShadow, programShadow_)) return false;
     }
     glGenBuffers(1, &vbo_);
     const unsigned char white[4] = {255, 255, 255, 255};
@@ -267,65 +362,187 @@ void GLRenderer::render(const DrawList& list, int w, int h) {
     glDisableVertexAttribArray((GLuint)aColor_);
 }
 
+void GLRenderer::ensureShadowTarget() {
+    if (shadowFbo_) return;
+    GLint mx = 2048;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mx);
+    shadowSize_ = std::min(2048, (int)mx);
+    glGenTextures(1, &shadowTex_);
+    glBindTexture(GL_TEXTURE_2D, shadowTex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, shadowSize_, shadowSize_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenRenderbuffers(1, &shadowDepth_);
+    glBindRenderbuffer(GL_RENDERBUFFER, shadowDepth_);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, shadowSize_, shadowSize_);
+    glGenFramebuffers(1, &shadowFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, shadowTex_, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, shadowDepth_);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) shadowOk_ = false;
+}
+
+void GLRenderer::uploadBatch(const Batch3D& b, const Entry* e) {
+    float du = e->u1 - e->u0, dv = e->v1 - e->v0;
+    verts_.clear();
+    verts_.reserve(b.verts.size() * 12);
+    for (const Vertex3D& v : b.verts)
+        verts_.insert(verts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a, v.nx, v.ny, v.nz});
+    const GLsizei stride = 12 * sizeof(float);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts_.size() * sizeof(float)), verts_.data(), GL_STREAM_DRAW);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
+    glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(5 * sizeof(float)));
+    glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (const void*)(9 * sizeof(float)));
+}
+
 void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     drawCalls_ = 0;
     quads_ = (int)list.triangles() / 2;
+    if (!program3d_) return;
+    const Lighting3D& L = list.lighting;
+    GLint prevFbo = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+    std::vector<const Entry*> ents(list.textures.size());
+    for (size_t t = 0; t < list.textures.size(); ++t) ents[t] = &entryFor(list.textures[t]);
+    Entry whiteEntry;
+    whiteEntry.tex = white_;
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    for (GLuint a = 0; a < 4; ++a) glEnableVertexAttribArray(a);
+
+    // 1) Mapa de sombras (do ponto de vista do sol): blocos e modelos.
+    bool shadows = L.shadows && shadowOk_;
+    if (shadows) {
+        ensureShadowTarget();
+        shadows = shadowOk_;
+    }
+    if (shadows) {
+        glBindFramebuffer(GL_FRAMEBUFFER, shadowFbo_);
+        glViewport(0, 0, shadowSize_, shadowSize_);
+        glClearColor(1, 1, 1, 1);
+        glClearDepthf(1.f);
+        glDepthMask(GL_TRUE);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDisable(GL_BLEND);
+        glUseProgram(programShadow_);
+        glUniformMatrix4fv(glGetUniformLocation(programShadow_, "u_lightMvp"), 1, GL_FALSE, L.lightViewProj.m);
+        glUniform1i(glGetUniformLocation(programShadow_, "u_tex"), 0);
+        glActiveTexture(GL_TEXTURE0);
+        for (const Batch3D& b : list.batches) {
+            if (b.translucent || !b.caster || b.verts.empty()) continue;
+            const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
+            glBindTexture(GL_TEXTURE_2D, e->tex);
+            uploadBatch(b, e);
+            glDrawArrays(GL_TRIANGLES, 0, (GLsizei)b.verts.size());
+            ++drawCalls_;
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+    }
+
+    // 2) Céu (degradê) e cena.
     glViewport(0, 0, w, h);
     glClearColor(list.clear.r, list.clear.g, list.clear.b, 1.f);
     glClearDepthf(1.f);
     glDepthMask(GL_TRUE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    if (!program3d_) return;
+    if (L.sky && program_) {
+        renderSkyGradient(L.skyTop, L.skyHorizon, w, h);
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    for (GLuint a = 0; a < 4; ++a) glEnableVertexAttribArray(a);
     glUseProgram(program3d_);
-    glUniformMatrix4fv(u3Mvp_, 1, GL_FALSE, list.viewProj.m);
-    glUniform1i(u3Tex_, 0);
+    glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_mvp"), 1, GL_FALSE, list.viewProj.m);
+    glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_lightMvp"), 1, GL_FALSE, L.lightViewProj.m);
+    glUniform1i(glGetUniformLocation(program3d_, "u_tex"), 0);
+    glUniform1i(glGetUniformLocation(program3d_, "u_shadowMap"), 1);
+    glUniform1f(glGetUniformLocation(program3d_, "u_shadowOn"), shadows ? 1.f : 0.f);
+    glUniform1f(glGetUniformLocation(program3d_, "u_texel"), shadowSize_ > 0 ? 0.75f / shadowSize_ : 0.f);
+    glUniform3f(glGetUniformLocation(program3d_, "u_sunDir"), L.sunDir.x, L.sunDir.y, L.sunDir.z);
+    glUniform3f(glGetUniformLocation(program3d_, "u_sunColor"), L.sun.r, L.sun.g, L.sun.b);
+    glUniform3f(glGetUniformLocation(program3d_, "u_ambient"), L.ambient.r, L.ambient.g, L.ambient.b);
+    glUniform3f(glGetUniformLocation(program3d_, "u_eye"), L.eye.x, L.eye.y, L.eye.z);
+    float lp[24] = {0}, lc[24] = {0}, lr[8] = {1, 1, 1, 1, 1, 1, 1, 1};
+    int n = (int)std::min<size_t>(8, L.lights.size());
+    for (int i = 0; i < n; ++i) {
+        const PointLight3D& p = L.lights[(size_t)i];
+        lp[i * 3] = p.pos.x; lp[i * 3 + 1] = p.pos.y; lp[i * 3 + 2] = p.pos.z;
+        lc[i * 3] = p.color.r; lc[i * 3 + 1] = p.color.g; lc[i * 3 + 2] = p.color.b;
+        lr[i] = p.radius;
+    }
+    glUniform3fv(glGetUniformLocation(program3d_, "u_lightPos"), 8, lp);
+    glUniform3fv(glGetUniformLocation(program3d_, "u_lightColor"), 8, lc);
+    glUniform1fv(glGetUniformLocation(program3d_, "u_lightRadius"), 8, lr);
+    glUniform1i(glGetUniformLocation(program3d_, "u_lightCount"), n);
+    glUniform3f(glGetUniformLocation(program3d_, "u_fogColor"), L.fog.r, L.fog.g, L.fog.b);
+    glUniform1f(glGetUniformLocation(program3d_, "u_fogStart"), L.fogStart);
+    glUniform1f(glGetUniformLocation(program3d_, "u_fogEnd"), L.fogEnd);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, shadows ? shadowTex_ : white_);
     glActiveTexture(GL_TEXTURE0);
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glDisable(GL_CULL_FACE);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    const GLsizei stride = 9 * sizeof(float);
-    glEnableVertexAttribArray((GLuint)a3Pos_);
-    glEnableVertexAttribArray((GLuint)a3Uv_);
-    glEnableVertexAttribArray((GLuint)a3Color_);
-    std::vector<const Entry*> ents(list.textures.size());
-    for (size_t t = 0; t < list.textures.size(); ++t) ents[t] = &entryFor(list.textures[t]);
-    Entry whiteEntry;
-    whiteEntry.tex = white_;
+    GLint uCut = glGetUniformLocation(program3d_, "u_cutout"), uLit = glGetUniformLocation(program3d_, "u_lit");
     for (int pass = 0; pass < 2; ++pass) {
         bool translucent = pass == 1;
         if (translucent) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
             glDepthMask(GL_FALSE);
-            glUniform1f(u3Cutout_, 0.01f);
+            glUniform1f(uCut, 0.01f);
+            glUniform1f(uLit, 0.f);   // sombras redondas: sem iluminação
         } else {
             glDisable(GL_BLEND);
             glDepthMask(GL_TRUE);
-            glUniform1f(u3Cutout_, 0.5f);   // sprites: pixel transparente não escreve profundidade
+            glUniform1f(uCut, 0.5f);   // sprites: pixel transparente não escreve profundidade
+            glUniform1f(uLit, 1.f);
         }
         for (const Batch3D& b : list.batches) {
             if (b.translucent != translucent || b.verts.empty()) continue;
             const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
-            float du = e->u1 - e->u0, dv = e->v1 - e->v0;
-            verts_.clear();
-            verts_.reserve(b.verts.size() * 9);
-            for (const Vertex3D& v : b.verts)
-                verts_.insert(verts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a});
             glBindTexture(GL_TEXTURE_2D, e->tex);
-            glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts_.size() * sizeof(float)), verts_.data(), GL_STREAM_DRAW);
-            glVertexAttribPointer((GLuint)a3Pos_, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
-            glVertexAttribPointer((GLuint)a3Uv_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
-            glVertexAttribPointer((GLuint)a3Color_, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(5 * sizeof(float)));
+            uploadBatch(b, e);
             glDrawArrays(GL_TRIANGLES, 0, (GLsizei)b.verts.size());
             ++drawCalls_;
         }
     }
     glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);
-    glDisableVertexAttribArray((GLuint)a3Pos_);
-    glDisableVertexAttribArray((GLuint)a3Uv_);
-    glDisableVertexAttribArray((GLuint)a3Color_);
+    for (GLuint a = 0; a < 4; ++a) glDisableVertexAttribArray(a);
+}
+
+void GLRenderer::renderSkyGradient(Color top, Color horizon, int w, int h) {
+    // Dois quads com cores por vértice no programa 2D: alto -> horizonte -> horizonte.
+    glUseProgram(program_);
+    glUniform2f(uScreen_, (float)w, (float)h);
+    glUniform1i(uTex_, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, white_);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    float W = (float)w, H = (float)h, m = H * 0.6f;
+    const float v[] = {
+        0, 0, 0, 0, top.r, top.g, top.b, 1,  W, 0, 0, 0, top.r, top.g, top.b, 1,  W, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,
+        0, 0, 0, 0, top.r, top.g, top.b, 1,  W, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,  0, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,
+        0, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,  W, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,  W, H, 0, 0, horizon.r, horizon.g, horizon.b, 1,
+        0, m, 0, 0, horizon.r, horizon.g, horizon.b, 1,  W, H, 0, 0, horizon.r, horizon.g, horizon.b, 1,  0, H, 0, 0, horizon.r, horizon.g, horizon.b, 1};
+    const GLsizei stride = 8 * sizeof(float);
+    glBufferData(GL_ARRAY_BUFFER, sizeof v, v, GL_STREAM_DRAW);
+    glEnableVertexAttribArray((GLuint)aPos_);
+    glEnableVertexAttribArray((GLuint)aUv_);
+    glEnableVertexAttribArray((GLuint)aColor_);
+    glVertexAttribPointer((GLuint)aPos_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)0);
+    glVertexAttribPointer((GLuint)aUv_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(2 * sizeof(float)));
+    glVertexAttribPointer((GLuint)aColor_, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(4 * sizeof(float)));
+    glDrawArrays(GL_TRIANGLES, 0, 12);
+    glDisableVertexAttribArray((GLuint)aPos_);
+    glDisableVertexAttribArray((GLuint)aUv_);
+    glDisableVertexAttribArray((GLuint)aColor_);
+    ++drawCalls_;
 }
 
 } // namespace mg

@@ -43,7 +43,6 @@ void frameUV(const SheetRT& s, int frame, float& u0, float& v0, float& u1, float
     v0 = (fr.y + e) / s.imgH; v1 = (fr.bottom() - e) / s.imgH;
 }
 
-Color shade(Color base, float k) { return Color(base.r * k, base.g * k, base.b * k, base.a); }
 
 void buildTiles(const World& w, const LayerRT& l, DrawList3D& out) {
     int tex = sheetTex(w, out, l.sheet);
@@ -58,23 +57,24 @@ void buildTiles(const World& w, const LayerRT& l, DrawList3D& out) {
             float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
             if (sh && tex >= 0) frameUV(*sh, sh->animatedTile(v, w.time), u0, v0, u1, v1);
             Color base = tex >= 0 ? Color(1, 1, 1, l.opacity) : Color(0.8f, 0.2f, 0.8f, l.opacity);
+            const Vec3 up(0, 0, 1), south(0, -1, 0), north(0, 1, 0), east(1, 0, 0), west(-1, 0, 0);
             float x0 = c * ts, x1 = (c + 1) * ts, y0 = r * ts, y1 = (r + 1) * ts;
             // Topo (ou chão plano). Vértices em sentido anti-horário visto de cima.
             float zt = z0 + h;
             Vec3 a = World::to3D(x0, y1, zt), b = World::to3D(x1, y1, zt), cc = World::to3D(x1, y0, zt), d = World::to3D(x0, y0, zt);
-            out.quad(tex, false, a, b, cc, d, u0, v0, u1, v1, base);
+            out.quad(tex, false, a, b, cc, d, u0, v0, u1, v1, base, up);
             if (h <= 0) continue;
             // Laterais: só as que não encostam num bloco vizinho da mesma camada.
-            // Luz fixa vinda do sul/leste: cada lado com um tom.
-            Color dark = shade(base, 0.62f), mid = shade(base, 0.78f), light = shade(base, 0.9f);
+            // Laterais com a normal de cada lado: o shader calcula a luz (sol, ambiente, luzes pontuais).
+            Color dark = base, mid = base, light = base;
             if (at(c, r + 1) < 0)  // sul
-                out.quad(tex, false, World::to3D(x0, y1, z0), World::to3D(x1, y1, z0), World::to3D(x1, y1, zt), World::to3D(x0, y1, zt), u0, v0, u1, v1, light);
+                out.quad(tex, false, World::to3D(x0, y1, z0), World::to3D(x1, y1, z0), World::to3D(x1, y1, zt), World::to3D(x0, y1, zt), u0, v0, u1, v1, light, south);
             if (at(c, r - 1) < 0)  // norte
-                out.quad(tex, false, World::to3D(x1, y0, z0), World::to3D(x0, y0, z0), World::to3D(x0, y0, zt), World::to3D(x1, y0, zt), u0, v0, u1, v1, dark);
+                out.quad(tex, false, World::to3D(x1, y0, z0), World::to3D(x0, y0, z0), World::to3D(x0, y0, zt), World::to3D(x1, y0, zt), u0, v0, u1, v1, dark, north);
             if (at(c + 1, r) < 0)  // leste
-                out.quad(tex, false, World::to3D(x1, y1, z0), World::to3D(x1, y0, z0), World::to3D(x1, y0, zt), World::to3D(x1, y1, zt), u0, v0, u1, v1, mid);
+                out.quad(tex, false, World::to3D(x1, y1, z0), World::to3D(x1, y0, z0), World::to3D(x1, y0, zt), World::to3D(x1, y1, zt), u0, v0, u1, v1, mid, east);
             if (at(c - 1, r) < 0)  // oeste
-                out.quad(tex, false, World::to3D(x0, y0, z0), World::to3D(x0, y1, z0), World::to3D(x0, y1, zt), World::to3D(x0, y0, zt), u0, v0, u1, v1, mid);
+                out.quad(tex, false, World::to3D(x0, y0, z0), World::to3D(x0, y1, z0), World::to3D(x0, y1, zt), World::to3D(x0, y0, zt), u0, v0, u1, v1, mid, west);
         }
     }
 }
@@ -112,7 +112,6 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
     float cx = (m.min.x + m.max.x) * 0.5f, cz = (m.min.z + m.max.z) * 0.5f;
     float th = (in.heading + t.modelYaw) * 3.14159265f / 180.f;
     float c = std::cos(th), sn = std::sin(th);
-    const Vec3 light = Vec3(0.45f, 0.55f, 0.7f).normalized();
     for (const ModelPart& p : *parts) {
         int tex = p.texture.empty() ? -1 : out.texture(p.texture);
         Batch3D& b = out.batch(tex, false);
@@ -122,10 +121,9 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
             float lx = (v.pos.x - cx) * s, ly = (v.pos.z - cz) * s, lz = (v.pos.y - m.min.y) * s;
             float x = lx * c + ly * sn, y = -lx * sn + ly * c;
             float nx = v.normal.x * c + v.normal.z * sn, ny = -v.normal.x * sn + v.normal.z * c, nz = v.normal.y;
-            // Iluminação dos dois lados: arquivos .obj com faces "viradas para dentro" não ficam escuros.
-            float k = 0.45f + 0.55f * std::fabs(nx * light.x + ny * light.y + nz * light.z);
             Vec3 pos = World::to3D(in.x + x, in.y + y, baseZ + lz);
-            b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r * k, p.color.g * k, p.color.b * k, p.color.a});
+            // Normal no espaço 3D (y do mapa invertido); o shader ilumina dos dois lados.
+            b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a, nx, -ny, nz});
         }
     }
 }
@@ -144,7 +142,9 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         float gz = mover ? w.groundUnder(in.box(t), in.z) : w.cellTopAt(in.x, in.y);
         float baseZ = mover ? in.z : gz + in.z;
         float above = baseZ - gz;
-        if (t.shadow) {
+        // Com sombras reais, modelos 3D projetam a própria sombra: sem a sombra redonda.
+        bool realShadow = w.light3d.shadows && !t.modelPath.empty();
+        if (t.shadow && !realShadow) {
             if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
             float sw = std::max(8.f, t.w * 1.4f) * t.shadowScale / (1.f + std::max(0.f, above) / 48.f);
             float hx = sw * 0.5f, hy = sw * 0.35f, z = gz + 0.6f;
@@ -176,7 +176,8 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         Vec3 base = World::to3D(in.x, in.y, baseZ);
         Vec3 l = base - right * (sw * 0.5f), r = base + right * (sw * 0.5f);
         Vec3 up(0, 0, shh);
-        out.quad(tex, false, l, r, r + up, l + up, u0, v0, u1, v1, col);
+        // Sprite em pé: iluminado como o chão (normal para cima), sem projetar sombra real.
+        out.quad(tex, false, l, r, r + up, l + up, u0, v0, u1, v1, col, Vec3(0, 0, 1), false);
     }
 }
 
@@ -186,6 +187,44 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     out.clearAll();
     out.clear = w.bgColor;
     out.viewProj = view.viewProj;
+    // Iluminação: sol (direção a partir de yaw/pitch), ambiente, sombras e luzes pontuais.
+    const World::Light3D& L = w.light3d;
+    Lighting3D& lt = out.lighting;
+    const float d2r = 3.14159265f / 180.f;
+    float yaw = L.sunYaw * d2r, pitch = L.sunPitch * d2r;
+    lt.sunDir = Vec3(std::cos(pitch) * std::sin(yaw), std::cos(pitch) * std::cos(yaw), std::sin(pitch)).normalized();
+    lt.sun = Color(L.sunColor.r * L.sunIntensity, L.sunColor.g * L.sunIntensity, L.sunColor.b * L.sunIntensity, 1);
+    lt.ambient = Color(L.ambientColor.r * L.ambient, L.ambientColor.g * L.ambient, L.ambientColor.b * L.ambient, 1);
+    lt.shadows = L.shadows && L.sunIntensity > 0;
+    lt.eye = view.eye;
+    lt.sky = L.sky;
+    lt.skyTop = L.skyTop;
+    lt.skyHorizon = L.skyHorizon;
+    lt.fog = L.skyHorizon;
+    lt.fogStart = L.fogStart * w.tileSize;
+    lt.fogEnd = L.fogEnd * w.tileSize;
+    {
+        // Câmera do sol: ortográfica, centrada no alvo da câmera, cobrindo a área visível.
+        float R = clampf((view.eye - view.target).length() * 1.8f, 256.f, 3000.f);
+        Vec3 upv = std::fabs(lt.sunDir.z) > 0.98f ? Vec3(0, 1, 0) : Vec3(0, 0, 1);
+        Mat4 lv = Mat4::lookAt(view.target + lt.sunDir * (R * 2.f), view.target, upv);
+        lt.lightViewProj = Mat4::ortho(-R, R, -R, R, R * 0.5f, R * 4.f) * lv;
+    }
+    std::vector<std::pair<float, PointLight3D>> lights;
+    for (const Instance& in : w.instances) {
+        const TypeRT& t = w.types[(size_t)in.type];
+        if (in.dead || !t.light) continue;
+        float base = t.moves() ? in.z : w.cellTopAt(in.x, in.y) + in.z;
+        PointLight3D pl;
+        pl.pos = World::to3D(in.x, in.y - 0.01f, base + t.h * 0.8f);
+        float k = t.lightIntensity;
+        if (t.lightFlicker) k *= 0.85f + 0.15f * std::sin(w.time * 13.f + in.uid * 1.7f) * std::sin(w.time * 7.3f + in.uid);
+        pl.color = Color(t.lightColor.r * k, t.lightColor.g * k, t.lightColor.b * k, 1);
+        pl.radius = t.lightRadius;
+        lights.push_back({(pl.pos - view.target).length(), pl});
+    }
+    std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (size_t i = 0; i < lights.size() && i < 8; ++i) lt.lights.push_back(lights[i].second);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
         if (!l.visible) continue;

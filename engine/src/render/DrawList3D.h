@@ -14,17 +14,43 @@ struct Vertex3D {
     float x, y, z;   // mundo (px; z para cima)
     float u, v;      // textura normalizada
     float r, g, b, a;
+    float nx = 0, ny = 0, nz = 1;   // normal (iluminação)
 };
 
 struct Batch3D {
     int tex = -1;            // índice em DrawList3D::textures; -1 = branco
     bool translucent = false;
+    bool caster = true;      // projeta sombra real (blocos e modelos; sprites em pé não)
     std::vector<Vertex3D> verts;  // triângulos (3 vértices cada)
+};
+
+struct PointLight3D {
+    Vec3 pos;
+    Color color;             // rgb já multiplicado pela intensidade
+    float radius = 128;      // px
+};
+
+// Iluminação da cena 3D (sol direcional + ambiente + luzes pontuais) e sombras do sol.
+struct Lighting3D {
+    Vec3 sunDir{0.4f, -0.5f, 0.75f};   // direção PARA o sol (normalizada)
+    Color sun{0.65f, 0.62f, 0.58f, 1};
+    Color ambient{0.5f, 0.52f, 0.58f, 1};
+    bool shadows = true;
+    Mat4 lightViewProj = Mat4::identity();   // câmera do sol (mapa de sombras)
+    Vec3 eye;                                // posição da câmera (luz dos dois lados)
+    std::vector<PointLight3D> lights;        // até 8, as mais próximas
+    // Neblina (item "céu e neblina"): linear entre start e end (px da câmera); end <= start = sem neblina.
+    Color fog{0.7f, 0.8f, 0.9f, 1};
+    float fogStart = 0, fogEnd = 0;
+    // Céu: degradê do horizonte ao topo, desenhado como fundo.
+    bool sky = false;
+    Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
 };
 
 struct DrawList3D {
     Color clear{0, 0, 0, 1};
     Mat4 viewProj = Mat4::identity();
+    Lighting3D lighting;
     std::vector<std::string> textures;
     std::vector<Batch3D> batches;
 
@@ -33,18 +59,23 @@ struct DrawList3D {
         textures.push_back(path);
         return (int)textures.size() - 1;
     }
-    Batch3D& batch(int tex, bool translucent) {
-        for (auto& b : batches) if (b.tex == tex && b.translucent == translucent) return b;
-        batches.push_back(Batch3D{tex, translucent, {}});
+    Batch3D& batch(int tex, bool translucent, bool caster = true) {
+        for (auto& b : batches) if (b.tex == tex && b.translucent == translucent && b.caster == caster) return b;
+        Batch3D nb;
+        nb.tex = tex;
+        nb.translucent = translucent;
+        nb.caster = caster;
+        batches.push_back(nb);
         return batches.back();
     }
-    // Quadrilátero a-b-c-d (sentido anti-horário visto de frente).
-    void quad(int tex, bool translucent, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float v0, float u1, float v1, Color col) {
-        Batch3D& bt = batch(tex, translucent);
-        const Vertex3D va{a.x, a.y, a.z, u0, v1, col.r, col.g, col.b, col.a};
-        const Vertex3D vb{b.x, b.y, b.z, u1, v1, col.r, col.g, col.b, col.a};
-        const Vertex3D vc{c.x, c.y, c.z, u1, v0, col.r, col.g, col.b, col.a};
-        const Vertex3D vd{d.x, d.y, d.z, u0, v0, col.r, col.g, col.b, col.a};
+    // Quadrilátero a-b-c-d (sentido anti-horário visto de frente), com a normal n.
+    void quad(int tex, bool translucent, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float v0, float u1, float v1, Color col,
+              Vec3 n = Vec3(0, 0, 1), bool caster = true) {
+        Batch3D& bt = batch(tex, translucent, caster && !translucent);
+        auto mk = [&](Vec3 p, float u, float v) {
+            return Vertex3D{p.x, p.y, p.z, u, v, col.r, col.g, col.b, col.a, n.x, n.y, n.z};
+        };
+        const Vertex3D va = mk(a, u0, v1), vb = mk(b, u1, v1), vc = mk(c, u1, v0), vd = mk(d, u0, v0);
         bt.verts.insert(bt.verts.end(), {va, vb, vc, va, vc, vd});
     }
     size_t triangles() const {

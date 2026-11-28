@@ -136,6 +136,36 @@ public class ScenesDialog extends EditDialog {
             into.addView(Ui.stepper(ctx, "Câmera: inclinação (graus)", c3.optDouble("pitch", 50), 5, 89, 5, ObjectTypesDialog.setter(c3, "pitch")));
             into.addView(Ui.stepper(ctx, "Câmera: distância (tiles)", c3.optDouble("distance", 7), 1, 100, 1, ObjectTypesDialog.setter(c3, "distance")));
             into.addView(Ui.stepper(ctx, "Câmera: campo de visão (graus)", c3.optDouble("fov", 60), 20, 110, 5, ObjectTypesDialog.setter(c3, "fov")));
+            // Iluminação: sol (direção, altura, força, cor), luz ambiente e sombras reais.
+            final JSONObject li = Proj.obj(s, "lighting");
+            into.addView(Ui.hint(ctx, "Luz: o sol ilumina as faces viradas para ele e projeta sombras reais (muros, caixas e "
+                    + "modelos 3D). Luzes pontuais: dê o comportamento 'Luz' a um objeto (tocha, lampião)."));
+            into.addView(Ui.stepper(ctx, "Sol: direção (graus; 0 = norte, 90 = leste)", li.optDouble("sunYaw", 135), 0, 345, 15,
+                    ObjectTypesDialog.setter(li, "sunYaw")));
+            into.addView(Ui.stepper(ctx, "Sol: altura no céu (graus)", li.optDouble("sunPitch", 50), 5, 90, 5,
+                    ObjectTypesDialog.setter(li, "sunPitch")));
+            into.addView(Ui.stepper(ctx, "Sol: força", li.optDouble("sunIntensity", 0.65), 0, 3, 0.05,
+                    ObjectTypesDialog.setter(li, "sunIntensity")));
+            into.addView(Ui.textField(ctx, "Sol: cor (#rrggbb)", li.optString("sunColor", "#fff5e0"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(li, "sunColor", v.trim());
+                }
+            }));
+            into.addView(Ui.stepper(ctx, "Luz ambiente (0 = noite escura)", li.optDouble("ambient", 0.5), 0, 2, 0.05,
+                    ObjectTypesDialog.setter(li, "ambient")));
+            into.addView(Ui.textField(ctx, "Luz ambiente: cor (#rrggbb)", li.optString("ambientColor", "#f2f7ff"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(li, "ambientColor", v.trim());
+                }
+            }));
+            into.addView(Ui.check(ctx, "Sombras reais", li.optBoolean("shadows", true), new Ui.Callback<Boolean>() {
+                @Override
+                public void on(Boolean v) {
+                    Proj.put(li, "shadows", v);
+                }
+            }));
         }
         into.addView(Ui.hint(ctx, "Isométrica: use tilesets com o losango na base do quadro (quadro com o dobro da "
                 + "largura do tile) e o modelo 'Personagem visto de cima'. Física e colisões continuam na grade normal."));

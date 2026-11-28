@@ -132,6 +132,12 @@ void World::compileType(const Json& t, TypeRT& o) {
         } else if (ty == "movingPlatform") {
             o.movingPlatform = true;
             o.plt = {f(bb, "dx", 96), f(bb, "dy", 0), std::max(1.f, f(bb, "speed", 50))};
+        } else if (ty == "light") {
+            o.light = true;
+            o.lightColor = Color::fromHex(bb.getStr("color", "#ffc070").c_str(), Color(1, 0.75f, 0.45f));
+            o.lightRadius = std::max(8.f, f(bb, "radius", 5) * (float)tileSize);
+            o.lightIntensity = std::max(0.f, f(bb, "intensity", 1.2f));
+            o.lightFlicker = bb.getBool("flicker", false);
         } else if (ty == "ladder") {
             o.ladder = true;
             o.lad = {std::max(10.f, f(bb, "climbSpeed", 100))};
@@ -285,6 +291,20 @@ bool World::loadScene(const std::string& id, std::string& err) {
         cam3d.distance = std::max(16.f, f(c3, "distance", 7) * tileSize);
         cam3d.fov = clampf(f(c3, "fov", 60), 20, 110);
         cam3d.target = to3D(cols * tileSize * 0.5f, rows * tileSize * 0.5f, 0);
+        const Json& lj = s->get("lighting");
+        light3d = Light3D();
+        light3d.sunYaw = f(lj, "sunYaw", 135);
+        light3d.sunPitch = clampf(f(lj, "sunPitch", 50), 5, 90);
+        light3d.sunIntensity = std::max(0.f, f(lj, "sunIntensity", 0.65f));
+        light3d.ambient = std::max(0.f, f(lj, "ambient", 0.5f));
+        light3d.sunColor = Color::fromHex(lj.getStr("sunColor", "#fff5e0").c_str(), light3d.sunColor);
+        light3d.ambientColor = Color::fromHex(lj.getStr("ambientColor", "#f2f7ff").c_str(), light3d.ambientColor);
+        light3d.shadows = lj.getBool("shadows", true);
+        light3d.sky = lj.getBool("sky", true);
+        light3d.skyTop = Color::fromHex(lj.getStr("skyTop", "#5a9af2").c_str(), light3d.skyTop);
+        light3d.skyHorizon = Color::fromHex(lj.getStr("skyHorizon", "#c0def9").c_str(), light3d.skyHorizon);
+        light3d.fogStart = std::max(0.f, f(lj, "fogStart", 0));
+        light3d.fogEnd = std::max(0.f, f(lj, "fogEnd", 0));
     }
     zoom = zoomTarget = 1;
     zoomRate = 0;

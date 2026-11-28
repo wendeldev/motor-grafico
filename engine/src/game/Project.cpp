@@ -258,6 +258,14 @@ void normalizeProject(Json& p) {
         setDefault(s, "viewHeight", s.getInt("tileSize", 32) * 9);
         setDefault(s, "music", "");
         setDefault(s, "projection", "ortho");   // "ortho", "iso" (isométrica) ou "3d"
+        if (!s.get("lighting").isObject()) {
+            // Fases 3D: sol (direção em graus), ambiente, sombras reais, céu e neblina (em tiles; 0 = sem).
+            Json l = Json::object();
+            l["sunYaw"] = 135.0; l["sunPitch"] = 50.0; l["sunIntensity"] = 0.65; l["ambient"] = 0.5;
+            l["sunColor"] = "#fff5e0"; l["ambientColor"] = "#f2f7ff"; l["shadows"] = true;
+            l["sky"] = true; l["skyTop"] = "#5a9af2"; l["skyHorizon"] = "#c0def9"; l["fogStart"] = 0.0; l["fogEnd"] = 0.0;
+            s["lighting"] = l;
+        }
         if (!s.get("camera3d").isObject()) {
             Json c = Json::object();
             c["yaw"] = 0.0; c["pitch"] = 50.0; c["distance"] = 7.0; c["fov"] = 60.0;

@@ -1741,6 +1741,79 @@ static void testAnimationBlend() {
     CHECK(same == (int)after.size());
 }
 
+static void testLighting3D() {
+    std::string dir = prepareDemoDir("luz3d"), err;
+    clearModelCache();
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    Json& sc = p["scenes"][3];
+    CHECK(sc.get("lighting").isObject());
+    CHECK(sc["lighting"].getBool("shadows", false));
+    // Lampião: tipo novo com o comportamento "luz", colocado na fase.
+    std::string lamp = addPresetType(p, "decoration", "Lampião", "", 0);
+    Json b = Json::object();
+    b["type"] = "light"; b["color"] = "#ff8000"; b["radius"] = 4.0; b["intensity"] = 2.0;
+    applyCatalogDefaults("behaviors", b);
+    (*findById(p["objectTypes"], lamp))["behaviors"].push(b);
+    std::string objLayer;
+    for (size_t i = 0; i < sc["layers"].size(); ++i)
+        if (sc["layers"][i].getStr("kind") == "objects") objLayer = sc["layers"][i].getStr("id");
+    Json in = Json::object();
+    in["uid"] = 9000; in["type"] = lamp; in["layer"] = objLayer; in["x"] = 200.0; in["y"] = 200.0;
+    sc["instances"].push(in);
+    sc["lighting"]["sunYaw"] = 90.0;
+    sc["lighting"]["sunPitch"] = 30.0;
+    normalizeProject(p);
+    World w;
+    w.init(p, dir, true, err);
+    w.loadScene(sc.getStr("id"), err);
+    CHECK_NEAR(w.light3d.sunYaw, 90, 1e-4);
+    CHECK(w.light3d.shadows);
+    View3D v = makeView3D(w.cam3d.target, 0, 55, 224, 60, 1280, 800);
+    DrawList3D d;
+    buildScene3D(w, v, d);
+    const Lighting3D& L = d.lighting;
+    CHECK(L.shadows);
+    CHECK_NEAR(L.sunDir.x, std::cos(30 * 3.14159265f / 180), 1e-3);   // sol a leste: +X
+    CHECK_NEAR(L.sunDir.y, 0, 1e-3);
+    CHECK(L.sunDir.z > 0.4f);
+    // Luz do lampião coletada, na posição do objeto (mundo 3D: y invertido) e com o raio em px.
+    bool found = false;
+    for (auto& pl : L.lights)
+        if (std::fabs(pl.pos.x - 200) < 1 && std::fabs(pl.pos.y + 200) < 1 && std::fabs(pl.radius - 4 * 32) < 1) {
+            found = true;
+            CHECK(pl.color.r > pl.color.b);
+        }
+    CHECK(found);
+    // Normais: o chão aponta para cima; há faces laterais (muros) com normal horizontal.
+    int up = 0, side = 0, casters = 0, nonCasters = 0;
+    for (auto& bt : d.batches) {
+        (bt.caster ? casters : nonCasters)++;
+        for (auto& vx : bt.verts) {
+            if (vx.nz > 0.99f) ++up;
+            else if (std::fabs(vx.nz) < 0.01f && std::fabs(vx.nx) + std::fabs(vx.ny) > 0.99f) ++side;
+        }
+    }
+    CHECK(up > 100 && side > 100);
+    CHECK(casters > 0);
+    // Matriz do sol: o centro da câmera cai dentro do mapa de sombras.
+    float clip[4];
+    L.lightViewProj.transform(w.cam3d.target, clip);
+    CHECK(std::fabs(clip[0] / clip[3]) < 1 && std::fabs(clip[1] / clip[3]) < 1 && std::fabs(clip[2] / clip[3]) < 1);
+    // Sem sombras: o modelo volta a ter a sombra redonda (lote translúcido).
+    auto translucentTris = [&](World& ww) {
+        DrawList3D dd;
+        buildScene3D(ww, v, dd);
+        size_t n = 0;
+        for (auto& bt : dd.batches) if (bt.translucent) n += bt.verts.size();
+        return n;
+    };
+    size_t withShadows = translucentTris(w);
+    w.light3d.shadows = false;
+    CHECK(translucentTris(w) > withShadows);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1757,6 +1830,7 @@ int main(int argc, char** argv) {
         {"Eventos: moedas, missão, morte, troca de fase", testEventsCoinsQuestsScenes},
         {"Visto de cima e ordenação por Y (2.5D)", testTopdownAndYSort},
         {"Renderização e paralaxe", testRenderAndParallax},
+        {"Iluminação 3D: sol, sombras, luzes", testLighting3D},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

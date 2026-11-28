@@ -115,8 +115,14 @@ começa em cima de um bloco já nasce apoiado; animações de pulo/queda; sombra
 **Transição suave entre animações ✅**: ao trocar de estado, a pose anterior (continuando no tempo) é
 misturada com a nova durante um intervalo configurável por tipo (padrão 0,18 s).
 
-**Ainda não incluído (próximas partes da etapa 6):** morph targets, materiais PBR completos, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
-editar diretamente na vista 3D, céu/neblina.
+**Iluminação dinâmica e sombras reais ✅**: luz por pixel com normais (blocos e modelos): sol com
+direção, altura, força e cor; luz ambiente; mapa de sombras do sol (2048², profundidade em RGBA, funciona
+em qualquer GLES2, 4 amostras para suavizar) seguindo a câmera; até 8 luzes pontuais (comportamento *Luz*:
+cor, alcance, força, tremular), as mais próximas da câmera. Sprites em pé não projetam sombra real (usam a
+redonda).
+
+**Ainda não incluído (próximas partes da etapa 6):** morph targets, materiais PBR completos,
+editar diretamente na vista 3D, céu/neblina configuráveis.
 
 ## O que não será prometido
 
