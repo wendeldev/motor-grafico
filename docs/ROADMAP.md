@@ -222,7 +222,17 @@ nas rampas em escadinha (opção em px; 0 = desligado).
 
 **Illusia → Motor Gráfico, etapa 1 ✅**: conversor (`tools/illusia/`) que roda o código do jogo para gerar as fases,
 desenha no Chromium o que era vetorial, recorta tilesets por região e compõe o herói em camadas; 91 fases e 181
-portais conferidos. Próximas etapas: diálogos, missões, itens e inimigos; sistema de RPG; chefes, mapa e música.
+portais conferidos. 
+
+**Illusia, etapa 2 ✅**:
+- inimigos comuns das 9 regiões (fórmulas do jogo), ouro, EXP e drops;
+- fase vencida libera o portal;
+- ouro, poções, itens de missão e equipamentos (ataque e vida) com ícones;
+- 22 missões com objetivos e recompensas;
+- diálogos dos NPCs com missões em sequência, loja e cura;
+- derrota leva de volta à vila.
+
+Próximas etapas: sistema de RPG (nível, MP, poderes, defesa e crítico); chefes, mapa e música.
 
 **Scripts em Lua (opcional) ✅**: Lua 5.4.6 embutido (compilado como C++, só bibliotecas seguras, sem
 load/dofile/require); limite de instruções por chamada e de memória; funções chamadas pela ação *Rodar script* e

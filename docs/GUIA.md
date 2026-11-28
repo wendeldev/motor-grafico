@@ -336,8 +336,13 @@ feitas em escadinha de tiles. Com 0 (o padrão), nada muda.
 ## Illusia (Crônicas de Lumen) convertido
 
 O jogo Illusia virou um projeto da engine: `exemplos/illusia-cronicas-de-lumen.zip`. No tablet, **Importar .zip**.
-São a vila e as 90 fases das 9 regiões, com o terreno, os panoramas, os NPCs, as construções, os portais e o
-Guerreiro. Por enquanto não há inimigos nem poderes (próximas etapas). Detalhes e como converter de novo:
+Tem a vila e as 90 fases das 9 regiões: terreno, panoramas, construções, portais e o Guerreiro.
+- **Inimigos comuns** em todas as fases, com vida e dano calculados pelas fórmulas do jogo. Dão ouro, EXP e às
+  vezes equipamentos. Vencer todos libera o portal da próxima fase.
+- **NPCs da vila** (✋ perto): Ivy, Brida e Taro dão as 22 missões, com objetivos e recompensas. A Brida vende
+  poções e equipamentos, o Taro cura.
+- **HUD** com vida, ouro, EXP, missões e minimapa.
+- Ainda não tem chefes, poderes, níveis nem mapa do mundo (próximas etapas). Detalhes e como converter de novo:
 `tools/illusia/LEIA-ME.md`.
 
 ## Scripts em Lua (opcional)

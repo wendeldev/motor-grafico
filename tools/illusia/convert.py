@@ -251,8 +251,8 @@ class Converter:
             {'type': 'platformer', 'speed': 140, 'accel': 2400, 'decel': 3000, 'gravity': w['gravity'],
              'jumpSpeed': w['jumpSpeed'], 'maxFall': 900, 'airControl': 1, 'coyote': 0.08, 'controlled': True,
              'stepUp': 18},
-            {'type': 'health', 'max': 10, 'team': 'player', 'invulnTime': 0.8, 'destroyOnDeath': False},
-            {'type': 'meleeAttack', 'damage': 1, 'range': 30, 'duration': 0.3, 'cooldown': 0.35},
+            {'type': 'health', 'max': 111, 'team': 'player', 'invulnTime': 0.8, 'destroyOnDeath': False},
+            {'type': 'meleeAttack', 'damage': 8, 'range': 30, 'duration': 0.3, 'cooldown': 0.35},
             {'type': 'cameraFollow', 'smoothing': 8, 'offsetY': -20},
         ]
         return self.proj.otype('Guerreiro', sh, 0, scale, w=20, h=44, behaviors=behaviors, anims=anims, minimap='player')

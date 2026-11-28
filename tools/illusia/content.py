@@ -216,6 +216,13 @@ class Content:
                        self.gvar(v, '<', 1)],
                       [{'type': 'message', 'text': 'Derrote todos os monstros da fase para abrir este portal.', 'seconds': 2.5}])
 
+        # Herói derrotado: volta à vila com a vida cheia (como no Illusia).
+        hero = next(t for t in p.p['objectTypes'] if t['name'] == 'Guerreiro')
+        village = next((scenes[s['id']] for s in stages if s['id'] == self.d['startStage']), None)
+        acts = [{'type': 'message', 'text': 'Você foi derrotado... de volta à vila.', 'seconds': 3}]
+        acts.append({'type': 'goToScene', 'scene': village['id'], 'transition': 'fade'} if village else
+                    {'type': 'restartScene', 'transition': 'fade'})
+        self.rule('Herói derrotado', {'type': 'death', 'object': hero['id']}, [], acts)
         # Começo do jogo: Espada de Treino equipada.
         self.rule('Equipamento inicial', {'type': 'start'}, [{'type': 'item', 'item': start_eq['id'], 'op': '<', 'value': 1,
                                                                'negate': False}],

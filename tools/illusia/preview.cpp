@@ -16,11 +16,15 @@ using namespace mg;
 int main(int argc, char** argv) {
     if (argc < 3) return 2;
     std::string dir = argv[1], out = argv[2], err;
+    // 3º argumento "rapido": pula a caminhada por todas as fases e o teste de todos os portais.
+    bool quick = argc > 3 && std::string(argv[3]) == "rapido";
+    setvbuf(stdout, nullptr, _IOLBF, 0);
     Json p;
     if (!loadProject(dir, p, err)) { std::printf("erro: %s\n", err.c_str()); return 1; }
     SoftRenderer sr;
     int bad = 0;
     for (auto& sc : p["scenes"].items()) {
+        if (quick) break;
         World w;
         if (!w.init(p, dir, true, err) || !w.loadScene(sc.getStr("id"), err)) { std::printf("erro: %s\n", err.c_str()); return 1; }
         w.setViewport(960, 540);
@@ -71,6 +75,7 @@ int main(int argc, char** argv) {
     // Portais: herói em cima de cada portal, aperta ✋ (Ação 1): troca para a fase de destino.
     int portals = 0;
     for (auto& sc : p["scenes"].items()) {
+        if (quick) break;
         for (auto& in : sc.get("instances").items()) {
             const Json* t = findById(p["objectTypes"], in.getStr("type"));
             if (!t || t->getStr("name").rfind("Portal", 0) != 0) continue;
@@ -99,17 +104,39 @@ int main(int argc, char** argv) {
         int total = (int)w.state.globals["restam"];
         int heroUid = -1;
         for (auto& hi : w.instances) if (w.types[(size_t)hi.type].isPlayer()) heroUid = hi.uid;
-        w.setInput(In_Right, true);
-        float minHp = 1e9f;
-        for (int f = 0; f < 60 * 40 && w.state.globals["restam"] > 0; ++f) {
-            w.setInput(In_Attack, (f % 20) < 3);
-            w.setInput(In_Jump, (f % 90) < 8);
-            // volta um pouco de vez em quando (inimigos que ficaram para trás)
-            bool back = (f / 300) % 4 == 3;
-            w.setInput(In_Right, !back);
-            w.setInput(In_Left, back);
+        float minHp = 1e9f, lastX = 0;
+        int stuck = 0;
+        for (int f = 0; f < 60 * 90 && w.state.globals["restam"] > 0; ++f) {
+            Instance* h = w.findInstance(heroUid);
+            if (!h) break;
+            // vai até o inimigo mais perto, ataca quando encosta, pula se travar ou se ele estiver no alto
+            const Instance* tg = nullptr;
+            float best = 1e9f;
+            for (auto& e : w.instances)
+                if (w.types[(size_t)e.type].ai && !e.dead) {
+                    float d = std::fabs(e.x - h->x) + std::fabs(e.y - h->y) * 0.5f;
+                    if (d < best) { best = d; tg = &e; }
+                }
+            if (!tg) break;
+            float dx = tg->x - h->x;
+            bool close = std::fabs(dx) < 34;
+            w.setInput(In_Right, dx > 12);
+            w.setInput(In_Left, dx < -12);
+            w.setInput(In_Attack, close && (f % 12) < 2);
+            stuck = std::fabs(h->x - lastX) < 0.2f ? stuck + 1 : 0;
+            lastX = h->x;
+            w.setInput(In_Jump, (stuck > 20 || (close && tg->y < h->y - 30)) && (f % 30) < 8);
             w.update(1.f / 60);
-            if (Instance* h = w.findInstance(heroUid)) { minHp = std::min(minHp, h->hp); if (h->hp < 30) h->hp = 111; }
+            if (f == 200 || f == 900) {
+                w.setViewport(960, 540);
+                DrawList dl;
+                RenderOptions opt;
+                buildSceneDrawList(w, w.camera, 960, 540, opt, dl);
+                std::vector<uint8_t> px;
+                sr.render(dl, 960, 540, px);
+                writePng(out + "/luta_" + std::to_string(f) + ".png", 960, 540, px.data());
+            }
+            if ((h = w.findInstance(heroUid))) { minHp = std::min(minHp, h->hp); if (h->hp < 30) h->hp = 111; }
         }
         std::printf("luta 1-1: inimigos %d, restam %d, ouro %d, exp %.0f, vida mínima %.0f\n", total,
                     (int)w.state.globals["restam"], w.state.items["ouro"], w.state.globals["exp"], minHp);
@@ -155,14 +182,15 @@ int main(int argc, char** argv) {
             for (auto& c : ch) std::printf(" [%s]", c.c_str());
             std::printf("\n");
             w.dialogAdvance(0);   // Missão: O guardião do bosque
-            while (w.dialog.active && w.dialogChoiceTexts().empty()) w.dialogAdvance(-1);
+            for (int g = 0; g < 50 && w.dialog.active && w.dialogChoiceTexts().empty(); ++g) w.dialogAdvance(-1);
             w.dialogAdvance(0);   // Aceitar
             std::printf("missão ivy1: %d\n", w.state.quests["ivy1"]);
             if (w.state.quests["ivy1"] != 1) ++bad;
             w.state.items["ouro"] = 100;
             w.startDialog("dlg_brida");
             for (int i = 0; i < 2; ++i) w.dialogAdvance(-1);
-            w.dialogAdvance(0);   // Comprar poções
+            ch = w.dialogChoiceTexts();
+            for (size_t k = 0; k < ch.size(); ++k) if (ch[k] == "Comprar poções") { w.dialogAdvance((int)k); break; }
             ch = w.dialogChoiceTexts();
             std::printf("loja: %s ...\n", ch.empty() ? "-" : ch[0].c_str());
             w.dialogAdvance(0);

@@ -257,8 +257,11 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.
 - [ ] Tremor, câmera lenta, congelar e vibrar: criar uma regra "ao atacar o inimigo" com as quatro ações e
       ver se o golpe ganha peso; vibração no tablet.
-- [ ] Illusia: Importar .zip com `exemplos/illusia-cronicas-de-lumen.zip`; andar pela vila, entrar no portal,
-      subir as rampas da 1-1 andando, ver as outras regiões; desempenho nas fases mais longas.
+- [ ] Illusia: Importar .zip com `exemplos/illusia-cronicas-de-lumen.zip`.
+  - Andar pela vila, aceitar a missão da Ivy, comprar poção da Brida, curar com o Taro.
+  - Vencer a 1-1 (todos os monstros) e passar pelo portal.
+  - Subir as rampas andando, ver as outras regiões.
+  - Desempenho nas fases mais longas e com muitos inimigos.
 - [ ] Scripts Lua: criar o script de exemplo, uma regra "Quando tocar no Baú" → Rodar script abrir_bau;
       provocar um erro de propósito e ver a mensagem vermelha; Verificar com uma vírgula a mais.
 - [ ] Efeitos sonoros: criar Moeda, Variar 3 vezes e salvar; usar num "Tocar som"; fogueira da Fase 4 (som
