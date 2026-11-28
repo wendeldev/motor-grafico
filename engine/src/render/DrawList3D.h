@@ -67,6 +67,9 @@ struct Lighting3D {
     bool sky = false;
     Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
     float horizonY = 0.6f;                   // altura do horizonte na tela (0 = topo, 1 = base)
+    // Reflexos (mapa de ambiente): de onde a cena é vista para o cubo de reflexo.
+    bool reflections = false;
+    Vec3 probe;
 };
 
 struct DrawList3D {

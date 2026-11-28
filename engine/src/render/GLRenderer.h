@@ -41,6 +41,12 @@ private:
     bool cubeOk_ = true;
     std::vector<float> casterVerts_;
     bool ensureCube(int k);
+    // Mapa de ambiente (reflexos): cubo com mipmaps, na unidade 5; uma face atualizada por quadro.
+    unsigned envTex_ = 0, envFbo_ = 0, envDepth_ = 0;
+    int envSize_ = 128, envFace_ = 0, envReady_ = 0;
+    bool envOk_ = true, envSlot_ = false;
+    Vec3 envProbe_;
+    bool ensureEnv();
     unsigned shadowFbo_ = 0, shadowTex_ = 0, shadowDepth_ = 0;
     int shadowSize_ = 0;
     bool shadowOk_ = true;

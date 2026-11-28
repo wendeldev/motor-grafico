@@ -99,6 +99,10 @@ static const char* kFS3 =
     "uniform float u_lightRadius[8];\n"
     "uniform int u_lightCount;\n"
     "uniform float u_lightShadow[8];\n"
+    "#if ENV_MAP\n"
+    "uniform samplerCube u_env;\n"
+    "uniform float u_useEnv;\n"
+    "#endif\n"
     "uniform float u_shadowPush;\n"
     "#if POINT_SHADOWS > 0\n"
     "uniform samplerCube u_cube0;\n"
@@ -211,6 +215,10 @@ static const char* kFS3 =
     "      vec3 r = reflect(-v, n);\n"
     "      vec3 env = r.z > 0.0 ? mix(u_envHorizon, u_envTop, r.z) : u_ambient * 0.6 + u_sunColor * 0.4;\n"
     "      env = mix(env, u_ambient, rough * 0.7);\n"
+    "#if ENV_MAP\n"
+    // Mapa de ambiente: reflexo da cena; quanto mais áspero, mais borrado (nível de mip maior).
+    "      if (u_useEnv > 0.5) env = textureCube(u_env, r, rough * 7.0).rgb;\n"
+    "#endif\n"
     "      outc = u_ambient * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough);\n"
     "    }\n"
     "    outc += shade(n, v, u_sunDir, u_sunColor * sh, albedo, metal, rough);\n"
@@ -334,6 +342,10 @@ bool GLRenderer::init(std::string& err) {
     programCube_ = 0;
     shadowFbo_ = shadowTex_ = shadowDepth_ = 0;
     cubeFbo_ = cubeDepth_ = casterVbo_ = 0;
+    envTex_ = envFbo_ = envDepth_ = 0;
+    envOk_ = true;
+    envReady_ = 0;
+    envFace_ = 0;
     for (auto& c : cubeTex_) c = 0;
     cubeOk_ = true;
     GLuint vs = compile(GL_VERTEX_SHADER, kVS, err);
@@ -392,8 +404,10 @@ bool GLRenderer::init(std::string& err) {
         // Sombras de luzes pontuais: um cubo por luz, nas unidades de textura 5.. (0-4 já usadas).
         GLint units = 8;
         glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
-        cubeSlots_ = std::max(0, std::min(4, (int)units - 5));
-        std::string fs3 = "#define POINT_SHADOWS " + std::to_string(cubeSlots_) + "\n" + kFS3;
+        envSlot_ = units >= 6;
+        cubeSlots_ = std::max(0, std::min(4, (int)units - 6));
+        std::string fs3 = "#define POINT_SHADOWS " + std::to_string(cubeSlots_) + "\n#define ENV_MAP " +
+                          std::to_string(envSlot_ ? 1 : 0) + "\n" + kFS3;
         if (!link(kVS3, fs3.c_str(), program3d_) || !link(kVSShadow, kFSShadow, programShadow_)) return false;
         if (!link(kVSCube, kFSCube, programCube_)) { programCube_ = 0; cubeSlots_ = 0; err.clear(); }
     }
@@ -549,6 +563,29 @@ void GLRenderer::ensureShadowTarget() {
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) shadowOk_ = false;
 }
 
+bool GLRenderer::ensureEnv() {
+    if (!envOk_) return false;
+    if (envTex_) return true;
+    glGenTextures(1, &envTex_);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, envTex_);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    for (int f = 0; f < 6; ++f)
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + (GLenum)f, 0, GL_RGBA, envSize_, envSize_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenerateMipmap(GL_TEXTURE_CUBE_MAP);
+    glGenRenderbuffers(1, &envDepth_);
+    glBindRenderbuffer(GL_RENDERBUFFER, envDepth_);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, envSize_, envSize_);
+    glGenFramebuffers(1, &envFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, envFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X, envTex_, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, envDepth_);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) envOk_ = false;   // segue com o céu simples
+    return envOk_;
+}
+
 bool GLRenderer::ensureCube(int k) {
     if (!cubeOk_) return false;
     if (!cubeFbo_) {
@@ -701,15 +738,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     }
     if (shadows || cubes > 0) glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
 
-    // 2) Céu (degradê) e cena.
-    glViewport(0, 0, w, h);
-    glClearColor(list.clear.r, list.clear.g, list.clear.b, 1.f);
-    glClearDepthf(1.f);
-    glDepthMask(GL_TRUE);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    if (L.sky && program_) {
-        renderSkyGradient(L.skyTop, L.skyHorizon, L.horizonY, w, h);
-    }
+    // 2) Configuração do programa da cena (vale para o mapa de ambiente e para a tela).
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
     for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
     glUseProgram(program3d_);
@@ -734,11 +763,11 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     GLint uLP = glGetUniformLocation(program3d_, "u_lightPos"), uLC = glGetUniformLocation(program3d_, "u_lightColor"),
           uLR = glGetUniformLocation(program3d_, "u_lightRadius"), uLN = glGetUniformLocation(program3d_, "u_lightCount"),
           uLS = glGetUniformLocation(program3d_, "u_lightShadow");
-    // Cubos de sombra nas unidades 5..
+    // Cubos de sombra nas unidades 6.. (a 5 é o mapa de ambiente).
     for (int k = 0; k < cubeSlots_; ++k) {
         std::string nm = "u_cube" + std::to_string(k);
-        glUniform1i(glGetUniformLocation(program3d_, nm.c_str()), 5 + k);
-        glActiveTexture(GL_TEXTURE5 + (GLenum)k);
+        glUniform1i(glGetUniformLocation(program3d_, nm.c_str()), 6 + k);
+        glActiveTexture(GL_TEXTURE6 + (GLenum)k);
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubeTex_[k]);
     }
     glActiveTexture(GL_TEXTURE0);
@@ -810,31 +839,129 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     glDepthFunc(GL_LEQUAL);
     glDisable(GL_CULL_FACE);
     GLint uCut = glGetUniformLocation(program3d_, "u_cutout"), uLit = glGetUniformLocation(program3d_, "u_lit");
-    for (int pass = 0; pass < 2; ++pass) {
-        bool translucent = pass == 1;
-        if (translucent) {
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            glDepthMask(GL_FALSE);
-            glUniform1f(uCut, 0.01f);
-            glUniform1f(uLit, 0.f);   // sombras redondas: sem iluminação
-        } else {
-            glDisable(GL_BLEND);
+    GLint uMvp3 = glGetUniformLocation(program3d_, "u_mvp"), uEye3 = glGetUniformLocation(program3d_, "u_eye"),
+          uUseEnv = glGetUniformLocation(program3d_, "u_useEnv"), uFogEnd = glGetUniformLocation(program3d_, "u_fogEnd");
+    glUniform1i(glGetUniformLocation(program3d_, "u_env"), 5);
+    auto drawBatches = [&]() {
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDisable(GL_CULL_FACE);
+        for (int pass = 0; pass < 2; ++pass) {
+            bool translucent = pass == 1;
+            if (translucent) {
+                glEnable(GL_BLEND);
+                glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                glDepthMask(GL_FALSE);
+                glUniform1f(uCut, 0.01f);
+                glUniform1f(uLit, 0.f);   // sombras redondas: sem iluminação
+            } else {
+                glDisable(GL_BLEND);
+                glDepthMask(GL_TRUE);
+                glUniform1f(uCut, 0.5f);   // sprites: pixel transparente não escreve profundidade
+                glUniform1f(uLit, 1.f);
+            }
+            for (const Batch3D& b : list.batches) {
+                if (b.translucent != translucent || b.shadowOnly || b.verts.empty()) continue;
+                sendMaterial(b);
+                if (!translucent) sendLights(b);
+                const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
+                glBindTexture(GL_TEXTURE_2D, e->tex);
+                uploadBatch(b, e);
+                glDrawArrays(GL_TRIANGLES, 0, (GLsizei)b.verts.size());
+                ++drawCalls_;
+            }
+        }
+    };
+
+    // 3) Mapa de ambiente (reflexos): a cena vista de um ponto perto da câmera, nas 6 direções, num cubo.
+    //    Atualiza uma face por quadro (todas se o ponto pulou longe); metais lisos refletem esse cubo.
+    bool anyPbr = false;
+    for (const Batch3D& b : list.batches) anyPbr = anyPbr || (b.mat.pbr && !b.shadowOnly && !b.verts.empty());
+    bool useEnv = L.reflections && anyPbr && envSlot_ && ensureEnv();
+    if (useEnv) {
+        bool jump = envReady_ < 6 || (L.probe - envProbe_).length() > 128.f;
+        int faces = jump ? 6 : 1;
+        if (jump) { envProbe_ = L.probe; envReady_ = 0; envFace_ = 0; }
+        else if (envFace_ == 0) envProbe_ = L.probe;   // novo ciclo: acompanha a câmera
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, 0);         // não lê o cubo enquanto desenha nele
+        glActiveTexture(GL_TEXTURE0);
+        glUniform1f(uUseEnv, 0.f);
+        glUniform1f(uFogEnd, 0.f);                     // sem neblina no reflexo
+        glUniform3f(uEye3, envProbe_.x, envProbe_.y, envProbe_.z);
+        // Céu do reflexo: esfera com degradê por altura (horizonte -> alto), atrás de tudo.
+        Batch3D skyB;
+        {
+            Color top = L.sky ? L.skyTop : list.clear, hor = L.sky ? L.skyHorizon : list.clear;
+            const int RINGS = 8, SEG = 16;
+            const float R = 3000.f, PI = 3.14159265f;
+            auto pt = [&](int ri, int si) {
+                float el = -PI / 2 + PI * (float)ri / RINGS, az = 2 * PI * (float)si / SEG;
+                Vec3 d(std::cos(el) * std::cos(az), std::cos(el) * std::sin(az), std::sin(el));
+                float k = clampf(d.z, 0.f, 1.f);
+                Color c(hor.r + (top.r - hor.r) * k, hor.g + (top.g - hor.g) * k, hor.b + (top.b - hor.b) * k, 1);
+                Vec3 p = envProbe_ + d * R;
+                return Vertex3D{p.x, p.y, p.z, 0.5f, 0.5f, c.r, c.g, c.b, 1};
+            };
+            for (int ri = 0; ri < RINGS; ++ri)
+                for (int si = 0; si < SEG; ++si) {
+                    Vertex3D a = pt(ri, si), b = pt(ri, si + 1), c = pt(ri + 1, si + 1), d = pt(ri + 1, si);
+                    skyB.verts.insert(skyB.verts.end(), {a, b, c, a, c, d});
+                }
+        }
+        static const Vec3 dirs[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        static const Vec3 ups[6] = {{0, -1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, -1, 0}};
+        Mat4 proj = Mat4::perspective(3.14159265f * 0.5f, 1.f, 2.f, 4000.f);
+        for (int i = 0; i < faces; ++i) {
+            int f = jump ? i : envFace_;
+            glBindFramebuffer(GL_FRAMEBUFFER, envFbo_);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + (GLenum)f, envTex_, 0);
+            glViewport(0, 0, envSize_, envSize_);
+            glClearColor(list.clear.r, list.clear.g, list.clear.b, 1.f);
+            glClearDepthf(1.f);
             glDepthMask(GL_TRUE);
-            glUniform1f(uCut, 0.5f);   // sprites: pixel transparente não escreve profundidade
-            glUniform1f(uLit, 1.f);
+            glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+            Mat4 vp = proj * Mat4::lookAt(envProbe_, envProbe_ + dirs[f], ups[f]);
+            glUniformMatrix4fv(uMvp3, 1, GL_FALSE, vp.m);
+            // Céu primeiro, sem luz e sem escrever profundidade.
+            glDisable(GL_DEPTH_TEST);
+            glDisable(GL_BLEND);
+            glDepthMask(GL_FALSE);
+            glUniform1f(uCut, 0.f);
+            glUniform1f(uLit, 0.f);
+            sendMaterial(skyB);
+            glBindTexture(GL_TEXTURE_2D, white_);
+            uploadBatch(skyB, &whiteEntry);
+            glDrawArrays(GL_TRIANGLES, 0, (GLsizei)skyB.verts.size());
+            drawBatches();
+            drawCalls_ += 1;
+            ++envReady_;
         }
-        for (const Batch3D& b : list.batches) {
-            if (b.translucent != translucent || b.shadowOnly || b.verts.empty()) continue;
-            sendMaterial(b);
-            if (!translucent) sendLights(b);
-            const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
-            glBindTexture(GL_TEXTURE_2D, e->tex);
-            uploadBatch(b, e);
-            glDrawArrays(GL_TRIANGLES, 0, (GLsizei)b.verts.size());
-            ++drawCalls_;
-        }
+        if (!jump) envFace_ = (envFace_ + 1) % 6;
+        glBindTexture(GL_TEXTURE_CUBE_MAP, envTex_);
+        glGenerateMipmap(GL_TEXTURE_CUBE_MAP);   // níveis borrados = reflexo de superfícies ásperas
+        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+        glUniform1f(uFogEnd, L.fogEnd);
     }
+
+    // 4) Tela: céu (degradê) e cena.
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
+    glViewport(0, 0, w, h);
+    glClearColor(list.clear.r, list.clear.g, list.clear.b, 1.f);
+    glClearDepthf(1.f);
+    glDepthMask(GL_TRUE);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (L.sky && program_) renderSkyGradient(L.skyTop, L.skyHorizon, L.horizonY, w, h);
+    glUseProgram(program3d_);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
+    glUniformMatrix4fv(uMvp3, 1, GL_FALSE, list.viewProj.m);
+    glUniform3f(uEye3, L.eye.x, L.eye.y, L.eye.z);
+    glUniform1f(uUseEnv, useEnv ? 1.f : 0.f);
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, useEnv ? envTex_ : 0);
+    glActiveTexture(GL_TEXTURE0);
+    drawBatches();
     glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);
     for (GLuint a = 0; a < 6; ++a) glDisableVertexAttribArray(a);

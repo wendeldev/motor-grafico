@@ -57,8 +57,9 @@ Cada lote tem material (PBR ou difuso; texturas extras de normais, metal/rugosid
 2–4, recortadas do atlas por uniform) e a sua lista de até 8 luzes (`assignLights` divide lotes grandes por
 pedaços do mapa). Lotes `shadowOnly` (silhuetas de sprites viradas para o sol) só entram no mapa de sombras.
 Sombras de luzes pontuais: os lotes que projetam sombra vão para a GPU uma vez por quadro (`casterVbo_`) e são
-redesenhados no mapa do sol e nas 6 faces do cubo de cada luz com sombra (unidades de textura 5–8; o shader é
-compilado com `POINT_SHADOWS` = quantos cubos cabem no aparelho).
+redesenhados no mapa do sol e nas 6 faces do cubo de cada luz com sombra (o shader é
+compilado com `POINT_SHADOWS` = quantos cubos cabem no aparelho, unidades 6–9). Mapa de ambiente (unidade 5,
+`ENV_MAP`): o mesmo desenho da cena (`drawBatches`) vai para uma face do cubo de reflexo por quadro, antes da tela.
 
 ## Formato do projeto
 

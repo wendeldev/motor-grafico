@@ -61,7 +61,8 @@ com textura embutida).*
 | Morph targets (deformação: expressões faciais) por animação ou pelas regras | pronto (etapa 6) |
 | Materiais PBR (metal/rugosidade, mapa de normais, emissivo), sombras reais de sprites, até 64 luzes | pronto (etapa 6) |
 | Sombras das luzes pontuais (tochas, lampiões; até 4 ao mesmo tempo) | pronto (etapa 6) |
-| Reflexos com mapa de ambiente, oclusão de ambiente, transparência parcial em modelos | planejado |
+| Reflexos do cenário nos metais (mapa de ambiente) | pronto (etapa 6) |
+| Oclusão de ambiente, transparência parcial em modelos | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

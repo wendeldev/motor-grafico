@@ -1803,6 +1803,20 @@ static void testLighting3D() {
         buildScene3D(w2, v, d2);
         CHECK(d2.lighting.shadowLights.empty() && !d2.lighting.lights.empty());
     }
+    // Reflexos: ligados por padrão, com o ponto de vista na altura de quem anda, sobre o alvo da câmera.
+    CHECK(L.reflections);
+    CHECK(std::fabs(L.probe.x - v.target.x) < 1e-3f && std::fabs(L.probe.y - v.target.y) < 1e-3f &&
+          std::fabs(L.probe.z - (v.target.z + 48)) < 1e-3f);
+    {
+        World w3;
+        Json p3 = p;
+        p3["scenes"][3]["lighting"]["reflections"] = false;
+        w3.init(p3, dir, true, err);
+        w3.loadScene(sc.getStr("id"), err);
+        DrawList3D d3;
+        buildScene3D(w3, v, d3);
+        CHECK(!d3.lighting.reflections);
+    }
     // Normais: o chão aponta para cima; há faces laterais (muros) com normal horizontal.
     int up = 0, side = 0, casters = 0, nonCasters = 0;
     for (auto& bt : d.batches) {

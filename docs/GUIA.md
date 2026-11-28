@@ -151,6 +151,10 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   para as **4 luzes com sombra mais perto da câmera**; as outras iluminam sem sombra. Desligue por luz
   (*Projeta sombras*, no comportamento Luz) ou na fase inteira (*Sombras das luzes*, em Fases) se o FPS cair:
   cada luz com sombra desenha a cena mais 6 vezes.
+- **Reflexos**: metais e superfícies lisas dos modelos (material PBR) refletem o cenário de verdade — o chão,
+  os muros, o céu — com um **mapa de ambiente** atualizado em volta da câmera. Quanto mais áspero o material,
+  mais borrado o reflexo. Desligue em Fases (*Reflexos do cenário nos metais*) para voltar ao reflexo só do
+  céu, mais leve.
 - **Céu e neblina**: no mesmo lugar, *Céu em degradê* (cor do alto e do horizonte; o horizonte acompanha a
   inclinação da câmera) e a **neblina** (início e fim em tiles a partir da câmera; fim 0 = sem). A neblina
   usa a cor do horizonte, então o que está longe se funde ao céu. Para noite: céu escuro, ambiente baixo e

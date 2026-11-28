@@ -255,6 +255,7 @@ public:
         Color sunColor{1, 0.96f, 0.88f, 1}, ambientColor{0.95f, 0.97f, 1, 1};
         bool shadows = true;
         bool pointShadows = true;           // luzes pontuais (comportamento Luz) projetam sombra
+        bool reflections = true;            // metais refletem a cena (mapa de ambiente)
         // Céu e neblina
         bool sky = true;
         Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};

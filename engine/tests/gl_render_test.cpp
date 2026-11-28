@@ -577,6 +577,54 @@ int main(int argc, char** argv) {
         std::printf("%s Sombras de luzes pontuais\n", okc ? "[ok]   " : "[FALHA]");
         ok = ok && okc;
     }
+    // Reflexos com mapa de ambiente: chão de metal liso e um muro vermelho ao norte.
+    {
+        View3D v = makeView3D(Vec3(0, 0, 0), 0, 30, 400, 60, W, H);
+        auto scene = [&](bool reflections, float rough, std::vector<uint8_t>& img) {
+            DrawList3D d;
+            d.clear = Color(0, 0, 0, 1);
+            d.viewProj = v.viewProj;
+            Lighting3D& L = d.lighting;
+            L.sunDir = Vec3(0, 0, 1);
+            L.sun = Color(0, 0, 0, 1);
+            L.ambient = Color(1, 1, 1, 1);
+            L.shadows = false;
+            L.sky = true;
+            L.skyTop = Color(0.1f, 0.2f, 0.9f, 1);
+            L.skyHorizon = Color(0.3f, 0.5f, 0.9f, 1);
+            L.eye = v.eye;
+            L.reflections = reflections;
+            L.probe = Vec3(0, 0, 48);
+            Material3D metal;
+            metal.pbr = true; metal.metallic = 1; metal.roughness = rough;
+            Batch3D& fb = d.batch(-1, false, true, &metal);
+            float R = 400;
+            Vertex3D a{-R, -R, 0, 0, 1, 1, 1, 1, 1}, b{R, -R, 0, 1, 1, 1, 1, 1, 1}, c{R, R, 0, 1, 0, 1, 1, 1, 1}, e{-R, R, 0, 0, 0, 1, 1, 1, 1};
+            fb.verts = {a, b, c, a, c, e};
+            // Muro vermelho (material simples) ao norte, alto e largo.
+            d.quad(-1, false, Vec3(-2000, 500, 0), Vec3(2000, 500, 0), Vec3(2000, 500, 1500), Vec3(-2000, 500, 1500), 0, 0, 1, 1,
+                   Color(0.9f, 0.1f, 0.1f, 1), Vec3(0, -1, 0));
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        std::vector<uint8_t> img;
+        scene(true, 0.05f, img);
+        writePng(out + "/screenshot_reflexo.png", W, H, img.data());
+        float sx, sy, dd;
+        v.toScreen(Vec3(0, 0, 0), sx, sy, dd);
+        const uint8_t* p = &img[((size_t)sy * W + (size_t)sx) * 4];
+        int r1 = p[0], g1 = p[1], b1 = p[2];
+        scene(false, 0.05f, img);
+        p = &img[((size_t)sy * W + (size_t)sx) * 4];
+        int r0 = p[0], g0 = p[1], b0 = p[2];
+        scene(true, 0.7f, img);
+        p = &img[((size_t)sy * W + (size_t)sx) * 4];
+        int r2 = p[0], b2 = p[2];
+        bool okr = r1 > 150 && r1 > b1 * 2 && b0 > r0 && r2 < r1 && r2 > b2;
+        std::printf("reflexo no metal: com mapa %d,%d,%d; sem mapa %d,%d,%d; áspero %d,_,%d\n", r1, g1, b1, r0, g0, b0, r2, b2);
+        std::printf("%s Reflexos com mapa de ambiente\n", okr ? "[ok]   " : "[FALHA]");
+        ok = ok && okr;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

@@ -173,6 +173,13 @@ public class ScenesDialog extends EditDialog {
                             Proj.put(li, "pointShadows", v);
                         }
                     }));
+            into.addView(Ui.check(ctx, "Reflexos do cenário nos metais (mapa de ambiente)", li.optBoolean("reflections", true),
+                    new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(li, "reflections", v);
+                        }
+                    }));
             // Céu e neblina.
             into.addView(Ui.check(ctx, "Céu em degradê (desligado: cor de fundo da fase)", li.optBoolean("sky", true),
                     new Ui.Callback<Boolean>() {

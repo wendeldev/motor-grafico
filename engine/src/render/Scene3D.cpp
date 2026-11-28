@@ -273,6 +273,8 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         else if (view.toScreen(view.eye + f.normalized() * 1e5f, sx, sy, dd)) lt.horizonY = sy / (float)view.vh;
         else lt.horizonY = -1.f;
     }
+    lt.reflections = L.reflections;
+    lt.probe = view.target + Vec3(0, 0, 1.5f * w.tileSize);   // altura de quem anda pela fase
     lt.fogStart = L.fogStart * w.tileSize;
     lt.fogEnd = L.fogEnd * w.tileSize;
     {

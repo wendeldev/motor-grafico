@@ -148,7 +148,13 @@ de 4×4 tiles e cada pedaço recebe as 8 que mais o alcançam.
 4 amostras) para até 4 luzes com sombra perto da câmera (3 se o aparelho tiver só 8 unidades de textura);
 cada face desenha só o que está no alcance da luz; opção por luz e por fase; sprites usam a silhueta.
 
-**Ainda não incluído:** mapa de ambiente/reflexos reais,
+**Reflexos com mapa de ambiente ✅**: a cena (com luz e sombras) é desenhada num cubo de 128² por face a
+partir de um ponto 1,5 tile acima do alvo da câmera, com o céu em degradê atrás; uma face por quadro (as 6
+quando a câmera pula longe); mipmaps dão o borrado dos materiais ásperos. Só materiais PBR usam (metais e
+superfícies lisas). Limite: reflexo "do infinito" (sem correção de paralaxe), então objetos muito perto do
+metal aparecem um pouco deslocados; o cubo atualiza com ~6 quadros de atraso.
+
+**Ainda não incluído:**
 oclusão de ambiente, transparência parcial em modelos (alfa misturado).
 
 ## O que não será prometido
