@@ -86,7 +86,6 @@ public class SpritesDialog extends EditDialog {
         select(items().length() - 1);
     }
 
-    @Override
     private JSONObject analyze(JSONObject s) {
         JSONObject c = new JSONObject();
         Proj.put(c, "cmd", "analyzeSheet");
@@ -95,6 +94,7 @@ public class SpritesDialog extends EditDialog {
         return r == null ? new JSONObject() : r;
     }
 
+    @Override
     protected void buildDetail(final JSONObject s, int index, LinearLayout into) {
         if (index != lastIndex) {
             mode = "view";
