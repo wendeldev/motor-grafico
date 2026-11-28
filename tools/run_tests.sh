@@ -28,6 +28,11 @@ javac -encoding UTF-8 -d build-jni/classes \
   android/runtime/src/main/java/com/motorgrafico/runtime/NativeBridge.java engine/tests/jni/JniSmokeTest.java
 java -Djava.library.path=build-jni -cp build-jni/classes JniSmokeTest "$ROOT" build-jni/tmp
 
+echo "== Controle (gamepad) e teclado: mapeamento"
+javac -encoding UTF-8 -d build-jni/input \
+  android/runtime/src/main/java/com/motorgrafico/runtime/InputMapper.java engine/tests/input/InputMapperTest.java
+java -cp build-jni/input InputMapperTest
+
 # apksig: pacote do Ubuntu (apksigner) ou o que vem no Android SDK (build-tools/*/lib/apksigner.jar).
 APKSIG="${APKSIG_JAR:-}"
 for c in /usr/share/java/apksig.jar "${ANDROID_HOME:-/nonexistent}"/build-tools/*/lib/apksigner.jar; do

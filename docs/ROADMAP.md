@@ -208,6 +208,11 @@ cima) e inimigos (patrulha; com gravidade, só em x).
 app); inventário com ícones, Usar (cura, consumível, gatilho "Quando usar item") e Equipar/Desequipar; opções
 gráficas e recomeçar no mesmo menu.
 
+**Controle bluetooth e teclado ✅**: mapeamento em Java puro (testado fora do aparelho): direcional, analógico
+com zona morta, A/B/X/Y/L1/R1, Start = pausa; várias fontes segurando a mesma entrada; teclado (setas, WASD,
+espaço, Z/X/C/V, Esc); menus navegáveis com o direcional (A confirma, B volta); botões de toque escondidos ao
+usar o controle.
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido

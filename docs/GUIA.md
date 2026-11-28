@@ -250,6 +250,15 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - Em **Itens** no editor: *Pode ser usado no inventário*, *Cura ao usar* e *Gasta ao usar*.
 - No exemplo, o guia da fase 1 entrega a Espada e duas **Poções de vida**.
 
+## Controle bluetooth e teclado
+
+- Pareie o controle (ou um teclado) no Android e jogue: **direcional/analógico esquerdo** anda, **A** pula,
+  **B** ataca, **X** e **L1** = ação 1, **Y** e **R1** = ação 2, **Start** pausa. Teclado: setas ou WASD,
+  espaço/Z pula, X ataca, C e V ações, Esc pausa.
+- Ao usar o controle, os botões de toque somem; toque na tela para trazê-los de volta.
+- Nos menus (pausa, inventário, diálogo, fim): direcional move entre os botões, **A** confirma, **B** volta.
+- Vale no editor (ao testar) e no jogo exportado.
+
 ## Qualidade gráfica
 
 - Durante o jogo, no menu de pausa (**⏸**), *Qualidade gráfica e FPS* escolhe a **qualidade gráfica** e liga o contador de FPS.

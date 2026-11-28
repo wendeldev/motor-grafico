@@ -71,6 +71,7 @@ com textura embutida).*
 | Partículas (fogo, fumaça, poeira, faíscas, chuva, neve, personalizadas) | pronto |
 | Caminhos de patrulha (ferramenta Caminho, comportamento Seguir caminho) | pronto |
 | Menu de pausa e inventário (usar e equipar itens) | pronto |
+| Controle bluetooth (gamepad) e teclado | pronto |
 | Qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

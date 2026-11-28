@@ -8,6 +8,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -1008,6 +1010,19 @@ public class EditorActivity extends Activity {
     protected void onDestroy() {
         if (play != null) play.release();
         super.onDestroy();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        // Controle bluetooth / teclado durante o jogo.
+        if (play != null && play.handleKey(e)) return true;
+        return super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if (play != null && play.handleMotion(e)) return true;
+        return super.dispatchGenericMotionEvent(e);
     }
 
     @Override

@@ -10,6 +10,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -58,6 +61,13 @@ public class PlaySession {
     private final Button gear;
     private LinearLayout pauseMenu;
     private JSONObject lastHud = new JSONObject();
+    // Controle bluetooth e teclado: botões/eixos viram entradas do jogo.
+    private final InputMapper pad = new InputMapper(new InputMapper.Sink() {
+        @Override
+        public void set(String action, boolean down) {
+            NativeBridge.setInput(action, down);
+        }
+    });
     private JSONObject project = new JSONObject();
 
     // ---------------------------------------------------------------- qualidade gráfica
@@ -303,6 +313,15 @@ public class PlaySession {
         FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(gs, gs, Gravity.TOP | Gravity.END);
         gl.setMargins(0, (int) (8 * dp), (int) (8 * dp), 0);
         container.addView(gear, gl);
+        // Tocar na tela traz de volta os botões de toque escondidos pelo uso do controle.
+        container.setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View v, MotionEvent e) {
+                if (running && controls.getVisibility() != View.VISIBLE) controls.setVisibility(View.VISIBLE);
+                return false;
+            }
+        });
+        controls.setVisibility(View.VISIBLE);
         running = true;
         shownDialogKey = "";
         handler.post(poll);
@@ -335,6 +354,8 @@ public class PlaySession {
         container.removeView(endScreen);
         container.removeView(stats);
         container.removeView(gear);
+        container.setOnTouchListener(null);
+        pad.releaseAll();
         hidePause(false);
         sound.stopMusic();
         NativeBridge.stopPlay();
@@ -343,6 +364,7 @@ public class PlaySession {
 
     public void onPause() {
         controls.releaseAll();
+        pad.releaseAll();
         sound.pause();
     }
 
@@ -365,6 +387,67 @@ public class PlaySession {
         return true;
     }
 
+    /**
+     * Tecla de controle/teclado (chamar em dispatchKeyEvent da Activity). Nos menus (pausa, diálogo, fim) o
+     * direcional move o foco, A confirma, B volta, Start fecha a pausa. Retorna true se usou a tecla.
+     */
+    public boolean handleKey(KeyEvent e) {
+        if (!running) return false;
+        int code = e.getKeyCode();
+        boolean down = e.getAction() == KeyEvent.ACTION_DOWN, repeat = e.getRepeatCount() > 0;
+        String action = InputMapper.actionFor(code);
+        View menu = pauseMenu != null ? pauseMenu : endScreen.getVisibility() == View.VISIBLE ? endScreen
+                  : dialogBox.getVisibility() == View.VISIBLE ? dialogBox : null;
+        if (menu != null) {
+            if (!down || repeat) return action != null && !"left".equals(action) && !"right".equals(action)
+                    && !"up".equals(action) && !"down".equals(action);
+            if ("pause".equals(action) && pauseMenu != null) { hidePause(true); return true; }
+            if (code == InputMapper.KEYCODE_BUTTON_B && pauseMenu != null) { onBackPressed(); return true; }
+            if (code == InputMapper.KEYCODE_BUTTON_A || code == InputMapper.KEYCODE_ENTER) {
+                View f = menu.findFocus();
+                if (f != null) f.performClick();
+                else if (menu == dialogBox && dialogChoices.getChildCount() == 0) command("{\"cmd\":\"dialog\",\"choice\":-1}");
+                else focusFirst(menu);
+                return true;
+            }
+            if (action != null && !action.equals("left") && !action.equals("right") && !action.equals("up") && !action.equals("down"))
+                return true;   // outros botões não vazam para o jogo
+            if (menu.findFocus() == null) { focusFirst(menu); return true; }
+            return false;      // direcional: o Android move o foco entre os botões
+        }
+        String a = pad.key(code, down, repeat);
+        if (a == null) return false;
+        if (a.equals("pause")) {
+            if (down && !repeat) showPause();
+            return true;
+        }
+        if (pad.takeUsed() && controls.getVisibility() == View.VISIBLE) controls.setVisibility(View.GONE);
+        return true;
+    }
+
+    /** Analógico/direcional do controle (chamar em dispatchGenericMotionEvent da Activity). */
+    public boolean handleMotion(MotionEvent e) {
+        if (!running || pauseMenu != null) return false;
+        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE)
+            return false;
+        pad.axes(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), e.getAxisValue(MotionEvent.AXIS_HAT_X),
+                 e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+        if (pad.takeUsed() && controls.getVisibility() == View.VISIBLE) controls.setVisibility(View.GONE);
+        return true;
+    }
+
+    private static boolean focusFirst(View v) {
+        if (v instanceof Button && v.isShown()) {
+            v.setFocusableInTouchMode(true);
+            return v.requestFocus();
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) if (focusFirst(g.getChildAt(i))) return true;
+        }
+        return false;
+    }
+
     public boolean isPaused() {
         return pauseMenu != null;
     }
@@ -374,6 +457,7 @@ public class PlaySession {
         if (!running || pauseMenu != null) return;
         command("{\"cmd\":\"pause\",\"on\":true}");
         controls.releaseAll();
+        pad.releaseAll();
         pauseMenu = overlay();
         pauseMenu.addView(title("Pausa"));
         pauseMenu.addView(bigButton("Continuar", new View.OnClickListener() {

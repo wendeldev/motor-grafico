@@ -139,6 +139,10 @@ devolve o projeto idêntico ao original e refazer volta tudo.
 **Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
 desenho e 1 página, com a imagem igual à referência.
 
+**Controle e teclado** (`engine/tests/input/InputMapperTest.java`, Java puro): A pula, repetição não duplica,
+B/X/Y nas ações certas, Start = pausa, zona morta do analógico, analógico e direcional juntos seguram a mesma
+direção até os dois soltarem, diagonal, teclado (setas e WASD), soltar tudo, uso do controle detectado.
+
 **Desempenho** (`engine_bench`, CPU do servidor, build otimizado): plataforma 300×40 com 800 objetos
 ≈ 1 ms de lógica por quadro (pior ≈ 2 ms); isométrico 64×64 com 200 inimigos usando A* ≈ 2,3 ms (pior ≈ 5 ms).
 O tablet é mais lento que o servidor: meça lá com **FPS ao jogar**.
@@ -180,6 +184,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Controle bluetooth: parear um controle, jogar a fase 1, Start pausa e navegar no menu com o direcional + A.
 - [ ] Pausa e inventário: botão ⏸, voltar do Android no app exportado, usar a poção, equipar a espada.
 - [ ] Caminhos: criar um caminho no tablet, plataforma e inimigo seguindo; Guarda da Fase 4.
 - [ ] Partículas: fogueira da Fase 4, poeira do herói na fase 1, faíscas das moedas; FPS com chuva forte.
