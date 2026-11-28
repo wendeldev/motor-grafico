@@ -1,4 +1,5 @@
 #include "EngineApi.h"
+#include "../render/Scene3D.h"
 
 #include "../../third_party/stb_image.h"
 #include "../game/Catalog.h"
@@ -227,6 +228,13 @@ std::string EngineApi::gameCommand(const std::string& json) {
     r["ok"] = err.empty();
     if (!err.empty()) return r.dump();
     const std::string cmd = c.getStr("cmd");
+    if (cmd == "graphics") {
+        // Qualidade gráfica: vale para o jogo e para a vista 3D do editor; o renderer aplica no próximo quadro.
+        setGraphicsQuality(c.getInt("quality", 2));
+        gl_.setQuality(graphicsQuality());
+        r["quality"] = graphicsQuality();
+        return r.dump();
+    }
     if (cmd == "setSavePath") {
         savePath_ = c.getStr("path");
         if (World* w = editor_.play()) w->savePath = savePath_;

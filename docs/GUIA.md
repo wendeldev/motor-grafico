@@ -197,6 +197,18 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - **Transição**: ao trocar de estado (parado → andando), as animações se misturam por um instante
   (padrão 0,18 s; ajuste em *Transição entre animações*; 0 = troca imediata).
 
+## Qualidade gráfica
+
+- Durante o jogo, o botão **⚙** (canto superior direito) escolhe a **qualidade gráfica** e liga o contador de FPS.
+  A escolha fica salva no aparelho. No editor, o botão **Qualidade** (barra da esquerda) faz o mesmo e vale
+  também para o *Ver em 3D*.
+  - **Alta**: tudo (sombras do sol e de até 4 tochas, reflexos do cenário, refração, oclusão), resolução cheia.
+  - **Média**: sombra do sol (mapa menor), sombra de 1 tocha, refração e oclusão; reflexos só do céu;
+    resolução 85%.
+  - **Baixa**: sem sombras reais (volta a sombra redonda), sem reflexos, refração nem oclusão; resolução 70%.
+- Em **Exportar APK**, *Qualidade gráfica inicial* define o nível com que o jogo exportado começa (quem joga
+  pode trocar no ⚙).
+
 ## Backup
 
 Na tela inicial, **Backup .zip** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

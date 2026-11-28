@@ -65,7 +65,8 @@ com textura embutida).*
 | Oclusão de ambiente (cantos dos blocos; textura de oclusão dos modelos) | pronto (etapa 6) |
 | Transparência (vidro em modelos, camadas transparentes, água que reflete e ondula) | pronto (etapa 6) |
 | Refração (água, vidro com transmissão) e sombra de contato sob os objetos | pronto (etapa 6) |
-| Profundidade da água, cáusticas | planejado |
+| Qualidade gráfica ajustável no jogo (baixa, média, alta) | pronto (etapa 6) |
+| Profundidade da água, cáusticas, qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

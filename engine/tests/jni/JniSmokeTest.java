@@ -53,6 +53,8 @@ public class JniSmokeTest {
         check(st.contains("\"canUndo\":true") && st.contains("\"unsaved\":true"), "toque pintou (desfazer disponível)");
 
         // Jogar.
+        check(NativeBridge.gameCommand("{\"cmd\":\"graphics\",\"quality\":0}").contains("\"quality\":0"), "qualidade gráfica baixa");
+        check(NativeBridge.gameCommand("{\"cmd\":\"graphics\",\"quality\":9}").contains("\"quality\":2"), "qualidade limitada a alta");
         check(NativeBridge.startPlay("").isEmpty(), "startPlay");
         NativeBridge.setInput("right", true);
         String g = NativeBridge.pollGame();

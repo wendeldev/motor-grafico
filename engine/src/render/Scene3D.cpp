@@ -1,5 +1,6 @@
 #include "Scene3D.h"
 
+#include <atomic>
 #include <map>
 
 #include <algorithm>
@@ -32,6 +33,10 @@ View3D makeView3D(Vec3 target, float yawDeg, float pitchDeg, float distance, flo
                  Mat4::lookAt(v.eye, target, Vec3(0, 0, 1));
     return v;
 }
+
+static std::atomic<int> g_quality{2};
+void setGraphicsQuality(int q) { g_quality = q < 0 ? 0 : q > 2 ? 2 : q; }
+int graphicsQuality() { return g_quality; }
 
 Vec3 View3D::rayDir(float sx, float sy) const {
     float nx = sx / (float)vw * 2.f - 1.f, ny = 1.f - sy / (float)vh * 2.f;
@@ -332,7 +337,9 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     lt.sunDir = Vec3(std::cos(pitch) * std::sin(yaw), std::cos(pitch) * std::cos(yaw), std::sin(pitch)).normalized();
     lt.sun = Color(L.sunColor.r * L.sunIntensity, L.sunColor.g * L.sunIntensity, L.sunColor.b * L.sunIntensity, 1);
     lt.ambient = Color(L.ambientColor.r * L.ambient, L.ambientColor.g * L.ambient, L.ambientColor.b * L.ambient, 1);
-    lt.shadows = L.shadows && L.sunIntensity > 0;
+    const int quality = graphicsQuality();
+    lt.shadows = L.shadows && L.sunIntensity > 0 && quality >= 1;
+    lt.refraction = quality >= 1;
     lt.eye = view.eye;
     lt.sky = L.sky;
     lt.skyTop = L.skyTop;
@@ -348,7 +355,7 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         else if (view.toScreen(view.eye + f.normalized() * 1e5f, sx, sy, dd)) lt.horizonY = sy / (float)view.vh;
         else lt.horizonY = -1.f;
     }
-    lt.reflections = L.reflections;
+    lt.reflections = L.reflections && quality >= 2;
     lt.probe = view.target + Vec3(0, 0, 1.5f * w.tileSize);   // altura de quem anda pela fase
     lt.fogStart = L.fogStart * w.tileSize;
     lt.fogEnd = L.fogEnd * w.tileSize;
@@ -376,15 +383,17 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     std::sort(lights.begin(), lights.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     for (size_t i = 0; i < lights.size() && i < kMaxSceneLights; ++i) {
         lt.lights.push_back(lights[i].second);
-        if (lights[i].second.shadow && lt.shadowLights.size() < kMaxShadowLights) lt.shadowLights.push_back((int)i);
+        size_t maxShadow = quality >= 2 ? kMaxShadowLights : quality == 1 ? 1 : 0;
+        if (lights[i].second.shadow && lt.shadowLights.size() < maxShadow) lt.shadowLights.push_back((int)i);
     }
-    lt.aoStrength = L.ao;
+    const float aoStrength = quality >= 1 ? L.ao : 0.f;
+    lt.aoStrength = aoStrength;
     lt.time = w.time;
     AoGrid aoGrid(w);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
         if (!l.visible) continue;
-        if (l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, L.ao, out);
+        if (l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, aoStrength, out);
         else if (l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
     }
     assignLights(out, 4.f * w.tileSize);

@@ -14,6 +14,9 @@ import javax.microedition.khronos.opengles.GL10;
  */
 public class GameView extends GLSurfaceView {
     private boolean editorTouch = true;
+    /** Resolução de desenho em relação à tela (qualidade gráfica): 1 = nativa; 0,7 = 70% (mais leve). */
+    private float scale = 1f;
+    private int viewW, viewH;
 
     public GameView(Context ctx) {
         super(ctx);
@@ -31,7 +34,7 @@ public class GameView extends GLSurfaceView {
 
             @Override
             public void onSurfaceChanged(GL10 gl, int w, int h) {
-                NativeBridge.surfaceChanged(w, h, density);
+                NativeBridge.surfaceChanged(w, h, density * scale);
             }
 
             @Override
@@ -40,6 +43,32 @@ public class GameView extends GLSurfaceView {
             }
         });
         setRenderMode(RENDERMODE_CONTINUOUSLY);
+    }
+
+    /** Desenha numa resolução menor (e o Android amplia na tela): menos pixels para a GPU. */
+    public void setResolutionScale(float s) {
+        float ns = Math.max(0.4f, Math.min(1f, s));
+        if (ns == scale) return;
+        scale = ns;
+        applyScale();
+    }
+
+    public float getResolutionScale() {
+        return scale;
+    }
+
+    private void applyScale() {
+        if (viewW <= 0 || viewH <= 0) return;
+        if (scale >= 0.999f) getHolder().setSizeFromLayout();
+        else getHolder().setFixedSize(Math.max(1, Math.round(viewW * scale)), Math.max(1, Math.round(viewH * scale)));
+    }
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        viewW = w;
+        viewH = h;
+        applyScale();
     }
 
     /** Desliga o repasse de toques para o editor (durante o jogo os botões touch cuidam disso). */
@@ -55,20 +84,20 @@ public class GameView extends GLSurfaceView {
         switch (action) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
-                NativeBridge.touch(NativeBridge.TOUCH_DOWN, e.getPointerId(idx), e.getX(idx), e.getY(idx));
+                NativeBridge.touch(NativeBridge.TOUCH_DOWN, e.getPointerId(idx), e.getX(idx) * scale, e.getY(idx) * scale);
                 break;
             case MotionEvent.ACTION_MOVE:
                 for (int i = 0; i < e.getPointerCount(); i++) {
-                    NativeBridge.touch(NativeBridge.TOUCH_MOVE, e.getPointerId(i), e.getX(i), e.getY(i));
+                    NativeBridge.touch(NativeBridge.TOUCH_MOVE, e.getPointerId(i), e.getX(i) * scale, e.getY(i) * scale);
                 }
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
-                NativeBridge.touch(NativeBridge.TOUCH_UP, e.getPointerId(idx), e.getX(idx), e.getY(idx));
+                NativeBridge.touch(NativeBridge.TOUCH_UP, e.getPointerId(idx), e.getX(idx) * scale, e.getY(idx) * scale);
                 if (listener != null && action == MotionEvent.ACTION_UP) listener.run();
                 break;
             case MotionEvent.ACTION_CANCEL:
-                NativeBridge.touch(NativeBridge.TOUCH_CANCEL, e.getPointerId(idx), e.getX(idx), e.getY(idx));
+                NativeBridge.touch(NativeBridge.TOUCH_CANCEL, e.getPointerId(idx), e.getX(idx) * scale, e.getY(idx) * scale);
                 if (listener != null) listener.run();
                 break;
             default:

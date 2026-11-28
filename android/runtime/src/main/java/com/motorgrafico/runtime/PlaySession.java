@@ -1,6 +1,9 @@
 package com.motorgrafico.runtime;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -50,6 +53,64 @@ public class PlaySession {
     /** Mostra o contador de desempenho (FPS, tempo da engine, chamadas de desenho). */
     public static boolean showStats = false;
     private final TextView stats;
+    private final Button gear;
+    private JSONObject project = new JSONObject();
+
+    // ---------------------------------------------------------------- qualidade gráfica
+    /** Rótulos dos níveis (0 baixa, 1 média, 2 alta). */
+    public static final String[] QUALITY_LABELS = {"Baixa (mais rápida)", "Média", "Alta (mais bonita)"};
+
+    /** Nível inicial do projeto (settings.export.graphicsQuality: "baixa", "media" ou "alta"; padrão alta). */
+    public static int projectQuality(JSONObject project) {
+        JSONObject s = project == null ? null : project.optJSONObject("settings");
+        JSONObject e = s == null ? null : s.optJSONObject("export");
+        String q = e == null ? "alta" : e.optString("graphicsQuality", "alta");
+        return "baixa".equals(q) ? 0 : "media".equals(q) ? 1 : 2;
+    }
+
+    /** Nível escolhido neste aparelho (vale para todos os jogos deste app); sem escolha, o do projeto. */
+    public static int savedQuality(Context ctx, JSONObject project) {
+        SharedPreferences sp = ctx.getSharedPreferences("motorgrafico", Context.MODE_PRIVATE);
+        return sp.getInt("graphicsQuality", projectQuality(project));
+    }
+
+    public static void saveQuality(Context ctx, int q) {
+        ctx.getSharedPreferences("motorgrafico", Context.MODE_PRIVATE).edit().putInt("graphicsQuality", q).apply();
+    }
+
+    /** Aplica: efeitos (engine) e resolução de desenho (alta 100%, média 85%, baixa 70%). */
+    public static void applyQuality(GameView view, int q) {
+        try {
+            NativeBridge.gameCommand(new JSONObject().put("cmd", "graphics").put("quality", q).toString());
+        } catch (Exception ignored) {
+        }
+        view.setResolutionScale(q >= 2 ? 1f : q == 1 ? 0.85f : 0.7f);
+    }
+
+    /** Janela de opções do jogo: qualidade gráfica e contador de FPS. */
+    public static void showOptions(final Context ctx, final GameView view, final JSONObject project, final Runnable after) {
+        int cur = savedQuality(ctx, project);
+        new AlertDialog.Builder(ctx)
+                .setTitle("Qualidade gráfica")
+                .setSingleChoiceItems(QUALITY_LABELS, cur, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        saveQuality(ctx, which);
+                        applyQuality(view, which);
+                        d.dismiss();
+                        if (after != null) after.run();
+                    }
+                })
+                .setNeutralButton(showStats ? "Esconder FPS" : "Mostrar FPS", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        showStats = !showStats;
+                        if (after != null) after.run();
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
 
     private final Runnable poll = new Runnable() {
         @Override
@@ -108,6 +169,22 @@ public class PlaySession {
         stats.setBackgroundColor(0x99000000);
         stats.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         stats.setPadding(p / 2, p / 4, p / 2, p / 4);
+        // Botão de opções (⚙) no canto: qualidade gráfica e FPS durante o jogo.
+        gear = new Button(ctx);
+        gear.setText("\u2699");
+        gear.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        gear.setAlpha(0.75f);
+        gear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showOptions(ctx, PlaySession.this.view, project, new Runnable() {
+                    @Override
+                    public void run() {
+                        stats.setVisibility(showStats ? View.VISIBLE : View.GONE);
+                    }
+                });
+            }
+        });
         endText = new TextView(ctx);
         endText.setTextColor(Color.WHITE);
         endText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
@@ -204,6 +281,8 @@ public class PlaySession {
 
     /** Inicia o jogo na fase indicada ("" = fase atual do editor / fase inicial). */
     public String start(String sceneId, JSONObject project, String dir) {
+        this.project = project == null ? new JSONObject() : project;
+        applyQuality(view, savedQuality(ctx, this.project));
         String err = NativeBridge.startPlay(sceneId == null ? "" : sceneId);
         if (!err.isEmpty()) return err;
         view.setEditorTouch(false);
@@ -221,6 +300,10 @@ public class PlaySession {
         endScreen.setVisibility(View.GONE);
         container.addView(stats, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         stats.setVisibility(showStats ? View.VISIBLE : View.GONE);
+        int gs = (int) (48 * dp);
+        FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(gs, gs, Gravity.TOP | Gravity.END);
+        gl.setMargins(0, (int) (8 * dp), (int) (8 * dp), 0);
+        container.addView(gear, gl);
         running = true;
         shownDialogKey = "";
         handler.post(poll);
@@ -252,6 +335,7 @@ public class PlaySession {
         container.removeView(dialogBox);
         container.removeView(endScreen);
         container.removeView(stats);
+        container.removeView(gear);
         sound.stopMusic();
         NativeBridge.stopPlay();
         view.setEditorTouch(true);

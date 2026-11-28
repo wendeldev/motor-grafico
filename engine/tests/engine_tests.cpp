@@ -2312,6 +2312,64 @@ static void testTransparency() {
     CHECK(half);
 }
 
+static void testGraphicsQuality() {
+    std::string dir = prepareDemoDir("qualidade"), err;
+    clearModelCache();
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    // Uma tocha com sombra, para ver o limite de luzes com sombra por nível.
+    Json& sc = p["scenes"][3];
+    std::string lamp = addPresetType(p, "decoration", "Tocha", "", 0);
+    Json b = Json::object();
+    b["type"] = "light";
+    applyCatalogDefaults("behaviors", b);
+    (*findById(p["objectTypes"], lamp))["behaviors"].push(b);
+    std::string ol;
+    for (size_t i = 0; i < sc["layers"].size(); ++i) if (sc["layers"][i].getStr("kind") == "objects") ol = sc["layers"][i].getStr("id");
+    for (int k = 0; k < 3; ++k) {
+        Json in = Json::object();
+        in["uid"] = 9100 + k; in["type"] = lamp; in["layer"] = ol; in["x"] = 200.0 + k * 40; in["y"] = 300.0;
+        sc["instances"].push(in);
+    }
+    normalizeProject(p);
+    World w;
+    w.init(p, dir, true, err);
+    w.loadScene(sc.getStr("id"), err);
+    View3D v = makeView3D(w.cam3d.target, 0, 55, 400, 60, 1280, 800);
+    auto build = [&](int q, DrawList3D& d) {
+        setGraphicsQuality(q);
+        d = DrawList3D();
+        buildScene3D(w, v, d);
+    };
+    auto count = [](const DrawList3D& d, int& blobs, int& silhouettes, int& minAo) {
+        blobs = silhouettes = 0;
+        minAo = 100;
+        for (auto& bt : d.batches) {
+            if (bt.shadowOnly) ++silhouettes;
+            if (bt.translucent && !bt.mat.blend) for (auto& vx : bt.verts) blobs += vx.a > 0.39f;
+            for (auto& vx : bt.verts) minAo = std::min(minAo, (int)(vx.ao * 100));
+        }
+    };
+    DrawList3D d;
+    int blobs, sil, minAo;
+    build(0, d);
+    count(d, blobs, sil, minAo);
+    CHECK(graphicsQuality() == 0);
+    CHECK(!d.lighting.shadows && d.lighting.shadowLights.empty() && !d.lighting.reflections && !d.lighting.refraction);
+    CHECK(d.lighting.aoStrength == 0 && minAo == 100);
+    CHECK(blobs > 0 && sil == 0);                      // sem sombras reais: volta a sombra redonda
+    build(1, d);
+    count(d, blobs, sil, minAo);
+    CHECK(d.lighting.shadows && d.lighting.shadowLights.size() == 1 && !d.lighting.reflections && d.lighting.refraction);
+    CHECK(minAo < 100 && sil > 0 && blobs == 0);
+    build(2, d);
+    CHECK(d.lighting.shadows && d.lighting.shadowLights.size() == 3 && d.lighting.reflections && d.lighting.refraction);
+    setGraphicsQuality(7);
+    CHECK(graphicsQuality() == 2);                     // fora da faixa: limita
+    setGraphicsQuality(2);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2334,6 +2392,7 @@ int main(int argc, char** argv) {
         {"PBR, sombra de sprites e muitas luzes", testPbrShadowsLights},
         {"Oclusão de ambiente", testAmbientOcclusion},
         {"Transparência (vidro, água)", testTransparency},
+        {"Qualidade gráfica (baixa, média, alta)", testGraphicsQuality},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

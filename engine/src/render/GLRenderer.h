@@ -51,6 +51,11 @@ private:
     unsigned sceneTex_ = 0;
     int sceneW_ = 0, sceneH_ = 0;
     bool refractSlot_ = false;
+    int quality_ = 2;
+public:
+    // Qualidade gráfica (0..2): tamanho dos mapas de sombra; os efeitos em si saem na montagem da cena.
+    void setQuality(int q);
+private:
     unsigned shadowFbo_ = 0, shadowTex_ = 0, shadowDepth_ = 0;
     int shadowSize_ = 0;
     bool shadowOk_ = true;

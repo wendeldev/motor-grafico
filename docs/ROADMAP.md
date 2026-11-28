@@ -175,7 +175,12 @@ aparecem na refração; não há profundidade da água (o tom não escurece com 
 **Sombra de contato ✅**: com sombras reais, uma mancha suave sob cada objeto (pegada = caixa de colisão),
 proporcional à oclusão de ambiente, que some com a altura do pulo. Um lote só, para não pesar.
 
-**Ainda não incluído:** profundidade/absorção da água, cáusticas.
+**Qualidade gráfica ajustável ✅**: baixa/média/alta no jogo (botão ⚙, salva no aparelho) e no editor;
+nível inicial do jogo exportado no projeto. Cada nível desliga efeitos na montagem da cena (sombras reais,
+luzes com sombra, reflexos, refração, oclusão), reduz os mapas de sombra (2048/1024, cubos 256/128) e a
+resolução de desenho (100/85/70%, com os toques corrigidos).
+
+**Ainda não incluído:** profundidade/absorção da água, cáusticas; qualidade automática pelo FPS.
 
 ## O que não será prometido
 

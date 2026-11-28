@@ -771,6 +771,40 @@ int main(int argc, char** argv) {
         std::printf("%s Refração (água, vidro)\n", okf ? "[ok]   " : "[FALHA]");
         ok = ok && okf;
     }
+    // Qualidade gráfica: a Fase 4 nos três níveis; menos passadas (chamadas de desenho) quanto menor.
+    {
+        std::string dq = out + "/qualidade";
+        makeDirs(dq + "/images");
+        Editor eq;
+        eq.setViewport(W, H, 1);
+        std::string e;
+        bool okq = eq.createDemo(dq, e);
+        int calls[3] = {0, 0, 0};
+        if (okq) {
+            Json c = Json::object();
+            c["cmd"] = "setScene"; c["scene"] = eq.project().get("scenes")[3].getStr("id");
+            eq.command(c);
+            okq = eq.startPlay("", e);
+            for (int q = 0; q < 3 && okq; ++q) {
+                setGraphicsQuality(q);
+                gl.setQuality(q);
+                for (int f = 0; f < 8; ++f) {   // o mapa de ambiente estabiliza (uma face por quadro)
+                    DrawList3D d;
+                    eq.buildDrawList3D(d);
+                    gl.render3D(d, W, H);
+                }
+                calls[q] = gl.drawCalls();
+                okq = okq && glGetError() == GL_NO_ERROR;
+            }
+            setGraphicsQuality(2);
+            gl.setQuality(2);
+            eq.stopPlay();
+        }
+        okq = okq && calls[0] < calls[1] && calls[1] < calls[2];
+        std::printf("qualidade: chamadas de desenho baixa %d, média %d, alta %d\n", calls[0], calls[1], calls[2]);
+        std::printf("%s Qualidade gráfica\n", okq ? "[ok]   " : "[FALHA]");
+        ok = ok && okq;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

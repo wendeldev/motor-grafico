@@ -206,6 +206,26 @@ public class EditorActivity extends Activity {
         LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
         fl.topMargin = Ui.dp(this, 4);
         leftBar.addView(fpsBtn, fl);
+        // Qualidade gráfica deste aparelho (jogo e "Ver em 3D"): baixa, média ou alta.
+        final Button qualityBtn = Ui.toolButton(this, "", null);
+        final Runnable showQuality = new Runnable() {
+            @Override
+            public void run() {
+                String[] names = {"baixa", "média", "alta"};
+                qualityBtn.setText("Qualidade: " + names[PlaySession.savedQuality(EditorActivity.this, projectCopy())]);
+                Ui.setActive(fpsBtn, PlaySession.showStats);
+            }
+        };
+        qualityBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                PlaySession.showOptions(EditorActivity.this, gameView, projectCopy(), showQuality);
+            }
+        });
+        showQuality.run();
+        LinearLayout.LayoutParams ql = new LinearLayout.LayoutParams(-1, -2);
+        ql.topMargin = Ui.dp(this, 4);
+        leftBar.addView(qualityBtn, ql);
         ScrollView lsv = new ScrollView(this);
         lsv.addView(leftBar);
         body.addView(lsv, new LinearLayout.LayoutParams(Ui.dp(this, 128), -1));
@@ -213,6 +233,7 @@ public class EditorActivity extends Activity {
         // Mapa
         center = new FrameLayout(this);
         gameView = new GameView(this);
+        PlaySession.applyQuality(gameView, PlaySession.savedQuality(this, projectCopy()));
         gameView.setOnGestureEnd(new Runnable() {
             @Override
             public void run() {

@@ -29,6 +29,11 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out);
 // kMaxBatchLights que o alcançam. Lotes alcançados por mais luzes são divididos em pedaços do mapa.
 constexpr size_t kMaxSceneLights = 64, kMaxBatchLights = 8, kMaxShadowLights = 4;
 void assignLights(DrawList3D& out, float chunk);
+// Qualidade gráfica (0 baixa, 1 média, 2 alta): a montagem da cena desliga os efeitos caros.
+//   baixa: sem sombras reais (volta a sombra redonda), sem reflexos, refração, oclusão nem sombra de contato;
+//   média: sombra do sol, sombra de 1 luz, refração e oclusão; reflexos só do céu;  alta: tudo.
+void setGraphicsQuality(int q);
+int graphicsQuality();
 // Ordena os transparentes iluminados de trás para a frente (vista de eye).
 void sortTranslucent(DrawList3D& out, Vec3 eye);
 

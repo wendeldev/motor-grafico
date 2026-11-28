@@ -587,11 +587,21 @@ void GLRenderer::render(const DrawList& list, int w, int h) {
     glDisableVertexAttribArray((GLuint)aColor_);
 }
 
+void GLRenderer::setQuality(int q) { quality_ = q < 0 ? 0 : q > 2 ? 2 : q; }
+
 void GLRenderer::ensureShadowTarget() {
-    if (shadowFbo_) return;
+    // Tamanho pela qualidade: alta 2048², média (e baixa, se alguém pedir sombra) 1024².
     GLint mx = 2048;
     glGetIntegerv(GL_MAX_TEXTURE_SIZE, &mx);
-    shadowSize_ = std::min(2048, (int)mx);
+    int want = std::min(quality_ >= 2 ? 2048 : 1024, (int)mx);
+    if (shadowFbo_ && shadowSize_ == want) return;
+    if (shadowFbo_) {   // mudou a qualidade: refaz com o tamanho novo
+        glDeleteFramebuffers(1, &shadowFbo_);
+        glDeleteRenderbuffers(1, &shadowDepth_);
+        glDeleteTextures(1, &shadowTex_);
+        shadowFbo_ = shadowDepth_ = shadowTex_ = 0;
+    }
+    shadowSize_ = want;
     glGenTextures(1, &shadowTex_);
     glBindTexture(GL_TEXTURE_2D, shadowTex_);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -634,6 +644,14 @@ bool GLRenderer::ensureEnv() {
 
 bool GLRenderer::ensureCube(int k) {
     if (!cubeOk_) return false;
+    int want = quality_ >= 2 ? 256 : 128;
+    if (want != cubeSize_) {   // mudou a qualidade: refaz os cubos
+        if (cubeFbo_) glDeleteFramebuffers(1, &cubeFbo_);
+        if (cubeDepth_) glDeleteRenderbuffers(1, &cubeDepth_);
+        for (auto& c : cubeTex_) if (c) glDeleteTextures(1, &c), c = 0;
+        cubeFbo_ = cubeDepth_ = 0;
+        cubeSize_ = want;
+    }
     if (!cubeFbo_) {
         glGenFramebuffers(1, &cubeFbo_);
         glGenRenderbuffers(1, &cubeDepth_);
@@ -1041,7 +1059,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     // Refração: copia a cena opaca (já desenhada) antes dos transparentes, se algum lote refrata.
     bool anyRefract = false;
     for (const Batch3D& b : list.batches) anyRefract = anyRefract || (b.mat.refract > 0 && !b.verts.empty());
-    refractOn = anyRefract && refractSlot_;
+    refractOn = anyRefract && refractSlot_ && L.refraction;
     glUniform2f(glGetUniformLocation(program3d_, "u_invScreen"), 1.f / (float)std::max(1, w), 1.f / (float)std::max(1, h));
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_CUBE_MAP, useEnv ? envTex_ : 0);

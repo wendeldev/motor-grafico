@@ -81,6 +81,7 @@ struct Lighting3D {
     // Reflexos (mapa de ambiente): de onde a cena é vista para o cubo de reflexo.
     bool reflections = false;
     Vec3 probe;
+    bool refraction = true;                  // falso na qualidade baixa
 };
 
 struct DrawList3D {
