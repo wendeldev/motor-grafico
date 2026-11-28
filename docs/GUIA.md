@@ -189,6 +189,9 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   (relevo sem mais triângulos) e **emissivo** (brilho próprio, ex.: olhos, telas). O painel Modelos 3D
   mostra o que o modelo usa. Dica: se um modelo aparecer escuro como metal, no Blender ajuste *Metallic*
   para 0 (o padrão do glTF, quando o arquivo não diz nada, é metal).
+- **Colisão pela forma do modelo**: objetos **sólidos** com modelo em fases 3D colidem pela pegada do modelo visto
+  de cima (o contorno da pedra, do baú), não pela caixa — dá para passar rente a uma pedra redonda. Também dá para
+  pular e ficar em pé em cima deles. Desligue em *Objetos* (*Colisão pela forma do modelo*) para voltar à caixa.
 - **Animações**: modelos .glb com animações (ex.: personagens com esqueleto) animam sozinhos conforme o
   estado do objeto. Nomes comuns são reconhecidos: *Idle* (parado), *Walk*/*Run* (andando), *Jump*,
   *Attack*/*Punch*, *Hit* (levando dano), *Climb*. Se o seu modelo usa outros nomes, escolha em

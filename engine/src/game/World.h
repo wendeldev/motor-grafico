@@ -105,6 +105,7 @@ struct TypeRT {
     struct Emitter { ParticlePreset preset = ParticlePreset::Fire; EmitMode mode = EmitMode::Continuous; ParticleSpec spec; };
     std::vector<Emitter> emitters;   // comportamentos "Partículas" (pode haver vários: poeira ao pular e ao aterrissar)
     std::string modelPath;          // modelo 3D (fases 3D); "" = sprite em pé
+    bool modelCollision = true;     // sólido com modelo em 3D: colide pela forma (pegada) do modelo, não pela caixa
     float modelScale = 1, modelYaw = 0;
     std::map<std::string, std::string> modelAnims;   // estado -> nome da animação do modelo ("" = automático)
     float modelBlend = 0.18f;       // transição entre animações do modelo (s; 0 = troca imediata)
@@ -465,6 +466,22 @@ private:
     int viewW_ = 960, viewH_ = 540;
     uint32_t rng_ = 0x9e3779b9u;
     std::vector<Rect> solidRects_;
+    // Sólidos com modelo 3D: pegada convexa no chão (mapa) e alturas da base e do topo.
+    struct SolidShape { std::vector<Vec2> poly; float minX, minY, maxX, maxY, bottom, top; int owner; };
+    std::vector<SolidShape> solidShapes_;
+    bool modelFootprint(const Instance& in, const TypeRT& t, SolidShape& out) const;
+public:
+    // Consultas (testes e editor): um retângulo do mapa bate em algo sólido para "self"? quantas pegadas de modelo?
+    bool solidAt(const Rect& r, const Instance* self) const { return overlapsSolid(r, false, 0, self); }
+    size_t modelShapeCount() const { return solidShapes_.size(); }
+    bool modelShapeBounds(size_t i, Rect& bounds, float& top) const {
+        if (i >= solidShapes_.size()) return false;
+        const SolidShape& s = solidShapes_[i];
+        bounds = Rect(s.minX, s.minY, s.maxX - s.minX, s.maxY - s.minY);
+        top = s.top;
+        return true;
+    }
+private:
     std::vector<int> solidOwners_;
     std::vector<Rect> oneWayRects_;   // plataformas móveis (sólidas só por cima)
     std::vector<std::pair<int, AnimState>> animEnds_;

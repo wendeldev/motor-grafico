@@ -3188,6 +3188,62 @@ static void testTerrain() {
     CHECK(std::fabs(hit.x - 6 * 32) < 12 && std::fabs(hit.y - 7 * 32) < 12);
 }
 
+static void testModelCollision() {
+    // Pedra do exemplo (octaedro achatado .obj) como sólido numa fase 3D.
+    std::string dir = prepareDemoDir("colisao_modelo"), err;
+    clearModelCache();
+    TestGame g(false);
+    g.p["scenes"][0]["projection"] = "3d";
+    Json md = Json::object();
+    md["id"] = "model_pedra"; md["name"] = "Pedra"; md["file"] = dir + "/models/pedra.obj";
+    g.p["models"].push(md);
+    std::string rock = g.add("solidBlock", "Pedra");
+    g.type(rock)["model"] = "model_pedra";
+    g.type(rock)["w"] = 40; g.type(rock)["h"] = 30;
+    std::string hero = g.add("topdownPlayer", "Herói");
+    g.place(rock, 300, 300);
+    g.place(hero, 100, 100);
+    World w;
+    g.start(w);
+    w.step(1.f / 60);
+    CHECK(w.modelShapeCount() == 1);
+    Rect bb;
+    float top = 0;
+    CHECK(w.modelShapeBounds(0, bb, top) && top > 20);
+    const Instance* h = firstOf(w, "Herói");
+    // Centro da pedra: bloqueia. Canto da caixa envolvente (fora do losango): livre — com a caixa, bateria.
+    Rect center(bb.x + bb.w * 0.5f - 4, bb.y + bb.h * 0.5f - 4, 8, 8);
+    Rect corner(bb.x + 1, bb.y + 1, 6, 6);
+    CHECK(w.solidAt(center, h));
+    CHECK(!w.solidAt(corner, h));
+    // Ficar em pé em cima: herói cai sobre a pedra e para no topo.
+    Instance* hm = firstOf(w, "Herói");
+    hm->x = bb.x + bb.w * 0.5f;
+    hm->y = bb.y + bb.h * 0.5f + w.types[(size_t)hm->type].h * 0.5f;
+    hm->z = top + 20;
+    hm->airborne = true;
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    hm = firstOf(w, "Herói");
+    CHECK(std::fabs(hm->z - top) < 1.5f && !hm->airborne);
+    // Acima do topo não bloqueia (está em cima), abaixo bloqueia.
+    CHECK(!w.solidAt(center, hm));
+    // Opção desligada: volta a colidir pela caixa (sem pegada de modelo).
+    g.type(rock)["modelCollision"] = false;
+    World w2;
+    g.start(w2);
+    w2.step(1.f / 60);
+    CHECK(w2.modelShapeCount() == 0);
+    // Exemplo (Fase 4): as pedras usam a forma do modelo.
+    Json p;
+    createDemoProject(dir, err);
+    loadProject(dir, p, err);
+    World w4;
+    w4.init(p, dir, true, err);
+    w4.loadScene(p["scenes"][3].getStr("id"), err);
+    w4.step(1.f / 60);
+    CHECK(w4.modelShapeCount() >= 2);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3220,6 +3276,7 @@ int main(int argc, char** argv) {
         {"Corte automático de spritesheet", testSheetSlicing},
         {"Cutscenes", testCutscenes},
         {"Terreno com relevo", testTerrain},
+        {"Colisão pela forma do modelo", testModelCollision},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

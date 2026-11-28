@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1279 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1287 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -110,6 +110,9 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
   árvore apoiada na encosta; herói sobe a rampa sem ficar no ar (erro < 3 px); paredão barra; descida sem "voar";
   ferramenta Relevo sobe o centro com a força toda e não mexe longe, desce, suaviza, desfaz; toque na vista 3D acerta
   o topo do morro da Fase 5.
+- **Colisão pela forma do modelo**: a pedra vira uma pegada com topo acima de 20 px; o centro bloqueia e o canto da
+  caixa envolvente (fora do losango) fica livre; o herói cai e fica em pé no topo; em cima não bloqueia; com a opção
+  desligada volta à caixa; as pedras da Fase 4 usam a forma.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -200,6 +203,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Colisão pela forma: contornar a pedra da Fase 4 rente; pular em cima do baú.
 - [ ] Relevo: andar pelos morros da Fase 5; esculpir um morro novo em "Ver em 3D".
 - [ ] Cutscenes: encostar na fogueira da Fase 4; criar uma cutscene de abertura numa fase sua.
 - [ ] Pixel art: desenhar um personagem de 4 quadros, prévia, salvar e usar num objeto.

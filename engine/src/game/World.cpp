@@ -77,6 +77,7 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.shadow = t.getBool("shadow", false);
     if (const Json* md = findById(proj_->get("models"), t.getStr("model")))
         if (!md->getStr("file").empty()) o.modelPath = joinPath(dir_, md->getStr("file"));
+        o.modelCollision = t.getBool("modelCollision", true);
     o.modelScale = std::max(0.01f, f(t, "modelScale", 1));
     o.modelYaw = f(t, "modelYaw", 0);
     for (auto& m : t.get("modelAnims").members()) o.modelAnims[m.first] = m.second.str("");
@@ -627,6 +628,28 @@ float World::groundUnder(const Rect& fp, float z) const {
     int c0 = std::max(0, (int)std::floor(fp.x / tileSize)), c1 = std::min(cols - 1, (int)std::floor((fp.right() - 0.001f) / tileSize));
     int r0 = std::max(0, (int)std::floor(fp.y / tileSize)), r1 = std::min(rows - 1, (int)std::floor((fp.bottom() - 0.001f) / tileSize));
     float g = 0;
+    // Em cima de um sólido com a forma do modelo (pedra, baú): o topo dele vira chão.
+    float shapeTop = -1e30f;
+    {
+        float px = fp.x + fp.w * 0.5f, py = fp.y + fp.h * 0.5f;
+        for (const SolidShape& sh : solidShapes_) {
+            if (px < sh.minX || px > sh.maxX || py < sh.minY || py > sh.maxY || sh.top > z + stepUp3d) continue;
+            bool inside = true, pos = false, neg = false;
+            size_t n = sh.poly.size();
+            for (size_t k = 0; k < n; ++k) {
+                Vec2 a = sh.poly[k], b = sh.poly[(k + 1) % n];
+                float cr = (b.x - a.x) * (py - a.y) - (b.y - a.y) * (px - a.x);
+                if (cr > 0) pos = true;
+                if (cr < 0) neg = true;
+            }
+            inside = !(pos && neg);
+            if (inside) shapeTop = std::max(shapeTop, sh.top);
+        }
+    }
+    struct ShapeFloor {
+        float top;
+        float apply(float v) const { return std::max(v, top); }
+    } floorFix{shapeTop};
     // Relevo: o chão é a altura do terreno no centro da pegada (pode ser abaixo de 0, num vale).
     float th;
     if (terrainAt(fp.x + fp.w * 0.5f, fp.y + fp.h * 0.5f, th)) {
@@ -636,14 +659,14 @@ float World::groundUnder(const Rect& fp, float z) const {
                 size_t i = (size_t)(r * cols + c);
                 if (flatCell[i] && cellTop3d[i] <= z + stepUp3d && cellTop3d[i] > g) g = cellTop3d[i];
             }
-        return g;
+        return floorFix.apply(g);
     }
     for (int r = r0; r <= r1; ++r)
         for (int c = c0; c <= c1; ++c) {
             float top = cellTop3d[(size_t)(r * cols + c)];
             if (top <= z + stepUp3d && top > g) g = top;
         }
-    return g;
+    return floorFix.apply(g);
 }
 
 bool World::overlapsSolid(const Rect& r, bool movingDown, float prevBottom, const Instance* self) const {
@@ -682,6 +705,25 @@ bool World::overlapsSolid(const Rect& r, bool movingDown, float prevBottom, cons
     for (size_t i = 0; i < solidRects_.size(); ++i) {
         if (self && &instances[(size_t)solidOwners_[i]] == self) continue;
         if (solidRects_[i].overlaps(r)) return true;
+    }
+    // Sólidos com a forma do modelo: só barram quem está abaixo do topo (menos o degrau) e acima da base;
+    // teste de eixos separadores (caixa x polígono convexo).
+    for (const SolidShape& sh : solidShapes_) {
+        if (self && &instances[(size_t)sh.owner] == self) continue;
+        if (self && (sh.top <= z + stepUp3d || sh.bottom >= z + h)) continue;
+        if (r.right() <= sh.minX || r.x >= sh.maxX || r.bottom() <= sh.minY || r.y >= sh.maxY) continue;
+        const Vec2 corners[4] = {{r.x, r.y}, {r.right(), r.y}, {r.right(), r.bottom()}, {r.x, r.bottom()}};
+        bool separated = false;
+        size_t n = sh.poly.size();
+        for (size_t k = 0; k < n && !separated; ++k) {
+            Vec2 a = sh.poly[k], b = sh.poly[(k + 1) % n];
+            Vec2 ax{-(b.y - a.y), b.x - a.x};
+            float p0 = 1e30f, p1 = -1e30f, q0 = 1e30f, q1 = -1e30f;
+            for (auto& p : sh.poly) { float d = p.x * ax.x + p.y * ax.y; p0 = std::min(p0, d); p1 = std::max(p1, d); }
+            for (auto& c : corners) { float d = c.x * ax.x + c.y * ax.y; q0 = std::min(q0, d); q1 = std::max(q1, d); }
+            if (q1 <= p0 + 1e-4f || q0 >= p1 - 1e-4f) separated = true;
+        }
+        if (!separated) return true;
     }
     if (movingDown) {
         for (auto& p : oneWayRects_)
@@ -1720,7 +1762,61 @@ bool World::cellBlocked(int c, int r) const {
     if (tileSolidAt(c, r, &ow) && !ow) return true;
     Rect cell((float)(c * tileSize) + 1, (float)(r * tileSize) + 1, (float)tileSize - 2, (float)tileSize - 2);
     for (auto& s : solidRects_) if (s.overlaps(cell)) return true;
+    for (auto& s : solidShapes_)
+        if (cell.right() > s.minX && cell.x < s.maxX && cell.bottom() > s.minY && cell.y < s.maxY) return true;
     return false;
+}
+
+// Pegada do modelo no chão: envoltório convexo dos vértices vistos de cima, na escala, posição e giro do desenho.
+bool World::modelFootprint(const Instance& in, const TypeRT& t, SolidShape& out) const {
+    std::shared_ptr<const Model3D> m = loadModel(t.modelPath);
+    if (!m->ok()) return false;
+    static std::map<const Model3D*, std::vector<Vec2>> hulls;   // envoltório no espaço do modelo (x, z)
+    auto it = hulls.find(m.get());
+    if (it == hulls.end()) {
+        std::vector<Vec2> pts;
+        for (auto& p : m->parts) for (auto& v : p.verts) pts.push_back(Vec2{v.pos.x, v.pos.z});
+        std::sort(pts.begin(), pts.end(), [](const Vec2& a, const Vec2& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+        pts.erase(std::unique(pts.begin(), pts.end(), [](const Vec2& a, const Vec2& b) { return a.x == b.x && a.y == b.y; }), pts.end());
+        std::vector<Vec2> hull;
+        if (pts.size() >= 3) {
+            auto cross = [](Vec2 o, Vec2 a, Vec2 b) { return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x); };
+            std::vector<Vec2> hh(2 * pts.size());
+            size_t k = 0;
+            for (size_t i = 0; i < pts.size(); ++i) {
+                while (k >= 2 && cross(hh[k - 2], hh[k - 1], pts[i]) <= 0) --k;
+                hh[k++] = pts[i];
+            }
+            for (size_t i = pts.size() - 1, t2 = k + 1; i > 0; --i) {
+                while (k >= t2 && cross(hh[k - 2], hh[k - 1], pts[i - 1]) <= 0) --k;
+                hh[k++] = pts[i - 1];
+            }
+            hh.resize(k - 1);
+            hull = hh;
+        }
+        it = hulls.emplace(m.get(), hull).first;
+    }
+    if (it->second.size() < 3) return false;
+    // Mesma transformação do desenho (Scene3D: drawModel).
+    float mh = std::max(1e-4f, m->max.y - m->min.y);
+    float s = t.h * 1.2f / mh * t.modelScale;
+    float cx = (m->min.x + m->max.x) * 0.5f, cz = (m->min.z + m->max.z) * 0.5f;
+    float th = (in.heading + t.modelYaw) * 3.14159265f / 180.f;
+    float c = std::cos(th), sn = std::sin(th);
+    out.poly.clear();
+    out.minX = out.minY = 1e30f;
+    out.maxX = out.maxY = -1e30f;
+    for (const Vec2& p : it->second) {
+        float lx = (p.x - cx) * s, ly = (p.y - cz) * s;
+        Vec2 q{in.x + lx * c + ly * sn, in.y - lx * sn + ly * c};
+        out.poly.push_back(q);
+        out.minX = std::min(out.minX, q.x); out.maxX = std::max(out.maxX, q.x);
+        out.minY = std::min(out.minY, q.y); out.maxY = std::max(out.maxY, q.y);
+    }
+    // Giro com sinal invertido muda a orientação: garante ordem anti-horária para o teste de eixos (não importa no SAT).
+    out.bottom = t.moves() ? in.z : cellTopAt(in.x, in.y) + in.z;
+    out.top = out.bottom + mh * s;
+    return true;
 }
 
 // A* em 8 direções na grade de tiles (sem cortar quinas). Retorna as células do caminho.
@@ -1910,9 +2006,18 @@ void World::step(float dt) {
     // Obstáculos sólidos formados por objetos.
     solidRects_.clear();
     solidOwners_.clear();
+    solidShapes_.clear();
     for (size_t i = 0; i < instances.size(); ++i) {
         const TypeRT& t = types[(size_t)instances[i].type];
-        if (t.solid && !instances[i].dead) { solidRects_.push_back(instances[i].box(t)); solidOwners_.push_back((int)i); }
+        if (!t.solid || instances[i].dead) continue;
+        SolidShape sh;
+        if (is3d && t.modelCollision && !t.modelPath.empty() && modelFootprint(instances[i], t, sh)) {
+            sh.owner = (int)i;
+            solidShapes_.push_back(std::move(sh));
+            continue;
+        }
+        solidRects_.push_back(instances[i].box(t));
+        solidOwners_.push_back((int)i);
     }
 
     for (size_t i = 0; i < instances.size(); ++i) {

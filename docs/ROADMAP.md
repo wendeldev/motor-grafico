@@ -234,6 +234,11 @@ recebe sombra; quem anda segue a altura interpolada, gruda nas descidas suaves e
 inclinação > ~55°; objetos parados apoiados; ferramenta Relevo (subir, descer, suavizar, nivelar, raio, força,
 desfazer; toque na vista 3D acerta o terreno; alturas coloridas na vista de cima). Exemplo: Fase 5.
 
+**Colisão pela forma do modelo ✅**: sólidos com modelo em 3D colidem pelo envoltório convexo da pegada (mesma
+escala, posição e giro do desenho) com teste de eixos separadores contra a caixa de quem anda; só barram entre a
+base e o topo (dá para ficar em pé em cima); busca de caminho usa a caixa envolvente da pegada; opção por tipo.
+Limite: a pegada é convexa (um modelo em "U" colide como se fosse cheio) e a altura é uma só (o topo do modelo).
+
 **Ainda não incluído:** qualidade automática pelo FPS.
 
 ## O que não será prometido

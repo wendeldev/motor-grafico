@@ -129,6 +129,13 @@ public class ObjectTypesDialog extends EditDialog {
         into.addView(Ui.stepper(ctx, "Escala do modelo (1 = altura da caixa)", t.optDouble("modelScale", 1), 0.05, 50, 0.1,
                 setter(t, "modelScale")));
         into.addView(Ui.stepper(ctx, "Girar modelo (graus)", t.optDouble("modelYaw", 0), -180, 180, 15, setter(t, "modelYaw")));
+        into.addView(Ui.check(ctx, "Colisão pela forma do modelo (sólidos em 3D; senão, a caixa)", t.optBoolean("modelCollision", true),
+                new Ui.Callback<Boolean>() {
+                    @Override
+                    public void on(Boolean v) {
+                        Proj.put(t, "modelCollision", v);
+                    }
+                }));
         JSONObject model = Proj.findById(Proj.list(project, "models"), t.optString("model"));
         if (model != null) {
             JSONObject c = new JSONObject();
