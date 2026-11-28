@@ -217,6 +217,11 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Máquina de estados dos inimigos ✅**: modo "Máquina de estados" do comportamento Inimigo; estados (parado,
+patrulhar, perseguir com busca de caminho, fugir, vagar, voltar para casa, seguir caminho) com velocidade e ações
+ao entrar; setas com 11 condições, a primeira que vale troca (uma por passo); gatilho *Quando o inimigo entrar no
+estado*; diagrama no editor (caixas arrastáveis, setas com a condição escrita).
+
 **Terreno automático (auto-tile) ✅**: terrenos por tileset (3×3 ou 16 por máscara de 4 vizinhos), pincel,
 linha, retângulo, balde e borracha acertam a célula e os vizinhos; borda do mapa opcionalmente conectada;
 refazer a camada ao mudar as peças; exemplo com "Chão (grama e terra)".

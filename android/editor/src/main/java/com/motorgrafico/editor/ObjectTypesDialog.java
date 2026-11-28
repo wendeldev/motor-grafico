@@ -215,6 +215,24 @@ public class ObjectTypesDialog extends EditDialog {
             }));
             box.addView(head);
             Proj.buildForm(ctx, box, project, "behaviors", b);
+            if ("enemyAI".equals(b.optString("type"))) {
+                final JSONObject eb = b;
+                int ns = Proj.list(b, "states").length();
+                box.addView(Ui.button(ctx, "Máquina de estados" + (ns > 0 ? " (" + ns + " estados)" : "") + "…", new Runnable() {
+                    @Override
+                    public void run() {
+                        StateMachineDialog.show(ctx, project, eb, new Runnable() {
+                            @Override
+                            public void run() {
+                                select(selected);
+                            }
+                        });
+                    }
+                }));
+                if ("states".equals(b.optString("mode")))
+                    box.addView(Ui.hint(ctx, "Usando a máquina de estados: as velocidades e a perseguição vêm dos estados; "
+                            + "gravidade, dano ao encostar e alvo continuam valendo daqui."));
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.topMargin = Ui.dp(ctx, 6);
             into.addView(box, lp);

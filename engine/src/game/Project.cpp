@@ -665,6 +665,20 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         tg["behaviors"][0]["gravity"] = 0; tg["behaviors"][0]["mode"] = "chase";
         tg["behaviors"][0]["chaseRange"] = 200; tg["behaviors"][0]["chaseSpeed"] = 55;
         tg["behaviors"][0]["pathfinding"] = true;
+        // Máquina de estados: vaga pela sala, persegue quando vê, volta para casa quando perde de vista e foge
+        // com pouca vida.
+        tg["behaviors"][0]["mode"] = "states";
+        tg["behaviors"][0]["states"] = Json::parse(R"([
+          {"id":"vagar","name":"Vagar","act":"wander","speed":35,"onEnter":[],
+           "transitions":[{"to":"perseguir","when":"sees","value":5}]},
+          {"id":"perseguir","name":"Perseguir","act":"chase","speed":60,
+           "onEnter":[{"type":"emitParticles","target":"self","preset":"sparks","count":8}],
+           "transitions":[{"to":"fugir","when":"hpBelow","value":34},{"to":"voltar","when":"notSees","value":8}]},
+          {"id":"voltar","name":"Voltar para casa","act":"home","speed":45,"onEnter":[],
+           "transitions":[{"to":"perseguir","when":"sees","value":4},{"to":"vagar","when":"atHome","value":0}]},
+          {"id":"fugir","name":"Fugir","act":"flee","speed":75,"onEnter":[],
+           "transitions":[{"to":"voltar","when":"time","value":3}]}
+        ])");
         std::string tGem = addPresetType(p, "collectible", "Moeda flutuante", shCoin.getStr("id"), 0);
         Json& tc = *findById(p["objectTypes"], tGem);
         tc["shadow"] = true; tc["shadowScale"] = 0.8; tc["anims"]["idle"] = cSpin;

@@ -84,7 +84,8 @@ Json buildCatalog() {
                  "Patrulha de um lado ao outro e/ou persegue o alvo quando ele chega perto. "
                  "Causa dano ao encostar. Com 'Ataque corpo a corpo' também ataca quando está no alcance.",
                  {pChoice("mode", "Modo", {{"patrol", "Patrulhar"}, {"chase", "Perseguir"},
-                                           {"patrolChase", "Patrulhar e perseguir"}, {"idle", "Parado"}},
+                                           {"patrolChase", "Patrulhar e perseguir"}, {"idle", "Parado"},
+                                           {"states", "Máquina de estados (editar estados)"}},
                           "patrolChase"),
                   pNum("speed", "Velocidade de patrulha", 60, 0, 1000, 5),
                   pNum("chaseSpeed", "Velocidade de perseguição", 100, 0, 1000, 5),
@@ -202,6 +203,9 @@ Json buildCatalog() {
                   pChoice("state", "Estado", {{"", "Qualquer"}, {"idle", "Parado"}, {"walk", "Andando"}, {"jump", "Pulando"},
                                               {"fall", "Caindo"}, {"attack", "Atacando"}, {"hurt", "Levando dano"},
                                               {"climb", "Subindo escada"}}, "")}));
+    t.push(entry("stateEnter", "Quando o inimigo entrar no estado", "pronto",
+                 "Máquina de estados do inimigo: o próprio objeto é o \"próprio\". Estado vazio = qualquer um.",
+                 {pRef("object", "Objeto (vazio = qualquer)", "type"), pText("state", "Estado (nome)", "")}));
     t.push(entry("useItem", "Quando usar item", "pronto",
                  "Dispara quando o jogador usa o item no inventário (menu de pausa). O item precisa estar marcado "
                  "como 'pode ser usado'. Vazio = qualquer item. 'O próprio' = jogador.",

@@ -50,7 +50,19 @@ struct AnimRT {
 
 struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; };
 struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d; };   // pulo/gravidade: só fases 3D
-enum class AIMode { Patrol, Chase, PatrolChase, Idle };
+enum class AIMode { Patrol, Chase, PatrolChase, Idle, States };
+// Máquina de estados do inimigo: cada estado faz uma coisa (ficar parado, patrulhar, perseguir, fugir, vagar,
+// voltar para casa, seguir o caminho) e tem setas para outros estados com uma condição.
+enum class SMAct { Idle, Patrol, Chase, Flee, Wander, Home, FollowPath };
+enum class SMCond { Sees, Near, Far, NotSees, Time, HpBelow, Hurt, NoTarget, AtHome, Chance, Var };
+struct SMTrans { int to = -1; SMCond cond = SMCond::Time; float value = 0; std::string var; };
+struct SMState {
+    std::string id, name;
+    SMAct act = SMAct::Idle;
+    float speed = 60;
+    std::vector<SMTrans> trans;
+    Json onEnter;                    // ações ao entrar no estado (cópia: o JSON do comportamento é temporário)
+};
 struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; bool pathfinding; bool needSight; };
 struct ProjectileP { float speed, gravity, lifetime, damage; int team; bool destroyOnHit, destroyOnWall; };  // team: -1 = do atirador
 struct ShooterP { int projectileType; float cooldown, offsetY, range; int input; };
@@ -111,6 +123,7 @@ struct TypeRT {
     int anims[(int)AnimState::Count];
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
     bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
+    std::vector<SMState> states;    // inimigo com "Máquina de estados" (o primeiro é o inicial)
     bool shadow = false;            // sombra projetada no chão (2.5D)
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
@@ -219,6 +232,10 @@ struct Instance {
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     // Aparência animável (ações de animação suave): tamanho, giro (graus) e opacidade. Não mudam a colisão.
     float look = 1, rot = 0, alpha = 1;
+    // Máquina de estados: estado atual, tempo nele, direção de "vagar", dano recebido neste passo.
+    int smState = -1;
+    float smTime = 0, smWanderT = 0, smWx = 0, smWy = 0;
+    float smLastHp = -1;
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
 
@@ -236,7 +253,7 @@ struct Camera2D {
     float scale = 1;        // pixels de tela por pixel do mundo
 };
 
-enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, Unknown };
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, Unknown };
 
 struct RuleRT {
     const Json* json = nullptr;
@@ -449,6 +466,8 @@ public:
     int currentFrame(const Instance& in, int* sheetOut) const;
     bool tileSolidAt(int col, int row, bool* oneWay) const;
     float effectiveMaxHp(const Instance& in) const;
+    void smEnter(int idx, int state);
+    bool smCond(const Instance& in, const TypeRT& t, const SMTrans& tr, int target, float dt);
 
 private:
     Instance makeInstance(const Json& j);

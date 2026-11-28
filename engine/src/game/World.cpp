@@ -103,7 +103,39 @@ void World::compileType(const Json& t, TypeRT& o) {
             o.ai = true;
             std::string m = bb.getStr("mode", "patrolChase");
             AIMode mode = m == "patrol" ? AIMode::Patrol : m == "chase" ? AIMode::Chase : m == "idle" ? AIMode::Idle
-                        : AIMode::PatrolChase;
+                        : m == "states" ? AIMode::States : AIMode::PatrolChase;
+            if (mode == AIMode::States) {
+                // Estados e setas; as setas apontam por id (resolvidas para índice).
+                const Json& sl = bb.get("states");
+                for (auto& sj : sl.items()) {
+                    SMState st;
+                    st.id = sj.getStr("id");
+                    st.name = sj.getStr("name", st.id);
+                    std::string a = sj.getStr("act", "idle");
+                    st.act = a == "patrol" ? SMAct::Patrol : a == "chase" ? SMAct::Chase : a == "flee" ? SMAct::Flee
+                           : a == "wander" ? SMAct::Wander : a == "home" ? SMAct::Home : a == "followPath" ? SMAct::FollowPath
+                           : SMAct::Idle;
+                    st.speed = f(sj, "speed", 60);
+                    st.onEnter = sj.get("onEnter");
+                    o.states.push_back(st);
+                }
+                for (size_t k = 0; k < o.states.size(); ++k) {
+                    for (auto& tj : sl[k].get("transitions").items()) {
+                        SMTrans tr;
+                        for (size_t q = 0; q < o.states.size(); ++q) if (o.states[q].id == tj.getStr("to")) tr.to = (int)q;
+                        if (tr.to < 0) continue;
+                        std::string c = tj.getStr("when", "time");
+                        tr.cond = c == "sees" ? SMCond::Sees : c == "near" ? SMCond::Near : c == "far" ? SMCond::Far
+                                : c == "notSees" ? SMCond::NotSees : c == "hpBelow" ? SMCond::HpBelow : c == "hurt" ? SMCond::Hurt
+                                : c == "noTarget" ? SMCond::NoTarget : c == "atHome" ? SMCond::AtHome : c == "chance" ? SMCond::Chance
+                                : c == "var" ? SMCond::Var : SMCond::Time;
+                        tr.value = f(tj, "value", 0);
+                        tr.var = tj.getStr("var");
+                        o.states[k].trans.push_back(tr);
+                    }
+                }
+                if (o.states.empty()) mode = AIMode::Idle;
+            }
             o.aiP = {mode, f(bb, "speed", 60), f(bb, "chaseSpeed", 100), f(bb, "chaseRange", 160), f(bb, "gravity", 1100),
                      bb.getBool("turnAtLedges", true), -1, f(bb, "contactDamage", 1), f(bb, "knockback", 220),
                      bb.getBool("pathfinding", false), bb.getBool("needSight", false)};
@@ -292,6 +324,10 @@ void World::compileRules() {
         } else if (ty == "useItem") {
             r.kind = TriggerKind::UseItem;
             r.str = tr.getStr("item");
+        } else if (ty == "stateEnter") {
+            r.kind = TriggerKind::StateEnter;
+            r.typeA = typeIndex(tr.getStr("object"));
+            r.str = tr.getStr("state");
         } else if (ty == "dialogChoice") {
             r.kind = TriggerKind::DialogChoice;
             r.str = tr.getStr("dialog");
@@ -897,16 +933,36 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
     } else {
         target = playerIndex();
     }
+    // Modo efetivo e velocidades: na máquina de estados, vêm do estado atual.
+    AIMode mode = p.mode;
+    float patrolSpd = p.speed, chaseSpd = p.chaseSpeed;
+    SMAct smAct = SMAct::Idle;
+    if (p.mode == AIMode::States) {
+        int idx = (int)(&in - instances.data());
+        if (in.smState < 0 || in.smState >= (int)t.states.size()) { smEnter(idx, 0); }
+        // Setas do estado atual: a primeira cuja condição vale troca de estado (no máximo uma troca por passo).
+        in.smTime += dt;
+        for (const SMTrans& tr : t.states[(size_t)in.smState].trans) {
+            if (tr.to != in.smState && smCond(in, t, tr, target, dt)) { smEnter(idx, tr.to); break; }
+        }
+        in.smLastHp = in.hp;
+        const SMState& st = t.states[(size_t)in.smState];
+        smAct = st.act;
+        patrolSpd = chaseSpd = st.speed;
+        mode = smAct == SMAct::Patrol || smAct == SMAct::FollowPath ? AIMode::Patrol
+             : smAct == SMAct::Chase ? AIMode::Chase : AIMode::Idle;
+    }
     bool chasing = false;
     float dxT = 0, dyT = 0;
-    if (target >= 0 && (p.mode == AIMode::Chase || p.mode == AIMode::PatrolChase)) {
+    if (target >= 0 && (mode == AIMode::Chase || mode == AIMode::PatrolChase)) {
         const Instance& tg = instances[(size_t)target];
         dxT = tg.x - in.x;
         dyT = (tg.y - types[(size_t)tg.type].h * 0.5f) - (in.y - t.h * 0.5f);
-        float vertTol = p.gravity > 0 ? std::max(48.f, t.h * 2.f) : p.chaseRange;
-        chasing = std::fabs(dxT) <= p.chaseRange && std::fabs(dyT) <= vertTol;
+        float range = p.mode == AIMode::States ? 1e9f : p.chaseRange;   // no estado "perseguir", sempre persegue
+        float vertTol = p.gravity > 0 ? std::max(48.f, t.h * 2.f) : range;
+        chasing = std::fabs(dxT) <= range && std::fabs(dyT) <= vertTol;
         // "Só persegue se enxergar": parede no meio = continua patrulhando.
-        if (chasing && p.needSight) chasing = lineOfSight(in, tg, 0, false);
+        if (chasing && p.needSight && p.mode != AIMode::States) chasing = lineOfSight(in, tg, 0, false);
     }
     float targetVx = 0, targetVy = 0;
     bool hurt = in.hurtTimer > 0;
@@ -928,8 +984,8 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
             if (d < 3) {
                 in.path.erase(in.path.begin());
             } else {
-                targetVx = mx / d * p.chaseSpeed;
-                targetVy = my / d * p.chaseSpeed;
+                targetVx = mx / d * chaseSpd;
+                targetVy = my / d * chaseSpd;
                 usedPath = true;
             }
         }
@@ -937,19 +993,19 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
     if (usedPath) {
         if (targetVx != 0) in.aiDir = targetVx > 0 ? 1 : -1;
     } else if (chasing) {
-        if (std::fabs(dxT) > 2) targetVx = (dxT > 0 ? 1.f : -1.f) * p.chaseSpeed;
-        if (p.gravity <= 0 && std::fabs(dyT) > 2) targetVy = (dyT > 0 ? 1.f : -1.f) * p.chaseSpeed;
+        if (std::fabs(dxT) > 2) targetVx = (dxT > 0 ? 1.f : -1.f) * chaseSpd;
+        if (p.gravity <= 0 && std::fabs(dyT) > 2) targetVy = (dyT > 0 ? 1.f : -1.f) * chaseSpd;
         if (targetVx != 0) in.aiDir = targetVx > 0 ? 1 : -1;
         // Não se joga da plataforma perseguindo.
         if (p.gravity > 0 && p.turnAtLedges && in.onGround && targetVx != 0) {
             float frontX = in.x + in.aiDir * (t.w * 0.5f + 2);
             if (!solidBelow(frontX, in.y)) targetVx = 0;
         }
-    } else if ((p.mode == AIMode::Patrol || p.mode == AIMode::PatrolChase) && t.followPath &&
+    } else if ((mode == AIMode::Patrol || mode == AIMode::PatrolChase) && t.followPath &&
                pathVelocity(in, t, dt, p.gravity > 0, targetVx, targetVy)) {
         // Patrulha pelo caminho desenhado no editor (com gravidade, só a posição x dos pontos importa).
         if (targetVx != 0) in.aiDir = targetVx > 0 ? 1 : -1;
-    } else if (p.mode == AIMode::Patrol || p.mode == AIMode::PatrolChase) {
+    } else if (mode == AIMode::Patrol || mode == AIMode::PatrolChase) {
         if (in.hitWall) in.aiDir = -in.aiDir;
         if (p.gravity > 0 && p.turnAtLedges && in.onGround) {
             float frontX = in.x + in.aiDir * (t.w * 0.5f + 2);
@@ -958,7 +1014,41 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
         float left = t.w * 0.5f, right = cols * tileSize - t.w * 0.5f;
         if (in.x <= left + 0.5f) in.aiDir = 1;
         if (in.x >= right - 0.5f) in.aiDir = -1;
-        targetVx = in.aiDir * p.speed;
+        targetVx = in.aiDir * patrolSpd;
+    }
+    // Estados que não existem nos modos simples: fugir, vagar e voltar para casa.
+    if (p.mode == AIMode::States) {
+        float spd = t.states[(size_t)in.smState].speed;
+        auto toward = [&](float dx, float dy, float sign) {
+            float d = std::sqrt(dx * dx + (p.gravity > 0 ? 0 : dy * dy));
+            if (d < 2) return;
+            targetVx = sign * dx / d * spd;
+            if (p.gravity <= 0) targetVy = sign * dy / d * spd;
+            if (targetVx != 0) in.aiDir = targetVx > 0 ? 1 : -1;
+        };
+        if (smAct == SMAct::Flee && target >= 0) {
+            const Instance& tg = instances[(size_t)target];
+            toward(tg.x - in.x, tg.y - in.y, -1.f);
+            // Com gravidade, não se joga da plataforma fugindo.
+            if (p.gravity > 0 && p.turnAtLedges && in.onGround && !solidBelow(in.x + in.aiDir * (t.w * 0.5f + 2), in.y)) targetVx = 0;
+        } else if (smAct == SMAct::Home) {
+            toward(in.ox - in.x, in.oy - in.y, 1.f);
+        } else if (smAct == SMAct::Wander) {
+            // Anda numa direção qualquer e troca a cada 1 a 2,5 s (ou ao bater na parede).
+            in.smWanderT -= dt;
+            if (in.smWanderT <= 0 || in.hitWall) {
+                rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
+                float ang = (rng_ % 6283) / 1000.f;
+                in.smWx = std::cos(ang); in.smWy = p.gravity > 0 ? 0.f : std::sin(ang);
+                if (p.gravity > 0) in.smWx = in.smWx >= 0 ? 1.f : -1.f;
+                in.smWanderT = 1.f + (rng_ % 1500) / 1000.f;
+            }
+            if (p.gravity > 0 && p.turnAtLedges && in.onGround && !solidBelow(in.x + (in.smWx > 0 ? 1 : -1) * (t.w * 0.5f + 2), in.y))
+                in.smWx = -in.smWx;
+            targetVx = in.smWx * spd;
+            if (p.gravity <= 0) targetVy = in.smWy * spd;
+            if (targetVx != 0) in.aiDir = targetVx > 0 ? 1 : -1;
+        }
     }
     if (in.attackTimer > 0) { targetVx = 0; targetVy = 0; }
     if (!hurt) {
@@ -1448,6 +1538,63 @@ void World::updateTweens(float dt) {
         }
     }
     tweens.erase(std::remove_if(tweens.begin(), tweens.end(), [](const Tween& t) { return t.done; }), tweens.end());
+}
+
+// ------------------------------------------------------------------ máquina de estados dos inimigos
+
+void World::smEnter(int idx, int state) {
+    Instance& in = instances[(size_t)idx];
+    const TypeRT& t = types[(size_t)in.type];
+    if (state < 0 || state >= (int)t.states.size()) return;
+    in.smState = state;
+    in.smTime = 0;
+    in.smWanderT = 0;
+    if (in.smLastHp < 0) in.smLastHp = in.hp;
+    const SMState& st = t.states[(size_t)state];
+    for (auto& a : st.onEnter.items()) runAction(a, idx, -1);   // pode remover/criar objetos
+    // Regras "Quando entrar no estado".
+    for (auto& r : rules_)
+        if (r.kind == TriggerKind::StateEnter && (r.typeA < 0 || r.typeA == instances[(size_t)idx].type) &&
+            (r.str.empty() || r.str == st.id || r.str == st.name))
+            runRule(r, idx, -1);
+}
+
+bool World::smCond(const Instance& in, const TypeRT& t, const SMTrans& tr, int target, float dt) {
+    auto dist = [&]() {
+        if (target < 0) return 1e30f;
+        const Instance& tg = instances[(size_t)target];
+        float dx = tg.x - in.x, dy = tg.y - in.y;
+        return std::sqrt(dx * dx + dy * dy);
+    };
+    float tiles = tr.value * tileSize;
+    switch (tr.cond) {
+        case SMCond::Sees:
+            return target >= 0 && dist() <= (tiles > 0 ? tiles : 1e30f) && lineOfSight(in, instances[(size_t)target], 0, false);
+        case SMCond::NotSees:
+            return target < 0 || dist() > (tiles > 0 ? tiles : 1e30f) || !lineOfSight(in, instances[(size_t)target], 0, false);
+        case SMCond::Near: return dist() <= tiles;
+        case SMCond::Far: return target < 0 || dist() > tiles;
+        case SMCond::Time: return in.smTime >= tr.value;
+        case SMCond::HpBelow: {
+            float mx = effectiveMaxHp(in);
+            return t.health && mx > 0 && in.hp / mx * 100.f <= tr.value;
+        }
+        case SMCond::Hurt: return in.smLastHp >= 0 && in.hp < in.smLastHp;
+        case SMCond::NoTarget: return target < 0;
+        case SMCond::AtHome: {
+            float dx = in.ox - in.x, dy = in.oy - in.y;
+            return std::sqrt(dx * dx + dy * dy) <= std::max(4.f, tiles > 0 ? tiles : tileSize * 0.5f);
+        }
+        case SMCond::Chance: {   // value% por segundo
+            rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
+            return (rng_ % 100000) / 100000.f < clampf(tr.value, 0, 100) / 100.f * dt;
+        }
+        case SMCond::Var: {
+            auto it = in.vars.find(tr.var);
+            return it != in.vars.end() && it->second >= tr.value;
+        }
+    }
+    return false;
 }
 
 void World::runAction(const Json& a, int self, int other) {

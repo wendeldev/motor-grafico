@@ -3668,6 +3668,83 @@ static void testAutoTile() {
     CHECK(dsh && dsh->get("autotiles").size() >= 1 && dsh->get("autotiles")[0].getStr("kind") == "3x3");
 }
 
+// Máquina de estados dos inimigos: vagar, ver e perseguir, perder de vista e voltar, fugir com pouca vida.
+static void testStateMachine() {
+    TestGame g(false);   // sem chão: visto de cima
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string en = g.add("enemy", "Morcego");
+    Json& ai = g.type(en)["behaviors"][0];
+    ai["mode"] = "states"; ai["gravity"] = 0; ai["contactDamage"] = 0;
+    g.type(en)["behaviors"][1]["max"] = 3;
+    ai["states"] = Json::parse(R"([
+      {"id":"vagar","name":"Vagar","act":"wander","speed":40,"onEnter":[],
+       "transitions":[{"to":"perseguir","when":"sees","value":5}]},
+      {"id":"perseguir","name":"Perseguir","act":"chase","speed":80,
+       "onEnter":[{"type":"addGlobal","name":"alertas","amount":1}],
+       "transitions":[{"to":"fugir","when":"hpBelow","value":34},{"to":"voltar","when":"notSees","value":8}]},
+      {"id":"voltar","name":"Voltar","act":"home","speed":60,"onEnter":[],
+       "transitions":[{"to":"vagar","when":"atHome","value":0}]},
+      {"id":"fugir","name":"Fugir","act":"flee","speed":90,"onEnter":[],
+       "transitions":[{"to":"voltar","when":"time","value":1}]},
+      {"id":"fantasma","name":"Sem setas","act":"idle","transitions":[{"to":"nada","when":"time","value":0}]}
+    ])");
+    int heroUid = g.place(hero, 100, 200);
+    int enUid = g.place(en, 600, 200);
+    g.rule(blk("stateEnter", {{"object", en}, {"state", "Voltar"}}), {}, {blk("addGlobal", {{"name", "voltas"}, {"amount", 1}})});
+    World w;
+    g.start(w);
+    w.step(1.f / 60);
+    Instance* e = w.findInstance(enUid);
+    CHECK(e->smState == 0);                          // começa no primeiro (Vagar)
+    stepN(w, 60);
+    e = w.findInstance(enUid);
+    float moved = std::fabs(e->x - 600) + std::fabs(e->y - 200);
+    CHECK(moved > 10 && e->smState == 0);            // vagou sem ver o herói (15 tiles)
+    // Herói chega perto (3 tiles): vê e persegue; "ao entrar" roda.
+    w.findInstance(heroUid)->x = e->x - 96; w.findInstance(heroUid)->y = e->y;
+    stepN(w, 2);
+    e = w.findInstance(enUid);
+    CHECK(e->smState == 1 && w.state.globals["alertas"] == 1);
+    float d0 = std::fabs(e->x - w.findInstance(heroUid)->x);
+    stepN(w, 20);
+    CHECK(std::fabs(w.findInstance(enUid)->x - w.findInstance(heroUid)->x) < d0 - 10);   // chegou mais perto
+    // Herói some para longe: perde de vista, volta para casa e depois vaga de novo.
+    w.findInstance(heroUid)->x = 50; w.findInstance(heroUid)->y = 50;
+    w.findInstance(enUid)->x = 900;
+    stepN(w, 2);
+    CHECK(w.findInstance(enUid)->smState == 2 && w.state.globals["voltas"] == 1);   // regra "ao entrar no estado"
+    for (int i = 0; i < 600 && w.findInstance(enUid)->smState == 2; ++i) w.step(1.f / 60);
+    e = w.findInstance(enUid);
+    CHECK(e->smState == 0 && std::fabs(e->x - 600) < 20);   // em casa: vaga
+    // Pouca vida perseguindo: foge (distância aumenta), depois de 1 s volta.
+    w.findInstance(heroUid)->x = e->x - 96; w.findInstance(heroUid)->y = e->y;
+    stepN(w, 2);
+    CHECK(w.findInstance(enUid)->smState == 1);
+    w.findInstance(enUid)->hp = 1;
+    stepN(w, 2);
+    CHECK(w.findInstance(enUid)->smState == 3);
+    float df0 = std::fabs(w.findInstance(enUid)->x - w.findInstance(heroUid)->x);
+    stepN(w, 30);
+    CHECK(std::fabs(w.findInstance(enUid)->x - w.findInstance(heroUid)->x) > df0 + 20);
+    stepN(w, 40);
+    CHECK(w.findInstance(enUid)->smState == 2);
+    // Seta para estado inexistente é ignorada (sem travar).
+    w.findInstance(enUid)->smState = 4;
+    stepN(w, 5);
+    CHECK(w.findInstance(enUid)->smState == 4);
+
+    // Exemplo: o slime da fase isométrica usa estados.
+    std::string dir = prepareDemoDir("sm_demo"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    bool found = false;
+    for (auto& t : p["objectTypes"].items())
+        if (t.getStr("name") == "Slime perseguidor") found = t["behaviors"][0].getStr("mode") == "states" &&
+                                                           t["behaviors"][0]["states"].size() == 4;
+    CHECK(found);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3706,6 +3783,7 @@ int main(int argc, char** argv) {
         {"Transições entre fases", testScreenTransitions},
         {"Animação suave (tweens)", testTweens},
         {"Terrenos automáticos (auto-tile)", testAutoTile},
+        {"Máquina de estados dos inimigos", testStateMachine},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

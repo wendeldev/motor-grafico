@@ -327,6 +327,22 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Máquina de estados dos inimigos
+
+- Em **Objetos → (inimigo) → Inimigo: patrulhar / perseguir**, toque em **Máquina de estados…**.
+- O diagrama mostra cada **estado** numa caixa (a verde é a inicial) e as **setas** com a condição de troca.
+  Toque numa caixa para editar e arraste para organizar.
+- Cada estado faz uma coisa, com velocidade própria: **ficar parado**, **patrulhar**, **perseguir**, **fugir**,
+  **vagar**, **voltar para casa** (onde começou) ou **seguir o caminho**.
+- As setas trocam de estado quando: vê o alvo (paredes tapam), não vê, alvo perto ou longe, N segundos no estado,
+  vida até N%, levou dano, sem alvo, chegou em casa, sorte (N% por segundo) ou variável do objeto ≥ N.
+  Vale a primeira seta da lista que acontecer.
+- **Ao entrar no estado**: ações como trocar animação, tocar som ou emitir partículas. Nas Regras,
+  **Quando o inimigo entrar no estado** também funciona.
+- Gravidade, dano ao encostar, alvo e ataque corpo a corpo continuam vindo do comportamento.
+- Exemplo: o *Slime perseguidor* da Fase 3 vaga, persegue quando vê o herói, volta para casa quando o perde de
+  vista e foge com pouca vida.
+
 ## Terreno automático (bordas e cantos sozinhos)
 
 - Na **paleta de tiles**, em **Terreno automático**, escolha um terreno e pinte normalmente com pincel, linha,
