@@ -74,6 +74,9 @@ static void normalizeLayer(Json& l, int cols, int rows) {
         setDefault(l, "tileset", "");
         setDefault(l, "solid", false);
         setDefault(l, "oneWay", false);
+        // Fases 3D: altura dos blocos e elevação da base, em tiles (sólido = bloco de 1 tile).
+        setDefault(l, "height3d", l.getBool("solid", false) ? 1.0 : 0.0);
+        setDefault(l, "elevation3d", 0.0);
         Json& t = l["tiles"];
         if (!t.isArray()) t = Json::array();
         size_t need = (size_t)cols * (size_t)rows;
@@ -243,7 +246,12 @@ void normalizeProject(Json& p) {
         setDefault(s, "bgColor", "#6ec6ff");
         setDefault(s, "viewHeight", s.getInt("tileSize", 32) * 9);
         setDefault(s, "music", "");
-        setDefault(s, "projection", "ortho");   // "ortho" ou "iso" (isométrica)
+        setDefault(s, "projection", "ortho");   // "ortho", "iso" (isométrica) ou "3d"
+        if (!s.get("camera3d").isObject()) {
+            Json c = Json::object();
+            c["yaw"] = 0.0; c["pitch"] = 50.0; c["distance"] = 7.0; c["fov"] = 60.0;
+            s["camera3d"] = c;
+        }
         if (!s.get("layers").isArray()) s["layers"] = Json::array();
         if (!s.get("instances").isArray()) s["instances"] = Json::array();
         int cols = std::max(1, s.getInt("cols")), rows = std::max(1, s.getInt("rows"));
@@ -396,6 +404,11 @@ static void addInstance(Json& scene, const std::string& type, const std::string&
     in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
     in["z"] = 0.0; in["flip"] = false; in["vars"] = Json::object();
     scene["instances"].push(in);
+}
+
+static std::string typeIndexByName(Json& p, const char* name) {
+    for (auto& t : p["objectTypes"].items()) if (t.getStr("name") == name) return t.getStr("id");
+    return "";
 }
 
 bool createDemoProject(const std::string& dir, std::string& err) {
@@ -637,6 +650,73 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         Json dn = Json::object(); dn["label"] = "▼"; dn["action"] = "down"; dn["x"] = 0.15; dn["y"] = 0.95; dn["r"] = 0.065;
         p["touchControls"].push(up);
         p["touchControls"].push(dn);
+    }
+
+    // ---- Fase 4: 3D de blocos (etapa 6). Abra pelo menu Fase.
+    {
+        Json shB = sheet(p, "Blocos 3D", "images/blocos3d.png", 160, 32, 32, 32);
+        std::string tWalker = typeIndexByName(p, "Herói (visto de cima)");
+        std::string tGhost = typeIndexByName(p, "Slime perseguidor");
+        std::string tGem = typeIndexByName(p, "Moeda flutuante");
+        const int n = 20;
+        Json s4 = newScene(p, "Fase 4 (3D)", n, n, 32);
+        s4["projection"] = "3d";
+        s4["bgColor"] = "#8ec9f0";
+        s4["camera3d"] = Json::object();
+        s4["camera3d"]["yaw"] = 0.0; s4["camera3d"]["pitch"] = 55.0; s4["camera3d"]["distance"] = 7.0; s4["camera3d"]["fov"] = 60.0;
+        Json& l4 = s4["layers"];
+        l4[1]["name"] = "Chão";
+        l4[1]["tileset"] = shB.getStr("id");
+        l4[1]["solid"] = false;
+        l4[1]["height3d"] = 0.0;
+        Json walls = newLayer(p, "tiles", "Muros");
+        normalizeLayer(walls, n, n);
+        walls["tileset"] = shB.getStr("id");
+        walls["solid"] = true;
+        walls["height3d"] = 1.5;
+        l4.insert(2, walls);
+        Json crates = newLayer(p, "tiles", "Caixas");
+        normalizeLayer(crates, n, n);
+        crates["tileset"] = shB.getStr("id");
+        crates["solid"] = true;
+        crates["height3d"] = 1.0;
+        l4.insert(3, crates);
+        auto T = [&](Json& layer, int c, int r, int v) { layer["tiles"][(size_t)(r * n + c)] = v; };
+        for (int r = 0; r < n; ++r) for (int c = 0; c < n; ++c) T(l4[1], c, r, (c == 9 || r == 10) ? 4 : 0);
+        for (int r = 14; r < 17; ++r) for (int c = 3; c < 6; ++c) T(l4[1], c, r, 3);   // lago
+        Json& wl = l4[2];
+        for (int i = 0; i < n; ++i) { T(wl, i, 0, 1); T(wl, 0, i, 1); T(wl, i, n - 1, 1); T(wl, n - 1, i, 1); }
+        for (int c = 3; c <= 7; ++c) T(wl, c, 5, 1);                                     // muro interno
+        for (int r = 12; r <= 16; ++r) T(wl, 13, r, 1);
+        Json& cr = l4[3];
+        T(cr, 12, 4, 2); T(cr, 13, 4, 2); T(cr, 12, 5, 2); T(cr, 6, 12, 2); T(cr, 15, 9, 2);
+        std::string ol = l4[4].getStr("id");
+        addInstance(s4, tWalker, ol, 9.5 * 32, 14.5 * 32);
+        addInstance(s4, tGhost, ol, 15.5 * 32, 3.5 * 32);
+        const int gems[][2] = {{4, 3}, {16, 15}, {2, 10}, {11, 8}, {17, 2}};
+        for (auto& g : gems) {
+            addInstance(s4, tGem, ol, (g[0] + 0.5) * 32, (g[1] + 0.5) * 32);
+            s4["instances"][s4["instances"].size() - 1]["z"] = 10;
+        }
+        p["scenes"].push(s4);
+        std::string s4id = p["scenes"][3].getStr("id");
+        Json r = Json::object();
+        r["id"] = makeId(p, "ev"); r["name"] = "Pegar moeda (3D)"; r["enabled"] = true; r["scene"] = s4id;
+        r["trigger"] = block("collision", {{"a", tWalker}, {"b", tGem}});
+        r["conditions"] = Json::array();
+        r["actions"] = Json::array();
+        r["actions"].push(block("addItem", {{"item", "moeda"}, {"amount", 1}}));
+        r["actions"].push(block("destroy", {{"target", "other"}}));
+        p["events"].push(r);
+        Json rot = Json::object();
+        rot["id"] = makeId(p, "ev"); rot["name"] = "Girar câmera (3D)"; rot["enabled"] = true; rot["scene"] = s4id;
+        rot["trigger"] = block("button", {{"input", "action1"}});
+        rot["conditions"] = Json::array();
+        rot["actions"] = Json::array();
+        rot["actions"].push(block("camera3d", {{"turn", 90}}));
+        p["events"].push(rot);
+        Json rb = Json::object(); rb["label"] = "⟳"; rb["action"] = "action1"; rb["x"] = 0.93; rb["y"] = 0.12; rb["r"] = 0.06;
+        p["touchControls"].push(rb);
     }
 
     std::string s1id = p["scenes"][0].getStr("id"), s2id = p["scenes"][1].getStr("id");

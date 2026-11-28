@@ -18,6 +18,8 @@ public class GameView extends GLSurfaceView {
     public GameView(Context ctx) {
         super(ctx);
         setEGLContextClientVersion(2);
+        // RGBA 8888 + profundidade 16 bits (necessária para as fases 3D).
+        setEGLConfigChooser(8, 8, 8, 8, 16, 0);
         setPreserveEGLContextOnPause(true);
         final float density = ctx.getResources().getDisplayMetrics().density;
         setRenderer(new Renderer() {

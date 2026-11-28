@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "../game/Project.h"
+#include "../render/Scene3D.h"
 #include "../render/SceneRenderer.h"
 
 namespace mg {
@@ -486,6 +487,10 @@ void Editor::endStroke() {
 
 void Editor::touch(int action, int id, float x, float y) {
     if (play_) return;
+    if (view3d_ && wants3D()) {
+        touch3D(action, id, x, y);
+        return;
+    }
     auto find = [&](int pid) -> Pointer* {
         for (auto& p : ptrs_) if (p.id == pid) return &p;
         return nullptr;
@@ -552,6 +557,68 @@ void Editor::touch(int action, int id, float x, float y) {
     if (action == Touch_Cancel) ptrs_.clear();
 }
 
+// Órbita da pré-visualização 3D: um dedo gira (horizontal) e inclina (vertical); pinça aproxima.
+void Editor::touch3D(int action, int id, float x, float y) {
+    auto find = [&](int pid) -> Pointer* {
+        for (auto& p : ptrs_) if (p.id == pid) return &p;
+        return nullptr;
+    };
+    if (action == Touch_Down) {
+        if (!find(id)) ptrs_.push_back({id, x, y});
+        if (ptrs_.size() == 2) {
+            float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
+            pinchDist0_ = std::max(1.f, std::sqrt(dx * dx + dy * dy));
+            pinchScale0_ = orbitDist_;
+        }
+        return;
+    }
+    Pointer* p = find(id);
+    if (!p) return;
+    if (action == Touch_Move) {
+        if (ptrs_.size() == 1) {
+            float k = 180.f / std::max(1.f, (float)std::min(vw_, vh_));
+            orbitYaw_ = std::fmod(orbitYaw_ - (x - p->x) * k + 360.f, 360.f);
+            orbitPitch_ = clampf(orbitPitch_ + (y - p->y) * k * 0.6f, 10.f, 89.f);
+        }
+        p->x = x;
+        p->y = y;
+        if (ptrs_.size() >= 2) {
+            float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
+            float d = std::max(1.f, std::sqrt(dx * dx + dy * dy));
+            orbitDist_ = clampf(pinchScale0_ * pinchDist0_ / d, 32.f, 20000.f);
+        }
+        return;
+    }
+    ptrs_.erase(std::remove_if(ptrs_.begin(), ptrs_.end(), [&](const Pointer& q) { return q.id == id; }), ptrs_.end());
+    if (action == Touch_Cancel) ptrs_.clear();
+}
+
+bool Editor::wants3D() {
+    if (play_) return play_->is3d;
+    if (!view3d_ || !hasProject()) return false;
+    Json* s = sceneJson();
+    return s && s->getStr("projection") == "3d";
+}
+
+void Editor::buildDrawList3D(DrawList3D& out) {
+    if (play_) {
+        World& w = *play_;
+        View3D v = makeView3D(w.cam3d.target, w.cam3d.yaw, w.cam3d.pitch, w.cam3d.distance, w.cam3d.fov, vw_, vh_);
+        buildScene3D(w, v, out);
+        return;
+    }
+    World& w = preview();
+    w.time = std::chrono::duration<float>(std::chrono::steady_clock::now() - t0_).count();
+    if (orbitDist_ <= 0) {
+        orbitYaw_ = w.cam3d.yaw;
+        orbitPitch_ = w.cam3d.pitch;
+        orbitDist_ = std::max(w.cam3d.distance, (float)std::max(w.cols, w.rows) * w.tileSize * 0.9f);
+    }
+    Vec3 center = World::to3D(w.cols * w.tileSize * 0.5f, w.rows * w.tileSize * 0.5f, 0);
+    View3D v = makeView3D(center, orbitYaw_, orbitPitch_, orbitDist_, w.cam3d.fov, vw_, vh_);
+    buildScene3D(w, v, out);
+}
+
 // ------------------------------------------------------------------ comandos
 
 static const char* toolName(Tool t) {
@@ -588,6 +655,9 @@ Json Editor::state() const {
     s["hitboxes"] = hitboxes_;
     s["dim"] = dim_;
     s["brush"] = brush_;
+    s["view3d"] = view3d_;
+    Json* sj = self->sceneJson();
+    s["is3dScene"] = sj && sj->getStr("projection") == "3d";
     s["hasClipboard"] = clipboard_.isObject();
     s["playing"] = (bool)play_;
     Json* in = self->instanceJson(selected_);
@@ -714,6 +784,12 @@ Json Editor::command(const Json& c) {
         if (c.has("hitboxes")) hitboxes_ = c.getBool("hitboxes");
         if (c.has("dim")) dim_ = c.getBool("dim");
         if (c.has("brush")) brush_ = std::max(1, std::min(5, c.getInt("brush")));
+        if (c.has("view3d")) {
+            view3d_ = c.getBool("view3d");
+            orbitDist_ = 0;   // reenquadra a fase inteira
+            ptrs_.clear();
+            stroke_ = pinch_ = false;
+        }
     } else if (cmd == "centerView") {
         centerView();
     } else if (cmd == "zoomBy") {

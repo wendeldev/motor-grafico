@@ -233,6 +233,9 @@ Json buildCatalog() {
                  {pText("text", "Texto", "Fim! Obrigado por jogar.")}));
     a.push(entry("cameraZoom", "Zoom da câmera", "pronto", "1 = normal, 2 = aproxima o dobro, 0,5 = afasta.",
                  {pNum("zoom", "Zoom", 1.5, 0.25, 4, 0.25), pNum("seconds", "Transição (s)", 0.5, 0, 10, 0.1)}));
+    a.push(entry("camera3d", "Câmera 3D", "pronto", "Só em fases 3D. Girar soma graus; altura e distância 0 = não mudar.",
+                 {pNum("turn", "Girar (graus)", 90, -360, 360, 15), pNum("pitch", "Inclinação (graus)", 0, 0, 89, 5),
+                  pNum("distance", "Distância (tiles)", 0, 0, 100, 1)}));
     a.push(entry("setAnimation", "Trocar animação manualmente", "planejado", "Ainda não implementado.", {}));
 
     // ------------------------------------------------------------ botões / ações de entrada

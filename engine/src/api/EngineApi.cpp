@@ -87,6 +87,13 @@ void EngineApi::buildFrame(DrawList& out, float dt) {
     editor_.buildDrawList(out);
 }
 
+bool EngineApi::buildFrame3D(DrawList3D& out, float dt) {
+    if (!editor_.wants3D()) return false;
+    if (World* p = editor_.play()) p->update(dt);
+    editor_.buildDrawList3D(out);
+    return true;
+}
+
 void EngineApi::drawFrame() {
     Lock l(m_);
     auto now = std::chrono::steady_clock::now();
@@ -94,8 +101,12 @@ void EngineApi::drawFrame() {
     last_ = now;
     hasLast_ = true;
     if (editor_.takeTexturesDirty()) gl_.releaseTextures();
-    buildFrame(list_, dt);
-    gl_.render(list_, w_, h_);
+    if (buildFrame3D(list3d_, dt)) {
+        gl_.render3D(list3d_, w_, h_);
+    } else {
+        buildFrame(list_, dt);
+        gl_.render(list_, w_, h_);
+    }
     float work = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - now).count();
     frameMs_ += (dt * 1000.f - frameMs_) * 0.1f;
     workMs_ += (work - workMs_) * 0.1f;

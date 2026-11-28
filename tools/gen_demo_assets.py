@@ -177,5 +177,26 @@ def iso():
         d.ellipse([x - 2, y - 2, x + 2, y + 2], fill=c)
     im.save(os.path.join(IMG, "iso.png"))
 
-hero(); slime(); coin(); tiles(); background(); iso(); sounds()
+def blocks3d():
+    """Texturas quadradas para a fase 3D: 0 grama, 1 muro de pedra, 2 caixa de madeira, 3 água, 4 caminho."""
+    random.seed(21)
+    im = Image.new("RGBA", (160, 32), (0, 0, 0, 255)); d = ImageDraw.Draw(im)
+    rect(d, 0, 0, 31, 31, (95, 175, 80, 255))
+    for _ in range(40):
+        x, y = random.randint(0, 31), random.randint(0, 31); d.point((x, y), fill=(70, 140, 60, 255))
+    rect(d, 32, 0, 63, 31, (135, 135, 150, 255))
+    for row in range(4):
+        y = row * 8; d.line([32, y, 63, y], fill=(90, 90, 105, 255))
+        off = 0 if row % 2 == 0 else 8
+        for x in range(32 + off, 64, 16): d.line([x, y, x, y + 7], fill=(90, 90, 105, 255))
+    rect(d, 64, 0, 95, 31, (170, 120, 60, 255))
+    d.rectangle([64, 0, 95, 31], outline=(110, 70, 30, 255)); d.rectangle([66, 2, 93, 29], outline=(110, 70, 30, 255))
+    d.line([66, 2, 93, 29], fill=(110, 70, 30, 255)); d.line([93, 2, 66, 29], fill=(110, 70, 30, 255))
+    rect(d, 96, 0, 127, 31, (70, 130, 220, 255))
+    d.line([100, 10, 112, 10], fill=(170, 210, 255, 255)); d.line([108, 20, 122, 20], fill=(170, 210, 255, 255))
+    rect(d, 128, 0, 159, 31, (165, 160, 150, 255))
+    for (x, y) in [(134, 6), (148, 10), (138, 20), (152, 24), (142, 13)]: d.ellipse([x - 3, y - 2, x + 3, y + 2], outline=(120, 115, 105, 255))
+    im.save(os.path.join(IMG, "blocos3d.png"))
+
+hero(); slime(); coin(); tiles(); background(); iso(); blocks3d(); sounds()
 print("ok:", sorted(os.listdir(IMG)), sorted(os.listdir(SND)))

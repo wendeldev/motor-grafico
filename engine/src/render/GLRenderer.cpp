@@ -30,6 +30,31 @@ static const char* kFS =
     "  gl_FragColor = texture2D(u_tex, v_uv) * v_color;\n"
     "}\n";
 
+static const char* kVS3 =
+    "attribute vec3 a_pos;\n"
+    "attribute vec2 a_uv;\n"
+    "attribute vec4 a_color;\n"
+    "uniform mat4 u_mvp;\n"
+    "varying vec2 v_uv;\n"
+    "varying vec4 v_color;\n"
+    "void main() {\n"
+    "  v_uv = a_uv;\n"
+    "  v_color = a_color;\n"
+    "  gl_Position = u_mvp * vec4(a_pos, 1.0);\n"
+    "}\n";
+
+static const char* kFS3 =
+    "precision mediump float;\n"
+    "uniform sampler2D u_tex;\n"
+    "uniform float u_cutout;\n"
+    "varying vec2 v_uv;\n"
+    "varying vec4 v_color;\n"
+    "void main() {\n"
+    "  vec4 c = texture2D(u_tex, v_uv) * v_color;\n"
+    "  if (c.a < u_cutout) discard;\n"
+    "  gl_FragColor = c;\n"
+    "}\n";
+
 static GLuint compile(GLenum type, const char* src, std::string& err) {
     GLuint s = glCreateShader(type);
     glShaderSource(s, 1, &src, nullptr);
@@ -65,6 +90,7 @@ bool GLRenderer::init(std::string& err) {
     pages_.clear();
     standalone_.clear();
     program_ = 0;
+    program3d_ = 0;
     GLuint vs = compile(GL_VERTEX_SHADER, kVS, err);
     if (!vs) return false;
     GLuint fs = compile(GL_FRAGMENT_SHADER, kFS, err);
@@ -89,6 +115,28 @@ bool GLRenderer::init(std::string& err) {
     aColor_ = glGetAttribLocation(p, "a_color");
     uScreen_ = glGetUniformLocation(p, "u_screen");
     uTex_ = glGetUniformLocation(p, "u_tex");
+    // Programa do modo 3D.
+    {
+        std::string e3;
+        GLuint v3 = compile(GL_VERTEX_SHADER, kVS3, e3), f3 = v3 ? compile(GL_FRAGMENT_SHADER, kFS3, e3) : 0;
+        if (!v3 || !f3) { err = "shader 3D: " + e3; return false; }
+        GLuint p3 = glCreateProgram();
+        glAttachShader(p3, v3);
+        glAttachShader(p3, f3);
+        glLinkProgram(p3);
+        glDeleteShader(v3);
+        glDeleteShader(f3);
+        GLint ok3 = 0;
+        glGetProgramiv(p3, GL_LINK_STATUS, &ok3);
+        if (!ok3) { err = "shader 3D não ligou"; return false; }
+        program3d_ = p3;
+        a3Pos_ = glGetAttribLocation(p3, "a_pos");
+        a3Uv_ = glGetAttribLocation(p3, "a_uv");
+        a3Color_ = glGetAttribLocation(p3, "a_color");
+        u3Mvp_ = glGetUniformLocation(p3, "u_mvp");
+        u3Tex_ = glGetUniformLocation(p3, "u_tex");
+        u3Cutout_ = glGetUniformLocation(p3, "u_cutout");
+    }
     glGenBuffers(1, &vbo_);
     const unsigned char white[4] = {255, 255, 255, 255};
     white_ = uploadTexture(1, 1, white);
@@ -217,6 +265,67 @@ void GLRenderer::render(const DrawList& list, int w, int h) {
     glDisableVertexAttribArray((GLuint)aPos_);
     glDisableVertexAttribArray((GLuint)aUv_);
     glDisableVertexAttribArray((GLuint)aColor_);
+}
+
+void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
+    drawCalls_ = 0;
+    quads_ = (int)list.triangles() / 2;
+    glViewport(0, 0, w, h);
+    glClearColor(list.clear.r, list.clear.g, list.clear.b, 1.f);
+    glClearDepthf(1.f);
+    glDepthMask(GL_TRUE);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (!program3d_) return;
+    glUseProgram(program3d_);
+    glUniformMatrix4fv(u3Mvp_, 1, GL_FALSE, list.viewProj.m);
+    glUniform1i(u3Tex_, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LEQUAL);
+    glDisable(GL_CULL_FACE);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
+    const GLsizei stride = 9 * sizeof(float);
+    glEnableVertexAttribArray((GLuint)a3Pos_);
+    glEnableVertexAttribArray((GLuint)a3Uv_);
+    glEnableVertexAttribArray((GLuint)a3Color_);
+    std::vector<const Entry*> ents(list.textures.size());
+    for (size_t t = 0; t < list.textures.size(); ++t) ents[t] = &entryFor(list.textures[t]);
+    Entry whiteEntry;
+    whiteEntry.tex = white_;
+    for (int pass = 0; pass < 2; ++pass) {
+        bool translucent = pass == 1;
+        if (translucent) {
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+            glUniform1f(u3Cutout_, 0.01f);
+        } else {
+            glDisable(GL_BLEND);
+            glDepthMask(GL_TRUE);
+            glUniform1f(u3Cutout_, 0.5f);   // sprites: pixel transparente não escreve profundidade
+        }
+        for (const Batch3D& b : list.batches) {
+            if (b.translucent != translucent || b.verts.empty()) continue;
+            const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
+            float du = e->u1 - e->u0, dv = e->v1 - e->v0;
+            verts_.clear();
+            verts_.reserve(b.verts.size() * 9);
+            for (const Vertex3D& v : b.verts)
+                verts_.insert(verts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a});
+            glBindTexture(GL_TEXTURE_2D, e->tex);
+            glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts_.size() * sizeof(float)), verts_.data(), GL_STREAM_DRAW);
+            glVertexAttribPointer((GLuint)a3Pos_, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
+            glVertexAttribPointer((GLuint)a3Uv_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
+            glVertexAttribPointer((GLuint)a3Color_, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(5 * sizeof(float)));
+            glDrawArrays(GL_TRIANGLES, 0, (GLsizei)b.verts.size());
+            ++drawCalls_;
+        }
+    }
+    glDepthMask(GL_TRUE);
+    glDisable(GL_DEPTH_TEST);
+    glDisableVertexAttribArray((GLuint)a3Pos_);
+    glDisableVertexAttribArray((GLuint)a3Uv_);
+    glDisableVertexAttribArray((GLuint)a3Color_);
 }
 
 } // namespace mg

@@ -33,6 +33,8 @@ public:
     void drawFrame();
     // Sem GPU (testes): monta a DrawList do quadro atual.
     void buildFrame(DrawList& out, float dt);
+    // Igual, para o modo 3D (retorna false se o quadro atual é 2D).
+    bool buildFrame3D(DrawList3D& out, float dt);
 
     std::string startPlay(const std::string& sceneId);
     void stopPlay();
@@ -50,6 +52,7 @@ private:
     Editor editor_;
     GLRenderer gl_;
     DrawList list_;
+    DrawList3D list3d_;
     int w_ = 1, h_ = 1;
     float density_ = 1;
     bool hasLast_ = false;

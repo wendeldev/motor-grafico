@@ -118,14 +118,25 @@ public class ScenesDialog extends EditDialog {
         into.addView(row);
 
         into.addView(Ui.header(ctx, "Mapa"));
-        into.addView(Ui.choice(ctx, "Projeção", Arrays.asList("ortho", "iso"),
-                Arrays.asList("Normal (lado / cima)", "Isométrica (losangos)"), s.optString("projection", "ortho"),
+        into.addView(Ui.choice(ctx, "Projeção", Arrays.asList("ortho", "iso", "3d"),
+                Arrays.asList("Normal (lado / cima)", "Isométrica (losangos)", "3D (blocos em perspectiva)"),
+                s.optString("projection", "ortho"),
                 new Ui.Callback<String>() {
                     @Override
                     public void on(String v) {
                         Proj.put(s, "projection", v);
+                        select(selected);
                     }
                 }));
+        if ("3d".equals(s.optString("projection"))) {
+            into.addView(Ui.hint(ctx, "3D: camadas de tiles com altura viram blocos (muros, caixas); altura 0 é chão. "
+                    + "Objetos aparecem em pé, virados para a câmera. Use 'Personagem visto de cima': cima = para a frente."));
+            final JSONObject c3 = Proj.obj(s, "camera3d");
+            into.addView(Ui.stepper(ctx, "Câmera: giro (graus)", c3.optDouble("yaw", 0), 0, 345, 15, ObjectTypesDialog.setter(c3, "yaw")));
+            into.addView(Ui.stepper(ctx, "Câmera: inclinação (graus)", c3.optDouble("pitch", 50), 5, 89, 5, ObjectTypesDialog.setter(c3, "pitch")));
+            into.addView(Ui.stepper(ctx, "Câmera: distância (tiles)", c3.optDouble("distance", 7), 1, 100, 1, ObjectTypesDialog.setter(c3, "distance")));
+            into.addView(Ui.stepper(ctx, "Câmera: campo de visão (graus)", c3.optDouble("fov", 60), 20, 110, 5, ObjectTypesDialog.setter(c3, "fov")));
+        }
         into.addView(Ui.hint(ctx, "Isométrica: use tilesets com o losango na base do quadro (quadro com o dobro da "
                 + "largura do tile) e o modelo 'Personagem visto de cima'. Física e colisões continuam na grade normal."));
         final int[] size = {s.optInt("cols", 40), s.optInt("rows", 12)};
@@ -277,6 +288,12 @@ public class ScenesDialog extends EditDialog {
                     Proj.put(l, "oneWay", v);
                 }
             }));
+            if ("3d".equals(scene.optString("projection"))) {
+                box.addView(Ui.stepper(ctx, "3D: altura dos blocos (tiles; 0 = chão)", l.optDouble("height3d", l.optBoolean("solid") ? 1 : 0),
+                        0, 20, 0.25, ObjectTypesDialog.setter(l, "height3d")));
+                box.addView(Ui.stepper(ctx, "3D: elevação da base (tiles)", l.optDouble("elevation3d", 0), 0, 20, 0.25,
+                        ObjectTypesDialog.setter(l, "elevation3d")));
+            }
         } else if (kind.equals("objects")) {
             box.addView(Ui.check(ctx, "Ordenar por Y (2.5D: quem está mais abaixo fica na frente)", l.optBoolean("ySort"),
                     new Ui.Callback<Boolean>() {

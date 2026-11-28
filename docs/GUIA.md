@@ -124,6 +124,17 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - **Medir desempenho**: ligue **FPS ao jogar** (barra da esquerda) e toque em Jogar. Mostra quadros por
   segundo, tempo da engine, chamadas de desenho, quads e objetos.
 
+## Fases 3D de blocos (etapa 6)
+
+- Em *Fases/Camadas*, **Projeção → 3D**. Ajuste a câmera (giro, inclinação, distância, campo de visão).
+- Em cada camada de tiles: **altura 3D** (0 = chão; 1 = bloco de um tile; 1,5 = muro mais alto) e
+  **elevação** (para blocos "flutuando", como pontes).
+- Edite vista de cima normalmente; toque em **Ver em 3D** (barra da esquerda) para ver em perspectiva:
+  um dedo gira, pinça aproxima. Toque de novo para voltar a editar.
+- Jogador: *Personagem visto de cima* com *Câmera segue*; "cima" anda para a frente da câmera.
+  Use a ação **Câmera 3D** (ex.: num botão) para girar a câmera.
+- O exemplo tem a **Fase 4 (3D)** (abra pelo botão Fase); o botão ⟳ gira a câmera.
+
 ## Backup
 
 Na tela inicial, **Backup .zip** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

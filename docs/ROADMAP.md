@@ -78,11 +78,23 @@ Ficaram para depois: tiles altos se misturando na ordem de profundidade com os o
 é desenhada inteira; use blocos em camada abaixo dos objetos), câmera com limites por área, e medir de
 fato no tablet com o contador de FPS.
 
-## Etapa 6 — 3D (posterior)
+## Etapa 6 — 3D (primeira parte: 3D de blocos) ✅
 
-Cenários 3D de verdade exigem outra base: malhas, materiais, câmera 3D, iluminação, profundidade e
-física 3D. O plano é um renderer GLES 3.0 separado reaproveitando projeto, eventos e editor por toque.
-Não está incluído nem prometido nas etapas anteriores.
+- **Projeção "3D"** por fase (Fases → Projeção): câmera em perspectiva com buffer de profundidade.
+  Camadas de tiles com **altura** viram blocos (muros, caixas, pilares), com **elevação** opcional; altura 0
+  é chão. Faces escondidas entre blocos vizinhos não são geradas; cada lado tem um tom (luz fixa).
+- **Objetos como sprites em pé** (billboards) virados para a câmera, com sombra no chão; animações,
+  comportamentos, regras, HUD, diálogos e progresso funcionam igual.
+- **Câmera 3D** que segue o objeto com "Câmera segue"; giro/inclinação/distância/campo de visão por fase
+  e ação "Câmera 3D" (ex.: botão que gira 90°). "Visto de cima" anda relativo à câmera.
+- **Editor**: a fase é editada vista de cima (como hoje) e **Ver em 3D** mostra a fase em perspectiva,
+  girando com um dedo e aproximando com pinça.
+- Renderer: segundo programa GLES2 (matriz 4×4, profundidade, recorte de transparência dos sprites,
+  sombras translúcidas depois), reaproveitando o atlas. Exemplo: "Fase 4 (3D)".
+
+**Ainda não incluído (próximas partes da etapa 6):** importar modelos 3D (.obj/.glTF), animação de
+esqueleto, iluminação dinâmica e sombras reais, pulo em 3D e chão com alturas diferentes onde se anda,
+editar diretamente na vista 3D, céu/neblina.
 
 ## O que não será prometido
 

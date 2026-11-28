@@ -12,7 +12,12 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 
 *Fase isométrica do exemplo (etapa 5): mesma lógica de grade, desenho projetado, sombras projetadas.*
 
-## O que já funciona (etapas 1 a 5)
+![Fase 3D de blocos do exemplo](docs/img/fase4-3d.png)
+
+*Fase 3D do exemplo (etapa 6), desenhada pelo renderer OpenGL ES da engine: blocos em perspectiva,
+sprites em pé virados para a câmera e sombras.*
+
+## O que já funciona (etapas 1 a 6)
 
 | Recurso | Situação |
 |---|---|
@@ -45,7 +50,8 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 | Sombras projetadas, zoom de câmera nas regras | pronto (etapa 5) |
 | Atlas de texturas (fase inteira em 1 chamada de desenho), descarte fora da tela, contador de FPS | pronto (etapa 5) |
 | Exportar APK independente do jogo, no próprio tablet (nome, identificador, versão, ícone, chave pessoal) | pronto (etapa 3) |
-| Cenários realmente 3D | planejado (etapa posterior) |
+| Fases 3D de blocos: perspectiva, profundidade, sprites em pé, câmera que segue/gira, "Ver em 3D" no editor | pronto (etapa 6) |
+| Importar modelos 3D, animação de esqueleto, iluminação dinâmica, pulo/altura do chão em 3D | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

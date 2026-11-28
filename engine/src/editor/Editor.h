@@ -12,6 +12,7 @@
 #include "../core/Json.h"
 #include "../game/World.h"
 #include "../render/DrawList.h"
+#include "../render/DrawList3D.h"
 
 namespace mg {
 
@@ -41,6 +42,9 @@ public:
     void setViewport(int w, int h, float density);
     void touch(int action, int pointerId, float x, float y);
     void buildDrawList(DrawList& out);
+    // Modo 3D: jogo numa fase 3D, ou pré-visualização "Ver em 3D" no editor.
+    bool wants3D();
+    void buildDrawList3D(DrawList3D& out);
 
     // ---- modo jogar
     bool startPlay(const std::string& sceneId, std::string& err);
@@ -102,6 +106,9 @@ private:
     int selected_ = -1;
     bool grid_ = true, snap_ = true, hitboxes_ = true, dim_ = false;
     int brush_ = 1;                       // tamanho do pincel (1..5 tiles)
+    bool view3d_ = false;                 // "Ver em 3D" (só fases 3D): órbita com os dedos, sem edição
+    float orbitYaw_ = 0, orbitPitch_ = 50, orbitDist_ = 0;   // 0 = usa a da fase
+    void touch3D(int action, int id, float x, float y);
     bool rectActive_ = false;             // ferramenta Retângulo arrastando
     int rectC0_ = 0, rectR0_ = 0, rectC1_ = 0, rectR1_ = 0;
     Json clipboard_;                      // objeto copiado

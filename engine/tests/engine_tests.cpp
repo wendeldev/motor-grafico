@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "game/Project.h"
 #include "game/World.h"
 #include "render/Image.h"
+#include "render/Scene3D.h"
 #include "render/SceneRenderer.h"
 #include "render/SoftRenderer.h"
 
@@ -41,7 +43,7 @@ static std::string prepareDemoDir(const std::string& name) {
     std::system(("rm -rf '" + dir + "'").c_str());
     makeDirs(dir + "/images");
     makeDirs(dir + "/sounds");
-    for (auto f : {"player.png", "slime.png", "coin.png", "tiles.png", "background.png", "hills.png", "iso.png"})
+    for (auto f : {"player.png", "slime.png", "coin.png", "tiles.png", "background.png", "hills.png", "iso.png", "blocos3d.png"})
         copyFile(kDemo + "/images/" + f, dir + "/images/" + f);
     for (auto f : {"coin.wav", "jump.wav", "hit.wav"}) copyFile(kDemo + "/sounds/" + f, dir + "/sounds/" + f);
     return dir;
@@ -1284,6 +1286,102 @@ static void testIsoEditor() {
     writePng(g_out + "/screenshot_editor_isometrico.png", 1280, 800, px.data());
 }
 
+
+// ---------------------------------------------------------------------------- Etapa 6
+
+static void test3D() {
+    // Matemática: ponto no alvo da câmera cai no centro da tela; à direita da câmera, na metade direita.
+    View3D v = makeView3D(Vec3(100, -100, 0), 0, 45, 200, 60, 800, 600);
+    float clip[4];
+    v.viewProj.transform(Vec3(100, -100, 0), clip);
+    CHECK_NEAR(clip[0] / clip[3], 0, 1e-4);
+    CHECK_NEAR(clip[1] / clip[3], 0, 1e-4);
+    v.viewProj.transform(Vec3(150, -100, 0), clip);   // leste (x maior) com câmera olhando para o norte
+    CHECK(clip[0] / clip[3] > 0.05f);
+    v.viewProj.transform(Vec3(100, -60, 0), clip);    // mais ao norte (y menor no mapa) -> mais acima na tela
+    CHECK(clip[1] / clip[3] > 0.05f);
+
+    // Malha: bloco isolado = topo + 4 lados; dois blocos vizinhos escondem a face comum.
+    Json p = newProject("3d");
+    Json& sc = p["scenes"][0];
+    sc["cols"] = 6; sc["rows"] = 6; sc["projection"] = "3d";
+    normalizeProject(p);
+    Json& l = sc["layers"][1];
+    l["solid"] = true; l["height3d"] = 1.0;
+    l["tiles"][(size_t)(2 * 6 + 2)] = 0;
+    World w;
+    std::string err;
+    w.init(p, "", true, err);
+    w.loadScene(sc.getStr("id"), err);
+    CHECK(w.is3d);
+    DrawList3D d;
+    buildScene3D(w, makeView3D(w.cam3d.target, 0, 50, 200, 60, 800, 600), d);
+    CHECK(d.triangles() == 10);
+    l["tiles"][(size_t)(2 * 6 + 3)] = 0;
+    w.init(p, "", true, err);
+    w.loadScene(sc.getStr("id"), err);
+    buildScene3D(w, makeView3D(w.cam3d.target, 0, 50, 200, 60, 800, 600), d);
+    CHECK(d.triangles() == 16);   // 2 topos + 6 lados (não 8)
+    // Camada sem altura = chão plano (1 quadrado por tile).
+    l["height3d"] = 0.0;
+    w.init(p, "", true, err);
+    w.loadScene(sc.getStr("id"), err);
+    buildScene3D(w, makeView3D(w.cam3d.target, 0, 50, 200, 60, 800, 600), d);
+    CHECK(d.triangles() == 4);
+
+    // Controles relativos à câmera: com a câmera girada 90° (olhando para o leste), "cima" anda para o leste.
+    TestGame g(false);
+    g.p["scenes"][0]["projection"] = "3d";
+    std::string hero = g.add("topdownPlayer", "Herói");
+    g.place(hero, 300, 200);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("camera3d", {{"turn", 90}})});
+    World w2;
+    g.start(w2);
+    w2.setInput(In_Up, true);
+    for (int i = 0; i < 20; ++i) w2.step(1.f / 60);
+    w2.setInput(In_Up, false);
+    Instance* h = firstOf(w2, "Herói");
+    CHECK(h->y < 200 - 20 && std::fabs(h->x - 300) < 1);   // yaw 0: para o norte
+    float x0 = h->x, y0 = h->y;
+    w2.setInput(In_Action1, true);
+    w2.step(1.f / 60);
+    w2.setInput(In_Action1, false);
+    CHECK_NEAR(w2.cam3d.yaw, 90, 1e-3);
+    for (int i = 0; i < 20; ++i) w2.step(1.f / 60);       // parar
+    x0 = firstOf(w2, "Herói")->x; y0 = firstOf(w2, "Herói")->y;
+    w2.setInput(In_Up, true);
+    for (int i = 0; i < 20; ++i) w2.step(1.f / 60);
+    w2.setInput(In_Up, false);
+    h = firstOf(w2, "Herói");
+    CHECK(h->x > x0 + 20 && std::fabs(h->y - y0) < 1);    // yaw 90: para o leste
+
+    // Editor: "Ver em 3D" só em fase 3D; arrastar gira a órbita.
+    std::string dir = prepareDemoDir("etapa6_editor");
+    Editor ed;
+    ed.setViewport(1280, 800, 2);
+    CHECK(ed.createDemo(dir, err));
+    CHECK(!ed.wants3D());
+    ed.command(Json::parse(R"({"cmd":"setOption","view3d":true})"));
+    CHECK(!ed.wants3D());                                  // fase 1 não é 3D
+    Json c = Json::object();
+    c["cmd"] = "setScene"; c["scene"] = ed.project().get("scenes")[3].getStr("id");
+    ed.command(c);
+    CHECK(ed.wants3D());
+    CHECK(ed.state().getBool("is3dScene"));
+    DrawList3D a, b;
+    ed.buildDrawList3D(a);
+    ed.touch(Touch_Down, 0, 600, 400);
+    ed.touch(Touch_Move, 0, 800, 400);
+    ed.touch(Touch_Up, 0, 800, 400);
+    ed.buildDrawList3D(b);
+    CHECK(std::memcmp(a.viewProj.m, b.viewProj.m, sizeof(a.viewProj.m)) != 0);   // câmera girou
+    size_t tiles = 0;
+    for (auto& t : ed.project().get("scenes")[3].get("layers")[1].get("tiles").items()) tiles += t.integer() >= 0;
+    CHECK(tiles == 400);                                   // arrastar no 3D não pinta nada
+    CHECK(ed.startPlay("", err) && ed.wants3D());
+    ed.stopPlay();
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1313,6 +1411,7 @@ int main(int argc, char** argv) {
         {"Etapa 5: isométrico, sombras, controles e câmera", testIsometricAndShadows},
         {"Etapa 5: zoom de câmera e descarte fora da tela", testCameraZoomAndCulling},
         {"Etapa 5: editor isométrico (tocar, pintar, colocar, selecionar)", testIsoEditor},
+        {"Etapa 6: 3D de blocos (câmera, malha, controles, editor)", test3D},
     };
     for (auto& t : tests) {
         int before = g_fail;

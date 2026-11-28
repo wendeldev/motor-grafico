@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "DrawList.h"
+#include "DrawList3D.h"
 
 namespace mg {
 
@@ -16,6 +17,8 @@ public:
     // Apaga as texturas (ex.: imagem reimportada). Recarrega sob demanda.
     void releaseTextures();
     void render(const DrawList& list, int w, int h);
+    // Modo 3D: teste de profundidade; opacos/recortados primeiro, translúcidos (sombras) depois.
+    void render3D(const DrawList3D& list, int w, int h);
     bool ready() const { return program_ != 0; }
 
     // Estatísticas do último quadro (contador de desempenho).
@@ -31,6 +34,8 @@ private:
     struct Page { unsigned tex = 0; int size = 2048; int x = 0, y = 0, shelfH = 0; };
     const Entry& entryFor(const std::string& path);
     unsigned program_ = 0, vbo_ = 0, white_ = 0;
+    unsigned program3d_ = 0;
+    int a3Pos_ = -1, a3Uv_ = -1, a3Color_ = -1, u3Mvp_ = -1, u3Tex_ = -1, u3Cutout_ = -1;
     int aPos_ = -1, aUv_ = -1, aColor_ = -1, uScreen_ = -1, uTex_ = -1;
     int maxTex_ = 2048;
     std::map<std::string, Entry> entries_;

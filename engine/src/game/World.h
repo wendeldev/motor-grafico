@@ -13,6 +13,7 @@
 
 #include "../core/Json.h"
 #include "../core/Math.h"
+#include "../core/Math3D.h"
 
 namespace mg {
 
@@ -96,6 +97,8 @@ struct LayerRT {
     std::vector<int8_t> collision;  // por índice de tile: 0 nenhuma, 1 sólido, 2 mão única
     bool repeatX = true, repeatY = false;
     float offsetX = 0, offsetY = 0, imageScale = 1;
+    // Modo 3D: altura dos blocos (0 = chão plano) e elevação da base, em pixels do mundo.
+    float height3d = 0, elevation3d = 0;
 };
 
 struct Instance {
@@ -215,6 +218,25 @@ public:
         return Rect(0, 0, (float)((cols + rows) * tileSize), (float)((cols + rows) * tileSize) * 0.5f);
     }
     float zoom = 1, zoomTarget = 1, zoomRate = 0;
+
+    // ---- Etapa 6: fases 3D feitas de blocos
+    // A lógica continua no plano (x, y) + elevação z; o desenho é em perspectiva. Em 3D o eixo y do
+    // mapa (que cresce para baixo/sul) vira -Y, para "cima na tela" ser "para frente".
+    bool is3d = false;
+    struct Cam3D {
+        float yaw = 0;        // graus; 0 = câmera ao sul olhando para o norte
+        float pitch = 50;     // graus acima do horizonte
+        float distance = 224; // px do mundo
+        float fov = 60;
+        Vec3 target;          // ponto olhado (coordenadas 3D)
+    } cam3d;
+    static Vec3 to3D(float x, float y, float z) { return Vec3(x, -y, z); }
+    // Direções no chão (coordenadas do mapa) para a frente e para a direita da câmera.
+    void groundAxes(float& fx, float& fy, float& rx, float& ry) const {
+        float yr = cam3d.yaw * 3.14159265f / 180.f;
+        fx = std::sin(yr); fy = -std::cos(yr);   // para a frente (yaw 0 = norte = -y)
+        rx = std::cos(yr); ry = std::sin(yr);
+    }
     // Estatísticas do último passo (para o contador de desempenho).
     float lastStepMs = 0;
 

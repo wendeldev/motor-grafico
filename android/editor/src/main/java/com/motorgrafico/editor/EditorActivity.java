@@ -54,7 +54,7 @@ public class EditorActivity extends Activity {
     private TextView title;
     private Button undoBtn, redoBtn, sceneBtn, saveBtn;
     private final Map<String, Button> toolButtons = new LinkedHashMap<>();
-    private Button gridBtn, snapBtn, boxBtn, dimBtn;
+    private Button gridBtn, snapBtn, boxBtn, dimBtn, view3dBtn;
     private JSONObject state = new JSONObject();
     private String lastPanelKey = "";
     private Ui.Callback<Uri> pickCallback;
@@ -190,6 +190,7 @@ public class EditorActivity extends Activity {
         snapBtn = option("Encaixar", "snap");
         boxBtn = option("Caixas", "hitboxes");
         dimBtn = option("Destacar camada", "dim");
+        view3dBtn = option("Ver em 3D", "view3d");
         final Button fpsBtn = Ui.toolButton(this, "FPS ao jogar", null);
         fpsBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -344,6 +345,8 @@ public class EditorActivity extends Activity {
         Ui.setActive(snapBtn, state.optBoolean("snap"));
         Ui.setActive(boxBtn, state.optBoolean("hitboxes"));
         Ui.setActive(dimBtn, state.optBoolean("dim"));
+        Ui.setActive(view3dBtn, state.optBoolean("view3d"));
+        view3dBtn.setVisibility(state.optBoolean("is3dScene") ? View.VISIBLE : View.GONE);
         undoBtn.setEnabled(state.optBoolean("canUndo"));
         redoBtn.setEnabled(state.optBoolean("canRedo"));
         undoBtn.setAlpha(state.optBoolean("canUndo") ? 1f : 0.4f);
@@ -396,6 +399,11 @@ public class EditorActivity extends Activity {
 
         String tool = state.optString("tool");
         final JSONObject layer = layers.optJSONObject(Math.max(0, Math.min(active, layers.length() - 1)));
+        if (state.optBoolean("view3d") && state.optBoolean("is3dScene")) {
+            rightPanel.addView(Ui.hint(this, "Pré-visualização 3D: arraste um dedo para girar e inclinar; pinça para aproximar. "
+                    + "Toque em \"Ver em 3D\" de novo para voltar a editar."));
+            return;
+        }
         switch (tool) {
             case "paint":
             case "rect":

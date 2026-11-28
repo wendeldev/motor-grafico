@@ -270,6 +270,15 @@ bool World::loadScene(const std::string& id, std::string& err) {
     bgColor = Color::fromHex(s->getStr("bgColor", "#6ec6ff").c_str(), Color(0.43f, 0.78f, 1.f));
     viewHeight = std::max(32.f, f(*s, "viewHeight", (float)tileSize * 9));
     iso = s->getStr("projection", "ortho") == "iso";
+    is3d = s->getStr("projection", "ortho") == "3d";
+    {
+        const Json& c3 = s->get("camera3d");
+        cam3d.yaw = f(c3, "yaw", 0);
+        cam3d.pitch = clampf(f(c3, "pitch", 50), 5, 89);
+        cam3d.distance = std::max(16.f, f(c3, "distance", 7) * tileSize);
+        cam3d.fov = clampf(f(c3, "fov", 60), 20, 110);
+        cam3d.target = to3D(cols * tileSize * 0.5f, rows * tileSize * 0.5f, 0);
+    }
     zoom = zoomTarget = 1;
     zoomRate = 0;
     music.clear();
@@ -291,6 +300,8 @@ bool World::loadScene(const std::string& id, std::string& err) {
             r.sheet = sheetIndex(l.getStr("tileset"));
             r.solid = l.getBool("solid", false);
             r.oneWay = l.getBool("oneWay", false);
+            r.height3d = f(l, "height3d", r.solid ? 1.f : 0.f) * tileSize;
+            r.elevation3d = f(l, "elevation3d", 0) * tileSize;
             r.tiles.assign((size_t)(cols * rows), -1);
             // Tabela de colisão por tile: padrão da camada, sobrescrito pelo tileset.
             int8_t def = !r.solid ? 0 : (r.oneWay ? 2 : 1);
@@ -503,7 +514,14 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
         dy = (held_[In_Down] ? 1.f : 0.f) - (held_[In_Up] ? 1.f : 0.f);
     }
     float screenDx = dx;
-    if (iso && (dx != 0 || dy != 0)) {
+    if (is3d && (dx != 0 || dy != 0)) {
+        // 3D: "cima" é para a frente da câmera, "direita" é a direita da câmera.
+        float fx, fy, rx, ry;
+        groundAxes(fx, fy, rx, ry);
+        float wx = rx * dx - fx * dy, wy = ry * dx - fy * dy;
+        dx = wx;
+        dy = wy;
+    } else if (iso && (dx != 0 || dy != 0)) {
         // No isométrico, "cima" na tela é a diagonal do mapa: gira a direção dos botões.
         float wx = dy + dx * 0.5f, wy = dy - dx * 0.5f;
         dx = wx;
@@ -781,6 +799,12 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
 }
 
 void World::snapCamera() {
+    if (is3d) {
+        for (auto& in : instances) {
+            const TypeRT& t = types[(size_t)in.type];
+            if (t.camera && !in.dead) { cam3d.target = to3D(in.x, in.y, in.z + t.h * 0.5f); break; }
+        }
+    }
     float scale = viewH_ > 0 ? (float)viewH_ / (viewHeight / std::max(0.05f, zoom)) : 1.f;
     camera.scale = scale;
     float vw = viewW_ / scale, vh = viewH_ / scale;
@@ -803,6 +827,16 @@ void World::snapCamera() {
 }
 
 void World::updateCamera(float dt) {
+    if (is3d) {
+        for (auto& in : instances) {
+            const TypeRT& t = types[(size_t)in.type];
+            if (!t.camera || in.dead) continue;
+            Vec3 goal = to3D(in.x, in.y, in.z + t.h * 0.5f);
+            float k = 1.f - std::exp(-t.cam.smoothing * dt);
+            cam3d.target = cam3d.target + (goal - cam3d.target) * k;
+            break;
+        }
+    }
     // Zoom suave (ação "Zoom da câmera"), mantendo o centro da visão.
     float oldScale = camera.scale;
     if (zoomRate > 0 && zoom != zoomTarget) zoom = approach(zoom, zoomTarget, zoomRate * dt);
@@ -1007,6 +1041,10 @@ void World::runAction(const Json& a, int self, int other) {
         if (q == 0) q = 1;
     } else if (ty == "completeQuest") {
         state.quests[a.getStr("quest")] = 2;
+    } else if (ty == "camera3d") {
+        cam3d.yaw = std::fmod(cam3d.yaw + (float)a.getNum("turn", 0) + 360.f, 360.f);
+        if (a.getNum("pitch", 0) > 0) cam3d.pitch = clampf((float)a.getNum("pitch"), 5, 89);
+        if (a.getNum("distance", 0) > 0) cam3d.distance = (float)a.getNum("distance") * tileSize;
     } else if (ty == "cameraZoom") {
         zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
         float secs = (float)a.getNum("seconds", 0.5);

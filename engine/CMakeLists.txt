@@ -19,6 +19,7 @@ set(MG_CORE_SOURCES
     src/game/World.cpp
     src/render/Image.cpp
     src/render/SceneRenderer.cpp
+    src/render/Scene3D.cpp
     src/render/SoftRenderer.cpp
     src/editor/Editor.cpp
     third_party/stb_impl.cpp
