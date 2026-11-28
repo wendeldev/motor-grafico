@@ -155,6 +155,9 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   os muros, o céu — com um **mapa de ambiente** atualizado em volta da câmera. Quanto mais áspero o material,
   mais borrado o reflexo. Desligue em Fases (*Reflexos do cenário nos metais*) para voltar ao reflexo só do
   céu, mais leve.
+- **Oclusão de ambiente**: cantos, a base dos muros e o chão encostado nos blocos ficam mais escuros, como na
+  vida real (a luz do céu chega menos ali). Ajuste a força em Fases (*Oclusão de ambiente*, 0 = desligada).
+  Modelos .glb com textura de oclusão (*Ambient Occlusion* assada no Blender) também a usam.
 - **Céu e neblina**: no mesmo lugar, *Céu em degradê* (cor do alto e do horizonte; o horizonte acompanha a
   inclinação da câmera) e a **neblina** (início e fim em tiles a partir da câmera; fim 0 = sem). A neblina
   usa a cor do horizonte, então o que está longe se funde ao céu. Para noite: céu escuro, ambiente baixo e

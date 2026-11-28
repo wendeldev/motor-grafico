@@ -625,6 +625,57 @@ int main(int argc, char** argv) {
         std::printf("%s Reflexos com mapa de ambiente\n", okr ? "[ok]   " : "[FALHA]");
         ok = ok && okr;
     }
+    // Oclusão de ambiente: só luz ambiente; o chão junto ao pilar fica mais escuro que o chão livre.
+    {
+        auto scene = [&](double ao, std::vector<uint8_t>& img, View3D& v) {
+            Json p = newProject("ao");
+            Json& sc = p["scenes"][0];
+            sc["cols"] = 9; sc["rows"] = 9; sc["projection"] = "3d";
+            normalizeProject(p);
+            Json& L = sc["lighting"];
+            L["sunIntensity"] = 0.0; L["ambient"] = 1.0; L["shadows"] = false; L["sky"] = false; L["ao"] = ao;
+            Json fl = sc["layers"][1];
+            fl["solid"] = false; fl["height3d"] = 0.0;
+            for (int i = 0; i < 81; ++i) fl["tiles"][(size_t)i] = 0;
+            Json pil = fl;
+            pil["id"] = "pilar"; pil["solid"] = true; pil["height3d"] = 2.0;
+            for (int i = 0; i < 81; ++i) pil["tiles"][(size_t)i] = -1;
+            pil["tiles"][(size_t)(4 * 9 + 4)] = 0;
+            Json layers = Json::array();
+            layers.push(sc["layers"][0]); layers.push(fl); layers.push(pil); layers.push(sc["layers"][2]);
+            sc["layers"] = layers;
+            normalizeProject(p);
+            World w;
+            std::string e;
+            w.init(p, "", true, e);
+            w.loadScene(sc.getStr("id"), e);
+            v = makeView3D(World::to3D(4.5f * 32, 4.5f * 32, 0), 0, 75, 360, 60, W, H);
+            DrawList3D d;
+            buildScene3D(w, v, d);
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        auto lum = [&](const std::vector<uint8_t>& img, const View3D& v, float tx, float ty, float z) {
+            float sx, sy, dd;
+            v.toScreen(World::to3D(tx * 32, ty * 32, z), sx, sy, dd);
+            const uint8_t* px = &img[((size_t)sy * W + (size_t)sx) * 4];
+            return (px[0] + px[1] + px[2]) / 3.f;
+        };
+        std::vector<uint8_t> img;
+        View3D v;
+        scene(1.0, img, v);
+        writePng(out + "/screenshot_oclusao.png", W, H, img.data());
+        // Chão ao sul do pilar, encostado (a câmera vê de frente) x chão livre.
+        float nearW = lum(img, v, 4.5f, 5.08f, 0), farW = lum(img, v, 7.5f, 4.5f, 0);
+        float wallBase = lum(img, v, 4.5f, 5.0f, 2), wallTop = lum(img, v, 4.5f, 5.0f, 62);   // face sul do pilar
+        scene(0.0, img, v);
+        float nearOff = lum(img, v, 4.5f, 5.08f, 0), farOff = lum(img, v, 7.5f, 4.5f, 0);
+        bool oka = nearW < farW * 0.85f && wallBase < wallTop * 0.85f && std::fabs(nearOff - farOff) < 4;
+        std::printf("oclusão: chão junto ao pilar %.0f x livre %.0f; base do pilar %.0f x topo %.0f; desligada %.0f x %.0f\n",
+                    nearW, farW, wallBase, wallTop, nearOff, farOff);
+        std::printf("%s Oclusão de ambiente\n", oka ? "[ok]   " : "[FALHA]");
+        ok = ok && oka;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

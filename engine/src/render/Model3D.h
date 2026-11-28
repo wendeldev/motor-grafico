@@ -34,6 +34,8 @@ struct ModelMaterial {
     float metallic = 1, roughness = 1, normalScale = 1;
     Color emissive{0, 0, 0, 1};
     std::string normalTexture, mrTexture, emissiveTexture;   // mrTexture: G = rugosidade, B = metal
+    std::string occlusionTexture;     // oclusão de ambiente (canal R)
+    float occlusionStrength = 1;
 };
 
 struct ModelPart {

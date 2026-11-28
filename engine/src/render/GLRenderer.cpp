@@ -37,6 +37,7 @@ static const char* kVS3 =
     "attribute vec3 a_normal;\n"
     "attribute vec2 a_raw;\n"
     "attribute vec4 a_tangent;\n"
+    "attribute float a_ao;\n"
     "uniform mat4 u_mvp;\n"
     "uniform mat4 u_lightMvp;\n"
     "uniform vec3 u_sunDir;\n"
@@ -48,7 +49,9 @@ static const char* kVS3 =
     "varying vec4 v_tangent;\n"
     "varying vec3 v_world;\n"
     "varying vec4 v_shadow;\n"
+    "varying float v_ao;\n"
     "void main() {\n"
+    "  v_ao = a_ao;\n"
     "  v_uv = a_uv;\n"
     "  v_raw = a_raw;\n"
     "  v_color = a_color;\n"
@@ -76,6 +79,11 @@ static const char* kFS3 =
     "uniform vec4 u_nrmRect;\n"
     "uniform vec4 u_mrRect;\n"
     "uniform vec4 u_emRect;\n"
+    "uniform sampler2D u_aoTex;\n"
+    "uniform vec4 u_aoRect;\n"
+    "uniform float u_hasAo;\n"
+    "uniform float u_aoStrength;\n"
+    "varying float v_ao;\n"
     "uniform float u_cutout;\n"
     "uniform float u_lit;\n"
     "uniform float u_shadowOn;\n"
@@ -207,9 +215,11 @@ static const char* kFS3 =
     "                     lit(p.xy + vec2(-t, t), p.z) + lit(p.xy + vec2(t, t), p.z));\n"
     "      }\n"
     "    }\n"
-    "    vec3 albedo = c.rgb;\n"
+    "    vec3 albedo = c.rgb;\n"    // Oclusão de ambiente: cantos dos blocos (por vértice) e textura do modelo; só na luz indireta.
+    "    float ao = v_ao;\n"
+    "    if (u_hasAo > 0.5) ao *= mix(1.0, texture2D(u_aoTex, sub(u_aoRect)).r, u_aoStrength);\n"
     // Ambiente: difusa; no PBR, metais refletem o ambiente com a própria cor (menos quanto mais ásperos).
-    "    vec3 outc = albedo * u_ambient;\n"
+    "    vec3 outc = albedo * u_ambient * ao;\n"
     "    if (u_pbr > 0.5) {\n"
     "      vec3 F0 = mix(vec3(0.04), albedo, metal);\n"
     "      vec3 r = reflect(-v, n);\n"
@@ -219,7 +229,7 @@ static const char* kFS3 =
     // Mapa de ambiente: reflexo da cena; quanto mais áspero, mais borrado (nível de mip maior).
     "      if (u_useEnv > 0.5) env = textureCube(u_env, r, rough * 7.0).rgb;\n"
     "#endif\n"
-    "      outc = u_ambient * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough);\n"
+    "      outc = (u_ambient * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough)) * ao;\n"
     "    }\n"
     "    outc += shade(n, v, u_sunDir, u_sunColor * sh, albedo, metal, rough);\n"
     "    for (int i = 0; i < 8; i++) {\n"
@@ -236,7 +246,7 @@ static const char* kFS3 =
     "        vec3 pw = v_world + ng * 1.5 + l * u_shadowPush;\n"
     "        lc *= pointShadow(sl, pw - u_lightPos[i], u_lightRadius[i]);\n"
     "      }\n"
-    "      outc += 0.65 * shade(n, v, l, lc, albedo, metal, rough) + 0.35 * albedo * lc * (1.0 - metal);\n"
+    "      outc += 0.65 * shade(n, v, l, lc, albedo, metal, rough) + 0.35 * albedo * lc * (1.0 - metal) * ao;\n"
     "    }\n"
     "    rgb = outc;\n"
     "    vec3 em = u_emissive;\n"
@@ -387,6 +397,7 @@ bool GLRenderer::init(std::string& err) {
             glBindAttribLocation(p3, 3, "a_normal");
             glBindAttribLocation(p3, 4, "a_raw");
             glBindAttribLocation(p3, 5, "a_tangent");
+            glBindAttribLocation(p3, 6, "a_ao");
             glLinkProgram(p3);
             glDeleteShader(v3);
             glDeleteShader(f3);
@@ -404,8 +415,9 @@ bool GLRenderer::init(std::string& err) {
         // Sombras de luzes pontuais: um cubo por luz, nas unidades de textura 5.. (0-4 já usadas).
         GLint units = 8;
         glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
-        envSlot_ = units >= 6;
-        cubeSlots_ = std::max(0, std::min(4, (int)units - 6));
+        // Unidades: 0 cor, 1 sombra do sol, 2-4 normais/metal/emissivo, 5 oclusão, 6 ambiente, 7.. luzes.
+        envSlot_ = units >= 7;
+        cubeSlots_ = std::max(0, std::min(4, (int)units - 7));
         std::string fs3 = "#define POINT_SHADOWS " + std::to_string(cubeSlots_) + "\n#define ENV_MAP " +
                           std::to_string(envSlot_ ? 1 : 0) + "\n" + kFS3;
         if (!link(kVS3, fs3.c_str(), program3d_) || !link(kVSShadow, kFSShadow, programShadow_)) return false;
@@ -618,11 +630,11 @@ bool GLRenderer::ensureCube(int k) {
 void GLRenderer::uploadBatch(const Batch3D& b, const Entry* e) {
     float du = e->u1 - e->u0, dv = e->v1 - e->v0;
     verts_.clear();
-    verts_.reserve(b.verts.size() * 18);
+    verts_.reserve(b.verts.size() * 19);
     for (const Vertex3D& v : b.verts)
         verts_.insert(verts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a, v.nx, v.ny, v.nz,
-                                     v.u, v.v, v.tx, v.ty, v.tz, v.tw});
-    const GLsizei stride = 18 * sizeof(float);
+                                     v.u, v.v, v.tx, v.ty, v.tz, v.tw, v.ao});
+    const GLsizei stride = 19 * sizeof(float);
     glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(verts_.size() * sizeof(float)), verts_.data(), GL_STREAM_DRAW);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
@@ -630,6 +642,7 @@ void GLRenderer::uploadBatch(const Batch3D& b, const Entry* e) {
     glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (const void*)(9 * sizeof(float)));
     glVertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(12 * sizeof(float)));
     glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(14 * sizeof(float)));
+    glVertexAttribPointer(6, 1, GL_FLOAT, GL_FALSE, stride, (const void*)(18 * sizeof(float)));
 }
 
 void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
@@ -644,7 +657,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     Entry whiteEntry;
     whiteEntry.tex = white_;
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
+    for (GLuint a = 0; a < 7; ++a) glEnableVertexAttribArray(a);
 
     // Quem projeta sombra (blocos, modelos, silhuetas de sprites): enviado uma vez para a GPU e
     // reaproveitado pela passada do sol e pelas 6 faces de cada luz pontual com sombra.
@@ -661,12 +674,12 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         for (const Batch3D& b : list.batches) {
             if (b.translucent || !b.caster || b.verts.empty()) continue;   // inclui as silhuetas (shadowOnly)
             const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
-            Range r{(GLint)(casterVerts_.size() / 18), (GLsizei)b.verts.size(), e->tex, Vec3(1e30f, 1e30f, 1e30f),
+            Range r{(GLint)(casterVerts_.size() / 19), (GLsizei)b.verts.size(), e->tex, Vec3(1e30f, 1e30f, 1e30f),
                     Vec3(-1e30f, -1e30f, -1e30f)};
             float du = e->u1 - e->u0, dv = e->v1 - e->v0;
             for (const Vertex3D& v : b.verts) {
                 casterVerts_.insert(casterVerts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a,
-                                                         v.nx, v.ny, v.nz, v.u, v.v, v.tx, v.ty, v.tz, v.tw});
+                                                         v.nx, v.ny, v.nz, v.u, v.v, v.tx, v.ty, v.tz, v.tw, v.ao});
                 r.lo = Vec3(std::min(r.lo.x, v.x), std::min(r.lo.y, v.y), std::min(r.lo.z, v.z));
                 r.hi = Vec3(std::max(r.hi.x, v.x), std::max(r.hi.y, v.y), std::max(r.hi.z, v.z));
             }
@@ -675,10 +688,10 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         if (!casterVbo_) glGenBuffers(1, &casterVbo_);
         glBindBuffer(GL_ARRAY_BUFFER, casterVbo_);
         glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(casterVerts_.size() * sizeof(float)), casterVerts_.data(), GL_STREAM_DRAW);
-        const GLsizei stride = 18 * sizeof(float);
+        const GLsizei stride = 19 * sizeof(float);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
         glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
-        for (GLuint a = 2; a < 6; ++a) glDisableVertexAttribArray(a);
+        for (GLuint a = 2; a < 7; ++a) glDisableVertexAttribArray(a);
     }
     auto beginDepthPass = [&](GLuint fbo, int size) {
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -740,7 +753,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
 
     // 2) Configuração do programa da cena (vale para o mapa de ambiente e para a tela).
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
+    for (GLuint a = 0; a < 7; ++a) glEnableVertexAttribArray(a);
     glUseProgram(program3d_);
     glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_mvp"), 1, GL_FALSE, list.viewProj.m);
     glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_lightMvp"), 1, GL_FALSE, L.lightViewProj.m);
@@ -766,8 +779,8 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     // Cubos de sombra nas unidades 6.. (a 5 é o mapa de ambiente).
     for (int k = 0; k < cubeSlots_; ++k) {
         std::string nm = "u_cube" + std::to_string(k);
-        glUniform1i(glGetUniformLocation(program3d_, nm.c_str()), 6 + k);
-        glActiveTexture(GL_TEXTURE6 + (GLenum)k);
+        glUniform1i(glGetUniformLocation(program3d_, nm.c_str()), 7 + k);
+        glActiveTexture(GL_TEXTURE7 + (GLenum)k);
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubeTex_[k]);
     }
     glActiveTexture(GL_TEXTURE0);
@@ -809,8 +822,11 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     glUniform1i(glGetUniformLocation(program3d_, "u_nrmTex"), 2);
     glUniform1i(glGetUniformLocation(program3d_, "u_mrTex"), 3);
     glUniform1i(glGetUniformLocation(program3d_, "u_emTex"), 4);
+    glUniform1i(glGetUniformLocation(program3d_, "u_aoTex"), 5);
+    GLint uAoS = glGetUniformLocation(program3d_, "u_aoStrength");
     struct Extra { const char* has; const char* rect; GLenum unit; };
-    const Extra extras[3] = {{"u_hasNrm", "u_nrmRect", GL_TEXTURE2}, {"u_hasMr", "u_mrRect", GL_TEXTURE3}, {"u_hasEm", "u_emRect", GL_TEXTURE4}};
+    const Extra extras[4] = {{"u_hasNrm", "u_nrmRect", GL_TEXTURE2}, {"u_hasMr", "u_mrRect", GL_TEXTURE3},
+                             {"u_hasEm", "u_emRect", GL_TEXTURE4}, {"u_hasAo", "u_aoRect", GL_TEXTURE5}};
     auto sendMaterial = [&](const Batch3D& b) {
         const Material3D& m = b.mat;
         glUniform1f(uPbr, m.pbr ? 1.f : 0.f);
@@ -819,8 +835,9 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         glUniform1f(uNS, m.normalScale);
         glUniform3f(uEm, m.emissive.r, m.emissive.g, m.emissive.b);
         glUniform1f(uPush, b.shadowPush);
-        const int texs[3] = {m.normalTex, m.mrTex, m.emissiveTex};
-        for (int k = 0; k < 3; ++k) {
+        glUniform1f(uAoS, m.aoStrength);
+        const int texs[4] = {m.normalTex, m.mrTex, m.emissiveTex, m.aoTex};
+        for (int k = 0; k < 4; ++k) {
             const Entry* x = texs[k] >= 0 && texs[k] < (int)ents.size() ? ents[(size_t)texs[k]] : nullptr;
             glUniform1f(glGetUniformLocation(program3d_, extras[k].has), x ? 1.f : 0.f);
             glActiveTexture(extras[k].unit);
@@ -841,7 +858,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     GLint uCut = glGetUniformLocation(program3d_, "u_cutout"), uLit = glGetUniformLocation(program3d_, "u_lit");
     GLint uMvp3 = glGetUniformLocation(program3d_, "u_mvp"), uEye3 = glGetUniformLocation(program3d_, "u_eye"),
           uUseEnv = glGetUniformLocation(program3d_, "u_useEnv"), uFogEnd = glGetUniformLocation(program3d_, "u_fogEnd");
-    glUniform1i(glGetUniformLocation(program3d_, "u_env"), 5);
+    glUniform1i(glGetUniformLocation(program3d_, "u_env"), 6);
     auto drawBatches = [&]() {
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
@@ -883,7 +900,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         int faces = jump ? 6 : 1;
         if (jump) { envProbe_ = L.probe; envReady_ = 0; envFace_ = 0; }
         else if (envFace_ == 0) envProbe_ = L.probe;   // novo ciclo: acompanha a câmera
-        glActiveTexture(GL_TEXTURE5);
+        glActiveTexture(GL_TEXTURE6);
         glBindTexture(GL_TEXTURE_CUBE_MAP, 0);         // não lê o cubo enquanto desenha nele
         glActiveTexture(GL_TEXTURE0);
         glUniform1f(uUseEnv, 0.f);
@@ -954,17 +971,17 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     if (L.sky && program_) renderSkyGradient(L.skyTop, L.skyHorizon, L.horizonY, w, h);
     glUseProgram(program3d_);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    for (GLuint a = 0; a < 6; ++a) glEnableVertexAttribArray(a);
+    for (GLuint a = 0; a < 7; ++a) glEnableVertexAttribArray(a);
     glUniformMatrix4fv(uMvp3, 1, GL_FALSE, list.viewProj.m);
     glUniform3f(uEye3, L.eye.x, L.eye.y, L.eye.z);
     glUniform1f(uUseEnv, useEnv ? 1.f : 0.f);
-    glActiveTexture(GL_TEXTURE5);
+    glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_CUBE_MAP, useEnv ? envTex_ : 0);
     glActiveTexture(GL_TEXTURE0);
     drawBatches();
     glDepthMask(GL_TRUE);
     glDisable(GL_DEPTH_TEST);
-    for (GLuint a = 0; a < 6; ++a) glDisableVertexAttribArray(a);
+    for (GLuint a = 0; a < 7; ++a) glDisableVertexAttribArray(a);
 }
 
 void GLRenderer::renderSkyGradient(Color top, Color horizon, float horizonY, int w, int h) {

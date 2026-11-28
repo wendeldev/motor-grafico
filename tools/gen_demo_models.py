@@ -97,7 +97,7 @@ def tree():
 
 def chest():
     """Baú com material PBR completo: cor (textura), mapa de normais (tábuas em relevo, fechadura saliente)
-    e metal/rugosidade (madeira áspera, fechadura de metal polido)."""
+    metal/rugosidade (madeira áspera, fechadura de metal polido) e oclusão (sulcos mais escuros)."""
     im = Image.new("RGBA", (64, 64), (160, 105, 50, 255)); d = ImageDraw.Draw(im)
     for y in range(0, 64, 16): d.line([0, y, 63, y], fill=(110, 70, 30, 255))
     d.rectangle([0, 0, 63, 63], outline=(90, 55, 20, 255), width=3)
@@ -110,7 +110,7 @@ def chest():
         if x < 3 or x > 60 or y < 3 or y > 60: return 0.2
         if y % 16 in (0, 1): return 0.0
         return 0.5
-    nm = Image.new("RGB", (64, 64)); mr = Image.new("RGB", (64, 64))
+    nm = Image.new("RGB", (64, 64)); mr = Image.new("RGB", (64, 64)); occ = Image.new("RGB", (64, 64))
     for y in range(64):
         for x in range(64):
             dx = height(min(63, x + 1), y) - height(max(0, x - 1), y)
@@ -121,9 +121,12 @@ def chest():
             nm.putpixel((x, y), tuple(int(round((c * 0.5 + 0.5) * 255)) for c in n))
             lock = 26 <= x <= 37 and 22 <= y <= 38
             mr.putpixel((x, y), (255, 70 if lock else 210, 255 if lock else 0))   # G = rugosidade, B = metal
+            hh = height(x, y)
+            o = 255 if hh >= 0.5 else int(110 + 145 * hh / 0.5)   # sulcos e borda: menos luz ambiente
+            occ.putpixel((x, y), (o, o, o))
     g = GLB()
     P, N, T, I = box(1.0, 0.7, 0.7)
-    imgs = [g.image(png(im)), g.image(png(nm)), g.image(png(mr))]
+    imgs = [g.image(png(im)), g.image(png(nm)), g.image(png(mr)), g.image(png(occ))]
     prim = {"attributes": {"POSITION": g.floats(P, "VEC3"), "NORMAL": g.floats(N, "VEC3"), "TEXCOORD_0": g.floats(T, "VEC2")},
             "indices": g.indices(I), "material": 0}
     g.write(os.path.join(OUT, "bau.glb"), {
@@ -131,8 +134,8 @@ def chest():
         "meshes": [{"primitives": [prim]}],
         "materials": [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}, "metallicFactor": 1, "roughnessFactor": 1,
                                                 "metallicRoughnessTexture": {"index": 2}},
-                       "normalTexture": {"index": 1, "scale": 1}}],
-        "textures": [{"source": 0}, {"source": 1}, {"source": 2}],
+                       "normalTexture": {"index": 1, "scale": 1}, "occlusionTexture": {"index": 3, "strength": 1}}],
+        "textures": [{"source": 0}, {"source": 1}, {"source": 2}, {"source": 3}],
         "images": [{"bufferView": v, "mimeType": "image/png"} for v in imgs],
     })
 

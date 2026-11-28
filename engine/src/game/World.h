@@ -256,6 +256,7 @@ public:
         bool shadows = true;
         bool pointShadows = true;           // luzes pontuais (comportamento Luz) projetam sombra
         bool reflections = true;            // metais refletem a cena (mapa de ambiente)
+        float ao = 0.6f;                    // oclusão de ambiente dos blocos (0 = desligada, 1 = forte)
         // Céu e neblina
         bool sky = true;
         Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};

@@ -66,12 +66,56 @@ void frameUV(const SheetRT& s, int frame, float& u0, float& v0, float& u1, float
 }
 
 
-void buildTiles(const World& w, const LayerRT& l, DrawList3D& out) {
+// Oclusão de ambiente dos blocos ("estilo blocos"): para cada canto de face, três pontos logo à frente dele
+// (os dois lados e a diagonal); cada um dentro de um bloco (ou abaixo do chão) escurece o canto.
+struct AoGrid {
+    const World& w;
+    float ts;
+    std::vector<std::vector<std::pair<float, float>>> cells;   // intervalos [base, topo) sólidos por célula
+    explicit AoGrid(const World& world) : w(world), ts((float)world.tileSize), cells((size_t)(world.cols * world.rows)) {
+        for (const LayerRT& l : w.layers) {
+            if (l.kind != LayerKind::Tiles || !l.visible || l.height3d <= 0) continue;
+            for (int i = 0; i < w.cols * w.rows; ++i)
+                if (l.tiles[(size_t)i] >= 0) cells[(size_t)i].push_back({l.elevation3d, l.elevation3d + l.height3d});
+        }
+    }
+    bool solid(float x, float y, float z) const {
+        if (z < 0) return true;   // abaixo do chão
+        int c = (int)std::floor(x / ts), r = (int)std::floor(y / ts);
+        if (c < 0 || r < 0 || c >= w.cols || r >= w.rows) return false;
+        for (auto& iv : cells[(size_t)(r * w.cols + c)]) if (z >= iv.first && z < iv.second) return true;
+        return false;
+    }
+    // Canto v (mapa: x leste, y sul, z cima) de uma face com normal n e centro m.
+    float at(Vec3 v, Vec3 n, Vec3 m, float strength) const {
+        if (strength <= 0) return 1;
+        const float e = 3.f;
+        Vec3 t1 = std::fabs(n.x) > 0.5f ? Vec3(0, 1, 0) : Vec3(1, 0, 0);
+        Vec3 t2 = std::fabs(n.z) > 0.5f ? Vec3(0, 1, 0) : Vec3(0, 0, 1);
+        if (std::fabs(n.z) > 0.5f) t1 = Vec3(1, 0, 0);
+        float s1 = (v - m).dot(t1) >= 0 ? 1.f : -1.f, s2 = (v - m).dot(t2) >= 0 ? 1.f : -1.f;
+        Vec3 f = v + n * e;
+        Vec3 p1 = f + t1 * (s1 * e) - t2 * (s2 * e), p2 = f - t1 * (s1 * e) + t2 * (s2 * e), pc = f + t1 * (s1 * e) + t2 * (s2 * e);
+        bool a = solid(p1.x, p1.y, p1.z), b = solid(p2.x, p2.y, p2.z), c = solid(pc.x, pc.y, pc.z);
+        int k = (a && b) ? 3 : (int)a + (int)b + (int)c;
+        return 1.f - strength * 0.25f * (float)k;
+    }
+};
+
+void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStrength, DrawList3D& out) {
     int tex = sheetTex(w, out, l.sheet);
     const SheetRT* sh = l.sheet >= 0 ? &w.sheets[(size_t)l.sheet] : nullptr;
     const float ts = (float)w.tileSize;
     const float z0 = l.elevation3d, h = l.height3d;
     auto at = [&](int c, int r) { return (c < 0 || r < 0 || c >= w.cols || r >= w.rows) ? -1 : l.tiles[(size_t)(r * w.cols + c)]; };
+    // Face com os cantos em coordenadas do mapa (x, y, z), normal do mapa (y para o sul) e oclusão por canto.
+    auto face = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 nMap, float u0, float v0, float u1, float v1, Color col) {
+        Vec3 m = (a + b + c + d) * 0.25f;
+        float o[4] = {ao.at(a, nMap, m, aoStrength), ao.at(b, nMap, m, aoStrength), ao.at(c, nMap, m, aoStrength),
+                      ao.at(d, nMap, m, aoStrength)};
+        auto P = [](Vec3 p) { return World::to3D(p.x, p.y, p.z); };
+        out.quad(tex, false, P(a), P(b), P(c), P(d), u0, v0, u1, v1, col, Vec3(nMap.x, -nMap.y, nMap.z), true, false, o);
+    };
     for (int r = 0; r < w.rows; ++r) {
         for (int c = 0; c < w.cols; ++c) {
             int v = at(c, r);
@@ -79,24 +123,20 @@ void buildTiles(const World& w, const LayerRT& l, DrawList3D& out) {
             float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
             if (sh && tex >= 0) frameUV(*sh, sh->animatedTile(v, w.time), u0, v0, u1, v1);
             Color base = tex >= 0 ? Color(1, 1, 1, l.opacity) : Color(0.8f, 0.2f, 0.8f, l.opacity);
-            const Vec3 up(0, 0, 1), south(0, -1, 0), north(0, 1, 0), east(1, 0, 0), west(-1, 0, 0);
             float x0 = c * ts, x1 = (c + 1) * ts, y0 = r * ts, y1 = (r + 1) * ts;
             // Topo (ou chão plano). Vértices em sentido anti-horário visto de cima.
             float zt = z0 + h;
-            Vec3 a = World::to3D(x0, y1, zt), b = World::to3D(x1, y1, zt), cc = World::to3D(x1, y0, zt), d = World::to3D(x0, y0, zt);
-            out.quad(tex, false, a, b, cc, d, u0, v0, u1, v1, base, up);
+            face(Vec3(x0, y1, zt), Vec3(x1, y1, zt), Vec3(x1, y0, zt), Vec3(x0, y0, zt), Vec3(0, 0, 1), u0, v0, u1, v1, base);
             if (h <= 0) continue;
-            // Laterais: só as que não encostam num bloco vizinho da mesma camada.
-            // Laterais com a normal de cada lado: o shader calcula a luz (sol, ambiente, luzes pontuais).
-            Color dark = base, mid = base, light = base;
+            // Laterais: só as que não encostam num bloco vizinho da mesma camada; normal do mapa (y = sul).
             if (at(c, r + 1) < 0)  // sul
-                out.quad(tex, false, World::to3D(x0, y1, z0), World::to3D(x1, y1, z0), World::to3D(x1, y1, zt), World::to3D(x0, y1, zt), u0, v0, u1, v1, light, south);
+                face(Vec3(x0, y1, z0), Vec3(x1, y1, z0), Vec3(x1, y1, zt), Vec3(x0, y1, zt), Vec3(0, 1, 0), u0, v0, u1, v1, base);
             if (at(c, r - 1) < 0)  // norte
-                out.quad(tex, false, World::to3D(x1, y0, z0), World::to3D(x0, y0, z0), World::to3D(x0, y0, zt), World::to3D(x1, y0, zt), u0, v0, u1, v1, dark, north);
+                face(Vec3(x1, y0, z0), Vec3(x0, y0, z0), Vec3(x0, y0, zt), Vec3(x1, y0, zt), Vec3(0, -1, 0), u0, v0, u1, v1, base);
             if (at(c + 1, r) < 0)  // leste
-                out.quad(tex, false, World::to3D(x1, y1, z0), World::to3D(x1, y0, z0), World::to3D(x1, y0, zt), World::to3D(x1, y1, zt), u0, v0, u1, v1, mid, east);
+                face(Vec3(x1, y1, z0), Vec3(x1, y0, z0), Vec3(x1, y0, zt), Vec3(x1, y1, zt), Vec3(1, 0, 0), u0, v0, u1, v1, base);
             if (at(c - 1, r) < 0)  // oeste
-                out.quad(tex, false, World::to3D(x0, y0, z0), World::to3D(x0, y1, z0), World::to3D(x0, y1, zt), World::to3D(x0, y0, zt), u0, v0, u1, v1, mid, west);
+                face(Vec3(x0, y0, z0), Vec3(x0, y1, z0), Vec3(x0, y1, zt), Vec3(x0, y0, zt), Vec3(-1, 0, 0), u0, v0, u1, v1, base);
         }
     }
 }
@@ -154,6 +194,8 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         mat.normalTex = p.mat.normalTexture.empty() ? -1 : out.texture(p.mat.normalTexture);
         mat.mrTex = p.mat.mrTexture.empty() ? -1 : out.texture(p.mat.mrTexture);
         mat.emissiveTex = p.mat.emissiveTexture.empty() ? -1 : out.texture(p.mat.emissiveTexture);
+        mat.aoTex = p.mat.occlusionTexture.empty() ? -1 : out.texture(p.mat.occlusionTexture);
+        mat.aoStrength = p.mat.occlusionStrength;
         Batch3D& b = out.batch(tex, false, true, &mat);
         b.verts.reserve(b.verts.size() + p.verts.size());
         // Arquivo: Y para cima, frente em +Z. Mapa: x leste, y sul (frente do modelo), z para cima.
@@ -303,10 +345,12 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         lt.lights.push_back(lights[i].second);
         if (lights[i].second.shadow && lt.shadowLights.size() < kMaxShadowLights) lt.shadowLights.push_back((int)i);
     }
+    lt.aoStrength = L.ao;
+    AoGrid aoGrid(w);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
         if (!l.visible) continue;
-        if (l.kind == LayerKind::Tiles) buildTiles(w, l, out);
+        if (l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, L.ao, out);
         else if (l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
     }
     assignLights(out, 4.f * w.tileSize);

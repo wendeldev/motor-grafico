@@ -2048,6 +2048,7 @@ static void testPbrShadowsLights() {
     CHECK(cm.pbr && cm.metallic == 1 && cm.roughness == 1);
     CHECK(cm.normalTexture.compare(0, 6, "model:") == 0 && cm.mrTexture.compare(0, 6, "model:") == 0);
     CHECK(cm.normalTexture != chest->parts[0].texture && cm.mrTexture != cm.normalTexture);
+    CHECK(cm.occlusionTexture.compare(0, 6, "model:") == 0 && cm.occlusionStrength == 1);
     Image nm;
     CHECK(loadImage(cm.normalTexture, nm) && nm.w == 64);
     auto tree = loadModel(dir + "/models/arvore.glb");
@@ -2120,6 +2121,69 @@ static void testPbrShadowsLights() {
     CHECK(all == 20);
 }
 
+static void testAmbientOcclusion() {
+    // Fase 3D: chão plano e um pilar de 2 tiles no centro.
+    auto make = [](double ao, World& w) {
+        Json p = newProject("ao");
+        Json& sc = p["scenes"][0];
+        sc["cols"] = 7; sc["rows"] = 7; sc["projection"] = "3d";
+        normalizeProject(p);
+        sc["lighting"]["ao"] = ao;
+        Json& fl = sc["layers"][1];
+        fl["solid"] = false; fl["height3d"] = 0.0;
+        for (int i = 0; i < 49; ++i) fl["tiles"][(size_t)i] = 0;
+        Json pil = fl;
+        pil["id"] = "pilar"; pil["solid"] = true; pil["height3d"] = 2.0;
+        for (int i = 0; i < 49; ++i) pil["tiles"][(size_t)i] = -1;
+        pil["tiles"][(size_t)(3 * 7 + 3)] = 0;
+        Json layers = Json::array();
+        layers.push(sc["layers"][0]); layers.push(fl); layers.push(pil); layers.push(sc["layers"][2]);
+        sc["layers"] = layers;
+        normalizeProject(p);
+        std::string err;
+        w.init(p, "", true, err);
+        w.loadScene(sc.getStr("id"), err);
+    };
+    World w;
+    make(0.6, w);
+    View3D v = makeView3D(World::to3D(3.5f * 32, 3.5f * 32, 0), 0, 50, 300, 60, 1280, 800);
+    DrawList3D d;
+    buildScene3D(w, v, d);
+    CHECK_NEAR(d.lighting.aoStrength, 0.6, 1e-5);
+    // Procura vértices (mundo 3D: y = -y do mapa) e a oclusão de cada um.
+    auto aoAt = [&](const DrawList3D& dl, float x, float y, float z, Vec3 n) {
+        float best = -1;
+        for (auto& b : dl.batches)
+            for (auto& vx : b.verts)
+                if (std::fabs(vx.x - x) < 0.01f && std::fabs(vx.y + y) < 0.01f && std::fabs(vx.z - z) < 0.01f &&
+                    std::fabs(vx.nx - n.x) < 0.01f && std::fabs(vx.ny - n.y) < 0.01f && std::fabs(vx.nz - n.z) < 0.01f)
+                    best = vx.ao;
+        return best;
+    };
+    Vec3 up(0, 0, 1), east(1, 0, 0);
+    float floorTouch = aoAt(d, 4 * 32, 3 * 32, 0, up);      // canto do chão encostado no pilar (lado leste)
+    float floorFar = aoAt(d, 6 * 32, 6 * 32, 0, up);        // canto do chão longe de tudo
+    float wallBottom = aoAt(d, 4 * 32, 3 * 32, 0, east);    // base da face leste do pilar
+    float wallTop = aoAt(d, 4 * 32, 3 * 32, 64, east);      // topo da face leste
+    float topCorner = aoAt(d, 4 * 32, 3 * 32, 64, up);      // canto do topo do pilar (nada acima)
+    CHECK(floorTouch > 0 && floorTouch < 0.9f);
+    CHECK_NEAR(floorFar, 1, 1e-5);
+    CHECK(wallBottom > 0 && wallBottom < 0.9f);
+    CHECK_NEAR(wallTop, 1, 1e-5);
+    CHECK_NEAR(topCorner, 1, 1e-5);
+    // No canto do pilar o chão tem 1 vizinho ocupado; a base do muro tem 2 (chão abaixo e a diagonal).
+    CHECK_NEAR(floorTouch, 1 - 0.6f * 0.25f * 1, 1e-4);
+    CHECK_NEAR(wallBottom, 1 - 0.6f * 0.25f * 2, 1e-4);
+    // Desligada: tudo 1.
+    World w0;
+    make(0.0, w0);
+    DrawList3D d0;
+    buildScene3D(w0, v, d0);
+    int notOne = 0;
+    for (auto& b : d0.batches) for (auto& vx : b.verts) notOne += vx.ao != 1.f;
+    CHECK(notOne == 0);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -2140,6 +2204,7 @@ int main(int argc, char** argv) {
         {"Editar direto na vista 3D", testEdit3D},
         {"Morph targets (deformações)", testMorphTargets},
         {"PBR, sombra de sprites e muitas luzes", testPbrShadowsLights},
+        {"Oclusão de ambiente", testAmbientOcclusion},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

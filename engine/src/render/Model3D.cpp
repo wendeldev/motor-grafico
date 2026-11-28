@@ -688,6 +688,8 @@ struct Gltf {
                 mt.normalTexture = texOf(mat.get("normalTexture"));
                 mt.normalScale = (float)mat.get("normalTexture").getNum("scale", 1);
                 mt.emissiveTexture = texOf(mat.get("emissiveTexture"));
+                mt.occlusionTexture = texOf(mat.get("occlusionTexture"));
+                mt.occlusionStrength = (float)mat.get("occlusionTexture").getNum("strength", 1);
                 const Json& ef = mat.get("emissiveFactor");
                 if (ef.size() == 3) mt.emissive = Color((float)ef[0].num(), (float)ef[1].num(), (float)ef[2].num(), 1);
                 else if (!mt.emissiveTexture.empty()) mt.emissive = Color(0, 0, 0, 1);   // spec: fator padrão 0

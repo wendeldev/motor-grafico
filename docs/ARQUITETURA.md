@@ -58,7 +58,8 @@ Cada lote tem material (PBR ou difuso; texturas extras de normais, metal/rugosid
 pedaços do mapa). Lotes `shadowOnly` (silhuetas de sprites viradas para o sol) só entram no mapa de sombras.
 Sombras de luzes pontuais: os lotes que projetam sombra vão para a GPU uma vez por quadro (`casterVbo_`) e são
 redesenhados no mapa do sol e nas 6 faces do cubo de cada luz com sombra (o shader é
-compilado com `POINT_SHADOWS` = quantos cubos cabem no aparelho, unidades 6–9). Mapa de ambiente (unidade 5,
+compilado com `POINT_SHADOWS` = quantos cubos cabem no aparelho, unidades 7–10). Oclusão do modelo: unidade 5;
+oclusão dos blocos: atributo por vértice (`Vertex3D::ao`). Mapa de ambiente (unidade 6,
 `ENV_MAP`): o mesmo desenho da cena (`drawBatches`) vai para uma face do cubo de reflexo por quadro, antes da tela.
 
 ## Formato do projeto

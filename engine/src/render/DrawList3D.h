@@ -16,6 +16,7 @@ struct Vertex3D {
     float r, g, b, a;
     float nx = 0, ny = 0, nz = 1;   // normal (iluminação)
     float tx = 1, ty = 0, tz = 0, tw = 1;   // tangente (mapa de normais)
+    float ao = 1;                           // oclusão de ambiente (1 = livre; menor = canto escuro)
 };
 
 // Material PBR (metal/rugosidade). Texturas: índices em DrawList3D::textures (-1 = nenhuma).
@@ -24,8 +25,11 @@ struct Material3D {
     float metallic = 0, roughness = 1, normalScale = 1;
     Color emissive{0, 0, 0, 1};
     int normalTex = -1, mrTex = -1, emissiveTex = -1;
+    int aoTex = -1;                          // oclusão do glTF (canal R)
+    float aoStrength = 1;
     bool operator==(const Material3D& o) const {
         return pbr == o.pbr && metallic == o.metallic && roughness == o.roughness && normalScale == o.normalScale &&
+               aoTex == o.aoTex && aoStrength == o.aoStrength &&
                emissive.r == o.emissive.r && emissive.g == o.emissive.g && emissive.b == o.emissive.b &&
                normalTex == o.normalTex && mrTex == o.mrTex && emissiveTex == o.emissiveTex;
     }
@@ -67,6 +71,7 @@ struct Lighting3D {
     bool sky = false;
     Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
     float horizonY = 0.6f;                   // altura do horizonte na tela (0 = topo, 1 = base)
+    float aoStrength = 0.6f;                 // oclusão de ambiente dos blocos (0 = desligada)
     // Reflexos (mapa de ambiente): de onde a cena é vista para o cubo de reflexo.
     bool reflections = false;
     Vec3 probe;
@@ -99,14 +104,19 @@ struct DrawList3D {
         return batches.back();
     }
     // Quadrilátero a-b-c-d (sentido anti-horário visto de frente), com a normal n.
+    // ao: oclusão por vértice (a, b, c, d) ou nulo (sem oclusão).
     void quad(int tex, bool translucent, Vec3 a, Vec3 b, Vec3 c, Vec3 d, float u0, float v0, float u1, float v1, Color col,
-              Vec3 n = Vec3(0, 0, 1), bool caster = true, bool shadowOnly = false) {
+              Vec3 n = Vec3(0, 0, 1), bool caster = true, bool shadowOnly = false, const float* ao = nullptr) {
         Batch3D& bt = batch(tex, translucent, caster && !translucent, nullptr, shadowOnly);
-        auto mk = [&](Vec3 p, float u, float v) {
-            return Vertex3D{p.x, p.y, p.z, u, v, col.r, col.g, col.b, col.a, n.x, n.y, n.z};
+        auto mk = [&](Vec3 p, float u, float v, int i) {
+            Vertex3D vx{p.x, p.y, p.z, u, v, col.r, col.g, col.b, col.a, n.x, n.y, n.z};
+            if (ao) vx.ao = ao[i];
+            return vx;
         };
-        const Vertex3D va = mk(a, u0, v1), vb = mk(b, u1, v1), vc = mk(c, u1, v0), vd = mk(d, u0, v0);
-        bt.verts.insert(bt.verts.end(), {va, vb, vc, va, vc, vd});
+        const Vertex3D va = mk(a, u0, v1, 0), vb = mk(b, u1, v1, 1), vc = mk(c, u1, v0, 2), vd = mk(d, u0, v0, 3);
+        // Diagonal pela qual a oclusão interpola melhor (evita o degradê "torto" nos cantos).
+        if (ao && ao[0] + ao[2] < ao[1] + ao[3]) bt.verts.insert(bt.verts.end(), {va, vb, vd, vb, vc, vd});
+        else bt.verts.insert(bt.verts.end(), {va, vb, vc, va, vc, vd});
     }
     size_t triangles() const {
         size_t n = 0;

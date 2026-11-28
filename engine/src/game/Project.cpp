@@ -262,7 +262,7 @@ void normalizeProject(Json& p) {
             // Fases 3D: sol (direção em graus), ambiente, sombras reais, céu e neblina (em tiles; 0 = sem).
             Json l = Json::object();
             l["sunYaw"] = 135.0; l["sunPitch"] = 50.0; l["sunIntensity"] = 0.65; l["ambient"] = 0.5;
-            l["sunColor"] = "#fff5e0"; l["ambientColor"] = "#f2f7ff"; l["shadows"] = true; l["pointShadows"] = true; l["reflections"] = true;
+            l["sunColor"] = "#fff5e0"; l["ambientColor"] = "#f2f7ff"; l["shadows"] = true; l["pointShadows"] = true; l["reflections"] = true; l["ao"] = 0.6;
             l["sky"] = true; l["skyTop"] = "#5a9af2"; l["skyHorizon"] = "#c0def9"; l["fogStart"] = 0.0; l["fogEnd"] = 0.0;
             s["lighting"] = l;
         }

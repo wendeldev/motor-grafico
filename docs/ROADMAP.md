@@ -154,8 +154,14 @@ quando a câmera pula longe); mipmaps dão o borrado dos materiais ásperos. Só
 superfícies lisas). Limite: reflexo "do infinito" (sem correção de paralaxe), então objetos muito perto do
 metal aparecem um pouco deslocados; o cubo atualiza com ~6 quadros de atraso.
 
-**Ainda não incluído:**
-oclusão de ambiente, transparência parcial em modelos (alfa misturado).
+**Oclusão de ambiente ✅**: blocos e chão com oclusão por vértice ("estilo blocos": dois lados e a diagonal
+de cada canto, contra todas as camadas com altura e o chão), com a diagonal do quadrado escolhida para o
+degradê não entortar; força ajustável por fase; textura de oclusão do glTF (canal R, força) nos modelos.
+Afeta só a luz indireta (ambiente, reflexos, luz de preenchimento das tochas), não a luz direta.
+Não há oclusão em espaço de tela (SSAO): pesada demais para GLES2 no tablet e exigiria textura de profundidade.
+
+**Ainda não incluído:** transparência parcial em modelos (alfa misturado), contato modelo-chão além da
+sombra.
 
 ## O que não será prometido
 

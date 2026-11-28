@@ -303,6 +303,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
         light3d.shadows = lj.getBool("shadows", true);
         light3d.pointShadows = lj.getBool("pointShadows", true);
         light3d.reflections = lj.getBool("reflections", true);
+        light3d.ao = clampf(f(lj, "ao", 0.6f), 0.f, 1.f);
         light3d.sky = lj.getBool("sky", true);
         light3d.skyTop = Color::fromHex(lj.getStr("skyTop", "#5a9af2").c_str(), light3d.skyTop);
         light3d.skyHorizon = Color::fromHex(lj.getStr("skyHorizon", "#c0def9").c_str(), light3d.skyHorizon);

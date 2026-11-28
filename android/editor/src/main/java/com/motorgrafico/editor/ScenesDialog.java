@@ -180,6 +180,8 @@ public class ScenesDialog extends EditDialog {
                             Proj.put(li, "reflections", v);
                         }
                     }));
+            into.addView(Ui.stepper(ctx, "Oclusão de ambiente (cantos e encontros mais escuros; 0 = desligada)",
+                    li.optDouble("ao", 0.6), 0, 1, 0.1, ObjectTypesDialog.setter(li, "ao")));
             // Céu e neblina.
             into.addView(Ui.check(ctx, "Céu em degradê (desligado: cor de fundo da fase)", li.optBoolean("sky", true),
                     new Ui.Callback<Boolean>() {
