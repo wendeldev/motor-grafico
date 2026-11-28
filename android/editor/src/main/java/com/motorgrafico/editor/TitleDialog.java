@@ -51,10 +51,38 @@ public class TitleDialog {
                 }));
         box.addView(Ui.hint(act, "\"Continuar\" aparece quando o jogador já salvou (ação \"Salvar progresso\"). "
                 + "No editor, o botão Jogar começa direto na fase aberta, sem a tela de título."));
+        // Transição entre fases (padrão do jogo; cada ação "Ir para a fase" pode escolher outra).
+        final JSONObject tr = Proj.obj(Proj.obj(project, "settings"), "transition");
+        box.addView(Ui.divider(act));
+        box.addView(Ui.header(act, "Transição entre fases"));
+        box.addView(Ui.choice(act, "Tipo", Arrays.asList("none", "fade", "wipe", "circle"),
+                Arrays.asList("Nenhuma (corte seco)", "Escurecer", "Cortina", "Círculo no jogador"),
+                tr.optString("type", "none"), new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(tr, "type", v);
+                    }
+                }));
+        box.addView(Ui.stepper(act, "Duração (s)", tr.optDouble("seconds", 0.8), 0.1, 4, 0.1, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                Proj.put(tr, "seconds", v);
+            }
+        }));
+        box.addView(Ui.choice(act, "Cor", Arrays.asList("#000000", "#ffffff", "#1e3a5f", "#7a2e2e"),
+                Arrays.asList("Preto", "Branco", "Azul escuro", "Vermelho"), tr.optString("color", "#000000"),
+                new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(tr, "color", v);
+                    }
+                }));
+        box.addView(Ui.hint(act, "Vale ao trocar de fase e ao reiniciar (ex.: quando o herói cai). Cada ação "
+                + "\"Ir para a fase\" ou \"Reiniciar a fase\" pode usar outra transição."));
         ScrollView sv = new ScrollView(act);
         sv.addView(box);
         new AlertDialog.Builder(act)
-                .setTitle("Tela de título")
+                .setTitle("Tela de título e transições")
                 .setView(sv)
                 .setPositiveButton("Concluir", new DialogInterface.OnClickListener() {
                     @Override

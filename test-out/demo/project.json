@@ -1,0 +1,2332 @@
+{
+ "format": 1,
+ "name": "Exemplo de plataforma",
+ "nextId": 88,
+ "sheets": [
+  {
+   "id": "sheet_5",
+   "name": "Herói",
+   "file": "images/player.png",
+   "imgW": 256,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_6",
+   "name": "Slime",
+   "file": "images/slime.png",
+   "imgW": 128,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_7",
+   "name": "Moeda",
+   "file": "images/coin.png",
+   "imgW": 64,
+   "imgH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_8",
+   "name": "Tiles",
+   "file": "images/tiles.png",
+   "imgW": 128,
+   "imgH": 64,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_9",
+   "name": "Céu",
+   "file": "images/background.png",
+   "imgW": 384,
+   "imgH": 216,
+   "frameW": 384,
+   "frameH": 216,
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_10",
+   "name": "Colinas",
+   "file": "images/hills.png",
+   "imgW": 384,
+   "imgH": 216,
+   "frameW": 384,
+   "frameH": 216,
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_39",
+   "name": "Isométrico",
+   "file": "images/iso.png",
+   "imgW": 384,
+   "imgH": 64,
+   "frameW": 64,
+   "frameH": 64,
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_49",
+   "name": "Blocos 3D",
+   "file": "images/blocos3d.png",
+   "imgW": 160,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {}
+  }
+ ],
+ "animations": [
+  {
+   "id": "anim_11",
+   "name": "herói parado",
+   "sheet": "sheet_5",
+   "fps": 3,
+   "loop": true,
+   "frames": [0,1]
+  },
+  {
+   "id": "anim_12",
+   "name": "herói andando",
+   "sheet": "sheet_5",
+   "fps": 10,
+   "loop": true,
+   "frames": [2,3,4,5]
+  },
+  {
+   "id": "anim_13",
+   "name": "herói pulando",
+   "sheet": "sheet_5",
+   "fps": 1,
+   "loop": false,
+   "frames": [6]
+  },
+  {
+   "id": "anim_14",
+   "name": "herói atacando",
+   "sheet": "sheet_5",
+   "fps": 1,
+   "loop": false,
+   "frames": [7]
+  },
+  {
+   "id": "anim_15",
+   "name": "slime andando",
+   "sheet": "sheet_6",
+   "fps": 4,
+   "loop": true,
+   "frames": [0,1]
+  },
+  {
+   "id": "anim_16",
+   "name": "slime ferido",
+   "sheet": "sheet_6",
+   "fps": 1,
+   "loop": false,
+   "frames": [2]
+  },
+  {
+   "id": "anim_17",
+   "name": "slime atacando",
+   "sheet": "sheet_6",
+   "fps": 1,
+   "loop": false,
+   "frames": [3]
+  },
+  {
+   "id": "anim_18",
+   "name": "moeda girando",
+   "sheet": "sheet_7",
+   "fps": 8,
+   "loop": true,
+   "frames": [0,1,2,3]
+  }
+ ],
+ "sounds": [
+  {
+   "id": "snd_19",
+   "name": "moeda",
+   "file": "sounds/coin.wav"
+  },
+  {
+   "id": "snd_20",
+   "name": "pulo",
+   "file": "sounds/jump.wav"
+  },
+  {
+   "id": "snd_21",
+   "name": "dano",
+   "file": "sounds/hit.wav"
+  }
+ ],
+ "objectTypes": [
+  {
+   "id": "type_22",
+   "name": "Herói",
+   "sheet": "sheet_5",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_11",
+    "walk": "anim_12",
+    "jump": "anim_13",
+    "fall": "anim_13",
+    "attack": "anim_14"
+   },
+   "vars": {},
+   "w": 18,
+   "h": 28,
+   "behaviors": [
+    {
+     "type": "platformer",
+     "speed": 160,
+     "accel": 1400,
+     "decel": 1800,
+     "gravity": 1100,
+     "jumpSpeed": 480,
+     "maxFall": 700,
+     "airControl": 0.8,
+     "coyote": 0.08,
+     "controlled": true
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "player",
+     "invulnTime": 0.8,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 26,
+     "duration": 0.18,
+     "cooldown": 0.35
+    },
+    {
+     "type": "cameraFollow",
+     "smoothing": 8,
+     "offsetY": -16
+    },
+    {
+     "type": "particles",
+     "preset": "dust",
+     "mode": "onJump",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false
+    },
+    {
+     "type": "particles",
+     "preset": "dust",
+     "mode": "onLand",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false
+    }
+   ],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_23",
+   "name": "Slime",
+   "sheet": "sheet_6",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_15",
+    "walk": "anim_15",
+    "hurt": "anim_16",
+    "attack": "anim_17"
+   },
+   "vars": {},
+   "w": 24,
+   "h": 18,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "patrolChase",
+     "speed": 60,
+     "chaseSpeed": 100,
+     "chaseRange": 160,
+     "gravity": 1100,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": false,
+     "needSight": false
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 14,
+     "duration": 0.18,
+     "cooldown": 1.2
+    }
+   ],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_24",
+   "name": "Moeda",
+   "sheet": "sheet_7",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_18"
+   },
+   "vars": {},
+   "w": 14,
+   "h": 14,
+   "behaviors": [],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_25",
+   "name": "Bandeira",
+   "sheet": "sheet_8",
+   "frame": 7,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 20,
+   "h": 32,
+   "behaviors": [],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_26",
+   "name": "Guia",
+   "sheet": "sheet_5",
+   "frame": 1,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 40,
+   "h": 30,
+   "behaviors": [],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_27",
+   "name": "Elevador",
+   "sheet": "sheet_8",
+   "frame": 4,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 32,
+   "h": 32,
+   "behaviors": [
+    {
+     "type": "movingPlatform",
+     "dx": 0,
+     "dy": -128,
+     "speed": 40
+    }
+   ],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_40",
+   "name": "Herói (visto de cima)",
+   "sheet": "sheet_5",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_11",
+    "walk": "anim_12",
+    "attack": "anim_14"
+   },
+   "vars": {},
+   "w": 18,
+   "h": 14,
+   "behaviors": [
+    {
+     "type": "topdown",
+     "speed": 120,
+     "accel": 1000,
+     "controlled": true,
+     "jumpSpeed": 330,
+     "gravity3d": 900
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "player",
+     "invulnTime": 0.8,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 26,
+     "duration": 0.18,
+     "cooldown": 0.35
+    },
+    {
+     "type": "cameraFollow",
+     "smoothing": 8,
+     "offsetY": -16
+    }
+   ],
+   "shadow": true,
+   "model": "model_63",
+   "modelScale": 2.2,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_41",
+   "name": "Slime perseguidor",
+   "sheet": "sheet_6",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_15",
+    "walk": "anim_15",
+    "hurt": "anim_16"
+   },
+   "vars": {},
+   "w": 24,
+   "h": 18,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "chase",
+     "speed": 60,
+     "chaseSpeed": 55,
+     "chaseRange": 200,
+     "gravity": 0,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": true,
+     "needSight": false
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    }
+   ],
+   "shadow": true,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_42",
+   "name": "Moeda flutuante",
+   "sheet": "sheet_7",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_18"
+   },
+   "vars": {},
+   "w": 14,
+   "h": 14,
+   "behaviors": [],
+   "shadow": true,
+   "shadowScale": 0.8,
+   "model": "model_64",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {}
+  },
+  {
+   "id": "type_58",
+   "name": "Árvore 3D",
+   "sheet": "sheet_8",
+   "frame": 5,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 24,
+   "h": 56,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "model": "model_57",
+   "shadow": true,
+   "shadowScale": 1.6,
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {}
+  },
+  {
+   "id": "type_60",
+   "name": "Baú 3D",
+   "sheet": "sheet_8",
+   "frame": 6,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 26,
+   "h": 20,
+   "behaviors": [],
+   "model": "model_59",
+   "shadow": true,
+   "shadowScale": 1,
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {}
+  },
+  {
+   "id": "type_62",
+   "name": "Pedra 3D",
+   "sheet": "sheet_8",
+   "frame": 2,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 26,
+   "h": 20,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "model": "model_61",
+   "shadow": true,
+   "shadowScale": 1,
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {}
+  },
+  {
+   "id": "type_66",
+   "name": "Guarda",
+   "sheet": "sheet_6",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_15",
+    "walk": "anim_15",
+    "hurt": "anim_16"
+   },
+   "vars": {},
+   "w": 24,
+   "h": 18,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "patrolChase",
+     "speed": 60,
+     "chaseSpeed": 70,
+     "chaseRange": 160,
+     "gravity": 0,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": false,
+     "needSight": true
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "followPath",
+     "path": "path_65",
+     "speed": 50,
+     "mode": "loop",
+     "wait": 0.5
+    }
+   ],
+   "shadow": true,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_67",
+   "name": "Fogueira",
+   "sheet": "",
+   "frame": 0,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 20,
+   "h": 14,
+   "behaviors": [
+    {
+     "type": "particles",
+     "preset": "fire",
+     "mode": "continuous",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false
+    },
+    {
+     "type": "particles",
+     "preset": "smoke",
+     "mode": "continuous",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false
+    }
+   ],
+   "model": "model_61",
+   "modelScale": 0.6,
+   "shadow": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1
+  }
+ ],
+ "items": [
+  {
+   "id": "moeda",
+   "name": "Moedas",
+   "sheet": "sheet_7",
+   "frame": 0,
+   "slot": "",
+   "damage": 0,
+   "maxHp": 0,
+   "usable": false,
+   "heal": 0,
+   "consume": true
+  },
+  {
+   "id": "espada",
+   "name": "Espada",
+   "slot": "arma",
+   "damage": 1,
+   "sheet": "",
+   "frame": 0,
+   "maxHp": 0,
+   "usable": false,
+   "heal": 0,
+   "consume": true
+  },
+  {
+   "id": "pocao",
+   "name": "Poção de vida",
+   "usable": true,
+   "heal": 2,
+   "sheet": "",
+   "frame": 0,
+   "slot": "",
+   "damage": 0,
+   "maxHp": 0,
+   "consume": true
+  }
+ ],
+ "quests": [
+  {
+   "id": "q_moedas",
+   "name": "Colete todas as moedas",
+   "description": "Pegue todas as moedas da Fase 1."
+  }
+ ],
+ "events": [
+  {
+   "id": "ev_48",
+   "name": "Pegar moeda (isométrica)",
+   "enabled": true,
+   "scene": "scene_43",
+   "trigger": {
+    "type": "collision",
+    "a": "type_40",
+    "b": "type_42"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "addItem",
+     "item": "moeda",
+     "amount": 1
+    },
+    {
+     "type": "destroy",
+     "target": "other"
+    }
+   ]
+  },
+  {
+   "id": "ev_69",
+   "name": "Fogueira: cutscene",
+   "enabled": true,
+   "scene": "scene_50",
+   "trigger": {
+    "type": "collision",
+    "a": "type_40",
+    "b": "type_67"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "playCutscene",
+     "cutscene": "cutscene_68"
+    }
+   ]
+  },
+  {
+   "id": "ev_70",
+   "name": "Pegar moeda (3D)",
+   "enabled": true,
+   "scene": "scene_50",
+   "trigger": {
+    "type": "collision",
+    "a": "type_40",
+    "b": "type_42"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "addItem",
+     "item": "moeda",
+     "amount": 1
+    },
+    {
+     "type": "destroy",
+     "target": "other"
+    }
+   ]
+  },
+  {
+   "id": "ev_71",
+   "name": "Girar câmera (3D)",
+   "enabled": true,
+   "scene": "scene_50",
+   "trigger": {
+    "type": "button",
+    "input": "action1"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "camera3d",
+     "turn": 90,
+     "pitch": 0,
+     "distance": 0
+    }
+   ]
+  },
+  {
+   "id": "ev_77",
+   "name": "Início da fase 1",
+   "enabled": true,
+   "scene": "scene_28",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "startQuest",
+     "quest": "q_moedas"
+    },
+    {
+     "type": "message",
+     "text": "Colete as moedas e chegue à bandeira!",
+     "seconds": 3
+    }
+   ]
+  },
+  {
+   "id": "ev_78",
+   "name": "Pegar moeda",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "collision",
+    "a": "type_22",
+    "b": "type_24"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "addItem",
+     "item": "moeda",
+     "amount": 1
+    },
+    {
+     "type": "playSound",
+     "sound": "snd_19"
+    },
+    {
+     "type": "emitParticles",
+     "target": "other",
+     "preset": "sparks",
+     "count": 16
+    },
+    {
+     "type": "destroy",
+     "target": "other"
+    }
+   ]
+  },
+  {
+   "id": "ev_79",
+   "name": "Todas as moedas",
+   "enabled": true,
+   "scene": "scene_28",
+   "trigger": {
+    "type": "everyFrame"
+   },
+   "conditions": [
+    {
+     "type": "count",
+     "object": "type_24",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    },
+    {
+     "type": "questState",
+     "quest": "q_moedas",
+     "state": "active",
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "completeQuest",
+     "quest": "q_moedas"
+    },
+    {
+     "type": "addItem",
+     "item": "espada",
+     "amount": 1
+    },
+    {
+     "type": "equip",
+     "item": "espada"
+    },
+    {
+     "type": "addItem",
+     "item": "pocao",
+     "amount": 2
+    },
+    {
+     "type": "message",
+     "text": "Missão concluída! Você ganhou uma espada.",
+     "seconds": 3
+    }
+   ]
+  },
+  {
+   "id": "ev_80",
+   "name": "Herói levou dano",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "collision",
+    "a": "type_23",
+    "b": "type_22"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "playSound",
+     "sound": "snd_21"
+    }
+   ]
+  },
+  {
+   "id": "ev_81",
+   "name": "Herói morreu",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "death",
+    "object": "type_22"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Você perdeu! Tente de novo.",
+     "seconds": 2
+    },
+    {
+     "type": "restartScene",
+     "transition": "default"
+    }
+   ]
+  },
+  {
+   "id": "ev_82",
+   "name": "Chegou na bandeira (fase 1)",
+   "enabled": true,
+   "scene": "scene_28",
+   "trigger": {
+    "type": "collision",
+    "a": "type_22",
+    "b": "type_25"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Fase 1 concluída!",
+     "seconds": 2
+    },
+    {
+     "type": "goToScene",
+     "scene": "scene_35",
+     "transition": "default"
+    }
+   ]
+  },
+  {
+   "id": "ev_83",
+   "name": "Chegou na bandeira (fase 2)",
+   "enabled": true,
+   "scene": "scene_35",
+   "trigger": {
+    "type": "collision",
+    "a": "type_22",
+    "b": "type_25"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "endGame",
+     "text": "Fim do exemplo. Parabéns!"
+    }
+   ]
+  },
+  {
+   "id": "ev_84",
+   "name": "Salvar ao chegar na fase 2",
+   "enabled": true,
+   "scene": "scene_35",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "saveGame",
+     "notify": true
+    }
+   ]
+  },
+  {
+   "id": "ev_85",
+   "name": "Conversar com o guia",
+   "enabled": true,
+   "scene": "scene_28",
+   "trigger": {
+    "type": "enterArea",
+    "area": "type_26"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_guia"
+    }
+   ]
+  },
+  {
+   "id": "ev_86",
+   "name": "Guia: dica",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "dialogChoice",
+    "dialog": "dlg_guia",
+    "choice": 1
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Use o elevador no fim da fase para alcançar as moedas altas!",
+     "seconds": 4
+    }
+   ]
+  },
+  {
+   "id": "ev_87",
+   "name": "Pulo com som",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "button",
+    "input": "jump"
+   },
+   "conditions": [
+    {
+     "type": "onGround",
+     "target": "player",
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "playSound",
+     "sound": "snd_20"
+    }
+   ]
+  }
+ ],
+ "touchControls": [
+  {
+   "label": "◀",
+   "action": "left",
+   "x": 0.08,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "▶",
+   "action": "right",
+   "x": 0.22,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "A",
+   "action": "jump",
+   "x": 0.9,
+   "y": 0.78,
+   "r": 0.09,
+   "kind": "button"
+  },
+  {
+   "label": "B",
+   "action": "attack",
+   "x": 0.77,
+   "y": 0.86,
+   "r": 0.075,
+   "kind": "button"
+  },
+  {
+   "label": "▲",
+   "action": "up",
+   "x": 0.15,
+   "y": 0.64,
+   "r": 0.075,
+   "kind": "button"
+  },
+  {
+   "label": "▼",
+   "action": "down",
+   "x": 0.15,
+   "y": 0.95,
+   "r": 0.065,
+   "kind": "button"
+  },
+  {
+   "label": "⟳",
+   "action": "action1",
+   "x": 0.93,
+   "y": 0.12,
+   "r": 0.06,
+   "kind": "button"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "scene_28",
+   "name": "Fase 1",
+   "cols": 48,
+   "rows": 12,
+   "tileSize": 32,
+   "bgColor": "#6ec6ff",
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 17,
+   "layers": [
+    {
+     "id": "layer_29",
+     "name": "Céu",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 0.1,
+     "parallaxY": 0,
+     "opacity": 1,
+     "sheet": "sheet_9",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1.33333333
+    },
+    {
+     "id": "layer_32",
+     "name": "Colinas",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 0.4,
+     "parallaxY": 0,
+     "opacity": 1,
+     "sheet": "sheet_10",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1.33333333
+    },
+    {
+     "id": "layer_33",
+     "name": "Decoração",
+     "kind": "tiles",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_8",
+     "solid": false,
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,5,-1,-1,-1,-1,-1,-1,-1,-1,6,-1,-1,-1,-1,-1,-1,-1,-1,5,-1,-1,-1,-1,-1,-1,-1,-1,6,-1,-1,-1,-1,-1,-1,-1,-1,-1,5,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    },
+    {
+     "id": "layer_30",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": true,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_8",
+     "oneWay": false,
+     "height3d": 1,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,-1,-1,-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    },
+    {
+     "id": "layer_34",
+     "name": "Plataformas",
+     "kind": "tiles",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_8",
+     "solid": true,
+     "oneWay": true,
+     "height3d": 0,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    },
+    {
+     "id": "layer_31",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "type_22",
+     "layer": "layer_31",
+     "x": 96,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "type_23",
+     "layer": "layer_31",
+     "x": 352,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "type_23",
+     "layer": "layer_31",
+     "x": 960,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 208,
+     "y": 312,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 272,
+     "y": 216,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 304,
+     "y": 216,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 496,
+     "y": 184,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 8,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 528,
+     "y": 184,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 9,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 560,
+     "y": 184,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 10,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 688,
+     "y": 312,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 11,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 1072,
+     "y": 216,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 12,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 1104,
+     "y": 216,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 13,
+     "type": "type_24",
+     "layer": "layer_31",
+     "x": 1232,
+     "y": 312,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 14,
+     "type": "type_25",
+     "layer": "layer_31",
+     "x": 1440,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 15,
+     "type": "type_26",
+     "layer": "layer_31",
+     "x": 240,
+     "y": 320,
+     "z": 0,
+     "flip": true,
+     "vars": {}
+    },
+    {
+     "uid": 16,
+     "type": "type_27",
+     "layer": "layer_31",
+     "x": 1328,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "ortho",
+   "lighting": {
+    "sunYaw": 135,
+    "sunPitch": 50,
+    "sunIntensity": 0.65,
+    "ambient": 0.5,
+    "sunColor": "#fff5e0",
+    "ambientColor": "#f2f7ff",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.6,
+    "sky": true,
+    "skyTop": "#5a9af2",
+    "skyHorizon": "#c0def9",
+    "fogStart": 0,
+    "fogEnd": 0
+   },
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 50,
+    "distance": 7,
+    "fov": 60
+   }
+  },
+  {
+   "id": "scene_35",
+   "name": "Fase 2",
+   "cols": 24,
+   "rows": 12,
+   "tileSize": 32,
+   "bgColor": "#2b2350",
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 4,
+   "layers": [
+    {
+     "id": "layer_36",
+     "name": "Fundo",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 0.1,
+     "parallaxY": 0,
+     "opacity": 0.5,
+     "sheet": "sheet_9",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1.33333333
+    },
+    {
+     "id": "layer_37",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": true,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_8",
+     "oneWay": false,
+     "height3d": 1,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+    },
+    {
+     "id": "layer_38",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "type_22",
+     "layer": "layer_38",
+     "x": 96,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "type_23",
+     "layer": "layer_38",
+     "x": 448,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "type_25",
+     "layer": "layer_38",
+     "x": 672,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "ortho",
+   "lighting": {
+    "sunYaw": 135,
+    "sunPitch": 50,
+    "sunIntensity": 0.65,
+    "ambient": 0.5,
+    "sunColor": "#fff5e0",
+    "ambientColor": "#f2f7ff",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.6,
+    "sky": true,
+    "skyTop": "#5a9af2",
+    "skyHorizon": "#c0def9",
+    "fogStart": 0,
+    "fogEnd": 0
+   },
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 50,
+    "distance": 7,
+    "fov": 60
+   }
+  },
+  {
+   "id": "scene_43",
+   "name": "Fase 3 (isométrica)",
+   "cols": 16,
+   "rows": 16,
+   "tileSize": 32,
+   "bgColor": "#24324a",
+   "viewHeight": 320,
+   "music": "",
+   "nextUid": 7,
+   "layers": [
+    {
+     "id": "layer_44",
+     "name": "Fundo",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "sheet": "",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1
+    },
+    {
+     "id": "layer_45",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": false,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_39",
+     "oneWay": false,
+     "height3d": 1,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [5,0,0,0,0,0,0,1,0,0,0,5,0,0,0,0,0,0,0,0,0,0,0,1,0,5,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,5,0,1,0,0,0,0,0,0,0,0,0,0,0,5,0,0,0,1,0,0,0,0,0,0,5,0,0,5,0,0,0,0,0,1,0,0,0,0,5,0,0,0,0,0,0,0,0,0,0,1,0,0,5,0,0,0,0,0,0,0,0,0,0,0,0,1,5,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,5,0,0,1,0,0,0,0,0,0,0,5,0,0,5,0,0,0,0,1,0,0,0,0,0,5,0,0,5,0,0,0,0,0,0,1,0,0,0,2,2,2,0,0,0,0,0,0,0,0,0,1,0,5,0,2,2,2,0,0,0,0,0,0,0,0,0,1,0,0,0,2,2,2,0,0,0,0,0,0,0,5,0,1,0,0,0,0,0,0,0,0,0,0,0,5,0,0,0,1,0,0,0,0,0,0,5,0]
+    },
+    {
+     "id": "layer_47",
+     "name": "Blocos",
+     "kind": "tiles",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_39",
+     "solid": true,
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,3,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,3,3,-1,-1,-1,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,3,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,3,3,-1,-1,-1,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3]
+    },
+    {
+     "id": "layer_46",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": true
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "type_40",
+     "layer": "layer_46",
+     "x": 80,
+     "y": 80,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "type_41",
+     "layer": "layer_46",
+     "x": 400,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "type_42",
+     "layer": "layer_46",
+     "x": 208,
+     "y": 144,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "type_42",
+     "layer": "layer_46",
+     "x": 304,
+     "y": 304,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "type_42",
+     "layer": "layer_46",
+     "x": 112,
+     "y": 432,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "type_42",
+     "layer": "layer_46",
+     "x": 432,
+     "y": 112,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "iso",
+   "lighting": {
+    "sunYaw": 135,
+    "sunPitch": 50,
+    "sunIntensity": 0.65,
+    "ambient": 0.5,
+    "sunColor": "#fff5e0",
+    "ambientColor": "#f2f7ff",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.6,
+    "sky": true,
+    "skyTop": "#5a9af2",
+    "skyHorizon": "#c0def9",
+    "fogStart": 0,
+    "fogEnd": 0
+   },
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 50,
+    "distance": 7,
+    "fov": 60
+   }
+  },
+  {
+   "id": "scene_50",
+   "name": "Fase 4 (3D)",
+   "cols": 20,
+   "rows": 20,
+   "tileSize": 32,
+   "bgColor": "#8ec9f0",
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 18,
+   "layers": [
+    {
+     "id": "layer_51",
+     "name": "Fundo",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "sheet": "",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1
+    },
+    {
+     "id": "layer_52",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": false,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_49",
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0]
+    },
+    {
+     "id": "layer_54",
+     "name": "Muros",
+     "kind": "tiles",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_49",
+     "solid": true,
+     "oneWay": false,
+     "height3d": 1.5,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,1,1,1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    },
+    {
+     "id": "layer_55",
+     "name": "Caixas",
+     "kind": "tiles",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_49",
+     "solid": true,
+     "oneWay": false,
+     "height3d": 1,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    },
+    {
+     "id": "layer_53",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    },
+    {
+     "id": "layer_56",
+     "name": "Água",
+     "kind": "tiles",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 0.7,
+     "tileset": "sheet_49",
+     "solid": false,
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": 0.06,
+     "water": true,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "type_58",
+     "layer": "layer_53",
+     "x": 112,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "type_58",
+     "layer": "layer_53",
+     "x": 496,
+     "y": 448,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "type_58",
+     "layer": "layer_53",
+     "x": 560,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "type_58",
+     "layer": "layer_53",
+     "x": 208,
+     "y": 576,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "type_60",
+     "layer": "layer_53",
+     "x": 368,
+     "y": 384,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "type_62",
+     "layer": "layer_53",
+     "x": 240,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "type_62",
+     "layer": "layer_53",
+     "x": 528,
+     "y": 544,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 8,
+     "type": "type_40",
+     "layer": "layer_53",
+     "x": 304,
+     "y": 464,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 9,
+     "type": "type_41",
+     "layer": "layer_53",
+     "x": 496,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 10,
+     "type": "type_42",
+     "layer": "layer_53",
+     "x": 144,
+     "y": 112,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 11,
+     "type": "type_42",
+     "layer": "layer_53",
+     "x": 528,
+     "y": 496,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 12,
+     "type": "type_42",
+     "layer": "layer_53",
+     "x": 80,
+     "y": 336,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 13,
+     "type": "type_42",
+     "layer": "layer_53",
+     "x": 368,
+     "y": 272,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 14,
+     "type": "type_42",
+     "layer": "layer_53",
+     "x": 560,
+     "y": 80,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 15,
+     "type": "type_42",
+     "layer": "layer_53",
+     "x": 400,
+     "y": 144,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 16,
+     "type": "type_66",
+     "layer": "layer_53",
+     "x": 464,
+     "y": 48,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 17,
+     "type": "type_67",
+     "layer": "layer_53",
+     "x": 272,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "3d",
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 55,
+    "distance": 7,
+    "fov": 60
+   },
+   "lighting": {
+    "sunYaw": 135,
+    "sunPitch": 50,
+    "sunIntensity": 0.65,
+    "ambient": 0.5,
+    "sunColor": "#fff5e0",
+    "ambientColor": "#f2f7ff",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.6,
+    "sky": true,
+    "skyTop": "#5a9af2",
+    "skyHorizon": "#c0def9",
+    "fogStart": 0,
+    "fogEnd": 0
+   }
+  },
+  {
+   "id": "scene_72",
+   "name": "Fase 5 (relevo)",
+   "cols": 24,
+   "rows": 24,
+   "tileSize": 32,
+   "bgColor": "#8ec9f0",
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 8,
+   "layers": [
+    {
+     "id": "layer_73",
+     "name": "Fundo",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "sheet": "",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1
+    },
+    {
+     "id": "layer_74",
+     "name": "Chão (relevo)",
+     "kind": "tiles",
+     "solid": false,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_49",
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": true,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+    },
+    {
+     "id": "layer_76",
+     "name": "Lago",
+     "kind": "tiles",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 0.7,
+     "tileset": "sheet_49",
+     "solid": false,
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": -0.6,
+     "water": true,
+     "terrain": false,
+     "waterDepth": 1.2,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    },
+    {
+     "id": "layer_75",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "type_40",
+     "layer": "layer_75",
+     "x": 112,
+     "y": 624,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "type_58",
+     "layer": "layer_75",
+     "x": 176,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "type_58",
+     "layer": "layer_75",
+     "x": 240,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "type_58",
+     "layer": "layer_75",
+     "x": 624,
+     "y": 512,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "type_58",
+     "layer": "layer_75",
+     "x": 560,
+     "y": 576,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "type_58",
+     "layer": "layer_75",
+     "x": 112,
+     "y": 128,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "type_58",
+     "layer": "layer_75",
+     "x": 688,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "3d",
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 50,
+    "distance": 8,
+    "fov": 60
+   },
+   "terrain": {
+    "heights": [0.02,0.21,0.37,0.46,0.47,0.38,0.23,0.05,-0.12,-0.23,-0.26,-0.21,-0.09,0.06,0.2,0.29,0.31,0.25,0.13,-0.04,-0.19,-0.31,-0.35,-0.31,-0.19,0.05,0.25,0.43,0.55,0.6,0.55,0.42,0.25,0.06,-0.09,-0.16,-0.16,-0.09,0.01,0.1,0.18,0.2,0.17,0.08,-0.05,-0.19,-0.29,-0.32,-0.28,-0.17,0.09,0.29,0.49,0.67,0.78,0.81,0.73,0.57,0.37,0.18,0.03,-0.06,-0.1,-0.12,-0.11,-0.09,-0.05,-0.02,-0.03,-0.08,-0.16,-0.22,-0.25,-0.21,-0.13,0.16,0.35,0.58,0.82,1.04,1.16,1.17,1.04,0.82,0.56,0.3,0.07,-0.14,-0.33,-0.47,-0.52,-0.46,-0.33,-0.21,-0.14,-0.12,-0.13,-0.13,-0.11,-0.07,0.23,0.42,0.69,1.02,1.35,1.6,1.7,1.61,1.36,1.01,0.62,0.21,-0.2,-0.61,-0.93,-1.06,-0.97,-0.72,-0.44,-0.22,-0.08,-0.02,0,0.01,0.01,0.3,0.49,0.8,1.21,1.66,2.03,2.22,2.17,1.89,1.46,0.94,0.37,-0.24,-0.85,-1.34,-1.56,-1.45,-1.08,-0.65,-0.28,-0.04,0.09,0.13,0.13,0.08,0.36,0.54,0.87,1.35,1.89,2.35,2.61,2.59,2.3,1.82,1.21,0.52,-0.22,-0.95,-1.54,-1.81,-1.69,-1.27,-0.75,-0.3,0.01,0.18,0.25,0.22,0.14,0.38,0.54,0.87,1.37,1.94,2.45,2.75,2.76,2.48,1.98,1.35,0.64,-0.12,-0.86,-1.44,-1.72,-1.62,-1.22,-0.72,-0.26,0.07,0.25,0.32,0.29,0.18,0.36,0.49,0.79,1.26,1.8,2.3,2.6,2.63,2.38,1.92,1.34,0.69,0.02,-0.62,-1.12,-1.36,-1.29,-0.98,-0.56,-0.17,0.12,0.29,0.35,0.31,0.19,0.3,0.41,0.66,1.05,1.51,1.93,2.2,2.23,2.03,1.65,1.17,0.65,0.13,-0.35,-0.71,-0.89,-0.85,-0.63,-0.33,-0.05,0.16,0.29,0.33,0.28,0.17,0.23,0.31,0.51,0.8,1.15,1.47,1.67,1.69,1.53,1.25,0.89,0.52,0.17,-0.13,-0.35,-0.44,-0.4,-0.25,-0.07,0.09,0.21,0.27,0.28,0.23,0.13,0.16,0.24,0.38,0.59,0.82,1.02,1.14,1.13,1,0.8,0.57,0.35,0.16,0.02,-0.05,-0.04,0.03,0.14,0.24,0.29,0.3,0.27,0.21,0.15,0.08,0.09,0.19,0.31,0.45,0.59,0.68,0.7,0.65,0.54,0.39,0.26,0.16,0.12,0.13,0.2,0.33,0.47,0.59,0.63,0.58,0.46,0.31,0.17,0.08,0.03,0.05,0.17,0.29,0.39,0.45,0.46,0.4,0.3,0.18,0.07,0.01,0.01,0.08,0.23,0.44,0.7,0.94,1.1,1.11,0.96,0.7,0.41,0.17,0.03,-0.01,0.02,0.18,0.3,0.38,0.39,0.34,0.22,0.08,-0.06,-0.15,-0.17,-0.1,0.06,0.32,0.66,1.04,1.4,1.61,1.61,1.38,0.98,0.55,0.21,0.01,-0.03,0.01,0.18,0.32,0.38,0.37,0.28,0.13,-0.04,-0.19,-0.27,-0.27,-0.16,0.06,0.39,0.82,1.29,1.73,2,2,1.71,1.22,0.68,0.26,0.02,-0.04,0,0.17,0.31,0.37,0.34,0.24,0.08,-0.09,-0.24,-0.31,-0.3,-0.18,0.06,0.41,0.87,1.38,1.85,2.14,2.14,1.84,1.31,0.75,0.29,0.03,-0.03,0,0.15,0.26,0.31,0.29,0.19,0.05,-0.1,-0.22,-0.29,-0.27,-0.16,0.06,0.38,0.79,1.26,1.7,1.98,1.99,1.71,1.23,0.71,0.29,0.05,-0.02,0,0.1,0.18,0.21,0.2,0.13,0.03,-0.07,-0.16,-0.2,-0.19,-0.1,0.06,0.3,0.62,0.99,1.34,1.57,1.59,1.38,1.01,0.6,0.27,0.07,0,0,0.04,0.07,0.09,0.08,0.05,0.01,-0.03,-0.06,-0.08,-0.07,-0.03,0.06,0.2,0.39,0.64,0.88,1.05,1.09,0.97,0.74,0.48,0.25,0.1,0.03,0,-0.02,-0.04,-0.05,-0.05,-0.03,-0.01,0.02,0.04,0.05,0.06,0.06,0.06,0.1,0.17,0.29,0.43,0.55,0.62,0.6,0.51,0.38,0.25,0.15,0.08,0,-0.09,-0.15,-0.18,-0.17,-0.11,-0.03,0.06,0.14,0.18,0.18,0.14,0.08,0.02,-0.01,0.01,0.07,0.17,0.26,0.33,0.35,0.34,0.29,0.22,0.12,0,-0.14,-0.24,-0.28,-0.26,-0.17,-0.04,0.1,0.21,0.28,0.27,0.2,0.09,-0.04,-0.14,-0.19,-0.17,-0.08,0.04,0.16,0.27,0.33,0.33,0.27,0.16,0,-0.16,-0.29,-0.34,-0.31,-0.2,-0.05,0.12,0.26,0.33,0.33,0.24,0.1,-0.06,-0.2,-0.29,-0.29,-0.22,-0.08,0.08,0.23,0.33,0.36,0.31,0.19,0,-0.17,-0.29,-0.34,-0.31,-0.21,-0.05,0.12,0.26,0.34,0.33,0.24,0.1,-0.07,-0.22,-0.31,-0.33,-0.26,-0.12,0.05,0.2,0.31,0.35,0.31,0.19]
+   },
+   "lighting": {
+    "sunYaw": 135,
+    "sunPitch": 50,
+    "sunIntensity": 0.65,
+    "ambient": 0.5,
+    "sunColor": "#fff5e0",
+    "ambientColor": "#f2f7ff",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.6,
+    "sky": true,
+    "skyTop": "#5a9af2",
+    "skyHorizon": "#c0def9",
+    "fogStart": 0,
+    "fogEnd": 0
+   }
+  }
+ ],
+ "settings": {
+  "startScene": "scene_28",
+  "transition": {
+   "type": "circle",
+   "seconds": 0.8,
+   "color": "#000000"
+  },
+  "title": {
+   "enabled": true,
+   "title": "Exemplo de plataforma",
+   "subtitle": "Feito no Motor Gráfico"
+  }
+ },
+ "dialogs": [
+  {
+   "id": "dlg_guia",
+   "name": "Guia",
+   "lines": [
+    {
+     "speaker": "Guia",
+     "text": "Olá! Bem-vindo à fase de exemplo."
+    },
+    {
+     "speaker": "Guia",
+     "text": "Pegue as moedas e cuidado com os slimes."
+    },
+    {
+     "speaker": "Guia",
+     "text": "Quer uma dica?"
+    }
+   ],
+   "choices": ["Sim, por favor","Não, obrigado"]
+  }
+ ],
+ "models": [
+  {
+   "id": "model_57",
+   "name": "Árvore",
+   "file": "models/arvore.glb"
+  },
+  {
+   "id": "model_59",
+   "name": "Baú",
+   "file": "models/bau.glb"
+  },
+  {
+   "id": "model_61",
+   "name": "Pedra",
+   "file": "models/pedra.obj"
+  },
+  {
+   "id": "model_63",
+   "name": "Boneco",
+   "file": "models/boneco.glb"
+  },
+  {
+   "id": "model_64",
+   "name": "Moeda 3D",
+   "file": "models/moeda3d.glb"
+  }
+ ],
+ "paths": [
+  {
+   "id": "path_65",
+   "name": "Ronda do guarda",
+   "scene": "scene_50",
+   "loop": true,
+   "points": [
+    [464,48],
+    [560,48],
+    [560,208],
+    [464,208]
+   ]
+  }
+ ],
+ "cutscenes": [
+  {
+   "id": "cutscene_68",
+   "name": "Descanso na fogueira",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "csCamera",
+     "target": "object",
+     "object": "type_67",
+     "zoom": 1.6,
+     "seconds": 1,
+     "wait": true
+    },
+    {
+     "type": "csText",
+     "text": "Que fogueira quentinha... hora de descansar.",
+     "seconds": 2
+    },
+    {
+     "type": "heal",
+     "target": "self",
+     "amount": 10
+    },
+    {
+     "type": "csCamera",
+     "target": "back",
+     "zoom": 1,
+     "seconds": 0.8,
+     "wait": true
+    }
+   ]
+  }
+ ]
+}

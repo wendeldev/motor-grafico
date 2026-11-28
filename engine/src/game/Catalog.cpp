@@ -264,8 +264,12 @@ Json buildCatalog() {
     a.push(entry("spawn", "Criar objeto", "pronto", "Cria um objeto na posição do alvo.",
                  {pRef("object", "Tipo de objeto", "type"), pTarget("at", "Posição de"),
                   pNum("dx", "Deslocamento X", 0, -5000, 5000, 4), pNum("dy", "Deslocamento Y", 0, -5000, 5000, 4)}));
-    a.push(entry("goToScene", "Ir para a fase", "pronto", "", {pRef("scene", "Fase", "scene")}));
-    a.push(entry("restartScene", "Reiniciar a fase", "pronto", "Inventário e variáveis globais são mantidos.", {}));
+    auto pTrans = [&]() {
+        return pChoice("transition", "Transição", {{"default", "Padrão do projeto"}, {"none", "Nenhuma (corte seco)"},
+                                                   {"fade", "Escurecer"}, {"wipe", "Cortina"}, {"circle", "Círculo"}}, "default");
+    };
+    a.push(entry("goToScene", "Ir para a fase", "pronto", "", {pRef("scene", "Fase", "scene"), pTrans()}));
+    a.push(entry("restartScene", "Reiniciar a fase", "pronto", "Inventário e variáveis globais são mantidos.", {pTrans()}));
     a.push(entry("playSound", "Tocar som", "pronto", "", {pRef("sound", "Som", "sound")}));
     a.push(entry("message", "Mostrar mensagem na tela", "pronto", "",
                  {pText("text", "Texto", "Olá!"), pNum("seconds", "Duração (s)", 2, 0.2, 60, 0.5)}));
@@ -276,6 +280,13 @@ Json buildCatalog() {
                  {pRef("dialog", "Diálogo", "dialog")}));
     a.push(entry("cameraShake", "Tremer a câmera", "pronto", "",
                  {pNum("intensity", "Intensidade (px)", 6, 0, 200, 1), pNum("seconds", "Duração (s)", 0.4, 0.05, 10, 0.05)}));
+    a.push(entry("slowMotion", "Câmera lenta", "pronto", "O jogo todo fica mais lento por um tempo (ex.: último golpe no chefe).",
+                 {pNum("speed", "Velocidade (1 = normal)", 0.3, 0.05, 1, 0.05), pNum("seconds", "Duração (s, tempo real)", 1, 0, 30, 0.1)}));
+    a.push(entry("freezeFrame", "Congelar por um instante", "pronto",
+                 "Para o jogo por uma fração de segundo: dá peso aos golpes (\"hit-stop\").",
+                 {pNum("seconds", "Duração (s)", 0.08, 0.01, 2, 0.01)}));
+    a.push(entry("vibrate", "Vibrar o aparelho", "pronto", "Vibração curta no celular/tablet (se o aparelho tiver).",
+                 {pNum("ms", "Duração (ms)", 60, 1, 2000, 10)}));
     a.push(entry("saveGame", "Salvar progresso", "pronto",
                  "Grava fase atual, inventário, variáveis globais e missões (um arquivo por jogo).",
                  {pBool("notify", "Mostrar \"Progresso salvo\"", true)}));

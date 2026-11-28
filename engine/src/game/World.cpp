@@ -482,8 +482,11 @@ bool World::loadScene(const std::string& id, std::string& err) {
     deathQueue_.clear();
     started_ = false;
     accumulator_ = 0;
+    slowTime = freezeTime = 0;
+    shakeTime = 0;
     pendingScene_.clear();
     pendingRestart_ = false;
+    pendingTransition_.clear();
     snapCamera();
     err.clear();
     return true;
@@ -1247,12 +1250,16 @@ void World::updateCamera(float dt) {
     camBaseY_ = mh <= vh ? (mh - vh) * 0.5f : clampf(camBaseY_, 0, mh - vh);
     camera.x = camBaseX_;
     camera.y = camBaseY_;
-    // Tremor de câmera: deslocamento aleatório que diminui até acabar.
+    // Tremor de câmera: deslocamento aleatório que diminui até acabar (2D e 3D).
+    cam3d.shake = Vec3();
     if (shakeTime > 0) {
         shakeTime -= dt;
         auto rnd = [&]() { rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5; return (rng_ % 2001) / 1000.f - 1.f; };
-        camera.x += rnd() * shakeMag;
-        camera.y += rnd() * shakeMag;
+        float m = shakeMag * (shakeDur > 0 ? clampf(shakeTime / shakeDur, 0.f, 1.f) : 1.f);
+        float sx = rnd() * m, sy = rnd() * m;
+        camera.x += sx;
+        camera.y += sy;
+        if (is3d) cam3d.shake = Vec3(sx, rnd() * m * 0.5f, sy);
     }
 }
 
@@ -1430,9 +1437,13 @@ void World::runAction(const Json& a, int self, int other) {
             pending_.push_back(in);
         }
     } else if (ty == "goToScene") {
-        if (findById(proj_->get("scenes"), a.getStr("scene"))) pendingScene_ = a.getStr("scene");
+        if (findById(proj_->get("scenes"), a.getStr("scene"))) {
+            pendingScene_ = a.getStr("scene");
+            pendingTransition_ = a.getStr("transition", "default");
+        }
     } else if (ty == "restartScene") {
         pendingRestart_ = true;
+        pendingTransition_ = a.getStr("transition", "default");
     } else if (ty == "playSound") {
         const Json* s = findById(proj_->get("sounds"), a.getStr("sound"));
         if (s && !s->getStr("file").empty()) soundQueue.push_back(joinPath(dir_, s->getStr("file")));
@@ -1489,7 +1500,15 @@ void World::runAction(const Json& a, int self, int other) {
         zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
     } else if (ty == "cameraShake") {
         shakeMag = (float)std::max(0.0, a.getNum("intensity", 6));
-        shakeTime = (float)std::max(0.0, a.getNum("seconds", 0.4));
+        shakeTime = shakeDur = (float)std::max(0.0, a.getNum("seconds", 0.4));
+    } else if (ty == "slowMotion") {
+        slowScale = clampf((float)a.getNum("speed", 0.3), 0.05f, 1.f);
+        slowTime = (float)std::max(0.0, a.getNum("seconds", 1));
+    } else if (ty == "freezeFrame") {
+        freezeTime = clampf((float)a.getNum("seconds", 0.08), 0.f, 2.f);
+    } else if (ty == "vibrate") {
+        int ms = (int)clampf((float)a.getNum("ms", 60), 1, 2000);
+        if (vibrateQueue.size() < 8) vibrateQueue.push_back(ms);
     } else if (ty == "saveGame") {
         if (saveGame()) {
             if (a.getBool("notify", true)) messages.push_back({"Progresso salvo", 1.5f});
@@ -1592,9 +1611,67 @@ void World::applySceneChange() {
     }
     std::string target = !pendingScene_.empty() ? pendingScene_ : (pendingRestart_ ? sceneId : "");
     if (target.empty()) return;
+    // Transição: a da ação, ou a padrão do projeto (Configurações → Transição entre fases).
+    const Json& tr = proj_->get("settings").get("transition");
+    std::string type = pendingTransition_;
+    if (type.empty() || type == "default") type = tr.getStr("type", "none");
+    pendingTransition_.clear();
+    if (type == "fade" || type == "wipe" || type == "circle") {
+        pendingScene_.clear();
+        pendingRestart_ = false;
+        startTransition(type, (float)tr.getNum("seconds", 0.8), target);
+        return;
+    }
     std::string err;
     if (!loadScene(target, err)) lastError = err;
     sceneChanged = true;
+}
+
+void World::startTransition(const std::string& type, float seconds, const std::string& target) {
+    if (transition.phase == 1) return;   // já fechando
+    transition.type = type;
+    transition.half = std::max(0.05f, seconds * 0.5f);
+    // Se estava abrindo, fecha a partir de onde está (sem piscar).
+    transition.t = transition.phase == 2 ? transition.amount * transition.half : 0;
+    transition.phase = 1;
+    transition.target = target;
+    transition.color = Color::fromHex(proj_->get("settings").get("transition").getStr("color", "#000000").c_str());
+    transitionCenter();
+}
+
+// Centro do círculo: o personagem com câmera na tela (3D: um pouco abaixo do meio, onde ele fica).
+void World::transitionCenter() {
+    transition.cx = 0.5f;
+    transition.cy = is3d ? 0.55f : 0.5f;
+    if (is3d || viewW_ <= 0 || viewH_ <= 0 || camera.scale <= 0) return;
+    for (auto& in : instances) {
+        const TypeRT& t = types[(size_t)in.type];
+        if (!t.camera || in.dead) continue;
+        Vec2 pp = project(in.x, in.y - t.h * 0.5f);
+        transition.cx = clampf((pp.x - camera.x) * camera.scale / viewW_, 0.f, 1.f);
+        transition.cy = clampf((pp.y - camera.y) * camera.scale / viewH_, 0.f, 1.f);
+        break;
+    }
+}
+
+void World::updateTransition(float dt) {
+    Transition& tr = transition;
+    tr.t += dt;
+    if (tr.phase == 1) {
+        tr.amount = clampf(tr.t / tr.half, 0.f, 1.f);
+        if (tr.t >= tr.half) {
+            std::string err;
+            if (!loadScene(tr.target, err)) lastError = err;
+            sceneChanged = true;
+            tr.phase = 2;
+            tr.t = 0;
+            tr.amount = 1;
+            transitionCenter();
+        }
+    } else if (tr.phase == 2) {
+        tr.amount = 1.f - clampf(tr.t / tr.half, 0.f, 1.f);
+        if (tr.t >= tr.half) { tr.phase = 0; tr.amount = 0; }
+    }
 }
 
 // ------------------------------------------------------------------ etapa 4: novos comportamentos
@@ -1982,6 +2059,7 @@ bool World::loadGame() {
 }
 
 void World::newGame() {
+    transition = Transition();
     state = GameState();
     messages.clear();
     dialog = DialogState();
@@ -2002,7 +2080,16 @@ void World::update(float dt) {
         accumulator_ = 0;
         return;
     }
-    accumulator_ += dt;
+    if (transitioning()) {   // fechando/abrindo a tela: o jogo espera
+        updateTransition(dt);
+        accumulator_ = 0;
+        return;
+    }
+    // Câmera lenta / congelar: contam em tempo real; o jogo anda a timeScale().
+    float gameDt = dt * timeScale();
+    if (freezeTime > 0) freezeTime = std::max(0.f, freezeTime - dt);
+    else if (slowTime > 0) slowTime = std::max(0.f, slowTime - dt);
+    accumulator_ += gameDt;
     int guard = 0;
     while (accumulator_ >= kStep && guard++ < 8) {
         step(kStep);
@@ -2021,6 +2108,10 @@ void World::step(float dt) {
         float* out;
         ~Timer() { *out = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
     } timer{stepStart, &lastStepMs};
+    if (transitioning()) {   // fechando/abrindo a tela entre fases: o jogo espera
+        updateTransition(dt);
+        return;
+    }
     time += dt;
     for (int i = 0; i < In_Count; ++i) { pressed_[i] = pressedLatch_[i]; pressedLatch_[i] = false; }
     if (cutscene.active)   // durante a cutscene o jogador não controla

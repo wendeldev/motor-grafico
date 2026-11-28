@@ -228,6 +228,19 @@ std::string EngineApi::pollGame() {
         r["fadeColor"] = std::string(hex);
     }
     r["endedText"] = w->endedText;
+    {   // Transição entre fases (o app desenha por cima do jogo).
+        Json tj = Json::object();
+        tj["type"] = w->transitioning() ? w->transition.type : std::string("none");
+        tj["amount"] = w->transition.amount;
+        tj["cx"] = w->transition.cx;
+        tj["cy"] = w->transition.cy;
+        char hex[8];
+        const Color& c = w->transition.color;
+        std::snprintf(hex, sizeof hex, "#%02x%02x%02x", (int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255));
+        tj["color"] = std::string(hex);
+        tj["closing"] = w->transition.phase == 1;
+        r["transition"] = tj;
+    }
     Json msgs = Json::array();
     for (auto& m : w->messages) msgs.push(m.text);
     r["messages"] = msgs;
@@ -235,6 +248,10 @@ std::string EngineApi::pollGame() {
     for (auto& s : w->soundQueue) snd.push(s);
     w->soundQueue.clear();
     r["sounds"] = snd;
+    Json vib = Json::array();
+    for (int ms : w->vibrateQueue) vib.push(ms);
+    w->vibrateQueue.clear();
+    r["vibrate"] = vib;
     return r.dump();
 }
 

@@ -308,14 +308,20 @@ static void testEventsCoinsQuestsScenes() {
     CHECK(w.sceneId == s1);
     CHECK(countType(w, "Moeda") == 10);           // fase recarregada
     CHECK(w.state.items["moeda"] == 10);          // inventário mantido
+    CHECK(w.transitioning() && w.transition.phase == 2);   // a fase já recarregou e a tela está abrindo
+    for (int i = 0; i < 60 && w.transitioning(); ++i) w.step(1.f / 60);
+    CHECK(!w.transitioning());
     // Bandeira -> Fase 2.
     w.sceneChanged = false;
     hero = firstOf(w, "Herói");
     Instance* flag = firstOf(w, "Bandeira");
     hero->x = flag->x; hero->y = flag->y;
     stepN(w, 2);
-    CHECK(w.sceneChanged);
+    CHECK(w.transitioning() && w.transition.type == "circle");   // o exemplo fecha num círculo
+    stepN(w, 60);                                                  // 0,8 s: fecha, carrega e abre
+    CHECK(w.sceneChanged && !w.transitioning());
     CHECK(w.sceneName == "Fase 2");
+    stepN(w, 2);
     // Exemplo (etapa 4): ao começar a fase 2 o progresso é salvo; carregar volta para ela.
     CHECK(w.hasSave());
     w.state.items["moeda"] = 0;
@@ -3339,6 +3345,139 @@ static void testAnalogMovement() {
     CHECK(std::fabs(pv) < 1);             // só vertical: não anda para o lado
 }
 
+// Sensação de jogo: câmera lenta, congelar, vibrar, tremor que diminui (2D e 3D).
+static void testGameFeel() {
+    TestGame g;
+    std::string hero = g.add("topdownPlayer", "Herói");
+    g.place(hero, 200, 200);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("slowMotion", {{"speed", 0.5}, {"seconds", 1}})});
+    g.rule(blk("button", {{"input", "action2"}}), {}, {blk("freezeFrame", {{"seconds", 0.2}})});
+    g.rule(blk("start", {}), {}, {blk("vibrate", {{"ms", 80}})});
+    g.rule(blk("button", {{"input", "attack"}}), {}, {blk("cameraShake", {{"intensity", 10}, {"seconds", 0.5}})});
+    World w;
+    g.start(w);
+    w.update(1.f / 60);
+    w.update(1.f / 60);
+    CHECK(w.vibrateQueue.size() == 1 && w.vibrateQueue[0] == 80);
+    w.setInput(In_Right, true);
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);
+    auto walk = [&](int frames) {
+        float x0 = firstOf(w, "Herói")->x;
+        for (int i = 0; i < frames; ++i) w.update(1.f / 60);
+        return firstOf(w, "Herói")->x - x0;
+    };
+    float normal = walk(20);
+    w.setInput(In_Action1, true); w.update(1.f / 60); w.setInput(In_Action1, false);
+    CHECK_NEAR(w.timeScale(), 0.5, 1e-6);
+    float slow = walk(20);
+    CHECK(normal > 10 && slow > normal * 0.35f && slow < normal * 0.65f);   // metade da velocidade
+    for (int i = 0; i < 60; ++i) w.update(1.f / 60);                         // passou 1 s real
+    CHECK_NEAR(w.timeScale(), 1, 1e-6);
+    CHECK(walk(20) > normal * 0.9f);
+    // Congelar: o tempo do jogo não anda.
+    w.setInput(In_Action2, true); w.update(1.f / 60); w.setInput(In_Action2, false);
+    float t0 = w.time;
+    for (int i = 0; i < 6; ++i) w.update(1.f / 60);
+    CHECK(w.time == t0 && w.timeScale() == 0);
+    for (int i = 0; i < 12; ++i) w.update(1.f / 60);
+    CHECK(w.time > t0);
+    // Tremor: mexe a câmera e diminui até parar.
+    w.setInput(In_Right, false);
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);
+    float baseX = w.camera.x, baseY = w.camera.y;
+    w.setInput(In_Attack, true); w.update(1.f / 60); w.setInput(In_Attack, false);
+    float early = 0, late = 0;
+    for (int i = 0; i < 30; ++i) {
+        w.update(1.f / 60);
+        float d = std::fabs(w.camera.x - baseX) + std::fabs(w.camera.y - baseY);
+        if (i < 8) early = std::max(early, d); else if (i > 22) late = std::max(late, d);
+    }
+    CHECK(early > 2 && late < early);
+    for (int i = 0; i < 10; ++i) w.update(1.f / 60);
+    float jit = 0, px = w.camera.x;
+    for (int i = 0; i < 10; ++i) { w.update(1.f / 60); jit = std::max(jit, std::fabs(w.camera.x - px)); px = w.camera.x; }
+    CHECK(jit < 0.5f);   // acabou: sem sacudir
+    // 3D: o tremor desloca o alvo da câmera.
+    TestGame g3;
+    g3.p["scenes"][0]["projection"] = "3d";
+    std::string h3 = g3.add("topdownPlayer", "Herói");
+    g3.place(h3, 200, 200);
+    g3.rule(blk("start", {}), {}, {blk("cameraShake", {{"intensity", 10}, {"seconds", 0.3}})});
+    World w3;
+    g3.start(w3);
+    float m3 = 0;
+    for (int i = 0; i < 10; ++i) { w3.update(1.f / 60); m3 = std::max(m3, std::fabs(w3.cam3d.shake.x) + std::fabs(w3.cam3d.shake.z)); }
+    CHECK(m3 > 1);
+    for (int i = 0; i < 30; ++i) w3.update(1.f / 60);
+    CHECK(w3.cam3d.shake.x == 0 && w3.cam3d.shake.z == 0);
+}
+
+// Transições entre fases: escurecer, cortina, círculo; padrão do projeto; jogo parado durante.
+static void testScreenTransitions() {
+    TestGame g;
+    std::string hero = g.add("topdownPlayer", "Herói");
+    g.place(hero, 200, 200);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("restartScene", {{"transition", "fade"}})});
+    g.rule(blk("button", {{"input", "action2"}}), {}, {blk("restartScene", {})});
+    g.rule(blk("button", {{"input", "attack"}}), {}, {blk("restartScene", {{"transition", "circle"}})});
+    World w;
+    g.start(w);
+    w.setViewport(960, 540);
+    w.update(1.f / 60);
+    // Padrão do projeto novo: nenhuma (corte seco).
+    w.sceneChanged = false;
+    w.setInput(In_Action2, true); w.update(1.f / 60); w.setInput(In_Action2, false);
+    CHECK(w.sceneChanged && !w.transitioning());
+    // Escurecer: fecha subindo até 1, recarrega, abre até 0; o jogo fica parado.
+    w.sceneChanged = false;
+    w.setInput(In_Right, true);
+    w.setInput(In_Action1, true); w.update(1.f / 60); w.setInput(In_Action1, false);
+    if (!w.transitioning()) w.update(1.f / 60);   // o passo fixo pode cair no quadro seguinte
+    CHECK(w.transitioning() && w.transition.type == "fade" && w.transition.phase == 1);
+    float x0 = firstOf(w, "Herói")->x, last = 0;
+    bool mono = true;
+    int frames = 0;
+    while (w.transition.phase == 1 && frames++ < 100) {
+        w.update(1.f / 60);
+        if (w.transition.phase == 1) { mono = mono && w.transition.amount >= last; last = w.transition.amount; }
+        if (w.transition.phase == 1) CHECK(firstOf(w, "Herói")->x == x0);   // parado
+    }
+    CHECK(mono && last > 0.9f);
+    CHECK(w.sceneChanged && w.transition.phase == 2 && w.transition.amount == 1);
+    CHECK(frames >= 22 && frames <= 26);        // metade de 0,8 s
+    last = 1;
+    while (w.transitioning() && frames++ < 200) { w.update(1.f / 60); mono = mono && w.transition.amount <= last; last = w.transition.amount; }
+    CHECK(mono && !w.transitioning() && w.transition.amount == 0);
+    w.update(1.f / 60);
+    w.update(1.f / 60);
+    CHECK(firstOf(w, "Herói")->x > 200);       // voltou a andar
+    // Padrão do projeto = cortina, cor e duração do projeto.
+    w.setInput(In_Right, false);
+    g.p["settings"]["transition"]["type"] = "wipe";
+    g.p["settings"]["transition"]["seconds"] = 0.4;
+    g.p["settings"]["transition"]["color"] = "#ffffff";
+    World w2;
+    g.start(w2);
+    w2.setViewport(960, 540);
+    w2.update(1.f / 60);
+    w2.setInput(In_Action2, true); w2.update(1.f / 60); w2.setInput(In_Action2, false);
+    CHECK(w2.transitioning() && w2.transition.type == "wipe" && w2.transition.color.r > 0.99f);
+    int f2 = 0;
+    while (w2.transitioning() && f2++ < 200) w2.update(1.f / 60);
+    CHECK(f2 >= 22 && f2 <= 27);
+    // Círculo: centro no herói (na tela).
+    w2.update(1.f / 60);
+    w2.setInput(In_Attack, true); w2.update(1.f / 60); w2.setInput(In_Attack, false);
+    Instance* h = firstOf(w2, "Herói");
+    float sx = (h->x - w2.camera.x) * w2.camera.scale / 960.f;
+    CHECK(w2.transition.type == "circle" && std::fabs(w2.transition.cx - sx) < 0.05f);
+    CHECK(w2.transition.cy > 0 && w2.transition.cy < 1);
+    // Durante "congelar" a transição continua (tempo real).
+    w2.freezeTime = 1;
+    for (int i = 0; i < 60; ++i) w2.update(1.f / 60);
+    CHECK(!w2.transitioning());
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3373,6 +3512,8 @@ int main(int argc, char** argv) {
         {"Terreno com relevo", testTerrain},
         {"Colisão pela forma do modelo", testModelCollision},
         {"Andar em 360° (analógico)", testAnalogMovement},
+        {"Câmera lenta, congelar, vibrar e tremor", testGameFeel},
+        {"Transições entre fases", testScreenTransitions},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

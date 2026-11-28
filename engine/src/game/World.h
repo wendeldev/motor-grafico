@@ -279,6 +279,17 @@ public:
     } cutscene;
     float fade = 0;                  // tela escurecida (0 = normal, 1 = toda preta)
     Color fadeColor{0, 0, 0, 1};
+    // Transição de tela ao trocar/reiniciar a fase: fecha (out), carrega, abre (in). O jogo fica parado.
+    struct Transition {
+        std::string type;      // "fade" (escurecer), "wipe" (cortina), "circle" (círculo no jogador)
+        int phase = 0;         // 0 = nenhuma, 1 = fechando, 2 = abrindo
+        float t = 0, half = 0.3f;
+        float amount = 0;      // 0 = tela livre, 1 = toda coberta
+        float cx = 0.5f, cy = 0.5f;   // centro do círculo (fração da tela)
+        Color color{0, 0, 0, 1};
+        std::string target;    // fase a carregar no meio
+    } transition;
+    bool transitioning() const { return transition.phase != 0; }
     bool startCutscene(const std::string& id);
     void skipCutscene();
     // Inventário: usar um item (cura, gatilho "Quando usar item", gasta 1 se for consumível) e equipar/desequipar.
@@ -292,7 +303,11 @@ public:
     bool hasSave() const;
     // Recomeça do zero: estado limpo e fase inicial.
     void newGame();
-    float shakeTime = 0, shakeMag = 0;
+    float shakeTime = 0, shakeMag = 0, shakeDur = 0;   // tremor (diminui até acabar)
+    // Câmera lenta e congelar por um instante (tempo real): o jogo anda a timeScale da velocidade.
+    float slowScale = 1, slowTime = 0, freezeTime = 0;
+    float timeScale() const { return freezeTime > 0 ? 0.f : slowTime > 0 ? slowScale : 1.f; }
+    std::vector<int> vibrateQueue;   // vibrações pedidas (ms) para o app
 
     // ---- Etapa 5: projeção isométrica e zoom
     // A lógica (colisão, física, caminhos) é sempre numa grade retangular; em fases isométricas só o
@@ -324,6 +339,7 @@ public:
         float distance = 224; // px do mundo
         float fov = 60;
         Vec3 target;          // ponto olhado (coordenadas 3D)
+        Vec3 shake;           // deslocamento do tremor (somar ao alvo ao desenhar)
     } cam3d;
     // Iluminação da fase 3D (painel Fases): sol, ambiente, sombras.
     struct Light3D {
@@ -445,6 +461,10 @@ private:
     void processDeaths();
     void detectCollisions();
     void applySceneChange();
+    void startTransition(const std::string& type, float seconds, const std::string& target);
+    void updateTransition(float dt);
+    void transitionCenter();
+    std::string pendingTransition_;   // tipo pedido pela ação ("" = o padrão do projeto)
     void updatePlatforms(float dt);
     void updateProjectile(int idx, float dt);
     void updateShooter(Instance& in, const TypeRT& t, float dt);

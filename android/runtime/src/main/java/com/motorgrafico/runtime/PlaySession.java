@@ -61,6 +61,8 @@ public class PlaySession {
     private final Button gear;
     private LinearLayout pauseMenu;
     private final View fadeView;           // escurecer/clarear das cutscenes
+    private final TransitionView transitionView;   // transição entre fases
+    private boolean transitionActive;
     private final Button skipBtn;          // "Pular" cutscene
     private boolean inCutscene;
     private JSONObject lastHud = new JSONObject();
@@ -139,7 +141,8 @@ public class PlaySession {
         public void run() {
             if (!running) return;
             update();
-            handler.postDelayed(this, 66);
+            // Durante a transição entre fases, a cada quadro (animação lisa); no resto, 15 vezes por segundo.
+            handler.postDelayed(this, transitionActive ? 16 : 66);
         }
     };
 
@@ -202,6 +205,7 @@ public class PlaySession {
                 showPause();
             }
         });
+        transitionView = new TransitionView(ctx);
         fadeView = new View(ctx);
         fadeView.setBackgroundColor(Color.BLACK);
         fadeView.setAlpha(0);
@@ -334,6 +338,7 @@ public class PlaySession {
         FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(gs, gs, Gravity.TOP | Gravity.END);
         gl.setMargins(0, (int) (8 * dp), (int) (8 * dp), 0);
         container.addView(fadeView, new FrameLayout.LayoutParams(-1, -1));
+        container.addView(transitionView, new FrameLayout.LayoutParams(-1, -1));
         fadeView.setAlpha(0);
         FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
         sl.setMargins(0, 0, (int) (16 * dp), (int) (16 * dp));
@@ -383,6 +388,7 @@ public class PlaySession {
         container.removeView(stats);
         container.removeView(gear);
         container.removeView(fadeView);
+        container.removeView(transitionView);
         container.removeView(skipBtn);
         container.setOnTouchListener(null);
         pad.releaseAll();
@@ -649,6 +655,17 @@ public class PlaySession {
         update();
     }
 
+    /** Ação "Vibrar o aparelho": sem vibrador (ou sem permissão) não faz nada. */
+    @SuppressWarnings("deprecation")
+    private void vibrate(int ms) {
+        try {
+            android.os.Vibrator v = (android.os.Vibrator) ctx.getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) v.vibrate(Math.max(1, Math.min(2000, ms)));
+        } catch (RuntimeException ignored) {
+            // aparelho sem vibração ou permissão negada
+        }
+    }
+
     private void update() {
         JSONObject g;
         try {
@@ -659,6 +676,8 @@ public class PlaySession {
         if (!g.optBoolean("playing")) return;
         JSONArray sounds = g.optJSONArray("sounds");
         if (sounds != null) for (int i = 0; i < sounds.length(); i++) sound.play(sounds.optString(i));
+        JSONArray vib = g.optJSONArray("vibrate");
+        if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
         sound.setMusic(g.optString("music", ""));
         hud.setData(g.optJSONObject("hud"));
         if (g.optJSONObject("hud") != null) lastHud = g.optJSONObject("hud");
@@ -673,6 +692,11 @@ public class PlaySession {
         }
         skipBtn.setVisibility(cs && g.optBoolean("cutsceneSkippable") ? View.VISIBLE : View.GONE);
         fadeView.setAlpha((float) g.optDouble("fade", 0));
+        JSONObject tr = g.optJSONObject("transition");
+        transitionActive = tr != null && !"none".equals(tr.optString("type", "none"));
+        if (tr != null) transitionView.set(tr.optString("type", "none"), (float) tr.optDouble("amount", 0),
+                (float) tr.optDouble("cx", 0.5), (float) tr.optDouble("cy", 0.5),
+                parse(tr.optString("color", "#000000"), Color.BLACK), tr.optBoolean("closing"));
         fadeView.setBackgroundColor(parse(g.optString("fadeColor", "#000000"), Color.BLACK));
 
         JSONArray msgs = g.optJSONArray("messages");

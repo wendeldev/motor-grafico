@@ -149,7 +149,7 @@ public class EditorActivity extends Activity {
         addMenu("Diálogos", new Runnable() { @Override public void run() { new DialogsDialog(EditorActivity.this).show(); } });
         addMenu("Cutscenes", new Runnable() { @Override public void run() { new CutscenesDialog(EditorActivity.this).show(); } });
         addMenu("HUD", new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } });
-        addMenu("Título", new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } });
+        addMenu("Título e transições", new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } });
         addMenu("Controles", new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } });
         addMenu("Modelos 3D", new Runnable() { @Override public void run() { new ModelsDialog(EditorActivity.this).show(); } });
         addMenu("Exportar APK", new Runnable() { @Override public void run() { new ExportDialog(EditorActivity.this).show(); } });

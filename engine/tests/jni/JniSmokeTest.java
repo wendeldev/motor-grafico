@@ -63,6 +63,7 @@ public class JniSmokeTest {
         check(true, "setAxis (joystick analógico)");
         String g = NativeBridge.pollGame();
         check(g.contains("\"playing\":true") && g.contains("\"maxHealth\":3"), "pollGame (HUD)");
+        check(g.contains("\"vibrate\":[") && g.contains("\"transition\":{"), "pollGame (vibrar, transição)");
         check(NativeBridge.gameCommand("{\"cmd\":\"restart\"}").contains("\"ok\":true"), "gameCommand (restart)");
         NativeBridge.gameCommand("{\"cmd\":\"pause\",\"on\":true}");
         check(NativeBridge.pollGame().contains("\"paused\":true"), "pausa");

@@ -312,6 +312,10 @@ void normalizeProject(Json& p) {
         }
     }
     Json& st = p["settings"];
+    if (!st.get("transition").isObject()) st["transition"] = Json::object();
+    setDefault(st["transition"], "type", "none");     // "none", "fade", "wipe" ou "circle"
+    setDefault(st["transition"], "seconds", 0.8);
+    setDefault(st["transition"], "color", "#000000");
     if (indexById(p["scenes"], st.getStr("startScene")) < 0)
         st["startScene"] = p["scenes"].size() ? p["scenes"][0].getStr("id") : "";
 }
@@ -929,6 +933,8 @@ bool createDemoProject(const std::string& dir, std::string& err) {
 
     std::string s1id = p["scenes"][0].getStr("id"), s2id = p["scenes"][1].getStr("id");
     p["settings"]["startScene"] = s1id;
+    p["settings"]["transition"]["type"] = "circle";   // fecha num círculo no herói ao trocar de fase
+    p["settings"]["transition"]["seconds"] = 0.8;
 
     // ---- Regras (eventos)
     Json& ev = p["events"];

@@ -316,6 +316,26 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - Escadas e a condição *Botão segurado* entendem o analógico (inclinar mais da metade conta como apertar).
 - Durante cutscenes o analógico é ignorado.
 
+## Sensação de jogo: tremor, câmera lenta, congelar e vibrar
+
+Ações novas nas regras (e passos de cutscene):
+
+- **Tremer a câmera**: intensidade e duração. O tremor diminui até parar e agora vale também nas fases 3D.
+- **Câmera lenta**: o jogo todo anda mais devagar, por exemplo a 0,3, durante N segundos de tempo real.
+  Fica bom no último golpe no chefe.
+- **Congelar por um instante**: para o jogo por uma fração de segundo (0,05 a 0,1 s), o "hit-stop" que dá
+  peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
+- **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
+
+## Transições entre fases
+
+- Menu **Título e transições → Transição entre fases**: escolha **Escurecer**, **Cortina** ou
+  **Círculo no jogador** (fecha num círculo em volta do herói e abre na fase nova), além da duração e da cor.
+- Vale ao trocar de fase e ao reiniciar (por exemplo, quando o herói cai num buraco). Durante a transição o
+  jogo fica parado.
+- Cada ação **Ir para a fase** e **Reiniciar a fase** pode usar outra transição ou *Nenhuma (corte seco)*.
+- O projeto de exemplo usa o círculo.
+
 ## Qualidade gráfica
 
 - Durante o jogo, no menu de pausa (**⏸**), *Qualidade gráfica e FPS* escolhe a **qualidade gráfica** e liga o contador de FPS.

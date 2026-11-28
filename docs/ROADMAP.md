@@ -213,6 +213,14 @@ com zona morta, A/B/X/Y/L1/R1, Start = pausa; várias fontes segurando a mesma e
 espaço, Z/X/C/V, Esc); menus navegáveis com o direcional (A confirma, B volta); botões de toque escondidos ao
 usar o controle.
 
+**Sensação de jogo ✅**: tremor de câmera que diminui até parar (2D e 3D); câmera lenta e congelar por um
+instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
+ignorado sem vibrador).
+
+**Transições entre fases ✅**: escurecer, cortina e círculo no jogador; padrão do projeto
+(settings.transition: tipo, duração, cor) e escolha por ação (*Ir para a fase*, *Reiniciar a fase*); fecha →
+carrega → abre com o jogo parado; o app desenha por cima e consulta o motor a cada quadro durante a transição.
+
 **Andar em 360° (analógico) ✅**: entrada analógica contínua no motor (direção + intensidade, zona morta
 radial de 15 %, comprimento limitado a 1); visto de cima/isométrico/3D andam em qualquer ângulo com velocidade
 proporcional; plataforma com velocidade horizontal proporcional; escadas e *Botão segurado* aceitam o eixo;
