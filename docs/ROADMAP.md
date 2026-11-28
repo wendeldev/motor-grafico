@@ -217,6 +217,11 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Diálogos com ramos e missões com objetivos ✅**: falas com rótulo, condição por variável, mudança de variável,
+ações, "ir para"/fechar e escolhas por fala (com condição, mudança de variável e destino); {variável} no texto;
+variáveis item:x e quest:x; compatível com as escolhas antigas no fim; missões com objetivos (contador),
+conclusão automática, recompensas, gatilho *Quando concluir missão*; HUD com contador e diário na pausa.
+
 **Máquina de estados dos inimigos ✅**: modo "Máquina de estados" do comportamento Inimigo; estados (parado,
 patrulhar, perseguir com busca de caminho, fugir, vagar, voltar para casa, seguir caminho) com velocidade e ações
 ao entrar; setas com 11 condições, a primeira que vale troca (uma por passo); gatilho *Quando o inimigo entrar no

@@ -203,6 +203,8 @@ Json buildCatalog() {
                   pChoice("state", "Estado", {{"", "Qualquer"}, {"idle", "Parado"}, {"walk", "Andando"}, {"jump", "Pulando"},
                                               {"fall", "Caindo"}, {"attack", "Atacando"}, {"hurt", "Levando dano"},
                                               {"climb", "Subindo escada"}}, "")}));
+    t.push(entry("questDone", "Quando concluir missão", "pronto", "Vazio = qualquer missão.",
+                 {pRef("quest", "Missão", "quest")}));
     t.push(entry("stateEnter", "Quando o inimigo entrar no estado", "pronto",
                  "Máquina de estados do inimigo: o próprio objeto é o \"próprio\". Estado vazio = qualquer um.",
                  {pRef("object", "Objeto (vazio = qualquer)", "type"), pText("state", "Estado (nome)", "")}));

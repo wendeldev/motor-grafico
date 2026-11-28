@@ -253,7 +253,7 @@ struct Camera2D {
     float scale = 1;        // pixels de tela por pixel do mundo
 };
 
-enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, Unknown };
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, QuestDone, Unknown };
 
 struct RuleRT {
     const Json* json = nullptr;
@@ -270,6 +270,8 @@ struct DialogState {
     bool active = false;
     std::string id;
     int line = 0;
+    std::vector<int> choices;   // escolhas visíveis na fala atual (índices na lista da fala, ou da lista antiga)
+    bool legacyChoices = false; // escolhas da lista antiga do diálogo (na última fala)
 };
 
 class World {
@@ -297,6 +299,20 @@ public:
     // Avança o diálogo; choice = índice da escolha (0..n-1) na última fala, ou -1 para "continuar".
     void dialogAdvance(int choice);
     const Json* dialogJson() const;
+    void startDialog(const std::string& id);
+    // Fala atual (texto com {variáveis} trocadas) e escolhas visíveis.
+    std::string dialogSpeaker() const;
+    std::string dialogText() const;
+    std::vector<std::string> dialogChoiceTexts() const;
+    bool dialogLastLine() const;
+    // Variáveis com nome: "x" = global, "item:x" = quantidade do item, "quest:x" = 0/1/2 da missão.
+    double varValue(const std::string& name) const;
+    bool varCheck(const Json& cond) const;     // {"var","op","value"}; sem "var" = verdadeiro
+    void applySets(const Json& sets);          // [{"var","op":"set"|"add","value"}]
+    std::string interpolate(const std::string& text) const;
+    // Missões: concluir (recompensas + regras), progresso dos objetivos.
+    void completeQuest(const std::string& id);
+    void updateQuests();
     std::string endedText;          // não vazio = tela de fim
     bool paused = false;            // menu de pausa aberto (o jogo para)
     // ---- Cutscene: passos em ordem (esperar, diálogo, texto, câmera, mover, animação, escurecer, ações).

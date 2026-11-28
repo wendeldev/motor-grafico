@@ -3745,6 +3745,82 @@ static void testStateMachine() {
     CHECK(found);
 }
 
+// Diálogos com ramos (rótulos, condições, variáveis no texto) e missões com objetivos e recompensas.
+static void testBranchingDialogQuests() {
+    TestGame g;
+    std::string hero = g.add("platformPlayer", "Herói");
+    g.place(hero, 100, 320);
+    Json d = Json::parse(R"J({"id":"dlg_loja","name":"Loja","choices":[],"lines":[
+      {"speaker":"Vendedor","text":"Olá! Você tem {item:moeda} moedas."},
+      {"speaker":"Vendedor","text":"Bem-vindo de volta!","if":{"var":"visitas","op":">=","value":1}},
+      {"speaker":"Vendedor","text":"Quer comprar?","set":[{"var":"visitas","op":"add","value":1}],
+       "choices":[{"text":"Poção (3 moedas)","goto":"compra","if":{"var":"item:moeda","op":">=","value":3},
+                   "set":[{"var":"item:moeda","op":"add","value":-3},{"var":"item:pocao","op":"add","value":1}]},
+                  {"text":"Só olhando","goto":"tchau"},
+                  {"text":"Missão?","goto":"missao","if":{"var":"quest:q_ajuda","op":"==","value":0}}]},
+      {"id":"compra","speaker":"Vendedor","text":"Obrigado! Agora você tem {item:pocao} poção.","end":true},
+      {"id":"missao","speaker":"Vendedor","text":"Traga 2 cogumelos.","actions":[{"type":"startQuest","quest":"q_ajuda"}],"goto":"tchau"},
+      {"id":"tchau","speaker":"Vendedor","text":"Até mais!"}]})J");
+    g.p["dialogs"].push(d);
+    Json q = Json::parse(R"J({"id":"q_ajuda","name":"Ajudar o vendedor","description":"Cogumelos: {cogumelos}",
+      "objectives":[{"text":"Cogumelos","var":"cogumelos","target":2}],
+      "rewards":[{"type":"addItem","item":"moeda","amount":10}]})J");
+    g.p["quests"].push(q);
+    g.rule(blk("button", {{"input", "action1"}}), {}, {blk("showDialog", {{"dialog", "dlg_loja"}})});
+    g.rule(blk("questDone", {{"quest", "q_ajuda"}}), {}, {blk("setGlobal", {{"name", "agradeceu"}, {"value", 1}})});
+    World w;
+    g.start(w);
+    auto open = [&]() { w.setInput(In_Action1, true); w.step(1.f / 60); w.setInput(In_Action1, false); w.step(1.f / 60); };
+    // 1ª visita, sem moedas: pula a fala condicional; sem a escolha da poção.
+    open();
+    CHECK(w.dialog.active && w.dialogText() == "Olá! Você tem 0 moedas.");
+    w.dialogAdvance(-1);
+    CHECK(w.dialogText() == "Quer comprar?" && w.state.globals["visitas"] == 1);
+    auto ch = w.dialogChoiceTexts();
+    CHECK(ch.size() == 2 && ch[0] == "Só olhando" && ch[1] == "Missão?");
+    w.dialogAdvance(-1);
+    CHECK(w.dialog.active && w.dialogText() == "Quer comprar?");     // precisa escolher
+    w.dialogAdvance(1);                                                 // Missão?
+    CHECK(w.dialogText() == "Traga 2 cogumelos." && w.state.quests["q_ajuda"] == 1);   // ação da fala
+    CHECK(w.state.globals["escolha_dlg_loja"] == 3);                   // número da escolha na lista original
+    w.dialogAdvance(-1);
+    CHECK(w.dialogText() == "Até mais!" && w.dialogLastLine());
+    w.dialogAdvance(-1);
+    CHECK(!w.dialog.active);
+    // Missão: objetivo com contador; conclui sozinha, recompensa e regra.
+    w.state.globals["cogumelos"] = 1;
+    w.step(1.f / 60);
+    CHECK(w.state.quests["q_ajuda"] == 1);
+    w.state.globals["cogumelos"] = 2;
+    w.step(1.f / 60);
+    CHECK(w.state.quests["q_ajuda"] == 2 && w.state.items["moeda"] == 10 && w.state.globals["agradeceu"] == 1);
+    w.step(1.f / 60);
+    CHECK(w.state.items["moeda"] == 10);                                // recompensa uma vez só
+    CHECK(w.interpolate("Cogumelos: {cogumelos}, {nada}") == "Cogumelos: 2, 0");
+    // 2ª visita, com moedas: fala de boas-vindas aparece; poção aparece e compra.
+    open();
+    w.dialogAdvance(-1);
+    CHECK(w.dialogText() == "Bem-vindo de volta!");
+    w.dialogAdvance(-1);
+    ch = w.dialogChoiceTexts();
+    CHECK(ch.size() == 2 && ch[0] == "Poção (3 moedas)");               // missão já feita: some
+    w.dialogAdvance(0);
+    CHECK(w.state.items["moeda"] == 7 && w.state.items["pocao"] == 1);
+    CHECK(w.dialogText() == "Obrigado! Agora você tem 1 poção.");
+    w.dialogAdvance(-1);
+    CHECK(!w.dialog.active);                                            // "end" fecha
+
+    // Exemplo: o guia tem escolhas que levam a falas diferentes e a missão das moedas tem objetivo.
+    std::string dir = prepareDemoDir("dlg_demo"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    const Json* gd = findById(p["dialogs"], "dlg_guia");
+    CHECK(gd && gd->get("lines")[(size_t)2].get("choices").size() == 3);
+    const Json* gq = findById(p["quests"], "q_moedas");
+    CHECK(gq && gq->get("objectives").size() == 1);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3784,6 +3860,7 @@ int main(int argc, char** argv) {
         {"Animação suave (tweens)", testTweens},
         {"Terrenos automáticos (auto-tile)", testAutoTile},
         {"Máquina de estados dos inimigos", testStateMachine},
+        {"Diálogos com ramos e missões com objetivos", testBranchingDialogQuests},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

@@ -508,6 +508,13 @@ public class PlaySession {
                 showInventory();
             }
         }));
+        JSONArray qs = lastHud.optJSONArray("quests");
+        if (qs != null && qs.length() > 0) pauseMenu.addView(bigButton("Missões", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showQuests();
+            }
+        }));
         pauseMenu.addView(bigButton("Qualidade gráfica e FPS", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -563,6 +570,53 @@ public class PlaySession {
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 0, 0, (int) (16 * dp));
         return t;
+    }
+
+    /** Diário de missões (dentro da pausa): nome, descrição e objetivos com contador. */
+    private void showQuests() {
+        if (pauseMenu == null) return;
+        pauseMenu.removeAllViews();
+        pauseMenu.addView(title("Missões"));
+        LinearLayout list = new LinearLayout(ctx);
+        list.setOrientation(LinearLayout.VERTICAL);
+        JSONArray qs = lastHud.optJSONArray("quests");
+        for (int i = 0; qs != null && i < qs.length(); i++) {
+            JSONObject q = qs.optJSONObject(i);
+            boolean done = q.optBoolean("done");
+            TextView n = new TextView(ctx);
+            n.setText((done ? "✔ " : "• ") + q.optString("name") + (done ? "  (concluída)" : ""));
+            n.setTextColor(done ? 0xFF9BE59B : 0xFFFFFFFF);
+            n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+            n.setPadding(0, (int) (10 * dp), 0, 0);
+            list.addView(n);
+            StringBuilder b = new StringBuilder();
+            if (!q.optString("description").isEmpty()) b.append(q.optString("description"));
+            JSONArray ob = q.optJSONArray("objectives");
+            for (int k = 0; ob != null && k < ob.length(); k++) {
+                JSONObject o = ob.optJSONObject(k);
+                if (b.length() > 0) b.append('\n');
+                b.append(o.optBoolean("done") ? "   ✔ " : "   ○ ").append(o.optString("text")).append(": ")
+                        .append((long) o.optDouble("value")).append(" / ").append((long) o.optDouble("target"));
+            }
+            if (b.length() > 0) {
+                TextView dsc = new TextView(ctx);
+                dsc.setText(b.toString());
+                dsc.setTextColor(0xFFCCCCCC);
+                dsc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                list.addView(dsc);
+            }
+        }
+        ScrollView sv = new ScrollView(ctx);
+        sv.addView(list);
+        pauseMenu.addView(sv, new LinearLayout.LayoutParams((int) (520 * dp), 0, 1));
+        pauseMenu.addView(bigButton("Voltar", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                container.removeView(pauseMenu);
+                pauseMenu = null;
+                showPause();
+            }
+        }));
     }
 
     /** Inventário (dentro da pausa): ícone, nome, quantidade; Usar e Equipar/Desequipar. */
@@ -721,7 +775,8 @@ public class PlaySession {
             shownDialogKey = "";
             return;
         }
-        String key = d.optString("id") + "|" + d.optString("text") + "|" + d.optBoolean("last");
+        String key = d.optString("id") + "|" + d.optInt("line") + "|" + d.optString("text") + "|" + d.optBoolean("last")
+                + "|" + d.optJSONArray("choices");
         dialogBox.setVisibility(View.VISIBLE);
         controls.releaseAll();
         if (key.equals(shownDialogKey)) return;

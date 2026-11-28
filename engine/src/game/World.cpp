@@ -324,6 +324,9 @@ void World::compileRules() {
         } else if (ty == "useItem") {
             r.kind = TriggerKind::UseItem;
             r.str = tr.getStr("item");
+        } else if (ty == "questDone") {
+            r.kind = TriggerKind::QuestDone;
+            r.str = tr.getStr("quest");
         } else if (ty == "stateEnter") {
             r.kind = TriggerKind::StateEnter;
             r.typeA = typeIndex(tr.getStr("object"));
@@ -1690,7 +1693,7 @@ void World::runAction(const Json& a, int self, int other) {
         int& q = state.quests[a.getStr("quest")];
         if (q == 0) q = 1;
     } else if (ty == "completeQuest") {
-        state.quests[a.getStr("quest")] = 2;
+        completeQuest(a.getStr("quest"));
     } else if (ty == "camera3d") {
         cam3d.yaw = std::fmod(cam3d.yaw + (float)a.getNum("turn", 0) + 360.f, 360.f);
         if (a.getNum("pitch", 0) > 0) cam3d.pitch = clampf((float)a.getNum("pitch"), 5, 89);
@@ -1783,11 +1786,7 @@ void World::runAction(const Json& a, int self, int other) {
     } else if (ty == "playCutscene") {
         startCutscene(a.getStr("cutscene"));
     } else if (ty == "showDialog") {
-        if (findById(proj_->get("dialogs"), a.getStr("dialog"))) {
-            dialog.active = true;
-            dialog.id = a.getStr("dialog");
-            dialog.line = 0;
-        }
+        startDialog(a.getStr("dialog"));
     } else if (ty == "endGame") {
         ended = true;
         endedText = a.getStr("text", "Fim");
@@ -2262,23 +2261,218 @@ const Json* World::dialogJson() const {
     return findById(proj_->get("dialogs"), dialog.id);
 }
 
+// ------------------------------------------------------------------ variáveis, diálogos com ramos e missões
+
+double World::varValue(const std::string& name) const {
+    if (name.compare(0, 5, "item:") == 0) {
+        auto it = state.items.find(name.substr(5));
+        return it == state.items.end() ? 0 : it->second;
+    }
+    if (name.compare(0, 6, "quest:") == 0) {
+        auto it = state.quests.find(name.substr(6));
+        return it == state.quests.end() ? 0 : it->second;
+    }
+    auto it = state.globals.find(name);
+    return it == state.globals.end() ? 0 : it->second;
+}
+
+bool World::varCheck(const Json& c) const {
+    if (!c.isObject() || c.getStr("var").empty()) return true;
+    double v = varValue(c.getStr("var")), x = c.getNum("value", 0);
+    std::string op = c.getStr("op", ">=");
+    if (op == "==") return v == x;
+    if (op == "!=") return v != x;
+    if (op == "<") return v < x;
+    if (op == "<=") return v <= x;
+    if (op == ">") return v > x;
+    return v >= x;
+}
+
+void World::applySets(const Json& sets) {
+    for (auto& s : sets.items()) {
+        std::string n = s.getStr("var");
+        if (n.empty()) continue;
+        bool add = s.getStr("op", "set") == "add";
+        double x = s.getNum("value", 0);
+        if (n.compare(0, 5, "item:") == 0) {
+            int& c = state.items[n.substr(5)];
+            c = std::max(0, (int)std::lround(add ? c + x : x));
+        } else if (n.compare(0, 6, "quest:") == 0) {
+            int q = (int)std::lround(add ? varValue(n) + x : x);
+            if (q >= 2) completeQuest(n.substr(6));
+            else state.quests[n.substr(6)] = std::max(0, q);
+        } else {
+            double& g = state.globals[n];
+            g = add ? g + x : x;
+        }
+    }
+}
+
+std::string World::interpolate(const std::string& text) const {
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        size_t e;
+        if (text[i] == '{' && (e = text.find('}', i)) != std::string::npos && e - i < 64) {
+            double v = varValue(text.substr(i + 1, e - i - 1));
+            char buf[32];
+            if (v == std::floor(v) && std::fabs(v) < 1e15) std::snprintf(buf, sizeof buf, "%lld", (long long)v);
+            else std::snprintf(buf, sizeof buf, "%.2f", v);
+            out += buf;
+            i = e;
+        } else {
+            out += text[i];
+        }
+    }
+    return out;
+}
+
+static int dialogLabel(const Json& lines, const std::string& label) {
+    if (label.empty()) return -1;
+    for (size_t i = 0; i < lines.size(); ++i) if (lines[i].getStr("id") == label) return (int)i;
+    return -1;
+}
+
+// Entra na fala idx (pulando as que têm condição falsa); fim da lista fecha o diálogo.
+static const int kDialogEnd = 1 << 20;
+
+void World::startDialog(const std::string& id) {
+    const Json* d = findById(proj_->get("dialogs"), id);
+    if (!d) return;
+    dialog = DialogState();
+    dialog.active = true;
+    dialog.id = id;
+    dialog.line = -1;
+    // Primeira fala visível.
+    const Json& lines = d->get("lines");
+    int i = 0, guard = 0;
+    while (i < (int)lines.size() && guard++ < 1000 && !varCheck(lines[(size_t)i].get("if"))) ++i;
+    if (i >= (int)lines.size()) { dialog.active = false; return; }
+    dialog.line = i;
+    const Json& L = lines[(size_t)i];
+    applySets(L.get("set"));
+    for (auto& a : L.get("actions").items()) runAction(a, -1, -1);
+    // Escolhas visíveis.
+    dialog.choices.clear();
+    const Json& ch = L.get("choices");
+    if (ch.isArray() && ch.size() > 0) {
+        for (size_t k = 0; k < ch.size(); ++k) if (!ch[k].isObject() || varCheck(ch[k].get("if"))) dialog.choices.push_back((int)k);
+    } else if (dialogLastLine() && d->get("choices").size() > 0) {
+        dialog.legacyChoices = true;
+        for (size_t k = 0; k < d->get("choices").size(); ++k) dialog.choices.push_back((int)k);
+    }
+}
+
+bool World::dialogLastLine() const {
+    const Json* d = dialogJson();
+    if (!d) return true;
+    const Json& lines = d->get("lines");
+    if (dialog.line < 0 || dialog.line >= (int)lines.size()) return true;
+    const Json& L = lines[(size_t)dialog.line];
+    if (L.getBool("end", false)) return true;
+    if (!L.getStr("goto").empty()) return dialogLabel(lines, L.getStr("goto")) < 0;
+    for (int i = dialog.line + 1; i < (int)lines.size(); ++i) if (varCheck(lines[(size_t)i].get("if"))) return false;
+    return true;
+}
+
+std::string World::dialogSpeaker() const {
+    const Json* d = dialogJson();
+    if (!d || dialog.line < 0 || dialog.line >= (int)d->get("lines").size()) return "";
+    return interpolate(d->get("lines")[(size_t)dialog.line].getStr("speaker"));
+}
+
+std::string World::dialogText() const {
+    const Json* d = dialogJson();
+    if (!d || dialog.line < 0 || dialog.line >= (int)d->get("lines").size()) return "";
+    return interpolate(d->get("lines")[(size_t)dialog.line].getStr("text"));
+}
+
+std::vector<std::string> World::dialogChoiceTexts() const {
+    std::vector<std::string> out;
+    const Json* d = dialogJson();
+    if (!d || dialog.line < 0) return out;
+    const Json& ch = dialog.legacyChoices ? d->get("choices") : d->get("lines")[(size_t)dialog.line].get("choices");
+    for (int k : dialog.choices) {
+        const Json& c = ch[(size_t)k];
+        out.push_back(interpolate(c.isObject() ? c.getStr("text") : c.str()));
+    }
+    return out;
+}
+
 void World::dialogAdvance(int choice) {
     const Json* d = dialogJson();
-    if (!d) { dialog.active = false; return; }
-    int lines = (int)d->get("lines").size();
-    int nChoices = (int)d->get("choices").size();
-    bool last = dialog.line >= lines - 1;
-    if (!last) { ++dialog.line; return; }
-    if (nChoices > 0 && (choice < 0 || choice >= nChoices)) return;  // precisa escolher
+    if (!d || dialog.line < 0) { dialog.active = false; return; }
+    const Json& lines = d->get("lines");
     std::string id = dialog.id;
-    dialog.active = false;
-    if (nChoices > 0) {
-        state.globals["escolha_" + id] = choice + 1;
+    const Json& L = lines[(size_t)dialog.line];
+    int next = -1;   // -1 = seguir a ordem; kDialogEnd = fechar
+    if (!dialog.choices.empty()) {
+        if (choice < 0 || choice >= (int)dialog.choices.size()) return;   // precisa escolher
+        int k = dialog.choices[(size_t)choice];
+        const Json& c = dialog.legacyChoices ? d->get("choices")[(size_t)k] : L.get("choices")[(size_t)k];
+        state.globals["escolha_" + id] = k + 1;
+        if (c.isObject()) {
+            applySets(c.get("set"));
+            for (auto& a : c.get("actions").items()) runAction(a, -1, -1);
+            std::string g = c.getStr("goto");
+            if (g == "fim" || g == "end") next = kDialogEnd;
+            else if (!g.empty()) next = dialogLabel(lines, g);
+        }
+        if (dialog.legacyChoices) next = kDialogEnd;
         for (auto& r : rules_) {
             if (r.kind != TriggerKind::DialogChoice || r.str != id) continue;
-            if (r.number != 0 && r.number != choice + 1) continue;
+            if (r.number != 0 && r.number != k + 1) continue;
             runRule(r, -1, -1);
         }
+        if (!dialog.active || dialog.id != id) return;   // uma ação abriu outro diálogo / fechou
+    } else {
+        if (L.getBool("end", false)) next = kDialogEnd;
+        else if (!L.getStr("goto").empty()) next = dialogLabel(lines, L.getStr("goto"));
+    }
+    if (next == kDialogEnd) { dialog.active = false; return; }
+    int i = next >= 0 ? next : dialog.line + 1;
+    int guard = 0;
+    while (i < (int)lines.size() && guard++ < 1000 && !varCheck(lines[(size_t)i].get("if"))) ++i;
+    if (i >= (int)lines.size()) { dialog.active = false; return; }
+    // Entra na fala i (mesma lógica de startDialog a partir de uma fala).
+    dialog.line = i;
+    dialog.choices.clear();
+    dialog.legacyChoices = false;
+    const Json& N = lines[(size_t)i];
+    applySets(N.get("set"));
+    for (auto& a : N.get("actions").items()) runAction(a, -1, -1);
+    if (!dialog.active || dialog.id != id) return;
+    const Json& ch = N.get("choices");
+    if (ch.isArray() && ch.size() > 0) {
+        for (size_t k = 0; k < ch.size(); ++k) if (!ch[k].isObject() || varCheck(ch[k].get("if"))) dialog.choices.push_back((int)k);
+    } else if (dialogLastLine() && d->get("choices").size() > 0) {
+        dialog.legacyChoices = true;
+        for (size_t k = 0; k < d->get("choices").size(); ++k) dialog.choices.push_back((int)k);
+    }
+}
+
+void World::completeQuest(const std::string& id) {
+    int& q = state.quests[id];
+    if (q == 2) return;
+    q = 2;
+    if (const Json* def = findById(proj_->get("quests"), id)) {
+        for (auto& a : def->get("rewards").items()) runAction(a, -1, -1);
+        if (def->getBool("notify", true) && def->get("objectives").size() > 0)
+            messages.push_back({"Missão concluída: " + def->getStr("name"), 2.5f});
+    }
+    for (auto& r : rules_)
+        if (r.kind == TriggerKind::QuestDone && (r.str.empty() || r.str == id)) runRule(r, -1, -1);
+}
+
+// Missões em andamento com objetivos: concluem sozinhas quando todos estão cumpridos.
+void World::updateQuests() {
+    for (auto& def : proj_->get("quests").items()) {
+        const Json& ob = def.get("objectives");
+        if (!ob.isArray() || ob.size() == 0 || !def.getBool("autoComplete", true)) continue;
+        auto it = state.quests.find(def.getStr("id"));
+        if (it == state.quests.end() || it->second != 1) continue;
+        bool all = true;
+        for (auto& o : ob.items()) if (varValue(o.getStr("var")) < o.getNum("target", 1)) { all = false; break; }
+        if (all) completeQuest(def.getStr("id"));
     }
 }
 
@@ -2391,6 +2585,7 @@ void World::step(float dt) {
         if (r.timer >= r.seconds) { r.timer -= r.seconds; runRule(r, -1, -1); }
     }
     runRules(TriggerKind::EveryFrame);
+    updateQuests();
 
     updatePlatforms(dt);
     updateTweens(dt);   // antes dos obstáculos: uma porta animada já colide na posição nova

@@ -184,8 +184,23 @@ std::string EngineApi::pollGame() {
         if (kv.second == 0) continue;
         Json q = Json::object();
         const Json* def = findById(proj.get("quests"), kv.first);
+        q["id"] = kv.first;
         q["name"] = def ? def->getStr("name") : kv.first;
+        q["description"] = def ? w->interpolate(def->getStr("description")) : std::string();
         q["done"] = kv.second == 2;
+        // Objetivos com contador (ex.: Moedas 3/10).
+        Json obs = Json::array();
+        if (def)
+            for (auto& o : def->get("objectives").items()) {
+                Json oj = Json::object();
+                double v = w->varValue(o.getStr("var")), tg = o.getNum("target", 1);
+                oj["text"] = o.getStr("text");
+                oj["value"] = std::min(v, tg);
+                oj["target"] = tg;
+                oj["done"] = kv.second == 2 || v >= tg;
+                obs.push(oj);
+            }
+        q["objectives"] = obs;
         quests.push(q);
     }
     hud["quests"] = quests;
@@ -194,16 +209,16 @@ std::string EngineApi::pollGame() {
     hud["globals"] = globals;
     r["hud"] = hud;
     // Diálogo aberto (o app mostra a caixa de texto e as escolhas).
-    if (const Json* d = w->dialogJson()) {
+    if (w->dialogJson()) {
         Json dj = Json::object();
-        const Json& lines = d->get("lines");
-        int li = std::min(w->dialog.line, (int)lines.size() - 1);
         dj["id"] = w->dialog.id;
-        dj["speaker"] = li >= 0 ? lines[(size_t)li].getStr("speaker") : "";
-        dj["text"] = li >= 0 ? lines[(size_t)li].getStr("text") : "";
-        bool last = w->dialog.line >= (int)lines.size() - 1;
-        dj["last"] = last;
-        dj["choices"] = last ? d->get("choices") : Json::array();
+        dj["line"] = w->dialog.line;
+        dj["speaker"] = w->dialogSpeaker();
+        dj["text"] = w->dialogText();
+        dj["last"] = w->dialogLastLine();
+        Json ch = Json::array();
+        for (auto& s : w->dialogChoiceTexts()) ch.push(s);
+        dj["choices"] = ch;
         r["dialog"] = dj;
     } else {
         r["dialog"] = Json();

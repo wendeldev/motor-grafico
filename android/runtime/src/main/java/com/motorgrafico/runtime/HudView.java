@@ -157,8 +157,19 @@ public class HudView extends View {
                 JSONArray q = data.optJSONArray("quests");
                 int n = q == null ? 0 : q.length();
                 String[] out = new String[n];
-                for (int i = 0; i < n; i++)
-                    out[i] = (q.optJSONObject(i).optBoolean("done") ? "✔ " : "• ") + q.optJSONObject(i).optString("name");
+                for (int i = 0; i < n; i++) {
+                    JSONObject qi = q.optJSONObject(i);
+                    StringBuilder b = new StringBuilder(qi.optBoolean("done") ? "✔ " : "• ").append(qi.optString("name"));
+                    // Objetivos com contador: "Moedas 3/10".
+                    JSONArray ob = qi.optJSONArray("objectives");
+                    if (!qi.optBoolean("done") && ob != null)
+                        for (int k = 0; k < ob.length(); k++) {
+                            JSONObject o = ob.optJSONObject(k);
+                            b.append(k == 0 ? " — " : ", ").append(o.optString("text")).append(' ')
+                                    .append((long) o.optDouble("value")).append('/').append((long) o.optDouble("target"));
+                        }
+                    out[i] = b.toString();
+                }
                 return out;
             }
             default:

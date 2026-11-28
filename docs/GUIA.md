@@ -327,6 +327,25 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Diálogos com ramos e missões com objetivos
+
+**Diálogos** (menu Diálogos): em cada fala, marque **Ramos** para ver as opções avançadas.
+- **Rótulo**: um nome para poder pular para esta fala.
+- **Só mostrar se**: a fala aparece apenas se a variável tiver o valor pedido.
+- **Ao mostrar, mudar a variável**.
+- **Depois desta fala**: seguir, pular para um rótulo ou fechar o diálogo.
+- **Escolhas desta fala**: cada uma leva a outra fala ("Ir para"), pode aparecer só se uma variável valer algo
+  e muda uma variável ao ser escolhida.
+- Variáveis: um nome simples é uma variável global; **item:moeda** é a quantidade do item; **quest:id** é a
+  missão (0 = não iniciada, 1 = em andamento, 2 = concluída).
+- No texto, **{variável}** mostra o valor. Exemplo: "Você tem {item:moeda} moedas".
+- O guia da Fase 1 do exemplo tem três escolhas. "Já sei de tudo" só aparece depois de pegar uma moeda.
+
+**Missões** (menu Missões): **objetivos** com contador (texto, variável e alvo; por exemplo Moedas,
+item:moeda, 10) e **recompensas** (ações). Quando todos os objetivos chegam no alvo, a missão se conclui
+sozinha, dá as recompensas e dispara **Quando concluir missão** nas regras. Durante o jogo, o HUD mostra
+"Moedas 3/10" e a pausa ganha **Missões**, com descrição e objetivos.
+
 ## Máquina de estados dos inimigos
 
 - Em **Objetos → (inimigo) → Inimigo: patrulhar / perseguir**, toque em **Máquina de estados…**.

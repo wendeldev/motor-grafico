@@ -254,6 +254,10 @@ void normalizeProject(Json& p) {
     for (auto& q : p["quests"].items()) {
         setDefault(q, "name", q.getStr("id"));
         setDefault(q, "description", "");
+        // Objetivos [{text, var, target}] ("item:moeda", "quest:x" ou variável global) e recompensas (ações).
+        if (!q.get("objectives").isArray()) q["objectives"] = Json::array();
+        if (!q.get("rewards").isArray()) q["rewards"] = Json::array();
+        setDefault(q, "autoComplete", true);
     }
     for (auto& e : p["events"].items()) {
         setDefault(e, "name", "Regra");
@@ -555,9 +559,17 @@ bool createDemoProject(const std::string& dir, std::string& err) {
         l["text"] = f;
         dlg["lines"].push(l);
     }
+    // Diálogo com ramos: a última fala tem escolhas que levam a falas diferentes; quem já pegou moedas
+    // ouve outra coisa; o texto mostra a quantidade ({item:moeda}).
+    dlg["lines"][(size_t)2]["choices"] = Json::parse(R"([
+        {"text":"Sim, por favor","goto":"dica","set":[{"var":"ouviu_dica","op":"set","value":1}]},
+        {"text":"Já sei de tudo","goto":"sabe","if":{"var":"item:moeda","op":">=","value":1}},
+        {"text":"Não, obrigado","goto":"tchau"}])");
+    dlg["lines"].push(Json::parse(R"({"id":"dica","speaker":"Guia","text":"Use o elevador no fim da fase para alcançar as moedas altas!","goto":"fim_dica"})"));
+    dlg["lines"].push(Json::parse(R"({"id":"sabe","speaker":"Guia","text":"Já tem {item:moeda} moeda(s)? Então siga em frente!","end":true})"));
+    dlg["lines"].push(Json::parse(R"({"id":"tchau","speaker":"Guia","text":"Tudo bem. Boa sorte!","end":true})"));
+    dlg["lines"].push(Json::parse(R"({"id":"fim_dica","speaker":"Guia","text":"E cuidado: slimes vermelhos machucam mais.","end":true})"));
     dlg["choices"] = Json::array();
-    dlg["choices"].push("Sim, por favor");
-    dlg["choices"].push("Não, obrigado");
     p["dialogs"].push(dlg);
     // Tela de título no jogo exportado.
     p["settings"]["title"]["enabled"] = true;
@@ -576,6 +588,7 @@ bool createDemoProject(const std::string& dir, std::string& err) {
     Json quest = Json::object();
     quest["id"] = "q_moedas"; quest["name"] = "Colete todas as moedas";
     quest["description"] = "Pegue todas as moedas da Fase 1.";
+    quest["objectives"] = Json::parse(R"([{"text":"Moedas","var":"item:moeda","target":10}])");
     p["quests"].push(quest);
 
     // ---- Fase 1
@@ -992,8 +1005,6 @@ bool createDemoProject(const std::string& dir, std::string& err) {
     ev.push(rule(p, "Salvar ao chegar na fase 2", block("start", {}), {}, {block("saveGame", {})}, s2id));
     ev.push(rule(p, "Conversar com o guia", block("enterArea", {{"area", tGuide}}), {},
                  {block("showDialog", {{"dialog", "dlg_guia"}})}, s1id));
-    ev.push(rule(p, "Guia: dica", block("dialogChoice", {{"dialog", "dlg_guia"}, {"choice", 1}}), {},
-                 {block("message", {{"text", "Use o elevador no fim da fase para alcançar as moedas altas!"}, {"seconds", 4}})}));
     ev.push(rule(p, "Pulo com som", block("button", {{"input", "jump"}}),
                  {block("onGround", {{"target", "player"}})}, {block("playSound", {{"sound", sndIds[1]}})}));
 
