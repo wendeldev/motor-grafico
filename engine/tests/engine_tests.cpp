@@ -1840,10 +1840,28 @@ static void testLighting3D() {
         for (auto& bt : dd.batches) if (bt.translucent && !bt.mat.blend) n += bt.verts.size();
         return n;
     };
+    // Com sombras reais há só a sombra de contato (pequena, sob cada objeto); sem oclusão, nenhuma mancha.
+    size_t contact = translucentTris(w);
+    CHECK(contact > 0);
+    w.light3d.ao = 0;
     size_t withShadows = translucentTris(w);
+    CHECK(withShadows == 0);
     w.light3d.shadows = false;
-    w.light3d.pointShadows = false;          // sem nenhuma sombra real (sol nem luzes)
+    w.light3d.pointShadows = false;          // sem nenhuma sombra real (sol nem luzes): volta a sombra redonda
     CHECK(translucentTris(w) > withShadows);
+    // Sombra de contato: some quando o objeto pula alto.
+    w.light3d.shadows = true;
+    w.light3d.ao = 0.6f;
+    Instance* hero = nullptr;
+    for (auto& in : w.instances) if (w.types[(size_t)in.type].moves() && !w.types[(size_t)in.type].modelPath.empty()) hero = &in;
+    CHECK(hero != nullptr);
+    if (hero) {
+        size_t before = translucentTris(w);
+        float z0 = hero->z;
+        hero->z = z0 + 200;
+        CHECK(translucentTris(w) < before);
+        hero->z = z0;
+    }
 }
 
 static void testEdit3D() {
@@ -2079,7 +2097,9 @@ static void testPbrShadowsLights() {
     int silhouettes = 0, blobs = 0;
     for (auto& b : d.batches) {
         if (b.shadowOnly) silhouettes += (int)b.verts.size() / 6;
-        if (b.translucent && !b.mat.blend) blobs += (int)b.verts.size() / 6;   // sombras redondas (não a água)
+        // Sombras redondas (alfa 0,4); a de contato é mais fraca (0,55 × oclusão 0,6) e a água é "blend".
+        if (b.translucent && !b.mat.blend)
+            for (auto& vx : b.verts) blobs += vx.a > 0.39f;
     }
     CHECK(silhouettes > 0 && blobs == 0);
     for (auto& b : d.batches) if (b.shadowOnly) CHECK(b.caster && !b.translucent);
@@ -2206,6 +2226,25 @@ static void testTransparency() {
     if (m->parts.size() != 3) return;
     CHECK(m->parts[0].mat.alphaMode == 2 && m->parts[1].mat.alphaMode == 1 && m->parts[2].mat.alphaMode == 0);
     CHECK_NEAR(m->parts[1].mat.alphaCutoff, 0.3, 1e-5);
+    // Vidro físico (KHR_materials_transmission, mesmo marcado como exigido): transparente e refrata.
+    {
+        Json g2 = g;
+        g2["extensionsUsed"] = Json::array();
+        g2["extensionsUsed"].push("KHR_materials_transmission");
+        g2["extensionsRequired"] = g2["extensionsUsed"];
+        Json ext = Json::object();
+        ext["transmissionFactor"] = 1.0;
+        Json& m2 = g2["materials"][2];
+        m2["extensions"] = Json::object();
+        m2["extensions"]["KHR_materials_transmission"] = ext;
+        writeTextFile(dir + "/models/vidro2.gltf", g2.dump());
+        auto mt = loadModel(dir + "/models/vidro2.gltf");
+        CHECK(mt->ok());
+        if (mt->ok()) {
+            CHECK_NEAR(mt->parts[2].mat.transmission, 1, 1e-5);
+            CHECK(mt->parts[2].color.a < 0.2f);
+        }
+    }
     // Na cena: vidro num lote translúcido iluminado (sem sombra), folhas com recorte 0,3, opaco ignora o alfa.
     TestGame tg(false);
     tg.p["scenes"][0]["projection"] = "3d";
@@ -2258,7 +2297,7 @@ static void testTransparency() {
     buildScene3D(w4, makeView3D(w4.cam3d.target, 0, 55, 400, 60, 1280, 800), d4);
     bool waterBatch = false;
     for (auto& b : d4.batches)
-        if (b.translucent && b.mat.blend && b.mat.waves > 0 && b.mat.pbr && !b.caster) waterBatch = !b.verts.empty();
+        if (b.translucent && b.mat.blend && b.mat.waves > 0 && b.mat.pbr && !b.caster && b.mat.refract > 0) waterBatch = !b.verts.empty();
     CHECK(waterBatch);
     // Camada com opacidade 0,5 (sem ser água): transparente, sem ondas.
     Json& sc = tg.p["scenes"][0];

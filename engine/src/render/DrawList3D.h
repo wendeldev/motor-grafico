@@ -31,9 +31,10 @@ struct Material3D {
     // opacos (-1 = padrão 0,5 dos sprites; 0 = alfa ignorado, glTF "OPAQUE"). waves = ondulação de água.
     bool blend = false;
     float cutoff = -1, waves = 0;
+    float refract = 0;                       // refração: distorce o que está atrás (água, vidro com transmissão)
     bool operator==(const Material3D& o) const {
         return pbr == o.pbr && metallic == o.metallic && roughness == o.roughness && normalScale == o.normalScale &&
-               aoTex == o.aoTex && aoStrength == o.aoStrength && blend == o.blend && cutoff == o.cutoff && waves == o.waves &&
+               aoTex == o.aoTex && aoStrength == o.aoStrength && blend == o.blend && cutoff == o.cutoff && waves == o.waves && refract == o.refract &&
                emissive.r == o.emissive.r && emissive.g == o.emissive.g && emissive.b == o.emissive.b &&
                normalTex == o.normalTex && mrTex == o.mrTex && emissiveTex == o.emissiveTex;
     }

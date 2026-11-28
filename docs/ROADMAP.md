@@ -167,7 +167,15 @@ sombra; camadas de tiles com opacidade < 1 transparentes; camada de **água** (r
 normal, não serve de chão). Exemplo: lago da Fase 4. Limite: a ordenação é por triângulo (peças que se
 cruzam podem trocar de ordem num quadro); a água não refrata nem tem espuma.
 
-**Ainda não incluído:** contato modelo-chão além da sombra; refração.
+**Refração ✅**: a cena opaca é copiada para uma textura antes dos transparentes; água e vidro com
+transmissão (`KHR_materials_transmission`) leem essa cópia deslocada pela inclinação da superfície (ondas,
+mapa de normais) e tingida pela cor do material. Limites: transparentes atrás de outro transparente não
+aparecem na refração; não há profundidade da água (o tom não escurece com a profundidade).
+
+**Sombra de contato ✅**: com sombras reais, uma mancha suave sob cada objeto (pegada = caixa de colisão),
+proporcional à oclusão de ambiente, que some com a altura do pulo. Um lote só, para não pesar.
+
+**Ainda não incluído:** profundidade/absorção da água, cáusticas.
 
 ## O que não será prometido
 

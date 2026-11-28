@@ -717,6 +717,60 @@ int main(int argc, char** argv) {
         std::printf("%s Transparência dos modelos (opaco, recorte, mistura)\n", okt ? "[ok]   " : "[FALHA]");
         ok = ok && okt;
     }
+    // Refração: vidro na frente de um fundo metade vermelho, metade azul (divisa no meio da tela).
+    {
+        std::vector<uint8_t> nmap(16 * 16 * 4);
+        for (size_t i = 0; i < nmap.size(); i += 4) { nmap[i] = 218; nmap[i + 1] = 128; nmap[i + 2] = 218; nmap[i + 3] = 255; }
+        std::string nmPath = out + "/normal_vidro.png";
+        writePng(nmPath, 16, 16, nmap.data());
+        View3D v = makeView3D(Vec3(0, 0, 60), 0, 0.5f, 300, 60, W, H);
+        auto scene = [&](float refract, bool tilted, std::vector<uint8_t>& img) {
+            DrawList3D d;
+            d.clear = Color(0, 0, 0, 1);
+            d.viewProj = v.viewProj;
+            d.lighting.sun = Color(0, 0, 0, 1);
+            d.lighting.ambient = Color(1, 1, 1, 1);
+            d.lighting.shadows = false;
+            d.lighting.sky = false;
+            d.lighting.reflections = false;
+            d.lighting.eye = v.eye;
+            d.quad(-1, false, Vec3(-600, 300, -200), Vec3(0, 300, -200), Vec3(0, 300, 400), Vec3(-600, 300, 400), 0, 0, 1, 1,
+                   Color(0.9f, 0.1f, 0.1f, 1), Vec3(0, -1, 0));
+            d.quad(-1, false, Vec3(0, 300, -200), Vec3(600, 300, -200), Vec3(600, 300, 400), Vec3(0, 300, 400), 0, 0, 1, 1,
+                   Color(0.1f, 0.2f, 0.9f, 1), Vec3(0, -1, 0));
+            Material3D m;
+            m.blend = true;
+            m.refract = refract;
+            if (tilted) m.normalTex = d.texture(nmPath);
+            Batch3D& b = d.batch(-1, true, false, &m);
+            auto vx = [&](float x, float z, float u, float vv) {
+                Vertex3D r{x, 0, z, u, vv, 1, 1, 1, 0.15f, 0, -1, 0};
+                r.tx = 1; r.ty = 0; r.tz = 0; r.tw = 1;
+                return r;
+            };
+            b.verts = {vx(-200, -100, 0, 1), vx(200, -100, 1, 1), vx(200, 220, 1, 0), vx(-200, -100, 0, 1), vx(200, 220, 1, 0),
+                       vx(-200, 220, 0, 0)};
+            gl.render3D(d, W, H);
+            readback(img);
+        };
+        float sx, sy, dd;
+        v.toScreen(Vec3(0, 300, 60), sx, sy, dd);   // divisa do fundo
+        int x = (int)sx - 15, y = (int)sy;
+        std::vector<uint8_t> img;
+        auto at = [&](int k) { return (int)img[((size_t)y * W + (size_t)x) * 4 + (size_t)k]; };
+        scene(1.f, false, img);
+        int flatR = at(0), flatB = at(2);
+        scene(0.f, true, img);
+        int noRefR = at(0), noRefB = at(2);
+        scene(1.f, true, img);
+        writePng(out + "/screenshot_refracao.png", W, H, img.data());
+        int refR = at(0), refB = at(2);
+        bool okf = flatR > flatB && noRefR > noRefB && refB > refR;
+        std::printf("refração (15 px à esquerda da divisa): vidro liso %d/%d, sem refração %d/%d, com refração %d/%d (R/B)\n",
+                    flatR, flatB, noRefR, noRefB, refR, refB);
+        std::printf("%s Refração (água, vidro)\n", okf ? "[ok]   " : "[FALHA]");
+        ok = ok && okf;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1093 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1100 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -71,7 +71,9 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Transparência**: .gltf com vidro (BLEND), folhas (MASK 0,3) e opaco lidos certo; na cena, vidro num
   lote translúcido iluminado que não projeta sombra, por último e com triângulos de trás para a frente; o lago
   da Fase 4 é uma camada de água (ondas, reflexo) e o chão continua no fundo; camada com opacidade 0,5
-  transparente.
+  transparente; vidro com `KHR_materials_transmission` (mesmo marcado como exigido) abre, transparente;
+  a água refrata; com sombras reais há só a sombra de contato (sem a redonda), que some sem oclusão e quando o
+  herói pula alto.
 - **Morph targets**: .gltf com dois alvos nomeados; repouso usa os pesos padrão; pesos por nome
   substituem; animação de pesos no meio e no fim; no jogo, a ação leva o peso a 0,5 em 0,25 s e a 1 depois,
   e o vértice de cima do modelo sobe na cena 3D.
@@ -94,7 +96,9 @@ céu azul (57,93,225) sem ele; áspero, o vermelho fica mais fraco (149). **Oclu
 ambiente, o chão encostado no pilar fica mais escuro (115 contra 149) e a base do pilar também (78 contra o
 topo, 145); desligada, tudo igual. **Transparência**: placa vermelha com alfa 0,4 na frente de um
 muro azul: opaco = vermelho (230,26,26), recorte 0,5 = some e aparece o muro (26,51,230), mistura = os dois
-(108,41,148).
+(108,41,148). **Refração**: vidro com mapa de normais inclinado na frente de um fundo metade vermelho,
+metade azul: 15 px à esquerda da divisa aparece azul (59/234) com refração e vermelho (233/59) sem ela ou com
+vidro liso.
 
 **Atlas de texturas** (no teste GLES2): a fase de exemplo (6 imagens, 57 quads) sai em 1 chamada de
 desenho e 1 página, com a imagem igual à referência.
@@ -140,6 +144,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
 - [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
+- [ ] Refração e sombra de contato: fundo do lago distorcendo; pés do herói na Fase 4; FPS.
 - [ ] Água e vidro: lago da Fase 4 (ondulação, reflexo do céu ao olhar rasante); um .glb seu com vidro.
 - [ ] Oclusão de ambiente: aparência na Fase 4 (cantos de muros e caixas).
 - [ ] Reflexos: FPS com e sem reflexos na Fase 4; aparência da moeda e da fechadura do baú.

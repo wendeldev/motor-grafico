@@ -84,6 +84,12 @@ static const char* kFS3 =
     "uniform float u_hasAo;\n"
     "uniform float u_aoStrength;\n"
     "uniform float u_waves;\n"
+
+    "#if REFRACT\n"
+    "uniform sampler2D u_scene;\n"
+    "uniform vec2 u_invScreen;\n"
+    "uniform float u_refract;\n"
+    "#endif\n"
     "uniform float u_blend;\n"
     "uniform float u_time;\n"
     "varying float v_ao;\n"
@@ -265,7 +271,16 @@ static const char* kFS3 =
     "    rgb = outc;\n"
     "    vec3 em = u_emissive;\n"
     "    if (u_hasEm > 0.5) em *= texture2D(u_emTex, sub(u_emRect)).rgb;\n"
-    "    rgb += em;\n"
+    "    rgb += em;\n"    "#if REFRACT\n"
+    // Refração: o que está atrás (cópia da cena opaca) aparece deslocado pela inclinação da superfície
+    // (ondas, mapa de normais) e tingido pela cor do material; a superfície entra por cima com a sua opacidade.
+    "    if (u_refract > 0.0) {\n"
+    "      vec2 suv = gl_FragCoord.xy * u_invScreen + (n.xy - ng.xy) * 0.05 * u_refract;\n"
+    "      vec3 behind = texture2D(u_scene, clamp(suv, vec2(0.001), vec2(0.999))).rgb * mix(vec3(1.0), albedo, 0.35);\n"
+    "      rgb = mix(behind, rgb, alpha);\n"
+    "      alpha = 1.0;\n"
+    "    }\n"
+    "#endif\n"
     "  }\n"
     "  if (u_fogEnd > u_fogStart) {\n"
     "    float f = clamp((length(toEye) - u_fogStart) / (u_fogEnd - u_fogStart), 0.0, 1.0);\n"
@@ -367,6 +382,8 @@ bool GLRenderer::init(std::string& err) {
     shadowFbo_ = shadowTex_ = shadowDepth_ = 0;
     cubeFbo_ = cubeDepth_ = casterVbo_ = 0;
     envTex_ = envFbo_ = envDepth_ = 0;
+    sceneTex_ = 0;
+    sceneW_ = sceneH_ = 0;
     envOk_ = true;
     envReady_ = 0;
     envFace_ = 0;
@@ -429,11 +446,14 @@ bool GLRenderer::init(std::string& err) {
         // Sombras de luzes pontuais: um cubo por luz, nas unidades de textura 5.. (0-4 já usadas).
         GLint units = 8;
         glGetIntegerv(GL_MAX_TEXTURE_IMAGE_UNITS, &units);
-        // Unidades: 0 cor, 1 sombra do sol, 2-4 normais/metal/emissivo, 5 oclusão, 6 ambiente, 7.. luzes.
+        // Unidades: 0 cor, 1 sombra do sol, 2-4 normais/metal/emissivo, 5 oclusão, 6 ambiente, 7 cópia da cena
+        // (refração), 8.. sombras das luzes.
         envSlot_ = units >= 7;
-        cubeSlots_ = std::max(0, std::min(4, (int)units - 7));
+        refractSlot_ = units >= 8;
+        cubeSlots_ = std::max(0, std::min(4, (int)units - 8));
         std::string fs3 = "#define POINT_SHADOWS " + std::to_string(cubeSlots_) + "\n#define ENV_MAP " +
-                          std::to_string(envSlot_ ? 1 : 0) + "\n" + kFS3;
+                          std::to_string(envSlot_ ? 1 : 0) + "\n#define REFRACT " + std::to_string(refractSlot_ ? 1 : 0) +
+                          "\n" + kFS3;
         if (!link(kVS3, fs3.c_str(), program3d_) || !link(kVSShadow, kFSShadow, programShadow_)) return false;
         if (!link(kVSCube, kFSCube, programCube_)) { programCube_ = 0; cubeSlots_ = 0; err.clear(); }
     }
@@ -793,8 +813,8 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     // Cubos de sombra nas unidades 6.. (a 5 é o mapa de ambiente).
     for (int k = 0; k < cubeSlots_; ++k) {
         std::string nm = "u_cube" + std::to_string(k);
-        glUniform1i(glGetUniformLocation(program3d_, nm.c_str()), 7 + k);
-        glActiveTexture(GL_TEXTURE7 + (GLenum)k);
+        glUniform1i(glGetUniformLocation(program3d_, nm.c_str()), 8 + k);
+        glActiveTexture(GL_TEXTURE8 + (GLenum)k);
         glBindTexture(GL_TEXTURE_CUBE_MAP, cubeTex_[k]);
     }
     glActiveTexture(GL_TEXTURE0);
@@ -833,7 +853,10 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     GLint uPbr = glGetUniformLocation(program3d_, "u_pbr"), uMet = glGetUniformLocation(program3d_, "u_metallic"),
           uRough = glGetUniformLocation(program3d_, "u_roughness"), uNS = glGetUniformLocation(program3d_, "u_normalScale"),
           uEm = glGetUniformLocation(program3d_, "u_emissive"), uPush = glGetUniformLocation(program3d_, "u_shadowPush"),
-          uWaves = glGetUniformLocation(program3d_, "u_waves"), uBlend = glGetUniformLocation(program3d_, "u_blend");
+          uWaves = glGetUniformLocation(program3d_, "u_waves"), uBlend = glGetUniformLocation(program3d_, "u_blend"),
+          uRefr = glGetUniformLocation(program3d_, "u_refract");
+    bool refractOn = false;   // só na tela, depois de copiar a cena opaca
+    glUniform1i(glGetUniformLocation(program3d_, "u_scene"), 7);
     glUniform1f(glGetUniformLocation(program3d_, "u_time"), L.time);
     glUniform1i(glGetUniformLocation(program3d_, "u_nrmTex"), 2);
     glUniform1i(glGetUniformLocation(program3d_, "u_mrTex"), 3);
@@ -853,6 +876,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
         glUniform1f(uPush, b.shadowPush);
         glUniform1f(uAoS, m.aoStrength);
         glUniform1f(uWaves, m.waves);
+        glUniform1f(uRefr, refractOn ? m.refract : 0.f);
         glUniform1f(uBlend, m.blend ? 1.f : 0.f);
         const int texs[4] = {m.normalTex, m.mrTex, m.emissiveTex, m.aoTex};
         for (int k = 0; k < 4; ++k) {
@@ -877,12 +901,30 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     GLint uMvp3 = glGetUniformLocation(program3d_, "u_mvp"), uEye3 = glGetUniformLocation(program3d_, "u_eye"),
           uUseEnv = glGetUniformLocation(program3d_, "u_useEnv"), uFogEnd = glGetUniformLocation(program3d_, "u_fogEnd");
     glUniform1i(glGetUniformLocation(program3d_, "u_env"), 6);
+    auto copyScene = [&]() {
+        if (!sceneTex_ || sceneW_ != w || sceneH_ != h) {
+            if (!sceneTex_) glGenTextures(1, &sceneTex_);
+            glBindTexture(GL_TEXTURE_2D, sceneTex_);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, w, h, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+            sceneW_ = w;
+            sceneH_ = h;
+        }
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, sceneTex_);
+        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+        glActiveTexture(GL_TEXTURE0);
+    };
     auto drawBatches = [&]() {
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
         glDisable(GL_CULL_FACE);
         for (int pass = 0; pass < 2; ++pass) {
             bool translucent = pass == 1;
+            if (translucent && refractOn) copyScene();
             if (translucent) {
                 glEnable(GL_BLEND);
                 glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -996,6 +1038,11 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     glUniformMatrix4fv(uMvp3, 1, GL_FALSE, list.viewProj.m);
     glUniform3f(uEye3, L.eye.x, L.eye.y, L.eye.z);
     glUniform1f(uUseEnv, useEnv ? 1.f : 0.f);
+    // Refração: copia a cena opaca (já desenhada) antes dos transparentes, se algum lote refrata.
+    bool anyRefract = false;
+    for (const Batch3D& b : list.batches) anyRefract = anyRefract || (b.mat.refract > 0 && !b.verts.empty());
+    refractOn = anyRefract && refractSlot_;
+    glUniform2f(glGetUniformLocation(program3d_, "u_invScreen"), 1.f / (float)std::max(1, w), 1.f / (float)std::max(1, h));
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_CUBE_MAP, useEnv ? envTex_ : 0);
     glActiveTexture(GL_TEXTURE0);

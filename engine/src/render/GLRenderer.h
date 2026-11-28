@@ -47,6 +47,10 @@ private:
     bool envOk_ = true, envSlot_ = false;
     Vec3 envProbe_;
     bool ensureEnv();
+    // Refração: cópia da cena opaca (unidade 7), do tamanho da tela.
+    unsigned sceneTex_ = 0;
+    int sceneW_ = 0, sceneH_ = 0;
+    bool refractSlot_ = false;
     unsigned shadowFbo_ = 0, shadowTex_ = 0, shadowDepth_ = 0;
     int shadowSize_ = 0;
     bool shadowOk_ = true;

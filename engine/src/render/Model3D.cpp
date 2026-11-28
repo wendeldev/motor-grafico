@@ -693,6 +693,9 @@ struct Gltf {
                 std::string am = mat.getStr("alphaMode", "OPAQUE");
                 mt.alphaMode = am == "BLEND" ? 2 : am == "MASK" ? 1 : 0;
                 mt.alphaCutoff = (float)mat.getNum("alphaCutoff", 0.5);
+                mt.transmission = (float)mat.get("extensions").get("KHR_materials_transmission").getNum("transmissionFactor", 0);
+                // Transmissão: a cor base vira o "tom" do vidro; a opacidade cai com a transmissão.
+                if (mt.transmission > 0) part.color.a = std::min(part.color.a, 1.f - 0.9f * std::min(1.f, mt.transmission));
                 const Json& ef = mat.get("emissiveFactor");
                 if (ef.size() == 3) mt.emissive = Color((float)ef[0].num(), (float)ef[1].num(), (float)ef[2].num(), 1);
                 else if (!mt.emissiveTexture.empty()) mt.emissive = Color(0, 0, 0, 1);   // spec: fator padrão 0
@@ -782,8 +785,17 @@ void loadGltf(const std::string& path, Model3D& m) {
     std::string perr;
     g.doc = Json::parse(jsonText, &perr);
     if (!perr.empty() || !g.doc.isObject()) { m.error = "JSON do glTF inválido: " + perr; return; }
-    if (g.doc.get("extensionsRequired").size() > 0)
-        m.error = "o modelo exige extensões não suportadas (ex.: compressão Draco): " + g.doc.get("extensionsRequired").dump();
+    {
+        // Extensões que o motor entende; outras exigidas pelo arquivo (ex.: compressão Draco) impedem abrir.
+        static const char* known[] = {"KHR_materials_transmission", "KHR_materials_ior", "KHR_materials_emissive_strength"};
+        std::string missing;
+        for (auto& e : g.doc.get("extensionsRequired").items()) {
+            bool ok = false;
+            for (const char* k : known) ok = ok || e.str() == k;
+            if (!ok) missing += (missing.empty() ? "" : ", ") + e.str();
+        }
+        if (!missing.empty()) m.error = "o modelo exige extensões não suportadas (ex.: compressão Draco): " + missing;
+    }
     if (!m.error.empty()) return;
     for (auto& b : g.doc.get("buffers").items()) {
         std::vector<unsigned char> bytes;

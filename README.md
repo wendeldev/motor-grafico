@@ -64,7 +64,8 @@ com textura embutida).*
 | Reflexos do cenário nos metais (mapa de ambiente) | pronto (etapa 6) |
 | Oclusão de ambiente (cantos dos blocos; textura de oclusão dos modelos) | pronto (etapa 6) |
 | Transparência (vidro em modelos, camadas transparentes, água que reflete e ondula) | pronto (etapa 6) |
-| Refração, contato modelo-chão além da sombra | planejado |
+| Refração (água, vidro com transmissão) e sombra de contato sob os objetos | pronto (etapa 6) |
+| Profundidade da água, cáusticas | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

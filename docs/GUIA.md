@@ -163,6 +163,11 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   fundo de pedras aparecendo). Quem anda passa por dentro da água (o chão é o fundo). Modelos .glb seguem o
   modo de transparência do material (*Blend Mode* no Blender): **Opaque** ignora o alfa, **Alpha Clip**
   recorta (folhas, grades) e **Alpha Blend** mistura (vidro) — vidro reflete mais nos ângulos rasantes.
+- **Refração**: a água distorce o fundo conforme ondula. Modelos com vidro físico do Blender (*Transmission*
+  no material, exportado como `KHR_materials_transmission`) também distorcem o que está atrás conforme o
+  relevo do mapa de normais (vidro liso não desloca, como na vida real).
+- **Sombra de contato**: com sombras reais, cada objeto ganha uma mancha suave logo embaixo dos pés (ele
+  "pisa" no chão mesmo com o sol de lado); some quando pula. A força acompanha a *Oclusão de ambiente*.
 - **Céu e neblina**: no mesmo lugar, *Céu em degradê* (cor do alto e do horizonte; o horizonte acompanha a
   inclinação da câmera) e a **neblina** (início e fim em tiles a partir da câmera; fim 0 = sem). A neblina
   usa a cor do horizonte, então o que está longe se funde ao céu. Para noite: céu escuro, ambiente baixo e

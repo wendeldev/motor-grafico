@@ -36,6 +36,7 @@ struct ModelMaterial {
     std::string normalTexture, mrTexture, emissiveTexture;   // mrTexture: G = rugosidade, B = metal
     std::string occlusionTexture;     // oclusão de ambiente (canal R)
     float occlusionStrength = 1;
+    float transmission = 0;           // KHR_materials_transmission (vidro físico): refrata
     int alphaMode = 0;                // 0 OPAQUE (alfa ignorado), 1 MASK (recorte), 2 BLEND (vidro, água)
     float alphaCutoff = 0.5f;
 };

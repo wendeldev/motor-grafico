@@ -119,6 +119,7 @@ void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStre
             tmat.metallic = 0;
             tmat.roughness = 0.06f;
             tmat.waves = 1;
+            tmat.refract = 1;          // o fundo aparece distorcido pelas ondas
         }
     }
     auto face = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 nMap, float u0, float v0, float u1, float v1, Color col) {
@@ -212,6 +213,10 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         // Transparência do glTF: OPAQUE ignora o alfa; MASK recorta; BLEND mistura (sem projetar sombra).
         bool blendPart = p.mat.pbr ? p.mat.alphaMode == 2 : p.color.a < 0.99f;
         if (p.mat.pbr) mat.cutoff = p.mat.alphaMode == 1 ? p.mat.alphaCutoff : 0.f;
+        if (p.mat.transmission > 0) {   // vidro físico (KHR_materials_transmission): transparente e refrata
+            blendPart = true;
+            mat.refract = 1;
+        }
         mat.blend = blendPart;
         if (blendPart) mat.cutoff = -1;
         Batch3D& b = out.batch(tex, blendPart, !blendPart, &mat);
@@ -247,6 +252,16 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         float above = baseZ - gz;
         // Com sombras reais, modelos e sprites projetam a própria sombra: sem a sombra redonda.
         bool realShadow = out.lighting.shadows || !out.lighting.shadowLights.empty();
+        // Sombra de contato: com sombras reais, uma mancha pequena e suave logo embaixo (o objeto "pisa" no
+        // chão mesmo com o sol de lado). Some quando o objeto sobe (pulo).
+        if (realShadow && out.lighting.aoStrength > 0 && above < t.h * 0.6f + 4.f) {
+            if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
+            float fade = 1.f - clampf(above / (t.h * 0.6f + 4.f), 0.f, 1.f);
+            float hx = std::max(6.f, t.w * 0.6f), hy = hx * 0.7f, z = gz + 0.5f;   // pegada = caixa de colisão
+            out.quad(shadowTex, true, World::to3D(in.x - hx, in.y + hy, z), World::to3D(in.x + hx, in.y + hy, z),
+                     World::to3D(in.x + hx, in.y - hy, z), World::to3D(in.x - hx, in.y - hy, z), 0, 0, 1, 1,
+                     Color(0, 0, 0, 0.55f * out.lighting.aoStrength * fade));
+        }
         if (t.shadow && !realShadow) {
             if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
             float sw = std::max(8.f, t.w * 1.4f) * t.shadowScale / (1.f + std::max(0.f, above) / 48.f);
@@ -417,17 +432,17 @@ void assignLights(DrawList3D& out, float chunk) {
         }
     };
     // Distância de uma luz até a caixa do lote, relativa ao alcance (< 1 = alcança).
-    auto reach = [](const PointLight3D& p, Vec3 lo, Vec3 hi) {
-        Vec3 q(clampf(p.pos.x, lo.x, hi.x), clampf(p.pos.y, lo.y, hi.y), clampf(p.pos.z, lo.z, hi.z));
-        return (q - p.pos).length() / std::max(1.f, p.radius);
+    auto reach = [](Vec3 p, float radius, Vec3 lo, Vec3 hi) {
+        Vec3 q(clampf(p.x, lo.x, hi.x), clampf(p.y, lo.y, hi.y), clampf(p.z, lo.z, hi.z));
+        return (q - p).length() / std::max(1.f, radius);
     };
     auto needs = [&](const Batch3D& b) { return (!b.translucent || b.mat.blend) && !b.shadowOnly && !b.verts.empty(); };
     auto count = [&](const Batch3D& b) {
         Vec3 lo, hi;
         bounds(b.verts, lo, hi);
-        int n = 0;
-        for (const PointLight3D& p : L) n += reach(p, lo, hi) < 1.f;
-        return n;
+        int nl = 0;
+        for (const PointLight3D& p : L) nl += reach(p.pos, p.radius, lo, hi) < 1.f;
+        return nl;
     };
     // Mais de 8 luzes alcançando um lote: divide-o em pedaços do mapa (chunk × chunk px), cada um com as suas.
     if (L.size() > kMaxBatchLights) {
@@ -456,12 +471,12 @@ void assignLights(DrawList3D& out, float chunk) {
     for (Batch3D& b : out.batches) {
         b.lights.clear();
         b.lightsAssigned = true;
-        if (!needs(b) || L.empty()) continue;
+        if (!needs(b)) continue;
         Vec3 lo, hi;
         bounds(b.verts, lo, hi);
         std::vector<std::pair<float, int>> cand;
         for (size_t i = 0; i < L.size(); ++i) {
-            float r = reach(L[i], lo, hi);
+            float r = reach(L[i].pos, L[i].radius, lo, hi);
             if (r < 1.f) cand.push_back({r, (int)i});
         }
         std::sort(cand.begin(), cand.end());
