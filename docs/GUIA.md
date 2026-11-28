@@ -129,8 +129,11 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
 - Em *Fases/Camadas*, **Projeção → 3D**. Ajuste a câmera (giro, inclinação, distância, campo de visão).
 - Em cada camada de tiles: **altura 3D** (0 = chão; 1 = bloco de um tile; 1,5 = muro mais alto) e
   **elevação** (para blocos "flutuando", como pontes).
-- Edite vista de cima normalmente; toque em **Ver em 3D** (barra da esquerda) para ver em perspectiva:
-  um dedo gira, pinça aproxima. Toque de novo para voltar a editar.
+- Edite vista de cima ou toque em **Ver em 3D** (barra da esquerda) para **editar em perspectiva**: as
+  ferramentas funcionam tocando direto na cena — *Pincel* pinta blocos da camada ativa no chão, *Borracha*
+  apaga o bloco tocado (inclusive tocando no topo dele), *Colocar* põe o objeto onde o dedo toca o chão,
+  *Selecionar* pega um objeto tocando nele (moldura amarela) e arrasta pelo chão. Dois dedos: pinça
+  aproxima, arrastar gira e inclina. Com *Mover*, ou arrastando no vazio com *Selecionar*, um dedo gira.
 - Jogador: *Personagem visto de cima* com *Câmera segue*; "cima" anda para a frente da câmera.
   Use a ação **Câmera 3D** (ex.: num botão) para girar a câmera.
 - O exemplo tem a **Fase 4 (3D)** (abra pelo botão Fase); o botão ⟳ gira a câmera.

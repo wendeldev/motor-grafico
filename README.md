@@ -56,7 +56,8 @@ com textura embutida).*
 | Animação de modelos 3D (esqueleto e nós do glTF) ligada aos estados do personagem | pronto (etapa 6) |
 | Pulo/altura do chão em 3D, mistura suave entre animações | pronto (etapa 6) |
 | Iluminação dinâmica (sol, ambiente, até 8 luzes pontuais) e sombras reais | pronto (etapa 6) |
-| Editar direto na vista 3D, céu/neblina configuráveis, morph targets | planejado |
+| Editar direto na vista 3D (pintar, apagar, colocar, selecionar e arrastar tocando na perspectiva) | pronto (etapa 6) |
+| Céu/neblina configuráveis, morph targets | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

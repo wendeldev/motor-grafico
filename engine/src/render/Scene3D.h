@@ -12,6 +12,12 @@ namespace mg {
 struct View3D {
     Vec3 eye, target, right, up;
     Mat4 viewProj;
+    float tanHalfFov = 0.577f, aspect = 1;
+    int vw = 1, vh = 1;
+    // Raio que sai da câmera passando pelo pixel (sx, sy) da tela (direção normalizada).
+    Vec3 rayDir(float sx, float sy) const;
+    // Ponto 3D -> pixel da tela; retorna false se estiver atrás da câmera. depth = distância na visão.
+    bool toScreen(Vec3 p, float& sx, float& sy, float& depth) const;
 };
 
 // Câmera em órbita: yaw/pitch em graus, distância em px do mundo.

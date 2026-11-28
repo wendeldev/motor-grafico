@@ -121,8 +121,13 @@ em qualquer GLES2, 4 amostras para suavizar) seguindo a câmera; até 8 luzes po
 cor, alcance, força, tremular), as mais próximas da câmera. Sprites em pé não projetam sombra real (usam a
 redonda).
 
+**Editar direto na vista 3D ✅**: o toque vira um raio da câmera que para no topo dos blocos da camada
+ativa (ou na base dela) ou, numa camada de objetos, na altura do que há na célula; pincel, borracha, balde,
+retângulo, conta-gotas, colocar e selecionar/arrastar funcionam na perspectiva; objetos são tocados pela
+silhueta em pé (vence o mais perto da câmera); dois dedos giram e aproximam; desfazer funciona igual.
+
 **Ainda não incluído (próximas partes da etapa 6):** morph targets, materiais PBR completos,
-editar diretamente na vista 3D, céu/neblina configuráveis.
+céu/neblina configuráveis.
 
 ## O que não será prometido
 

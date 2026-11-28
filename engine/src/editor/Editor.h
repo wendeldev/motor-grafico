@@ -13,6 +13,7 @@
 #include "../game/World.h"
 #include "../render/DrawList.h"
 #include "../render/DrawList3D.h"
+#include "../render/Scene3D.h"
 
 namespace mg {
 
@@ -64,9 +65,15 @@ public:
     // Tela -> plano de desenho (onde vive a câmera) -> mapa (projeção isométrica desfeita).
     Vec2 screenToPlane(float x, float y) const { return {cam_.x + x / cam_.scale, cam_.y + y / cam_.scale}; }
     Vec2 screenToWorld(float x, float y) const {
+        if (edit3d_) return const_cast<Editor*>(this)->pick3D(x, y);
         Vec2 p = screenToPlane(x, y);
         return iso_ ? isoWorld_.unproject(p.x, p.y) : p;
     }
+    // Vista 3D do editor: câmera em órbita atual, e o ponto do mapa sob um pixel da tela (o raio
+    // para no topo dos blocos da camada ativa, ou no chão/altura do que há embaixo numa camada de objetos).
+    View3D editView3D();
+    Vec2 pick3D(float sx, float sy);
+    int hitInstance3D(float sx, float sy);
 
 private:
     Json* sceneJson();
@@ -106,9 +113,11 @@ private:
     int selected_ = -1;
     bool grid_ = true, snap_ = true, hitboxes_ = true, dim_ = false;
     int brush_ = 1;                       // tamanho do pincel (1..5 tiles)
-    bool view3d_ = false;                 // "Ver em 3D" (só fases 3D): órbita com os dedos, sem edição
+    bool view3d_ = false;                 // "Ver em 3D" (só fases 3D): edição com raios; órbita com 2 dedos ou Mover
+    bool edit3d_ = false;                 // toque atual está na vista 3D
+    float tapSX_ = 0, tapSY_ = 0, lastSX_ = 0, lastSY_ = 0, pinchMidX_ = 0, pinchMidY_ = 0;
     float orbitYaw_ = 0, orbitPitch_ = 50, orbitDist_ = 0;   // 0 = usa a da fase
-    void touch3D(int action, int id, float x, float y);
+    void orbit3D(float dx, float dy);
     bool rectActive_ = false;             // ferramenta Retângulo arrastando
     int rectC0_ = 0, rectR0_ = 0, rectC1_ = 0, rectR1_ = 0;
     Json clipboard_;                      // objeto copiado

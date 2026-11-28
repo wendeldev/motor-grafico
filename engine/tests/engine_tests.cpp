@@ -1814,6 +1814,116 @@ static void testLighting3D() {
     CHECK(translucentTris(w) > withShadows);
 }
 
+static void testEdit3D() {
+    std::string dir = prepareDemoDir("editar3d"), err;
+    Editor ed;
+    ed.setViewport(1280, 800, 2);
+    CHECK(ed.createDemo(dir, err));
+    ed.command(Json::parse(R"({"cmd":"setOption","view3d":true})"));
+    Json c = Json::object();
+    c["cmd"] = "setScene"; c["scene"] = ed.project().get("scenes")[3].getStr("id");
+    ed.command(c);
+    CHECK(ed.wants3D());
+    auto tiles = [&](int layer) -> const Json& { return ed.project().get("scenes")[3].get("layers")[(size_t)layer].get("tiles"); };
+    auto tileAt = [&](int layer, int col, int row) { return (int)tiles(layer)[(size_t)(row * 20 + col)].integer(); };
+    auto count = [&](int layer) {
+        int n = 0;
+        for (auto& v : tiles(layer).items()) n += v.integer() >= 0;
+        return n;
+    };
+    auto screen = [&](float x, float y, float z, float& sx, float& sy) {
+        float d;
+        return ed.editView3D().toScreen(World::to3D(x, y, z), sx, sy, d);
+    };
+    auto tap = [&](float sx, float sy) {
+        ed.touch(Touch_Down, 0, sx, sy);
+        ed.touch(Touch_Up, 0, sx, sy);
+    };
+    float sx, sy;
+    // Pintar uma caixa no chão vazio (camada Caixas, base no chão).
+    ed.command(Json::parse(R"({"cmd":"setLayer","layer":3})"));
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"paint"})"));
+    ed.command(Json::parse(R"({"cmd":"setTile","tile":2})"));
+    int crates = count(3);
+    CHECK(tileAt(3, 10, 8) < 0);
+    CHECK(screen(10.5f * 32, 8.5f * 32, 0, sx, sy));
+    tap(sx, sy);
+    CHECK(tileAt(3, 10, 8) == 2);
+    CHECK(count(3) == crates + 1);
+    // O toque no topo de uma caixa atinge a caixa (e não o chão atrás dela).
+    CHECK(screen(6.5f * 32, 12.5f * 32, 32, sx, sy));
+    Vec2 p = ed.pick3D(sx, sy);
+    CHECK((int)std::floor(p.x / 32) == 6 && (int)std::floor(p.y / 32) == 12);
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"erase"})"));
+    tap(sx, sy);
+    CHECK(tileAt(3, 6, 12) < 0);
+    CHECK(count(3) == crates);
+    // Sem a caixa, o mesmo pixel cai no chão mais ao norte (atrás de onde estava a caixa).
+    p = ed.pick3D(sx, sy);
+    CHECK((int)std::floor(p.y / 32) < 12);
+    // Desfazer devolve a caixa.
+    ed.command(Json::parse(R"({"cmd":"undo"})"));
+    CHECK(tileAt(3, 6, 12) == 2);
+    // Selecionar um objeto tocando no meio dele (modelo em pé) e arrastar para o leste.
+    ed.command(Json::parse(R"({"cmd":"setLayer","layer":4})"));
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"select"})"));
+    const Json* tree = nullptr;
+    std::string treeType;
+    for (auto& t : ed.project().get("objectTypes").items()) if (t.getStr("name") == "Árvore 3D") treeType = t.getStr("id");
+    for (auto& in : ed.project().get("scenes")[3].get("instances").items()) if (in.getStr("type") == treeType) { tree = &in; break; }
+    CHECK(tree != nullptr);
+    if (!tree) return;
+    int uid = (int)tree->getNum("uid");
+    float tx = (float)tree->getNum("x"), ty = (float)tree->getNum("y");
+    CHECK(screen(tx, ty, 30, sx, sy));
+    ed.touch(Touch_Down, 0, sx, sy);
+    CHECK(ed.selectedUid() == uid);
+    float ex, ey;
+    CHECK(screen(tx + 96, ty, 0, ex, ey));
+    ed.touch(Touch_Move, 0, (sx + ex) * 0.5f, (sy + ey) * 0.5f);
+    ed.touch(Touch_Move, 0, ex, ey);
+    ed.touch(Touch_Up, 0, ex, ey);
+    const Json* moved = nullptr;
+    for (auto& in : ed.project().get("scenes")[3].get("instances").items()) if ((int)in.getNum("uid") == uid) moved = &in;
+    CHECK(moved && moved->getNum("x") > tx + 48);
+    // Tocar no vazio com Selecionar: desseleciona e gira a órbita, sem mover nada.
+    View3D before = ed.editView3D();
+    CHECK(screen(2.5f * 32, 2.5f * 32, 0, sx, sy));
+    ed.touch(Touch_Down, 0, sx, sy);
+    ed.touch(Touch_Move, 0, sx + 150, sy);
+    ed.touch(Touch_Up, 0, sx + 150, sy);
+    CHECK(ed.selectedUid() < 0);
+    CHECK(std::fabs(ed.editView3D().eye.x - before.eye.x) > 1);
+    // Colocar um objeto no chão.
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"place"})"));
+    Json pt = Json::object();
+    pt["cmd"] = "setPlaceType"; pt["type"] = treeType;
+    ed.command(pt);
+    size_t n0 = ed.project().get("scenes")[3].get("instances").size();
+    CHECK(screen(15.5f * 32, 14.5f * 32, 0, sx, sy));
+    tap(sx, sy);
+    const Json& insts = ed.project().get("scenes")[3].get("instances");
+    CHECK(insts.size() == n0 + 1);
+    if (insts.size() == n0 + 1) {
+        const Json& last = insts[insts.size() - 1];
+        CHECK(std::fabs(last.getNum("x") - 15.5 * 32) <= 17 && std::fabs(last.getNum("y") - 14.5 * 32) <= 33);
+    }
+    // Pinça com dois dedos: aproxima a câmera e não pinta nem coloca nada.
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"paint"})"));
+    ed.command(Json::parse(R"({"cmd":"setLayer","layer":3})"));
+    int c3 = count(3);
+    float d0 = (ed.editView3D().eye - ed.editView3D().target).length();
+    ed.touch(Touch_Down, 0, 500, 400);
+    ed.touch(Touch_Down, 1, 700, 400);
+    ed.touch(Touch_Move, 1, 900, 400);
+    ed.touch(Touch_Move, 0, 300, 400);
+    ed.touch(Touch_Up, 1, 900, 400);
+    ed.touch(Touch_Up, 0, 300, 400);
+    float d1 = (ed.editView3D().eye - ed.editView3D().target).length();
+    CHECK(d1 < d0 * 0.6f);
+    CHECK(count(3) == c3);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -1831,6 +1941,7 @@ int main(int argc, char** argv) {
         {"Visto de cima e ordenação por Y (2.5D)", testTopdownAndYSort},
         {"Renderização e paralaxe", testRenderAndParallax},
         {"Iluminação 3D: sol, sombras, luzes", testLighting3D},
+        {"Editar direto na vista 3D", testEdit3D},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

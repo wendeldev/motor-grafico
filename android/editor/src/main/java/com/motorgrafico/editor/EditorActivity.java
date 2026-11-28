@@ -403,9 +403,9 @@ public class EditorActivity extends Activity {
         String tool = state.optString("tool");
         final JSONObject layer = layers.optJSONObject(Math.max(0, Math.min(active, layers.length() - 1)));
         if (state.optBoolean("view3d") && state.optBoolean("is3dScene")) {
-            rightPanel.addView(Ui.hint(this, "Pré-visualização 3D: arraste um dedo para girar e inclinar; pinça para aproximar. "
-                    + "Toque em \"Ver em 3D\" de novo para voltar a editar."));
-            return;
+            rightPanel.addView(Ui.hint(this, "Editando em 3D: pinte, apague, coloque e selecione tocando direto nos blocos e "
+                    + "objetos. Dois dedos: pinça aproxima, arrastar gira. Com Mover (ou arrastando no vazio com Selecionar), "
+                    + "um dedo gira a câmera."));
         }
         switch (tool) {
             case "paint":

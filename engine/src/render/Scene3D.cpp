@@ -21,10 +21,30 @@ View3D makeView3D(Vec3 target, float yawDeg, float pitchDeg, float distance, flo
     v.right = f.cross(Vec3(0, 0, 1)).normalized();
     v.up = v.right.cross(f);
     float aspect = vh > 0 ? (float)vw / (float)vh : 1.f;
+    v.tanHalfFov = std::tan(fovDeg * d2r * 0.5f);
+    v.aspect = aspect;
+    v.vw = std::max(1, vw);
+    v.vh = std::max(1, vh);
     float zfar = std::max(4000.f, distance * 20.f);
     v.viewProj = Mat4::perspective(fovDeg * d2r, aspect, std::max(1.f, distance * 0.05f), zfar) *
                  Mat4::lookAt(v.eye, target, Vec3(0, 0, 1));
     return v;
+}
+
+Vec3 View3D::rayDir(float sx, float sy) const {
+    float nx = sx / (float)vw * 2.f - 1.f, ny = 1.f - sy / (float)vh * 2.f;
+    Vec3 f = (target - eye).normalized();
+    return (f + right * (nx * tanHalfFov * aspect) + up * (ny * tanHalfFov)).normalized();
+}
+
+bool View3D::toScreen(Vec3 p, float& sx, float& sy, float& depth) const {
+    float clip[4];
+    viewProj.transform(p, clip);
+    if (clip[3] <= 0.001f) return false;
+    sx = (clip[0] / clip[3] * 0.5f + 0.5f) * (float)vw;
+    sy = (0.5f - clip[1] / clip[3] * 0.5f) * (float)vh;
+    depth = clip[3];
+    return true;
 }
 
 namespace {

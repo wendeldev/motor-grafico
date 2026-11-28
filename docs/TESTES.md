@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 962 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 987 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -56,6 +56,10 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Iluminação 3D**: luz da fase lida do projeto; direção do sol (leste = +X); luz de um objeto com o
   comportamento *Luz* coletada na posição e alcance certos; normais para cima no chão e horizontais nos
   muros; a matriz do sol enquadra a câmera; com sombras reais o modelo dispensa a sombra redonda.
+- **Editar em 3D**: tocar no chão vazio com o pincel cria a caixa na célula certa; o toque no topo de uma
+  caixa atinge a caixa (sem ela, o mesmo pixel cai no chão atrás); a borracha apaga e desfazer devolve;
+  tocar no meio de uma árvore 3D a seleciona e arrastar a leva para o leste; arrastar no vazio desseleciona
+  e gira a câmera; colocar põe o objeto no ponto tocado; pinça aproxima sem pintar nada.
 
 **Renderer 3D** (no teste GLES2 com EGL/Mesa): a Fase 4 desenhada (1822 triângulos, 9 chamadas de desenho contando a passada de sombra e o céu)
 e **teste de profundidade**: um objeto atrás de um muro fica escondido e, na frente, aparece.
@@ -106,6 +110,7 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Animação 3D: o boneco da Fase 4 parado/andando/atacando (botão B); um personagem .glb animado seu.
 - [ ] Modelos 3D: importar um .glb seu pelo seletor do Android (e um .obj com .mtl + textura selecionados
       juntos), escolher no tipo de objeto e ver na Fase 4 / Ver em 3D.
+- [ ] Editar em 3D: precisão do toque nos blocos e objetos no tablet; girar com dois dedos.
 - [ ] Iluminação: sombras na Fase 4 sem "serrilhado" ou manchas no tablet; FPS com sombras ligadas e desligadas.
 - [ ] Etapa 6: Fase 4 (3D) jogando (FPS, botão ⟳), "Ver em 3D" com um dedo e pinça, sprites e sombras.
 - [ ] Etapa 5: fase isométrica (toques nos losangos, botões ▲ ▼), sombras, FPS real no tablet com o

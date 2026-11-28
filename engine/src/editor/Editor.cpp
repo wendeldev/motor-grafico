@@ -191,6 +191,7 @@ int Editor::objectLayerIndex() {
 
 // Instância mais à frente sob o ponto (considera a caixa de colisão e o sprite).
 int Editor::hitInstance(float wx, float wy) {
+    if (edit3d_) return hitInstance3D(tapSX_, tapSY_);
     World& w = preview();
     float tol = 6 * density_ / cam_.scale;
     for (int li = (int)w.layers.size() - 1; li >= 0; --li) {
@@ -379,6 +380,8 @@ void Editor::beginStroke(float x, float y) {
     Vec2 pl = screenToPlane(x, y);
     lastPX_ = pl.x;
     lastPY_ = pl.y;
+    lastSX_ = x;
+    lastSY_ = y;
     switch (tool_) {
         case Tool::Pan: panning_ = true; break;
         case Tool::Paint:
@@ -433,6 +436,13 @@ void Editor::beginStroke(float x, float y) {
 
 void Editor::continueStroke(float x, float y) {
     Vec2 w = screenToWorld(x, y);
+    if (panning_ && edit3d_) {
+        // Vista 3D: arrastar com a ferramenta Mover (ou no vazio com Selecionar) gira a órbita.
+        orbit3D(x - lastSX_, y - lastSY_);
+        lastSX_ = x;
+        lastSY_ = y;
+        return;
+    }
     if (panning_) {
         Vec2 pl = screenToPlane(x, y);
         cam_.x -= pl.x - lastPX_;
@@ -489,10 +499,9 @@ void Editor::endStroke() {
 
 void Editor::touch(int action, int id, float x, float y) {
     if (play_) return;
-    if (view3d_ && wants3D()) {
-        touch3D(action, id, x, y);
-        return;
-    }
+    edit3d_ = view3d_ && wants3D();
+    tapSX_ = x;
+    tapSY_ = y;
     auto find = [&](int pid) -> Pointer* {
         for (auto& p : ptrs_) if (p.id == pid) return &p;
         return nullptr;
@@ -516,7 +525,10 @@ void Editor::touch(int action, int id, float x, float y) {
             pinch_ = true;
             float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
             pinchDist0_ = std::max(1.f, std::sqrt(dx * dx + dy * dy));
-            pinchScale0_ = cam_.scale;
+            pinchScale0_ = edit3d_ ? orbitDist_ : cam_.scale;
+            pinchMidX_ = (ptrs_[0].x + ptrs_[1].x) * 0.5f;
+            pinchMidY_ = (ptrs_[0].y + ptrs_[1].y) * 0.5f;
+            if (edit3d_) return;
             pinchWorld_ = screenToPlane((ptrs_[0].x + ptrs_[1].x) * 0.5f, (ptrs_[0].y + ptrs_[1].y) * 0.5f);
         }
         return;
@@ -526,7 +538,16 @@ void Editor::touch(int action, int id, float x, float y) {
     if (action == Touch_Move) {
         p->x = x;
         p->y = y;
-        if (pinch_ && ptrs_.size() >= 2) {
+        if (pinch_ && ptrs_.size() >= 2 && edit3d_) {
+            // 3D: pinça aproxima/afasta; arrastar os dois dedos gira e inclina a órbita.
+            float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
+            float d = std::max(1.f, std::sqrt(dx * dx + dy * dy));
+            orbitDist_ = clampf(pinchScale0_ * pinchDist0_ / d, 32.f, 20000.f);
+            float mx = (ptrs_[0].x + ptrs_[1].x) * 0.5f, my = (ptrs_[0].y + ptrs_[1].y) * 0.5f;
+            orbit3D(mx - pinchMidX_, my - pinchMidY_);
+            pinchMidX_ = mx;
+            pinchMidY_ = my;
+        } else if (pinch_ && ptrs_.size() >= 2) {
             float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
             float d = std::max(1.f, std::sqrt(dx * dx + dy * dy));
             cam_.scale = clampf(pinchScale0_ * d / pinchDist0_, 0.05f, 16.f);
@@ -559,40 +580,107 @@ void Editor::touch(int action, int id, float x, float y) {
     if (action == Touch_Cancel) ptrs_.clear();
 }
 
-// Órbita da pré-visualização 3D: um dedo gira (horizontal) e inclina (vertical); pinça aproxima.
-void Editor::touch3D(int action, int id, float x, float y) {
-    auto find = [&](int pid) -> Pointer* {
-        for (auto& p : ptrs_) if (p.id == pid) return &p;
-        return nullptr;
+// Gira (arrasto horizontal) e inclina (vertical) a órbita da vista 3D do editor.
+void Editor::orbit3D(float dx, float dy) {
+    float k = 180.f / std::max(1.f, (float)std::min(vw_, vh_));
+    orbitYaw_ = std::fmod(orbitYaw_ - dx * k + 360.f, 360.f);
+    orbitPitch_ = clampf(orbitPitch_ + dy * k * 0.6f, 10.f, 89.f);
+}
+
+View3D Editor::editView3D() {
+    World& w = preview();
+    if (orbitDist_ <= 0) {
+        orbitYaw_ = w.cam3d.yaw;
+        orbitPitch_ = w.cam3d.pitch;
+        orbitDist_ = std::max(w.cam3d.distance, (float)std::max(w.cols, w.rows) * w.tileSize * 0.9f);
+    }
+    Vec3 center = World::to3D(w.cols * w.tileSize * 0.5f, w.rows * w.tileSize * 0.5f, 0);
+    return makeView3D(center, orbitYaw_, orbitPitch_, orbitDist_, w.cam3d.fov, vw_, vh_);
+}
+
+Vec2 Editor::pick3D(float sx, float sy) {
+    World& w = preview();
+    View3D v = editView3D();
+    Vec3 o = v.eye, d = v.rayDir(sx, sy);
+    float ts = (float)w.tileSize;
+    // Superfície que o toque atinge: camada de tiles ativa = base da camada ou topo dos seus blocos;
+    // camada de objetos = topo do que há na célula (chão, caixas, muros).
+    const LayerRT* tl = nullptr;
+    if (layer_ >= 0 && layer_ < (int)w.layers.size() && w.layers[(size_t)layer_].kind == LayerKind::Tiles)
+        tl = &w.layers[(size_t)layer_];
+    auto surface = [&](float gx, float gy) -> float {
+        int c = (int)std::floor(gx / ts), r = (int)std::floor(gy / ts);
+        bool inside = c >= 0 && r >= 0 && c < w.cols && r < w.rows;
+        if (tl) {
+            if (inside && tl->height3d > 0 && tl->tiles[(size_t)(r * w.cols + c)] >= 0) return tl->elevation3d + tl->height3d;
+            return tl->elevation3d;
+        }
+        return inside ? w.cellTopAt(gx, gy) : 0.f;
     };
-    if (action == Touch_Down) {
-        if (!find(id)) ptrs_.push_back({id, x, y});
-        if (ptrs_.size() == 2) {
-            float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
-            pinchDist0_ = std::max(1.f, std::sqrt(dx * dx + dy * dy));
-            pinchScale0_ = orbitDist_;
+    // Plano de referência (sem blocos): onde o raio cruza a altura base.
+    float base = tl ? tl->elevation3d : 0.f;
+    auto planeHit = [&](float z) -> Vec2 {
+        if (d.z > -1e-4f) return Vec2{-1e9f, -1e9f};   // olhando para cima: fora do mapa
+        float t = (z - o.z) / d.z;
+        Vec3 p = o + d * t;
+        return Vec2{p.x, -p.y};
+    };
+    if (d.z > -1e-4f) return planeHit(base);
+    // Marcha ao longo do raio até ficar abaixo da superfície; depois refina por bisseção.
+    float maxT = (o.z - std::min(0.f, base) + 1.f) / -d.z;   // chega à altura mais baixa
+    float step = ts * 0.25f, prev = 0;
+    for (float t = step; t <= maxT + step; t += step) {
+        float tt = std::min(t, maxT);
+        Vec3 p = o + d * tt;
+        if (p.z <= surface(p.x, -p.y)) {
+            float lo = prev, hi = tt;
+            for (int i = 0; i < 12; ++i) {
+                float mid = (lo + hi) * 0.5f;
+                Vec3 q = o + d * mid;
+                if (q.z <= surface(q.x, -q.y)) hi = mid; else lo = mid;
+            }
+            Vec3 q = o + d * hi;
+            // Encosta na lateral de um bloco: usa a célula logo antes do bloco? Não: tocar o bloco o seleciona.
+            return Vec2{q.x, -q.y};
         }
-        return;
+        prev = tt;
+        if (tt >= maxT) break;
     }
-    Pointer* p = find(id);
-    if (!p) return;
-    if (action == Touch_Move) {
-        if (ptrs_.size() == 1) {
-            float k = 180.f / std::max(1.f, (float)std::min(vw_, vh_));
-            orbitYaw_ = std::fmod(orbitYaw_ - (x - p->x) * k + 360.f, 360.f);
-            orbitPitch_ = clampf(orbitPitch_ + (y - p->y) * k * 0.6f, 10.f, 89.f);
+    return planeHit(base);
+}
+
+// Toque num objeto na vista 3D: projeta a caixa em pé (ou o modelo) na tela; vence o mais perto da câmera.
+int Editor::hitInstance3D(float sx, float sy) {
+    World& w = preview();
+    View3D v = editView3D();
+    float tol = 8 * density_;
+    int best = -1;
+    float bestDepth = 1e30f;
+    for (const Instance& in : w.instances) {
+        if (in.layer < 0 || in.layer >= (int)w.layers.size() || !w.layers[(size_t)in.layer].visible) continue;
+        const TypeRT& t = w.types[(size_t)in.type];
+        float sw = t.w, sh = t.h;
+        if (!t.modelPath.empty()) {
+            sw = t.w * std::max(0.3f, t.modelScale);
+            sh = t.h * std::max(0.3f, t.modelScale);
+        } else if (t.sheet >= 0) {
+            sw = w.sheets[(size_t)t.sheet].frameW * t.scale;
+            sh = w.sheets[(size_t)t.sheet].frameH * t.scale;
         }
-        p->x = x;
-        p->y = y;
-        if (ptrs_.size() >= 2) {
-            float dx = ptrs_[1].x - ptrs_[0].x, dy = ptrs_[1].y - ptrs_[0].y;
-            float d = std::max(1.f, std::sqrt(dx * dx + dy * dy));
-            orbitDist_ = clampf(pinchScale0_ * pinchDist0_ / d, 32.f, 20000.f);
+        float baseZ = t.moves() ? in.z : w.cellTopAt(in.x, in.y) + in.z;
+        Vec3 b = World::to3D(in.x, in.y, baseZ), top = World::to3D(in.x, in.y, baseZ + sh);
+        float bx, by, bd, tx, ty, td, rx, ry, rd;
+        if (!v.toScreen(b, bx, by, bd) || !v.toScreen(top, tx, ty, td) || !v.toScreen(b + v.right * (sw * 0.5f), rx, ry, rd))
+            continue;
+        float half = std::max(std::fabs(rx - bx), 4.f) + tol;
+        float y0 = std::min(by, ty) - tol, y1 = std::max(by, ty) + tol;
+        float x0 = std::min(bx, tx) - half, x1 = std::max(bx, tx) + half;
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1 && bd < bestDepth) {
+            bestDepth = bd;
+            best = in.uid;
         }
-        return;
     }
-    ptrs_.erase(std::remove_if(ptrs_.begin(), ptrs_.end(), [&](const Pointer& q) { return q.id == id; }), ptrs_.end());
-    if (action == Touch_Cancel) ptrs_.clear();
+    return best;
 }
 
 bool Editor::wants3D() {
@@ -612,14 +700,24 @@ void Editor::buildDrawList3D(DrawList3D& out) {
     World& w = preview();
     w.time = std::chrono::duration<float>(std::chrono::steady_clock::now() - t0_).count();
     w.previewClock = true;
-    if (orbitDist_ <= 0) {
-        orbitYaw_ = w.cam3d.yaw;
-        orbitPitch_ = w.cam3d.pitch;
-        orbitDist_ = std::max(w.cam3d.distance, (float)std::max(w.cols, w.rows) * w.tileSize * 0.9f);
-    }
-    Vec3 center = World::to3D(w.cols * w.tileSize * 0.5f, w.rows * w.tileSize * 0.5f, 0);
-    View3D v = makeView3D(center, orbitYaw_, orbitPitch_, orbitDist_, w.cam3d.fov, vw_, vh_);
+    View3D v = editView3D();
     buildScene3D(w, v, out);
+    // Objeto selecionado: moldura amarela no chão, embaixo dele.
+    for (const Instance& in : w.instances) {
+        if (in.uid != selected_) continue;
+        const TypeRT& t = w.types[(size_t)in.type];
+        Rect b = in.box(t);
+        float z = (t.moves() ? in.z : w.cellTopAt(in.x, in.y) + in.z) + 1.5f, e = 3;
+        Color c(1, 0.85f, 0.1f, 0.85f);
+        auto bar = [&](float x0, float y0, float x1, float y1) {
+            out.quad(-1, true, World::to3D(x0, y1, z), World::to3D(x1, y1, z), World::to3D(x1, y0, z), World::to3D(x0, y0, z),
+                     0, 0, 1, 1, c, Vec3(0, 0, 1), false);
+        };
+        bar(b.x - e, b.y - e, b.right() + e, b.y);
+        bar(b.x - e, b.bottom(), b.right() + e, b.bottom() + e);
+        bar(b.x - e, b.y, b.x, b.bottom());
+        bar(b.right(), b.y, b.right() + e, b.bottom());
+    }
 }
 
 // ------------------------------------------------------------------ comandos
