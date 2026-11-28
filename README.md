@@ -79,6 +79,7 @@ com textura embutida).*
 | Terreno automático (auto-tile 3×3 e 16: bordas e cantos sozinhos) | pronto |
 | Máquina de estados visual para inimigos (vagar, perseguir, fugir, voltar...) | pronto |
 | Diálogos com ramos (condições, variáveis) e missões com objetivos e recompensas | pronto |
+| Minimapa no HUD (marcas, modo explorado) | pronto |
 | Corte automático de spritesheet (quadros e animações por linha) | pronto |
 | Editor de pixel art (sprites e tiles, quadros, pele de cebola) | pronto |
 | Cutscenes (câmera, falas, esperas, movimentos, escurecer, ações) | pronto |

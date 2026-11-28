@@ -124,6 +124,8 @@ struct TypeRT {
     bool platformer = false, topdown = false, ai = false, health = false, melee = false, camera = false, solid = false;
     bool projectile = false, shooter = false, movingPlatform = false, ladder = false;
     std::vector<SMState> states;    // inimigo com "Máquina de estados" (o primeiro é o inicial)
+    // Marca no minimapa: 0 nenhuma, 1 jogador, 2 inimigo, 3 item, 4 saída/objetivo, 5 personagem (NPC).
+    int mapMark = 0;
     bool shadow = false;            // sombra projetada no chão (2.5D)
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
@@ -444,6 +446,13 @@ public:
     std::vector<Particle> particles;   // ativas (no máximo kMaxParticles)
     std::vector<PathRT> paths;         // caminhos de patrulha desta fase
     std::vector<Tween> tweens;         // animações suaves em andamento
+    // Minimapa: grade da fase (um caractere por célula) e células já exploradas.
+    // ' ' vazio, ',' chão, '#' parede/sólido, '=' plataforma de mão única, '~' água, '?' não explorado.
+    std::string minimapGrid(bool onlyExplored) const;
+    std::vector<uint8_t> explored;
+    int exploredRev = 0;               // muda quando novas células são reveladas
+    float revealRadius = 6;            // tiles em volta do jogador (elemento Minimapa do HUD)
+    void updateExplored();
     void addTween(int uid, Tween::Prop prop, float from, float to, float seconds, int ease, int loop, float delay = 0);
     bool tweening(int uid) const;
     // Executa uma ação do catálogo (regras, cutscenes, scripts). self/other = índices em instances ou -1.

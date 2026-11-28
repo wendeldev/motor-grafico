@@ -270,6 +270,7 @@ void normalizeProject(Json& p) {
         for (auto& c : e["conditions"].items()) { applyCatalogDefaults("conditions", c); setDefault(c, "negate", false); }
         for (auto& a : e["actions"].items()) applyCatalogDefaults("actions", a);
     }
+    for (auto& t : p["objectTypes"].items()) setDefault(t, "minimap", "auto");   // marca no minimapa
     for (auto& b : p["touchControls"].items()) {
         setDefault(b, "kind", "button");   // "button" ou "stick" (joystick analógico)
         setDefault(b, "label", "?");
@@ -969,6 +970,15 @@ bool createDemoProject(const std::string& dir, std::string& err) {
 
     std::string s1id = p["scenes"][0].getStr("id"), s2id = p["scenes"][1].getStr("id");
     p["settings"]["startScene"] = s1id;
+    // Minimapa no HUD (canto de baixo à direita), com moedas, bandeira e guia marcados.
+    (*findById(p["objectTypes"], tCoin))["minimap"] = "item";
+    (*findById(p["objectTypes"], tFlag))["minimap"] = "goal";
+    (*findById(p["objectTypes"], tGuide))["minimap"] = "npc";
+    p["hud"] = Json::parse(R"J({"elements":[
+      {"kind":"health","x":0.02,"y":0.03,"size":1.2,"color":"#ff5a6e"},
+      {"kind":"items","x":0.02,"y":0.11,"size":1.0,"color":"#ffffff"},
+      {"kind":"quests","x":0.62,"y":0.03,"size":0.9,"color":"#ffffff"},
+      {"kind":"minimap","x":0.80,"y":0.12,"size":1.0,"color":"#ffffff","explore":false,"reveal":6}]})J");
     p["settings"]["transition"]["type"] = "circle";   // fecha num círculo no herói ao trocar de fase
     p["settings"]["transition"]["seconds"] = 0.8;
 

@@ -283,7 +283,15 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
             if (b.getStr("type") == "enemyAI") types[i].aiP.targetType = typeIndex(b.getStr("targetType"));
             if (b.getStr("type") == "shooter") types[i].shoot.projectileType = typeIndex(b.getStr("projectile"));
         }
+        // Marca no minimapa: "auto" = jogador e inimigos; ou escolhida no tipo.
+        std::string mm = tl[i].getStr("minimap", "auto");
+        TypeRT& ty = types[i];
+        ty.mapMark = mm == "player" ? 1 : mm == "enemy" ? 2 : mm == "item" ? 3 : mm == "goal" ? 4 : mm == "npc" ? 5
+                   : mm == "hide" ? 0 : ty.isPlayer() ? 1 : ty.ai ? 2 : 0;
     }
+    // Raio revelado pelo minimapa "só o explorado" (elemento do HUD).
+    for (auto& e : p.get("hud").get("elements").items())
+        if (e.getStr("kind") == "minimap") revealRadius = clampf((float)e.getNum("reveal", 6), 1.f, 50.f);
     compileRules();
     err.clear();
     return true;
@@ -367,6 +375,8 @@ bool World::loadScene(const std::string& id, std::string& err) {
     particles.clear();
     paths.clear();
     tweens.clear();
+    explored.clear();
+    ++exploredRev;
     for (auto& pa : proj_->get("paths").items()) {
         if (!pa.getStr("scene").empty() && pa.getStr("scene") != id) continue;
         PathRT pr;
@@ -1543,6 +1553,49 @@ void World::updateTweens(float dt) {
     tweens.erase(std::remove_if(tweens.begin(), tweens.end(), [](const Tween& t) { return t.done; }), tweens.end());
 }
 
+// ------------------------------------------------------------------ minimapa
+
+std::string World::minimapGrid(bool onlyExplored) const {
+    std::string g((size_t)(cols * rows), ' ');
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c) {
+            size_t i = (size_t)(r * cols + c);
+            bool ow = false;
+            char ch = ' ';
+            bool floor = false, water = false;
+            for (auto& l : layers) {
+                if (l.kind != LayerKind::Tiles || l.tiles.empty()) continue;
+                if (l.terrain) floor = true;
+                if (l.tiles[i] < 0) continue;
+                if (l.water) water = true; else floor = true;
+            }
+            if (tileSolidAt(c, r, &ow)) ch = ow ? '=' : '#';
+            else if (water) ch = '~';
+            else if (floor) ch = ',';
+            if (onlyExplored && (explored.size() != g.size() || !explored[i])) ch = '?';
+            g[i] = ch;
+        }
+    return g;
+}
+
+void World::updateExplored() {
+    if (cols <= 0 || rows <= 0) return;
+    if (explored.size() != (size_t)(cols * rows)) explored.assign((size_t)(cols * rows), 0);
+    int p = playerIndex();
+    if (p < 0) return;
+    const Instance& in = instances[(size_t)p];
+    int pc = (int)std::floor(in.x / tileSize), pr = (int)std::floor((in.y - 1) / tileSize);
+    int R = (int)std::ceil(revealRadius);
+    bool any = false;
+    for (int r = std::max(0, pr - R); r <= std::min(rows - 1, pr + R); ++r)
+        for (int c = std::max(0, pc - R); c <= std::min(cols - 1, pc + R); ++c) {
+            if ((c - pc) * (c - pc) + (r - pr) * (r - pr) > revealRadius * revealRadius) continue;
+            uint8_t& e = explored[(size_t)(r * cols + c)];
+            if (!e) { e = 1; any = true; }
+        }
+    if (any) ++exploredRev;
+}
+
 // ------------------------------------------------------------------ máquina de estados dos inimigos
 
 void World::smEnter(int idx, int state) {
@@ -2586,6 +2639,7 @@ void World::step(float dt) {
     }
     runRules(TriggerKind::EveryFrame);
     updateQuests();
+    updateExplored();
 
     updatePlatforms(dt);
     updateTweens(dt);   // antes dos obstáculos: uma porta animada já colide na posição nova

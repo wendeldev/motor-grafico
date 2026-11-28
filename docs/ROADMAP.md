@@ -217,6 +217,10 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Minimapa ✅**: elemento do HUD; grade da fase pelo motor (sólido, mão única, água, chão, vazio), buscada ao
+trocar de fase ou ao explorar; modo "só o explorado" com raio; marcas por tipo (automática, jogador, inimigo,
+item, saída, personagem, nenhuma) enviadas no pollGame.
+
 **Diálogos com ramos e missões com objetivos ✅**: falas com rótulo, condição por variável, mudança de variável,
 ações, "ir para"/fechar e escolhas por fala (com condição, mudança de variável e destino); {variável} no texto;
 variáveis item:x e quest:x; compatível com as escolhas antigas no fim; missões com objetivos (contador),

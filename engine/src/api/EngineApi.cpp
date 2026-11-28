@@ -243,6 +243,26 @@ std::string EngineApi::pollGame() {
         r["fadeColor"] = std::string(hex);
     }
     r["endedText"] = w->endedText;
+    {   // Minimapa: posição das marcas em células (a grade vem do comando "minimap").
+        Json mm = Json::object();
+        mm["scene"] = w->sceneId;
+        mm["cols"] = w->cols;
+        mm["rows"] = w->rows;
+        mm["rev"] = w->exploredRev;
+        Json marks = Json::array();
+        for (auto& in : w->instances) {
+            if (in.dead || in.type < 0) continue;
+            int k = w->types[(size_t)in.type].mapMark;
+            if (k == 0 || marks.size() > 400) continue;
+            Json m = Json::array();
+            m.push(std::round(in.x / w->tileSize * 10) / 10);
+            m.push(std::round((in.y - w->types[(size_t)in.type].h * 0.5f) / w->tileSize * 10) / 10);
+            m.push(k);
+            marks.push(m);
+        }
+        mm["marks"] = marks;
+        r["minimap"] = mm;
+    }
     {   // Transição entre fases (o app desenha por cima do jogo).
         Json tj = Json::object();
         tj["type"] = w->transitioning() ? w->transition.type : std::string("none");
@@ -301,6 +321,13 @@ std::string EngineApi::gameCommand(const std::string& json) {
     else if (cmd == "save") r["ok"] = w->saveGame();
     else if (cmd == "hasSave") r["ok"] = w->hasSave();
     else if (cmd == "restart") w->newGame();
+    else if (cmd == "minimap") {
+        r["cols"] = w->cols;
+        r["rows"] = w->rows;
+        r["scene"] = w->sceneId;
+        r["rev"] = w->exploredRev;
+        r["grid"] = w->minimapGrid(c.getBool("explored", false));
+    }
     else r["ok"] = false;
     return r.dump();
 }

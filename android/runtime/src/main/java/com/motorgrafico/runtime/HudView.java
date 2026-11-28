@@ -78,6 +78,100 @@ public class HudView extends View {
     }
 
     /** "hud" do pollGame: health, maxHealth, items[], quests[], globals{}. */
+    // ---------------------------------------------------------------- minimapa
+    private JSONObject mini;                // pollGame.minimap: scene, cols, rows, rev, marks
+    private Bitmap miniBmp;
+    private String miniKey = "";
+    private long miniFetched;
+
+    /** Marcas do minimapa (a grade é buscada no motor quando a fase muda ou algo novo é explorado). */
+    public void setMinimap(JSONObject m) {
+        mini = m;
+        invalidate();
+    }
+
+    static int miniColor(char ch) {
+        switch (ch) {
+            case '#': return 0xFFB8C0C8;   // parede / chão sólido
+            case '=': return 0xFF8FA0B0;   // plataforma de mão única
+            case '~': return 0xFF3A7BD5;   // água
+            case ',': return 0x99707A80;   // chão (visto de cima)
+            case '?': return 0xDD101014;   // não explorado
+            default: return 0x55000000;    // vazio
+        }
+    }
+
+    private Bitmap minimapBitmap(boolean explore) {
+        if (mini == null) return null;
+        String key = mini.optString("scene") + "|" + explore + "|" + (explore ? mini.optInt("rev") : 0);
+        long now = System.currentTimeMillis();
+        if (key.equals(miniKey) || (miniBmp != null && explore && key.startsWith(miniKey.split("\\|")[0]) && now - miniFetched < 300))
+            return miniBmp;
+        try {
+            JSONObject r = new JSONObject(NativeBridge.gameCommand("{\"cmd\":\"minimap\",\"explored\":" + explore + "}"));
+            int cols = r.optInt("cols"), rows = r.optInt("rows");
+            String g = r.optString("grid");
+            if (cols <= 0 || rows <= 0 || g.length() < cols * rows) return miniBmp;
+            int[] px = new int[cols * rows];
+            for (int i = 0; i < px.length; i++) px[i] = miniColor(g.charAt(i));
+            miniBmp = Bitmap.createBitmap(px, cols, rows, Bitmap.Config.ARGB_8888);
+            miniKey = key;
+            miniFetched = now;
+        } catch (Exception | UnsatisfiedLinkError e) {
+            // editor sem jogo rodando
+        }
+        return miniBmp;
+    }
+
+    private static final int[] MARK_COLORS = {0, 0xFFFFD21F, 0xFFFF4D4D, 0xFFFFC83A, 0xFF5BE37A, 0xFF5AD8FF};
+
+    /** Caixa do minimapa: até 2 lados de largura, 1 de altura (o lado é 22% da tela × tamanho). */
+    private RectF minimapRect(JSONObject e) {
+        float side = 0.22f * Math.min(getWidth(), getHeight()) * (float) e.optDouble("size", 1);
+        float cols = mini != null ? mini.optInt("cols", 1) : 2, rows = mini != null ? mini.optInt("rows", 1) : 1;
+        float aspect = Math.max(0.5f, Math.min(2f, cols / Math.max(1f, rows)));
+        float w = side * aspect, h = side;   // largo: até 2 lados; alto: estreita
+        float x = (float) e.optDouble("x") * getWidth(), y = (float) e.optDouble("y") * getHeight();
+        x = Math.min(x, getWidth() - w);
+        return new RectF(x, y, x + w, y + h);
+    }
+
+    private void drawMinimap(Canvas c, JSONObject e) {
+        RectF r = minimapRect(e);
+        fill.setColor(0x88000000);
+        c.drawRect(r, fill);
+        Bitmap b = minimapBitmap(e.optBoolean("explore", false));
+        if (b != null) {
+            // Mapa inteiro dentro da caixa, mantendo a proporção.
+            float s = Math.min(r.width() / b.getWidth(), r.height() / b.getHeight());
+            float mw = b.getWidth() * s, mh = b.getHeight() * s;
+            float ox = r.left + (r.width() - mw) / 2, oy = r.top + (r.height() - mh) / 2;
+            c.drawBitmap(b, new Rect(0, 0, b.getWidth(), b.getHeight()), new RectF(ox, oy, ox + mw, oy + mh), px);
+            JSONArray marks = mini.optJSONArray("marks");
+            float rad = Math.max(2.5f * density, s * 0.45f);
+            for (int i = 0; marks != null && i < marks.length(); i++) {
+                JSONArray m = marks.optJSONArray(i);
+                int k = m.optInt(2);
+                if (k <= 0 || k >= MARK_COLORS.length) continue;
+                float mx = ox + (float) m.optDouble(0) * s, my = oy + (float) m.optDouble(1) * s;
+                if (mx < r.left || mx > r.right || my < r.top || my > r.bottom) continue;
+                fill.setColor(0xFF000000);
+                c.drawCircle(mx, my, (k == 1 ? rad * 1.4f : rad) + density, fill);
+                fill.setColor(MARK_COLORS[k]);
+                c.drawCircle(mx, my, k == 1 ? rad * 1.4f : rad, fill);
+            }
+        } else {
+            text.setTextSize(12 * density);
+            text.setColor(0xFFCCCCCC);
+            c.drawText("Minimapa", r.left + 6 * density, r.centerY(), text);
+        }
+        fill.setStyle(Paint.Style.STROKE);
+        fill.setStrokeWidth(1.5f * density);
+        fill.setColor(color(e.optString("color", "#ffffff"), Color.WHITE));
+        c.drawRect(r, fill);
+        fill.setStyle(Paint.Style.FILL);
+    }
+
     public void setData(JSONObject hud) {
         data = hud == null ? new JSONObject() : hud;
         invalidate();
@@ -90,6 +184,7 @@ public class HudView extends View {
     /** Retângulo ocupado por um elemento (para tocar e arrastar no editor). */
     public RectF bounds(int i) {
         JSONObject e = elements.optJSONObject(i);
+        if ("minimap".equals(e.optString("kind"))) return minimapRect(e);
         float size = size(e);
         float x = (float) e.optDouble("x") * getWidth(), y = (float) e.optDouble("y") * getHeight();
         String[] lines = lines(e);
@@ -220,7 +315,9 @@ public class HudView extends View {
             int col = color(e.optString("color", "#ffffff"), Color.WHITE);
             text.setTextSize(size);
             text.setColor(col);
-            if ("health".equals(e.optString("kind")) && "bar".equals(e.optString("style"))) {
+            if ("minimap".equals(e.optString("kind"))) {
+                drawMinimap(c, e);
+            } else if ("health".equals(e.optString("kind")) && "bar".equals(e.optString("style"))) {
                 double max = Math.max(1, data.optDouble("maxHealth", 1));
                 float frac = (float) Math.max(0, Math.min(1, data.optDouble("health", 0) / max));
                 float w = size * 6, h = size * 0.7f;

@@ -734,6 +734,7 @@ public class PlaySession {
         if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
         sound.setMusic(g.optString("music", ""));
         hud.setData(g.optJSONObject("hud"));
+        hud.setMinimap(g.optJSONObject("minimap"));
         if (g.optJSONObject("hud") != null) lastHud = g.optJSONObject("hud");
         // Cutscene: sem botões de toque (o jogador não controla), "Pular" se puder; escurecer a tela.
         boolean cs = g.optBoolean("cutscene");

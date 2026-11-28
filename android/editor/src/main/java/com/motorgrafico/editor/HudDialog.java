@@ -14,9 +14,9 @@ import java.util.List;
 
 /** Editor da interface do jogo (HUD): elementos posicionados arrastando na pré-visualização. */
 public class HudDialog extends EditDialog {
-    private static final List<String> KINDS = Arrays.asList("health", "item", "items", "global", "quests", "text");
+    private static final List<String> KINDS = Arrays.asList("health", "item", "items", "global", "quests", "text", "minimap");
     private static final List<String> KIND_LABELS = Arrays.asList("Vida do jogador", "Um item (com ícone)",
-            "Lista do inventário", "Variável global", "Missões", "Texto fixo");
+            "Lista do inventário", "Variável global", "Missões", "Texto fixo", "Minimapa");
 
     public HudDialog(EditorActivity act) {
         super(act, "Interface do jogo (HUD)");
@@ -188,6 +188,24 @@ public class HudDialog extends EditDialog {
             into.addView(Ui.textField(ctx, "Rótulo", e.optString("label"), str(e, "label")));
         }
         if (k.equals("text")) into.addView(Ui.textField(ctx, "Texto", e.optString("text"), str(e, "text")));
+        if (k.equals("minimap")) {
+            into.addView(Ui.hint(ctx, "Mostra a fase inteira de cima: paredes, plataformas, água e chão. Marcas: jogador "
+                    + "(amarelo), inimigos (vermelho), itens (dourado), saída (verde), personagens (azul). Escolha a marca de "
+                    + "cada objeto em Objetos → Marca no minimapa."));
+            into.addView(Ui.check(ctx, "Só mostrar o que o jogador já explorou", e.optBoolean("explore", false),
+                    new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(e, "explore", v);
+                        }
+                    }));
+            into.addView(Ui.stepper(ctx, "Raio revelado (tiles)", e.optDouble("reveal", 6), 1, 50, 1, new Ui.Callback<Double>() {
+                @Override
+                public void on(Double v) {
+                    Proj.put(e, "reveal", v);
+                }
+            }));
+        }
         if (k.equals("health")) {
             into.addView(Ui.choice(ctx, "Estilo", Arrays.asList("hearts", "bar"), Arrays.asList("Corações", "Barra"),
                     e.optString("style", "hearts"), new Ui.Callback<String>() {

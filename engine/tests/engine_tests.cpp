@@ -3821,6 +3821,63 @@ static void testBranchingDialogQuests() {
     CHECK(gq && gq->get("objectives").size() == 1);
 }
 
+// Minimapa: grade da fase, células exploradas em volta do jogador, marcas por tipo.
+static void testMinimap() {
+    TestGame g;   // chão sólido na linha 10
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string en = g.add("enemy", "Slime");
+    std::string coin = g.add("collectible", "Moeda");
+    g.type(coin)["minimap"] = "item";
+    std::string deco = g.add("decoration", "Arbusto");
+    g.place(hero, 100, 320);
+    g.place(en, 600, 320);
+    g.place(coin, 300, 300);
+    g.place(deco, 400, 320);
+    g.p["hud"] = Json::parse(R"J({"elements":[{"kind":"minimap","x":0.8,"y":0.1,"size":1,"reveal":4}]})J");
+    World w;
+    g.start(w);
+    std::string grid = w.minimapGrid(false);
+    CHECK((int)grid.size() == w.cols * w.rows);
+    CHECK(grid[(size_t)(10 * w.cols + 5)] == '#' && grid[(size_t)(5 * w.cols + 5)] == ' ');
+    CHECK(w.types[(size_t)w.findInstance(1)->type].mapMark == 1);          // jogador
+    int marks[6] = {0};
+    for (auto& t : w.types) marks[t.mapMark]++;
+    CHECK(marks[2] == 1 && marks[3] == 1);                                  // inimigo e moeda; arbusto sem marca
+    // Explorado: só perto do jogador (raio 4 do elemento do HUD).
+    CHECK(w.revealRadius == 4);
+    int rev0 = w.exploredRev;
+    w.step(1.f / 60);
+    std::string eg = w.minimapGrid(true);
+    CHECK(eg[(size_t)(10 * w.cols + 3)] == '#');                            // perto: revelado
+    CHECK(eg[(size_t)(10 * w.cols + 25)] == '?');                           // longe: escondido
+    CHECK(w.exploredRev > rev0);
+    int rev1 = w.exploredRev;
+    w.step(1.f / 60);
+    CHECK(w.exploredRev == rev1);                                           // parado: nada novo
+    w.findInstance(1)->x = 25 * 32;
+    w.step(1.f / 60);
+    CHECK(w.exploredRev > rev1 && w.minimapGrid(true)[(size_t)(10 * w.cols + 25)] == '#');
+    CHECK(w.minimapGrid(true)[(size_t)(10 * w.cols + 3)] == '#');            // continua revelado
+
+    // Pela API: marcas no pollGame e grade pelo comando.
+    std::string dir = prepareDemoDir("minimap_demo"), err;
+    createDemoProject(dir, err);
+    Json p;
+    loadProject(dir, p, err);
+    bool hasMini = false;
+    for (auto& e : p["hud"]["elements"].items()) if (e.getStr("kind") == "minimap") hasMini = true;
+    CHECK(hasMini);
+    World wd;
+    wd.init(p, dir, true, err);
+    wd.loadScene(p["settings"].getStr("startScene"), err);
+    int goal = 0, items = 0, npc = 0;
+    for (auto& in : wd.instances) {
+        int k = wd.types[(size_t)in.type].mapMark;
+        goal += k == 4; items += k == 3; npc += k == 5;
+    }
+    CHECK(goal == 1 && items == 10 && npc == 1);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3861,6 +3918,7 @@ int main(int argc, char** argv) {
         {"Terrenos automáticos (auto-tile)", testAutoTile},
         {"Máquina de estados dos inimigos", testStateMachine},
         {"Diálogos com ramos e missões com objetivos", testBranchingDialogQuests},
+        {"Minimapa", testMinimap},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

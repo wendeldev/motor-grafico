@@ -327,6 +327,15 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Minimapa
+
+- Em **Interface do jogo (HUD) → + Elemento → Minimapa**: a fase inteira vista de cima, com paredes, plataformas,
+  água e chão. Arraste para posicionar e ajuste o tamanho.
+- **Só mostrar o que o jogador já explorou**: o mapa vai aparecendo em volta do jogador (raio em tiles).
+- Marcas: jogador (amarelo), inimigos (vermelho), itens (dourado), saída (verde) e personagens (azul).
+  Em **Objetos → Marca no minimapa** você escolhe a de cada tipo. *Automática* marca o jogador e os inimigos.
+- No exemplo, o minimapa da Fase 1 mostra as moedas, a bandeira e o guia.
+
 ## Diálogos com ramos e missões com objetivos
 
 **Diálogos** (menu Diálogos): em cada fala, marque **Ramos** para ver as opções avançadas.
