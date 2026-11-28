@@ -23,9 +23,35 @@ Motor Gráfico. O resultado pronto está em `exemplos/illusia-cronicas-de-lumen.
 - **Portais**: perto do portal, ✋ (Ação 1) ou ↑ leva à fase de destino. O "Mapa do mundo" da vila leva à fase 1-1
   até o mapa existir.
 
+## Etapa 2 (feita): diálogos, missões, itens e inimigos
+
+- **Inimigos comuns** das 9 regiões (lodos, lobos, morcegos, golens, cogumelos...):
+  - sprite do jogo, velocidade e alcance do original;
+  - vida e dano calculados com as fórmulas do Illusia (`enemyScale` e `baseDamage`) na força do meio da região.
+    O Guerreiro nível 1 precisa do mesmo número de golpes que no jogo.
+  - As ondas viram inimigos espalhados logo depois do ponto onde cada onda começava. Os morcegos voam.
+  - Chefes, chefes intermediários e mini-chefes ficam para a etapa 4.
+- **Ouro e EXP** a cada inimigo derrotado (valores do jogo), e **drops** de equipamento com a chance do jogo.
+- **Fase vencida**: com todos os monstros derrotados aparece a mensagem e o portal para a próxima fase abre.
+  Antes disso, ele avisa "Derrote todos os monstros".
+- **Itens**:
+  - ouro;
+  - poções (as de vida curam como no jogo: 40%, 70% ou tudo);
+  - itens de missão;
+  - equipamentos com ícone, em que o ataque da peça soma no golpe e a vida soma na vida máxima.
+  - O jogo começa com a Espada de Treino equipada.
+- **Missões**: as 22 missões da Ferreira Brida, do Curandeiro Taro e da Capitã Ivy, em sequência por NPC.
+  - Os objetivos têm contador: "Derrote 15 lobos", "Junte 5 Mapas Rasgados", "Vença a fase X".
+  - Algumas só aparecem depois de vencer uma fase.
+  - Ao concluir: ouro, EXP, item e a fala de agradecimento.
+- **Diálogos** (✋ ou ↑ perto do NPC): falas do jogo e um menu com as missões.
+  - Ao oferecer uma missão: Aceitar ou Agora não. Durante a missão, o NPC mostra o progresso.
+  - Brida vende poções e equipamentos (só espadas, a arma do Guerreiro) com o ouro.
+  - Taro cura.
+- **HUD**: barra de vida, ouro, EXP, missões e minimapa.
+
 ## Próximas etapas
 
-2. NPCs com diálogos, missões, itens e inimigos comuns.
 3. Sistema de RPG na engine (classes, nível, MP, poderes, equipamentos, loot) e os poderes de cada classe.
 4. Chefes, mapa do mundo e música.
 
@@ -51,4 +77,6 @@ g++ -std=c++17 -Iengine/src -Iengine/third_party tools/illusia/preview.cpp build
 ./illusia_preview <pasta do projeto> <pasta das capturas>
 ```
 
-Resultado atual: 91 fases atravessadas e 181 portais funcionando.
+Resultado atual: 91 fases atravessadas e 181 portais funcionando. Também confere uma luta completa na 1-1 (todos
+os monstros derrotados, ouro e EXP, fase vencida), o portal trancado na 1-2, aceitar a 1ª missão da Ivy e comprar
+uma poção da Brida.

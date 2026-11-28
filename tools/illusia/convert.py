@@ -15,9 +15,13 @@ import json
 import math
 import os
 import shutil
+import sys
 import zipfile
 
 from PIL import Image, ImageEnhance
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from content import Content  # noqa: E402  (etapa 2: inimigos, itens, missões e diálogos)
 
 TS = 16                      # tamanho do tile no motor
 SHEET_FILES = ['atlas', 'scenery', 'powers', 'bosses', 'items', 'mythic']
@@ -381,12 +385,15 @@ class Converter:
             t = portal_types.get(to)
             if t is None:
                 t = portal_types[to] = self.portal_type(names[to])
+            if po.get('requiresClear'):
+                self.portal_rules.append((t, st['id']))
             place(t, po['x'], gy(po['x']))
+        scene_enemies = self.content.place_waves(st, place, gy)
         place(hero_t, st['spawn']['x'], gy(st['spawn']['x']))
 
         scene = {'id': sid, 'name': st['name'], 'cols': cols, 'rows': rows, 'tileSize': TS, 'bgColor': bg,
                  'viewHeight': 360, 'music': '', 'nextUid': uid[0] + 1, 'projection': 'ortho', 'layers': layers,
-                 'instances': inst}
+                 'instances': inst, '_enemies': scene_enemies}
         p.p['scenes'].append(scene)
         return scene
 
@@ -455,6 +462,8 @@ class Converter:
             sel = [s for s in stages if s['id'] in want]
         self.selected = sel
         hero_t = self.hero()
+        self.content = Content(self)
+        self.portal_rules = []
         tilesets, portal_types = {}, {}
         p = self.proj
         # ids das cenas primeiro (os portais apontam para elas)
@@ -470,6 +479,9 @@ class Converter:
                     'trigger': {'type': 'button', 'input': inp},
                     'conditions': [{'type': 'touching', 'target': 'player', 'object': t['id'], 'negate': False}],
                     'actions': [{'type': 'goToScene', 'scene': scenes[to]['id'], 'transition': 'default'}]})
+        self.content.build(scenes, sel, self.portal_rules)
+        for sc in scenes.values():
+            sc.pop('_enemies', None)
         start = scenes.get(self.data['startStage']) or next(iter(scenes.values()))
         p.p['settings'] = {'startScene': start['id'],
                            'transition': {'type': 'fade', 'seconds': 0.6, 'color': '#000000'},

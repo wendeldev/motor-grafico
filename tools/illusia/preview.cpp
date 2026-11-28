@@ -89,6 +89,87 @@ int main(int argc, char** argv) {
         }
     }
     std::printf("portais testados: %d\n", portals);
+    // Etapa 2: luta na 1-1 (anda atacando), portal trancado até vencer, missão da Ivy e loja da Brida.
+    for (auto& sc : p["scenes"].items()) {
+        if (sc.getStr("name") != "Bosque Sussurrante 1-1") continue;
+        World w;
+        w.init(p, dir, true, err);
+        w.loadScene(sc.getStr("id"), err);
+        w.update(1.f / 60);
+        int total = (int)w.state.globals["restam"];
+        int heroUid = -1;
+        for (auto& hi : w.instances) if (w.types[(size_t)hi.type].isPlayer()) heroUid = hi.uid;
+        w.setInput(In_Right, true);
+        float minHp = 1e9f;
+        for (int f = 0; f < 60 * 40 && w.state.globals["restam"] > 0; ++f) {
+            w.setInput(In_Attack, (f % 20) < 3);
+            w.setInput(In_Jump, (f % 90) < 8);
+            // volta um pouco de vez em quando (inimigos que ficaram para trás)
+            bool back = (f / 300) % 4 == 3;
+            w.setInput(In_Right, !back);
+            w.setInput(In_Left, back);
+            w.update(1.f / 60);
+            if (Instance* h = w.findInstance(heroUid)) { minHp = std::min(minHp, h->hp); if (h->hp < 30) h->hp = 111; }
+        }
+        std::printf("luta 1-1: inimigos %d, restam %d, ouro %d, exp %.0f, vida mínima %.0f\n", total,
+                    (int)w.state.globals["restam"], w.state.items["ouro"], w.state.globals["exp"], minHp);
+        if (w.state.globals["restam"] > 0 || w.state.items["ouro"] <= 0) ++bad;
+        for (int i = 0; i < 5; ++i) w.update(1.f / 60);
+        std::printf("fase vencida: %d, espada equipada: %s\n", (int)w.state.globals["venceu_s01"],
+                    w.state.equipped.count("weapon") ? w.state.equipped["weapon"].c_str() : "-");
+        if (w.state.globals["venceu_s01"] < 1) ++bad;
+    }
+    {   // Portal trancado: na 1-2 sem vencer, o portal para a 1-3 não leva.
+        for (auto& sc : p["scenes"].items()) {
+            if (sc.getStr("name") != "Bosque Sussurrante 1-2") continue;
+            World w;
+            w.init(p, dir, true, err);
+            w.loadScene(sc.getStr("id"), err);
+            w.update(1.f / 60);
+            const Instance* hero = nullptr;
+            for (auto& hi : w.instances) if (w.types[(size_t)hi.type].isPlayer()) hero = &hi;
+            for (auto& in : w.instances)
+                if (w.types[(size_t)in.type].name.find("1-3") != std::string::npos) {
+                    const_cast<Instance*>(hero)->x = in.x;
+                    const_cast<Instance*>(hero)->y = in.y;
+                }
+            w.setInput(In_Action1, true);
+            for (int i = 0; i < 60; ++i) w.update(1.f / 60);
+            bool locked = !w.sceneChanged && !w.messages.empty();
+            std::printf("portal trancado sem vencer: %s (%s)\n", locked ? "sim" : "NÃO",
+                        w.messages.empty() ? "" : w.messages.back().text.c_str());
+            if (!locked) ++bad;
+        }
+    }
+    {   // Vila: Ivy dá a 1ª missão; Brida vende poção com ouro.
+        for (auto& sc : p["scenes"].items()) {
+            if (sc.getStr("name") != "Vila de Lumen") continue;
+            World w;
+            w.init(p, dir, true, err);
+            w.loadScene(sc.getStr("id"), err);
+            w.update(1.f / 60);
+            w.startDialog("dlg_ivy");
+            for (int i = 0; i < 4; ++i) w.dialogAdvance(-1);
+            auto ch = w.dialogChoiceTexts();
+            std::printf("Ivy: \"%s\" escolhas:", w.dialogText().c_str());
+            for (auto& c : ch) std::printf(" [%s]", c.c_str());
+            std::printf("\n");
+            w.dialogAdvance(0);   // Missão: O guardião do bosque
+            while (w.dialog.active && w.dialogChoiceTexts().empty()) w.dialogAdvance(-1);
+            w.dialogAdvance(0);   // Aceitar
+            std::printf("missão ivy1: %d\n", w.state.quests["ivy1"]);
+            if (w.state.quests["ivy1"] != 1) ++bad;
+            w.state.items["ouro"] = 100;
+            w.startDialog("dlg_brida");
+            for (int i = 0; i < 2; ++i) w.dialogAdvance(-1);
+            w.dialogAdvance(0);   // Comprar poções
+            ch = w.dialogChoiceTexts();
+            std::printf("loja: %s ...\n", ch.empty() ? "-" : ch[0].c_str());
+            w.dialogAdvance(0);
+            std::printf("comprou: ouro %d, poção %d\n", w.state.items["ouro"], w.state.items["pot_hp"]);
+            if (w.state.items["pot_hp"] != 1 || w.state.items["ouro"] != 40) ++bad;
+        }
+    }
     // O editor abre o projeto (validação completa).
     Editor ed;
     ed.setViewport(1280, 800, 2);
