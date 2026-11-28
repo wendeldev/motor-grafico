@@ -15,6 +15,7 @@ struct Quad {
     float u0, v0, u1, v1;         // coordenadas normalizadas da textura
     Color color;
     bool additive = false;        // soma luz (fogo, faíscas) em vez de cobrir
+    float rot = 0;                // giro em radianos em volta do centro (horário na tela)
 };
 
 struct DrawList {

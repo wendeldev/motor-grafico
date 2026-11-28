@@ -228,6 +228,7 @@ Json buildCatalog() {
                  {pRef("quest", "Missão", "quest"),
                   pChoice("state", "Estado", {{"inactive", "Não iniciada"}, {"active", "Em andamento"}, {"done", "Concluída"}}, "active")}));
     k.push(entry("equipped", "Item está equipado", "pronto", "", {pRef("item", "Item", "item")}));
+    k.push(entry("tweening", "Está animando (animação suave)", "pronto", "", {pTarget()}));
     k.push(entry("chance", "Chance (%)", "pronto", "", {pNum("percent", "Porcentagem", 50, 0, 100, 5)}));
     k.push(entry("touching", "Está tocando em", "pronto", "Ex.: jogador perto de um NPC.",
                  {pTarget("target", "Quem", "player"), pRef("object", "Tipo de objeto", "type")}));
@@ -280,6 +281,29 @@ Json buildCatalog() {
                  {pRef("dialog", "Diálogo", "dialog")}));
     a.push(entry("cameraShake", "Tremer a câmera", "pronto", "",
                  {pNum("intensity", "Intensidade (px)", 6, 0, 200, 1), pNum("seconds", "Duração (s)", 0.4, 0.05, 10, 0.05)}));
+    // Animação suave: curva e repetição comuns.
+    auto pEase = [&]() {
+        return pChoice("ease", "Curva", {{"linear", "Constante"}, {"in", "Acelerar"}, {"out", "Frear"}, {"inOut", "Suave"},
+                                         {"back", "Passar e voltar"}, {"bounce", "Quicar"}, {"elastic", "Mola"}}, "inOut");
+    };
+    auto pLoop = [&]() {
+        return pChoice("loop", "Repetir", {{"once", "Uma vez"}, {"pingpong", "Ida e volta (sempre)"}, {"repeat", "Recomeçar (sempre)"}}, "once");
+    };
+    a.push(entry("tweenMove", "Animar: mover", "pronto",
+                 "Move o alvo suavemente (em tiles, a partir de onde está). Ex.: porta que sobe, elevador, item flutuando.",
+                 {pTarget(), pNum("dx", "Para o lado (tiles)", 0, -500, 500, 0.5), pNum("dy", "Para baixo (tiles)", -2, -500, 500, 0.5),
+                  pNum("dz", "Altura (tiles, 2.5D/3D)", 0, -100, 100, 0.5), pNum("seconds", "Duração (s)", 1, 0, 60, 0.1),
+                  pEase(), pLoop(), pNum("delay", "Esperar antes (s)", 0, 0, 60, 0.1)}));
+    a.push(entry("tweenRotate", "Animar: girar", "pronto", "Gira o desenho (graus; positivo = horário). Não muda a colisão.",
+                 {pTarget(), pNum("degrees", "Graus", 360, -3600, 3600, 15), pNum("seconds", "Duração (s)", 1, 0, 60, 0.1),
+                  pEase(), pLoop(), pNum("delay", "Esperar antes (s)", 0, 0, 60, 0.1)}));
+    a.push(entry("tweenScale", "Animar: tamanho", "pronto", "Aumenta ou diminui o desenho (1 = normal). Não muda a colisão.",
+                 {pTarget(), pNum("size", "Tamanho final", 1.5, 0, 10, 0.1), pNum("seconds", "Duração (s)", 0.5, 0, 60, 0.1),
+                  pEase(), pLoop(), pNum("delay", "Esperar antes (s)", 0, 0, 60, 0.1)}));
+    a.push(entry("tweenFade", "Animar: transparência", "pronto", "0 = invisível, 1 = normal.",
+                 {pTarget(), pNum("opacity", "Opacidade final", 0, 0, 1, 0.1), pNum("seconds", "Duração (s)", 0.5, 0, 60, 0.1),
+                  pEase(), pLoop(), pNum("delay", "Esperar antes (s)", 0, 0, 60, 0.1)}));
+    a.push(entry("stopTweens", "Parar animações suaves", "pronto", "O alvo fica onde está.", {pTarget()}));
     a.push(entry("slowMotion", "Câmera lenta", "pronto", "O jogo todo fica mais lento por um tempo (ex.: último golpe no chefe).",
                  {pNum("speed", "Velocidade (1 = normal)", 0.3, 0.05, 1, 0.05), pNum("seconds", "Duração (s, tempo real)", 1, 0, 30, 0.1)}));
     a.push(entry("freezeFrame", "Congelar por um instante", "pronto",

@@ -131,6 +131,29 @@ int main(int argc, char** argv) {
     bool ok = glGetError() == GL_NO_ERROR && mean < 4.0 && badPct < 1.0 && gl.drawCalls() <= 2 && gl.atlasPages() == 1;
     std::printf("%s Renderer OpenGL ES 2.0\n", ok ? "[ok]   " : "[FALHA]");
 
+    // Retângulo girado (animação "girar"): GLES2 igual ao desenho por software.
+    {
+        DrawList rq;
+        rq.clear = Color(0, 0, 0, 1);
+        rq.rect(200, 150, 160, 100, Color(1, 0.5f, 0.2f, 1));
+        rq.quads.back().rot = 0.6f;
+        gl.render(rq, W, H);
+        glFinish();
+        std::vector<uint8_t> raw((size_t)W * H * 4), gpx((size_t)W * H * 4), sref;
+        glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+        for (int y = 0; y < H; ++y)
+            std::copy(raw.begin() + (size_t)(H - 1 - y) * W * 4, raw.begin() + (size_t)(H - y) * W * 4, gpx.begin() + (size_t)y * W * 4);
+        sr.render(rq, W, H, sref);
+        size_t rb = 0, lit = 0;
+        for (size_t i = 0; i < sref.size(); i += 4) {
+            if (std::abs(sref[i] - gpx[i]) > 60) ++rb;
+            if (gpx[i] > 200) ++lit;
+        }
+        bool okr = rb < 400 && lit > 14000 && lit < 18000;   // 160x100 = 16000 pixels, só a borda difere
+        std::printf("%s Retângulo girado (GLES2 x software: %zu pixels diferentes, %zu acesos)\n", okr ? "[ok]   " : "[FALHA]", rb, lit);
+        ok = ok && okr;
+    }
+
     // ------------------------------------------------------------ 3D (etapa 6)
     auto readback = [&](std::vector<uint8_t>& out) {
         glFinish();

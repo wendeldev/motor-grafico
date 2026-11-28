@@ -19,13 +19,26 @@ void SoftRenderer::render(const DrawList& list, int w, int h, std::vector<uint8_
         }
         float qx0 = std::min(q.x0, q.x1), qx1 = std::max(q.x0, q.x1);
         float qy0 = std::min(q.y0, q.y1), qy1 = std::max(q.y0, q.y1);
+        // Girado: percorre a caixa que contém o retângulo girado e desfaz o giro para achar o ponto original.
+        float qcx = (q.x0 + q.x1) * 0.5f, qcy = (q.y0 + q.y1) * 0.5f, rc = std::cos(q.rot), rs = std::sin(q.rot);
+        if (q.rot != 0) {
+            float hw = (qx1 - qx0) * 0.5f, hh = (qy1 - qy0) * 0.5f;
+            float ex = std::fabs(hw * rc) + std::fabs(hh * rs), ey = std::fabs(hw * rs) + std::fabs(hh * rc);
+            qx0 = qcx - ex; qx1 = qcx + ex; qy0 = qcy - ey; qy1 = qcy + ey;
+        }
         int x0 = std::max(0, (int)std::ceil(qx0 - 0.5f)), x1 = std::min(w, (int)std::ceil(qx1 - 0.5f));
         int y0 = std::max(0, (int)std::ceil(qy0 - 0.5f)), y1 = std::min(h, (int)std::ceil(qy1 - 0.5f));
         float dw = q.x1 - q.x0, dh = q.y1 - q.y0;
         for (int y = y0; y < y1; ++y) {
-            float ty = ((y + 0.5f) - q.y0) / dh;
             for (int x = x0; x < x1; ++x) {
-                float tx = ((x + 0.5f) - q.x0) / dw;
+                float px0 = x + 0.5f, py0 = y + 0.5f;
+                if (q.rot != 0) {
+                    float dx = px0 - qcx, dy = py0 - qcy;
+                    px0 = qcx + dx * rc + dy * rs;
+                    py0 = qcy - dx * rs + dy * rc;
+                }
+                float tx = (px0 - q.x0) / dw, ty = (py0 - q.y0) / dh;
+                if (q.rot != 0 && (tx < 0 || tx > 1 || ty < 0 || ty > 1)) continue;
                 float r = q.color.r, g = q.color.g, b = q.color.b, a = q.color.a;
                 if (img) {
                     float u = q.u0 + (q.u1 - q.u0) * tx, v = q.v0 + (q.v1 - q.v0) * ty;

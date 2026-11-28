@@ -57,6 +57,20 @@ struct ShooterP { int projectileType; float cooldown, offsetY, range; int input;
 struct PlatformP { float dx, dy, speed; };
 // Seguir caminho: modo 0 = dar a volta (do último volta ao primeiro), 1 = ir e voltar, 2 = uma vez (para no fim).
 struct FollowPathP { std::string path; float speed = 60, wait = 0; int mode = 0; };
+// Animação suave (tween): uma propriedade de um objeto indo de um valor a outro em N segundos, com curva.
+struct Tween {
+    enum Prop { X, Y, Z, Look, Rot, Alpha };
+    int uid = 0;
+    Prop prop = X;
+    float from = 0, to = 0, dur = 1, t = 0, delay = 0;
+    int ease = 0;        // ver easeValue()
+    int loop = 0;        // 0 = uma vez, 1 = repetir, 2 = ida e volta
+    bool done = false;
+};
+// Curvas: 0 linear, 1 acelerar, 2 frear, 3 suave (acelera e freia), 4 passar e voltar, 5 quicar, 6 mola.
+float easeValue(int ease, float t);
+int easeFromName(const std::string& n);
+
 struct PathRT {
     std::string id, name;
     std::vector<Vec2> points;
@@ -203,6 +217,8 @@ struct Instance {
     float manualTime = 0, manualDur = 0;   // duração 0 = uma vez inteira
     bool manualLoop = false;
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
+    // Aparência animável (ações de animação suave): tamanho, giro (graus) e opacidade. Não mudam a colisão.
+    float look = 1, rot = 0, alpha = 1;
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
 
@@ -394,6 +410,11 @@ public:
     std::vector<Instance> instances;
     std::vector<Particle> particles;   // ativas (no máximo kMaxParticles)
     std::vector<PathRT> paths;         // caminhos de patrulha desta fase
+    std::vector<Tween> tweens;         // animações suaves em andamento
+    void addTween(int uid, Tween::Prop prop, float from, float to, float seconds, int ease, int loop, float delay = 0);
+    bool tweening(int uid) const;
+    // Executa uma ação do catálogo (regras, cutscenes, scripts). self/other = índices em instances ou -1.
+    void runAction(const Json& a, int self, int other);
     const PathRT* findPath(const std::string& id) const;
     // Velocidade para seguir o caminho do tipo (false = sem caminho válido). onlyX: com gravidade, só anda em x.
     bool pathVelocity(Instance& in, const TypeRT& t, float dt, bool onlyX, float& vx, float& vy);
@@ -438,13 +459,13 @@ private:
     // self/other podem ser preenchidos pela condição (ex.: linha de visão por tipo: quem enxergou vira "o próprio").
     bool evalCondition(const Json& c, int& self, int& other);
     void updateParticles(float dt);
+    void updateTweens(float dt);
     void updateCutscene(float dt);
     bool camOverride_ = false;      // cutscene controla a câmera (ponto do mapa)
     float camOx_ = 0, camOy_ = 0, camFromX_ = 0, camFromY_ = 0, camToX_ = 0, camToY_ = 0, camT_ = 0, camDur_ = 0;
     float fadeFrom_ = 0, fadeTo_ = 0, fadeT_ = 0, fadeDur_ = 0;
     void spawnParticle(const ParticleSpec& s, float x, float y, float z, int layer);
     bool sideView_ = false;   // 2D de lado: partículas não se espalham em y (profundidade)
-    void runAction(const Json& a, int self, int other);
     int resolveTarget(const std::string& t, int self, int other) const;
 
     void controlPlatformer(Instance& in, const TypeRT& t, float dt);

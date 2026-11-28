@@ -217,6 +217,11 @@ usar o controle.
 instante contados em tempo real (o passo fixo da física continua); vibrar o aparelho (permissão VIBRATE,
 ignorado sem vibrador).
 
+**Animação suave (tweens) ✅**: mover (x, y, altura), girar, tamanho e transparência por instância; sete
+curvas; uma vez, ida e volta ou recomeçar; esperar antes; parar; condição *Está animando*; aplicadas antes dos
+obstáculos (porta sólida colide na posição nova); quads girados no GLES2 e no desenho por software;
+modelos 3D giram, mudam de tamanho e ficam transparentes.
+
 **Transições entre fases ✅**: escurecer, cortina e círculo no jogador; padrão do projeto
 (settings.transition: tipo, duração, cor) e escolha por ação (*Ir para a fase*, *Reiniciar a fase*); fecha →
 carrega → abre com o jogo parado; o app desenha por cima e consulta o motor a cada quadro durante a transição.

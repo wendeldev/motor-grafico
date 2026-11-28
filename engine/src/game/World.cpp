@@ -327,6 +327,7 @@ Instance World::makeInstance(const Json& j) {
 bool World::loadScene(const std::string& id, std::string& err) {
     particles.clear();
     paths.clear();
+    tweens.clear();
     for (auto& pa : proj_->get("paths").items()) {
         if (!pa.getStr("scene").empty() && pa.getStr("scene") != id) continue;
         PathRT pr;
@@ -1352,6 +1353,9 @@ bool World::evalCondition(const Json& c, int& self, int& other) {
         }
     } else if (ty == "hasSave") {
         r = hasSave();
+    } else if (ty == "tweening") {
+        int t = resolveTarget(c.getStr("target", "self"), self, other);
+        r = t >= 0 && tweening(instances[(size_t)t].uid);
     } else if (ty == "chance") {
         rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
         r = (rng_ % 10000) < (uint32_t)(clampf((float)c.getNum("percent", 50), 0, 100) * 100);
@@ -1359,6 +1363,91 @@ bool World::evalCondition(const Json& c, int& self, int& other) {
         return false; // condição planejada / desconhecida nunca é verdadeira
     }
     return c.getBool("negate", false) ? !r : r;
+}
+
+// ------------------------------------------------------------------ animação suave (tweens)
+
+int easeFromName(const std::string& n) {
+    static const char* names[] = {"linear", "in", "out", "inOut", "back", "bounce", "elastic"};
+    for (int i = 0; i < 7; ++i) if (n == names[i]) return i;
+    return 3;
+}
+
+float easeValue(int ease, float t) {
+    t = clampf(t, 0.f, 1.f);
+    switch (ease) {
+        case 0: return t;
+        case 1: return t * t * t;
+        case 2: { float u = 1 - t; return 1 - u * u * u; }
+        case 4: {   // passa um pouco do destino e volta
+            const float c1 = 1.70158f, c3 = c1 + 1;
+            float u = t - 1;
+            return 1 + c3 * u * u * u + c1 * u * u;
+        }
+        case 5: {   // quica no fim
+            const float n1 = 7.5625f, d1 = 2.75f;
+            if (t < 1 / d1) return n1 * t * t;
+            if (t < 2 / d1) { t -= 1.5f / d1; return n1 * t * t + 0.75f; }
+            if (t < 2.5f / d1) { t -= 2.25f / d1; return n1 * t * t + 0.9375f; }
+            t -= 2.625f / d1;
+            return n1 * t * t + 0.984375f;
+        }
+        case 6: {   // mola
+            if (t <= 0 || t >= 1) return t;
+            const float c4 = 2 * 3.14159265f / 3;
+            return std::pow(2.f, -10 * t) * std::sin((t * 10 - 0.75f) * c4) + 1;
+        }
+        default: return t < 0.5f ? 4 * t * t * t : 1 - std::pow(-2 * t + 2, 3.f) / 2;
+    }
+}
+
+void World::addTween(int uid, Tween::Prop prop, float from, float to, float seconds, int ease, int loop, float delay) {
+    // Um novo na mesma propriedade substitui o antigo.
+    tweens.erase(std::remove_if(tweens.begin(), tweens.end(), [&](const Tween& t) { return t.uid == uid && t.prop == prop; }),
+                 tweens.end());
+    Tween t;
+    t.uid = uid; t.prop = prop; t.from = from; t.to = to;
+    t.dur = std::max(0.f, seconds); t.ease = ease; t.loop = loop; t.delay = std::max(0.f, delay);
+    tweens.push_back(t);
+}
+
+bool World::tweening(int uid) const {
+    for (auto& t : tweens) if (t.uid == uid && !t.done) return true;
+    return false;
+}
+
+void World::updateTweens(float dt) {
+    if (tweens.empty()) return;
+    for (Tween& tw : tweens) {
+        Instance* in = findInstance(tw.uid);
+        if (!in || in->dead) { tw.done = true; continue; }
+        float step = dt;
+        if (tw.delay > 0) { tw.delay -= dt; if (tw.delay > 0) continue; step = -tw.delay; tw.delay = 0; }
+        tw.t += step;
+        float k;
+        if (tw.dur <= 0) {
+            k = 1;
+            tw.done = true;
+        } else if (tw.loop == 1) {
+            k = easeValue(tw.ease, std::fmod(tw.t, tw.dur) / tw.dur);
+        } else if (tw.loop == 2) {
+            float ph = std::fmod(tw.t, 2 * tw.dur) / tw.dur;   // 0..2: ida e volta
+            k = easeValue(tw.ease, ph <= 1 ? ph : 2 - ph);
+        } else {
+            k = easeValue(tw.ease, tw.t / tw.dur);
+            if (tw.t >= tw.dur) { k = 1; tw.done = true; }
+        }
+        float v = tw.from + (tw.to - tw.from) * k;
+        switch (tw.prop) {
+            case Tween::X: in->x = v; break;
+            case Tween::Y: in->y = v; break;
+            case Tween::Z: in->z = v; break;
+            case Tween::Look: in->look = std::max(0.f, v); break;
+            case Tween::Rot: in->rot = v; break;
+            case Tween::Alpha: in->alpha = clampf(v, 0.f, 1.f); break;
+        }
+    }
+    tweens.erase(std::remove_if(tweens.begin(), tweens.end(), [](const Tween& t) { return t.done; }), tweens.end());
 }
 
 void World::runAction(const Json& a, int self, int other) {
@@ -1501,6 +1590,33 @@ void World::runAction(const Json& a, int self, int other) {
     } else if (ty == "cameraShake") {
         shakeMag = (float)std::max(0.0, a.getNum("intensity", 6));
         shakeTime = shakeDur = (float)std::max(0.0, a.getNum("seconds", 0.4));
+    } else if (ty == "tweenMove" || ty == "tweenRotate" || ty == "tweenScale" || ty == "tweenFade") {
+        int t = target();
+        if (t >= 0) {
+            Instance& in = instances[(size_t)t];
+            float secs = (float)a.getNum("seconds", 1), delay = (float)a.getNum("delay", 0);
+            int ease = easeFromName(a.getStr("ease", "inOut"));
+            std::string lp = a.getStr("loop", "once");
+            int loop = lp == "repeat" ? 1 : lp == "pingpong" ? 2 : 0;
+            if (ty == "tweenMove") {
+                float dx = (float)a.getNum("dx") * tileSize, dy = (float)a.getNum("dy") * tileSize, dz = (float)a.getNum("dz") * tileSize;
+                if (dx != 0) addTween(in.uid, Tween::X, in.x, in.x + dx, secs, ease, loop, delay);
+                if (dy != 0) addTween(in.uid, Tween::Y, in.y, in.y + dy, secs, ease, loop, delay);
+                if (dz != 0) addTween(in.uid, Tween::Z, in.z, in.z + dz, secs, ease, loop, delay);
+            } else if (ty == "tweenRotate") {
+                addTween(in.uid, Tween::Rot, in.rot, in.rot + (float)a.getNum("degrees", 360), secs, ease, loop, delay);
+            } else if (ty == "tweenScale") {
+                addTween(in.uid, Tween::Look, in.look, (float)std::max(0.0, a.getNum("size", 1.5)), secs, ease, loop, delay);
+            } else {
+                addTween(in.uid, Tween::Alpha, in.alpha, clampf((float)a.getNum("opacity", 0), 0.f, 1.f), secs, ease, loop, delay);
+            }
+        }
+    } else if (ty == "stopTweens") {
+        int t = target();
+        if (t >= 0) {
+            int uid = instances[(size_t)t].uid;
+            tweens.erase(std::remove_if(tweens.begin(), tweens.end(), [&](const Tween& tw) { return tw.uid == uid; }), tweens.end());
+        }
     } else if (ty == "slowMotion") {
         slowScale = clampf((float)a.getNum("speed", 0.3), 0.05f, 1.f);
         slowTime = (float)std::max(0.0, a.getNum("seconds", 1));
@@ -2130,6 +2246,7 @@ void World::step(float dt) {
     runRules(TriggerKind::EveryFrame);
 
     updatePlatforms(dt);
+    updateTweens(dt);   // antes dos obstáculos: uma porta animada já colide na posição nova
 
     // Obstáculos sólidos formados por objetos.
     solidRects_.clear();

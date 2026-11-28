@@ -3,6 +3,7 @@
 #include <GLES2/gl2.h>
 
 #include <algorithm>
+#include <cmath>
 
 #include "Image.h"
 
@@ -576,8 +577,16 @@ void GLRenderer::render(const DrawList& list, int w, int h) {
             float du = e->u1 - e->u0, dv = e->v1 - e->v0;
             float u0 = e->u0 + q.u0 * du, u1 = e->u0 + q.u1 * du;
             float v0 = e->v0 + q.v0 * dv, v1 = e->v0 + q.v1 * dv;
-            const float v[6][4] = {{q.x0, q.y0, u0, v0}, {q.x1, q.y0, u1, v0}, {q.x1, q.y1, u1, v1},
-                                   {q.x0, q.y0, u0, v0}, {q.x1, q.y1, u1, v1}, {q.x0, q.y1, u0, v1}};
+            float v[6][4] = {{q.x0, q.y0, u0, v0}, {q.x1, q.y0, u1, v0}, {q.x1, q.y1, u1, v1},
+                             {q.x0, q.y0, u0, v0}, {q.x1, q.y1, u1, v1}, {q.x0, q.y1, u0, v1}};
+            if (q.rot != 0) {   // girado em volta do centro
+                float cx = (q.x0 + q.x1) * 0.5f, cy = (q.y0 + q.y1) * 0.5f, c = std::cos(q.rot), s = std::sin(q.rot);
+                for (auto& p : v) {
+                    float dx = p[0] - cx, dy = p[1] - cy;
+                    p[0] = cx + dx * c - dy * s;
+                    p[1] = cy + dx * s + dy * c;
+                }
+            }
             for (auto& p : v) {
                 verts_.insert(verts_.end(), {p[0], p[1], p[2], p[3], q.color.r, q.color.g, q.color.b, q.color.a});
             }

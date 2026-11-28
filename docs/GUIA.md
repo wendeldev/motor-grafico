@@ -327,6 +327,20 @@ Ações novas nas regras (e passos de cutscene):
   peso aos golpes. Combine com *Tremer a câmera* e *Vibrar*.
 - **Vibrar o aparelho**: vibração curta (ms) no tablet/celular. Sem vibrador, não faz nada.
 
+## Animação suave (portas, elevadores, itens flutuando)
+
+Ações **Animar: mover / girar / tamanho / transparência** nas regras (e como passos de cutscene):
+
+- **Mover**: tiles para o lado, para baixo e de altura (2.5D/3D), a partir de onde o objeto está.
+  Exemplos: uma porta que sobe 2 tiles ao pegar a chave; um elevador indo e voltando.
+- **Girar** (graus), **Tamanho** (1 = normal) e **Transparência** (0 = invisível) mudam só o desenho, não a
+  colisão. Valem para sprites e modelos 3D.
+- **Curva**: Constante, Acelerar, Frear, Suave, Passar e voltar, Quicar ou Mola.
+- **Repetir**: Uma vez, Ida e volta (sempre) ou Recomeçar (sempre). Também dá para *Esperar antes*.
+- **Parar animações suaves** deixa o objeto onde está. A condição **Está animando** diz se ainda está em movimento.
+- Um objeto **Sólido** animado (porta, elevador) bloqueia na posição nova.
+- Dica: moeda flutuando = *Quando a fase começar* → *Animar: mover* 0,25 tile para cima, Suave, Ida e volta.
+
 ## Transições entre fases
 
 - Menu **Título e transições → Transição entre fases**: escolha **Escurecer**, **Cortina** ou

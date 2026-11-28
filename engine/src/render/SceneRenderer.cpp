@@ -168,7 +168,9 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
     int shadowTex = -1;
     for (const Instance* in : list) {
         const TypeRT& t = w.types[(size_t)in->type];
-        float a = alpha;
+        float a = alpha * clampf(in->alpha, 0.f, 1.f);
+        const float rad = in->rot * 3.14159265f / 180.f, ls = std::max(0.f, in->look);
+        if (a <= 0.001f && !opt.editor) continue;
         if (!opt.editor && in->invuln > 0 && ((int)(w.time * 16) & 1)) a *= 0.35f;
         Vec2 feet = w.project(in->x, in->y);
         // Sombra no chão: não sobe com a altura z, só diminui.
@@ -185,15 +187,22 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
         int tex = sheetTex(c, sheet);
         if (tex >= 0) {
             const SheetRT& sh = w.sheets[(size_t)sheet];
-            float sw = sh.frameW * t.scale, shh = sh.frameH * t.scale;
+            // Tamanho animado cresce a partir dos pés; o giro é em volta do centro do desenho.
+            float sw = sh.frameW * t.scale * ls, shh = sh.frameH * t.scale * ls;
             float x0 = (feet.x - sw * 0.5f - ex) * s, y0 = (feet.y - in->z - shh - ey) * s;
-            if (!offscreen(c, x0, y0, x0 + sw * s, y0 + shh * s))
+            if (!offscreen(c, x0 - shh * s, y0 - shh * s, x0 + (sw + shh) * s, y0 + shh * 2 * s)) {
                 addSprite(c, tex, sh, frame, x0, y0, x0 + sw * s, y0 + shh * s, in->facingLeft, Color(1, 1, 1, a));
+                c.out.quads.back().rot = rad;
+            }
         } else {
             Color col = typeColor(in->type);
             col.a = a;
-            float x0 = (feet.x - t.w * 0.5f - ex) * s, y0 = (feet.y - in->z - t.h - ey) * s;
-            if (!offscreen(c, x0, y0, x0 + t.w * s, y0 + t.h * s)) c.out.rect(x0, y0, t.w * s, t.h * s, col);
+            float bw = t.w * ls, bh = t.h * ls;
+            float x0 = (feet.x - bw * 0.5f - ex) * s, y0 = (feet.y - in->z - bh - ey) * s;
+            if (!offscreen(c, x0, y0, x0 + bw * s, y0 + bh * s)) {
+                c.out.rect(x0, y0, bw * s, bh * s, col);
+                c.out.quads.back().rot = rad;
+            }
         }
         if (opt.editor && (opt.showHitboxes || in->uid == opt.selectedUid)) {
             bool sel = in->uid == opt.selectedUid;

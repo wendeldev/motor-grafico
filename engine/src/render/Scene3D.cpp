@@ -307,9 +307,10 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         }
     }
     float mh = std::max(1e-4f, m.max.y - m.min.y);
-    float s = t.h * 1.2f / mh * t.modelScale;
+    float s = t.h * 1.2f / mh * t.modelScale * std::max(0.f, in.look);
     float cx = (m.min.x + m.max.x) * 0.5f, cz = (m.min.z + m.max.z) * 0.5f;
-    float th = (in.heading + t.modelYaw) * 3.14159265f / 180.f;
+    float th = (in.heading + t.modelYaw + in.rot) * 3.14159265f / 180.f;
+    const float fadeA = clampf(in.alpha, 0.f, 1.f);   // opacidade animada: abaixo de 1 vira transparente
     float c = std::cos(th), sn = std::sin(th);
     for (const ModelPart& p : *parts) {
         int tex = p.texture.empty() ? -1 : out.texture(p.texture);
@@ -331,6 +332,7 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
             blendPart = true;
             mat.refract = 1;
         }
+        if (fadeA < 0.99f) blendPart = true;
         mat.blend = blendPart;
         if (blendPart) mat.cutoff = -1;
         Batch3D& b = out.batch(tex, blendPart, !blendPart, &mat);
@@ -344,7 +346,7 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
             Vec3 n = dir(v.normal), tg = dir(v.tangent);
             Vec3 pos = World::to3D(in.x + x, in.y + y, baseZ + lz);
             // As duas trocas de eixo (y<->z do arquivo e y -> -y do 3D) se anulam: o sinal da bitangente fica.
-            b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a, n.x, n.y, n.z,
+            b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a * fadeA, n.x, n.y, n.z,
                                        tg.x, tg.y, tg.z, v.tw});
         }
     }
@@ -359,6 +361,8 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         if (in.layer != layerIdx || in.dead) continue;
         const TypeRT& t = w.types[(size_t)in.type];
         float a = (in.invuln > 0 && ((int)(w.time * 16) & 1)) ? 0.35f : 1.f;
+        a *= clampf(in.alpha, 0.f, 1.f);
+        if (a <= 0.001f) continue;
         // Quem se move tem altura própria (pulo, queda); objetos parados ficam sobre o que há na célula.
         bool mover = t.moves();
         float gz = mover ? w.groundUnder(in.box(t), in.z) : w.cellTopAt(in.x, in.y);
@@ -393,12 +397,12 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         int sheet = -1;
         int frame = w.currentFrame(in, &sheet);
         int tex = sheetTex(w, out, sheet);
-        float sw = t.w, shh = t.h, u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+        float sw = t.w * std::max(0.f, in.look), shh = t.h * std::max(0.f, in.look), u0 = 0, v0 = 0, u1 = 1, v1 = 1;
         Color col(1, 1, 1, a);
         if (tex >= 0) {
             const SheetRT& sh = w.sheets[(size_t)sheet];
-            sw = sh.frameW * t.scale;
-            shh = sh.frameH * t.scale;
+            sw = sh.frameW * t.scale * std::max(0.f, in.look);
+            shh = sh.frameH * t.scale * std::max(0.f, in.look);
             frameUV(sh, frame, u0, v0, u1, v1);
             if (in.facingLeft) std::swap(u0, u1);
         } else {
@@ -408,6 +412,14 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         Vec3 base = World::to3D(in.x, in.y, baseZ);
         Vec3 l = base - right * (sw * 0.5f), r = base + right * (sw * 0.5f);
         Vec3 up(0, 0, shh);
+        if (in.rot != 0) {   // giro no plano do sprite, em volta do centro
+            float ra = -in.rot * 3.14159265f / 180.f, rc = std::cos(ra), rs = std::sin(ra);
+            Vec3 ctr = base + Vec3(0, 0, shh * 0.5f);
+            Vec3 hx = right * (sw * 0.5f), hy(0, 0, shh * 0.5f);
+            Vec3 ax = hx * rc + hy * rs, ay = hy * rc - hx * rs;
+            out.quad(tex, false, ctr - ax - ay, ctr + ax - ay, ctr + ax + ay, ctr - ax + ay, u0, v0, u1, v1, col, Vec3(0, 0, 1), false);
+            continue;
+        }
         // Sprite em pé: iluminado como o chão (normal para cima). A sombra real vem de uma cópia do recorte
         // virada para o sol, que só existe no mapa de sombras; o sprite visível consulta a sombra um pouco
         // deslocado para o sol, para não ficar dentro da própria silhueta.

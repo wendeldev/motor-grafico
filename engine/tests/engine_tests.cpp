@@ -3478,6 +3478,108 @@ static void testScreenTransitions() {
     CHECK(!w2.transitioning());
 }
 
+// Animação suave (tweens): curvas, mover/girar/tamanho/transparência, repetição, porta sólida, desenho girado.
+static void testTweens() {
+    for (int e = 0; e <= 6; ++e) {
+        CHECK_NEAR(easeValue(e, 0), 0, 1e-4);
+        CHECK_NEAR(easeValue(e, 1), 1, 1e-4);
+    }
+    CHECK(easeValue(1, 0.5f) < 0.5f && easeValue(2, 0.5f) > 0.5f);   // acelerar começa devagar; frear, rápido
+    CHECK_NEAR(easeValue(3, 0.5f), 0.5, 1e-4);
+    float mx = 0;
+    for (int i = 0; i <= 100; ++i) mx = std::max(mx, easeValue(4, i / 100.f));
+    CHECK(mx > 1.05f);                                                  // passar e voltar: passa do destino
+    CHECK(easeFromName("bounce") == 5 && easeFromName("?") == 3);
+
+    TestGame g;
+    std::string box = g.add("decoration", "Caixa");
+    std::string door = g.add("decoration", "Porta");
+    g.type(door)["behaviors"].push(blk("solid", {}));
+    std::string hero = g.add("topdownPlayer", "Herói");
+    int boxUid = g.place(box, 100, 200);
+    int doorUid = g.place(door, 300, 200);
+    g.place(hero, 240, 200);
+    g.rule(blk("start", {}), {}, {});
+    g.rule(blk("button", {{"input", "action1"}}), {},
+           {blk("tweenMove", {{"target", "player"}, {"dx", 0}, {"dy", 0}})});   // sem deslocamento: nada
+    World w;
+    g.start(w);
+    w.setViewport(960, 540);
+    auto act = [&](Json a, int uid) {
+        for (size_t i = 0; i < w.instances.size(); ++i) if (w.instances[i].uid == uid) w.runAction(a, (int)i, -1);
+    };
+    // Mover 2 tiles para a direita em 1 s, constante: metade na metade do tempo.
+    act(blk("tweenMove", {{"dx", 2}, {"dy", 0}, {"seconds", 1}, {"ease", "linear"}}), boxUid);
+    CHECK(w.tweening(boxUid));
+    stepN(w, 30);
+    CHECK_NEAR(w.findInstance(boxUid)->x, 100 + 32, 1.5);
+    stepN(w, 31);
+    CHECK_NEAR(w.findInstance(boxUid)->x, 164, 0.01);
+    CHECK(!w.tweening(boxUid));
+    // Condição "Está animando".
+    Json cond = blk("tweening", {{"target", "self"}});
+    applyCatalogDefaults("conditions", cond);
+    // Girar, tamanho e transparência, com espera antes.
+    act(blk("tweenRotate", {{"degrees", 90}, {"seconds", 0.5}, {"ease", "out"}}), boxUid);
+    act(blk("tweenScale", {{"size", 2}, {"seconds", 0.5}}), boxUid);
+    act(blk("tweenFade", {{"opacity", 0.5}, {"seconds", 0.5}, {"delay", 0.5}}), boxUid);
+    stepN(w, 31);
+    Instance* b = w.findInstance(boxUid);
+    CHECK_NEAR(b->rot, 90, 0.01);
+    CHECK_NEAR(b->look, 2, 0.01);
+    CHECK_NEAR(b->alpha, 1, 0.01);       // ainda esperando
+    stepN(w, 31);
+    CHECK_NEAR(w.findInstance(boxUid)->alpha, 0.5, 0.01);
+    // Desenho: girado e com transparência.
+    DrawList dl;
+    RenderOptions opt;
+    buildSceneDrawList(w, w.camera, 960, 540, opt, dl);
+    bool found = false;
+    for (auto& q : dl.quads) if (q.tex < 0 && std::fabs(q.rot - 1.5708f) < 0.01f && std::fabs(q.color.a - 0.5f) < 0.02f) found = true;
+    CHECK(found);
+    // Ida e volta: sobe 1 tile e volta, para sempre.
+    float y0 = w.findInstance(boxUid)->y;
+    act(blk("tweenMove", {{"dx", 0}, {"dy", -1}, {"seconds", 0.5}, {"ease", "linear"}, {"loop", "pingpong"}}), boxUid);
+    stepN(w, 30);
+    CHECK_NEAR(w.findInstance(boxUid)->y, y0 - 32, 1.5);
+    stepN(w, 30);
+    CHECK_NEAR(w.findInstance(boxUid)->y, y0, 1.5);
+    stepN(w, 120);
+    CHECK(w.tweening(boxUid));
+    // Um novo na mesma propriedade substitui; parar deixa onde está.
+    act(blk("stopTweens", {}), boxUid);
+    CHECK(!w.tweening(boxUid));
+    float yStop = w.findInstance(boxUid)->y;
+    stepN(w, 20);
+    CHECK(w.findInstance(boxUid)->y == yStop);
+    // Porta sólida animada: o herói bate nela na posição nova.
+    act(blk("tweenMove", {{"dx", -1}, {"dy", 0}, {"seconds", 0.2}}), doorUid);
+    stepN(w, 20);
+    CHECK_NEAR(w.findInstance(doorUid)->x, 268, 0.01);
+    w.setInput(In_Right, true);
+    stepN(w, 60);
+    Instance* h = firstOf(w, "Herói");
+    CHECK(h->x < 268 - 10);            // parou antes da porta (que veio para perto)
+    // Objeto removido: a animação some junto.
+    act(blk("tweenMove", {{"dx", 3}, {"seconds", 5}}), boxUid);
+    w.findInstance(boxUid)->dead = true;
+    stepN(w, 2);
+    CHECK(w.tweens.empty());
+
+    // Desenho por software de um quadrado girado 45°: o canto do quadrado original fica vazio, o meio cheio.
+    DrawList sq;
+    sq.clear = Color(0, 0, 0, 1);
+    sq.rect(30, 30, 40, 40, Color(1, 1, 1, 1));
+    sq.quads.back().rot = 0.785398f;
+    std::vector<uint8_t> px;
+    SoftRenderer sr;
+    sr.render(sq, 100, 100, px);
+    auto at = [&](int x, int y) { return px[((size_t)y * 100 + x) * 4]; };
+    CHECK(at(50, 50) == 255);
+    CHECK(at(32, 32) == 0);          // canto: fora do losango
+    CHECK(at(50, 23) == 255);        // ponta de cima do losango passa do quadrado original
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -3514,6 +3616,7 @@ int main(int argc, char** argv) {
         {"Andar em 360° (analógico)", testAnalogMovement},
         {"Câmera lenta, congelar, vibrar e tremor", testGameFeel},
         {"Transições entre fases", testScreenTransitions},
+        {"Animação suave (tweens)", testTweens},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

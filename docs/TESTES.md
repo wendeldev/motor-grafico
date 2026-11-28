@@ -4,7 +4,7 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 
 ## Verificado automaticamente (sem tablet)
 
-**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1356 verificações, com AddressSanitizer/UBSan):
+**Núcleo C++** (`engine/tests/engine_tests.cpp`, 1394 verificações, com AddressSanitizer/UBSan):
 
 - JSON: leitura/escrita, acentos e emoji, ordem preservada, erro em JSON inválido.
 - Catálogo: itens prontos e planejados, valores padrão.
@@ -113,6 +113,11 @@ Rode tudo com `tools/run_tests.sh` (Linux). O GitHub Actions roda o mesmo script
 - **Sensação de jogo**: vibrar entra na fila do app; câmera lenta a 0,5 = metade da distância e acaba depois de
   1 s real; congelar não avança o tempo do jogo e depois volta; tremor mexe a câmera, diminui e para; em 3D o
   alvo da câmera treme e depois volta.
+- **Animação suave**: as sete curvas começam em 0 e terminam em 1; acelerar/frear/suave na metade; passar e
+  voltar passa do destino; mover 2 tiles constante chega na metade em 0,5 s e exatamente no fim; girar, tamanho
+  e transparência (com espera antes) chegam ao valor; o desenho sai girado e meio transparente; ida e volta sobe
+  e volta e continua; parar deixa onde está; porta sólida animada barra o herói na posição nova; objeto removido
+  leva a animação junto; quadrado girado 45° no desenho por software (e no GLES2, igual ao software).
 - **Transições**: padrão do projeto novo = corte seco; escurecer sobe sem voltar até 1, recarrega no meio
   (0,4 s de 0,8), desce até 0; o herói fica parado e depois volta a andar; cortina com cor e duração do projeto;
   círculo centrado no herói na tela; a transição continua mesmo com o jogo congelado; exemplo fecha em círculo
@@ -222,6 +227,8 @@ o APK é compilado pelo GitHub Actions. Itens a conferir no aparelho:
 - [ ] Corte de spritesheet: importar uma folha sua, Detectar quadros e Criar animações.
 - [ ] Tremor, câmera lenta, congelar e vibrar: criar uma regra "ao atacar o inimigo" com as quatro ações e
       ver se o golpe ganha peso; vibração no tablet.
+- [ ] Animação suave: moeda flutuando (ida e volta), porta que sobe ao pegar uma chave, girar uma estrela
+      com "Quicar"; modelo 3D girando e sumindo.
 - [ ] Transições: pegar a bandeira da fase 1 (círculo no herói); trocar para Cortina e Escurecer em Título e
       transições; cair no buraco (reinício com transição).
 - [ ] Andar em 360°: adicionar o joystick em Controles touch, andar em círculos na fase vista de cima e
