@@ -11,6 +11,8 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(MG_BUILD_TESTS "Compilar testes de desktop" ON)
 option(MG_BUILD_GL_TEST "Compilar teste do renderer GLES2 com EGL (Mesa)" ON)
 option(MG_BUILD_JNI "Compilar a ponte JNI" OFF)
+option(MG_BUILD_MCP "Compilar o servidor MCP (tools/mcp) para o Claude editar projetos" ON)
+option(MG_DESKTOP_GL "Exigir OpenGL ES no desktop (testes e ponte JNI); OFF = só núcleo + MCP" ON)
 
 set(MG_CORE_SOURCES
     src/core/Json.cpp
@@ -81,6 +83,16 @@ if(ANDROID)
 endif()
 
 # ---------------------------------------------------------------- desktop
+if(MG_BUILD_MCP)
+    # Servidor MCP: só o núcleo (desenho por software), sem OpenGL.
+    add_executable(mg_mcp ${CMAKE_CURRENT_SOURCE_DIR}/../tools/mcp/mg_mcp.cpp)
+    target_link_libraries(mg_mcp mgcore)
+    target_compile_definitions(mg_mcp PRIVATE MG_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+endif()
+if(NOT MG_DESKTOP_GL)
+    return()
+endif()
+
 find_library(GLES2_LIB GLESv2)
 find_library(EGL_LIB EGL)
 

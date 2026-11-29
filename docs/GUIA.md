@@ -3,6 +3,19 @@
 Tudo funciona por toque. O teclado virtual só aparece se você tocar num campo de texto (nomes);
 números têm botões **−** e **+**.
 
+## Criar jogos junto com o Claude
+
+O Claude edita projetos por um servidor MCP ligado ao núcleo da engine (veja `tools/mcp/LEIA-ME.md`) e publica cada
+projeto como `projetos/<nome>.zip` no GitHub.
+
+1. Na tela de projetos, toque em **Baixar do Claude**. Na primeira vez, preencha o repositório
+   (`wendeldev/motor-grafico`), o ramo onde o Claude publicou (vazio = principal) e um **token do GitHub**
+   (o repositório é privado): GitHub → Settings → Developer settings → Fine-grained tokens → só este repositório,
+   permissão *Contents* de leitura (ou leitura e escrita, para também enviar).
+2. Toque em **Procurar projetos** e em **Baixar**. Quando o Claude publicar uma versão nova, o mesmo botão vira
+   **Atualizar**: o projeto é trocado e a versão anterior fica guardada na pasta `backups` do app.
+3. Mexeu no tablet e quer que o Claude continue dali? Toque em **Enviar ao Claude** ao lado do projeto e avise na conversa.
+
 ## Primeiro contato: projeto de exemplo
 
 1. Abra o app → **Criar projeto de exemplo**.

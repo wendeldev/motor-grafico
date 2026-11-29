@@ -5,6 +5,9 @@
          Imagens e sons são importados pelo seletor de arquivos do sistema. -->
     <!-- Abrir o instalador do Android para o APK exportado. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- "Baixar do Claude" / "Enviar ao Claude": projetos trocados pela API do GitHub. Só o editor tem internet;
+         os jogos exportados continuam sem esta permissão. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="true"

@@ -19,7 +19,7 @@ import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Comparator;
 
-/** Tela inicial: lista de projetos, criar novo, projeto de exemplo, backup/restauração em .zip. */
+/** Tela inicial: lista de projetos, criar novo, projeto de exemplo, backup/restauração em .zip, troca com o Claude. */
 public class ProjectListActivity extends Activity {
     private static final int REQ_EXPORT_ZIP = 10;
     private static final int REQ_IMPORT_ZIP = 11;
@@ -60,6 +60,18 @@ public class ProjectListActivity extends Activity {
                 startActivityForResult(i, REQ_IMPORT_ZIP);
             }
         }));
+        Button claude = Ui.button(this, "Baixar do Claude", new Runnable() {
+            @Override
+            public void run() {
+                ClaudeSync.showDownload(ProjectListActivity.this, new ClaudeSync.Done() {
+                    @Override
+                    public void run() {
+                        refresh();
+                    }
+                });
+            }
+        });
+        actions.addView(claude);
         root.addView(actions);
         ScrollView sv = new ScrollView(this);
         list = Ui.vbox(this);
@@ -106,6 +118,17 @@ public class ProjectListActivity extends Activity {
                     i.setType("application/zip");
                     i.putExtra(Intent.EXTRA_TITLE, d.getName() + ".zip");
                     startActivityForResult(i, REQ_EXPORT_ZIP);
+                }
+            }));
+            row.addView(Ui.button(this, "Enviar ao Claude", new Runnable() {
+                @Override
+                public void run() {
+                    ClaudeSync.upload(ProjectListActivity.this, d, new ClaudeSync.Done() {
+                        @Override
+                        public void run() {
+                            refresh();
+                        }
+                    });
                 }
             }));
             row.addView(Ui.button(this, "Excluir", new Runnable() {

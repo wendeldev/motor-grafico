@@ -97,6 +97,12 @@ com textura embutida).*
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.
 
+## Criar jogos com o Claude (MCP)
+
+O servidor MCP em `tools/mcp/` deixa o Claude criar e editar projetos com o próprio núcleo da engine (pintar tiles,
+colocar objetos, testar a fase jogando, tirar prints) e publicar em `projetos/<nome>.zip`. No editor, **Baixar do
+Claude** traz o projeto para o tablet, e **Enviar ao Claude** devolve. Detalhes em `tools/mcp/LEIA-ME.md`.
+
 ## Como instalar no tablet
 
 O APK é compilado pelo GitHub Actions a cada push (workflow `build`):

@@ -15,6 +15,9 @@ echo "== Testes do núcleo"
 echo "== Renderer OpenGL ES 2.0"
 if [ -x build/gl_render_test ]; then ./build/gl_render_test build/test-out; else echo "(pulado: sem EGL/GLES)"; fi
 
+echo "== Servidor MCP (Claude cria e edita projetos)"
+python3 tools/mcp/test_mcp.py build/mg_mcp build/test-out/mcp
+
 echo "== Desempenho (CPU, build otimizado; no tablet use o contador de FPS)"
 cmake -S engine -B build-bench -DCMAKE_BUILD_TYPE=Release -DMG_BUILD_GL_TEST=OFF >/dev/null
 cmake --build build-bench -j"$(nproc)" --target engine_bench >/dev/null
@@ -32,6 +35,11 @@ echo "== Controle (gamepad) e teclado: mapeamento"
 javac -encoding UTF-8 -d build-jni/input \
   android/runtime/src/main/java/com/motorgrafico/runtime/InputMapper.java engine/tests/input/InputMapperTest.java
 java -cp build-jni/input InputMapperTest
+
+echo "== Baixar do Claude / Enviar ao Claude (GitHub falso)"
+javac -encoding UTF-8 -nowarn -d build-jni/cloud \
+  android/editor/src/main/java/com/motorgrafico/editor/CloudSync.java engine/tests/cloud/CloudSyncTest.java
+java -cp build-jni/cloud CloudSyncTest
 
 echo "== Editor de pixel art: desenho, quadros e desfazer"
 javac -encoding UTF-8 -d build-jni/pixel \
