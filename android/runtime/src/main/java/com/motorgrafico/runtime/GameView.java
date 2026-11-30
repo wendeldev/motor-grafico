@@ -53,14 +53,29 @@ public class GameView extends GLSurfaceView {
         applyScale();
     }
 
+    /**
+     * Altura máxima de desenho (linhas): telas muito densas (tablets 2560×1600) desenham no máximo isso e o Android
+     * amplia — quase não se nota e a GPU pinta bem menos pixels. 0 = sem limite.
+     */
+    public void setMaxRenderHeight(int lines) {
+        if (lines == maxHeight) return;
+        maxHeight = lines;
+        applyScale();
+    }
+
     public float getResolutionScale() {
         return scale;
     }
 
+    private int maxHeight = 0;
+
     private void applyScale() {
         if (viewW <= 0 || viewH <= 0) return;
-        if (scale >= 0.999f) getHolder().setSizeFromLayout();
-        else getHolder().setFixedSize(Math.max(1, Math.round(viewW * scale)), Math.max(1, Math.round(viewH * scale)));
+        float s = scale;
+        int shortSide = Math.min(viewW, viewH);
+        if (maxHeight > 0 && shortSide * s > maxHeight) s = maxHeight / (float) shortSide;
+        if (s >= 0.999f) getHolder().setSizeFromLayout();
+        else getHolder().setFixedSize(Math.max(1, Math.round(viewW * s)), Math.max(1, Math.round(viewH * s)));
     }
 
     @Override

@@ -28,6 +28,9 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out);
 // Luzes pontuais: a cena guarda até kMaxSceneLights (as mais próximas da câmera); cada lote recebe as até
 // kMaxBatchLights que o alcançam. Lotes alcançados por mais luzes são divididos em pedaços do mapa.
 constexpr size_t kMaxSceneLights = 64, kMaxBatchLights = 8, kMaxShadowLights = 4;
+// Pedaços do mapa (em tiles) quando mais de 8 luzes alcançam um lote. Pedaços grandes = menos chamadas de desenho
+// (cada pedaço é desenhado de novo em cada passada de sombra); as luzes alcançam ~5 tiles, então 10 cobre bem.
+constexpr float kLightChunkTiles = 10.f;
 void assignLights(DrawList3D& out, float chunk);
 // Qualidade gráfica (0 baixa, 1 média, 2 alta): a montagem da cena desliga os efeitos caros.
 //   baixa: sem sombras reais (volta a sombra redonda), sem reflexos, refração, oclusão nem sombra de contato;

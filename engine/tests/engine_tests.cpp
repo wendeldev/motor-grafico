@@ -4589,6 +4589,46 @@ static void testYawAndInvisible() {
     CHECK(de.quads.size() > game);   // no editor a área aparece (apagada); no jogo, não
 }
 
+// A lista 3D é reaproveitada entre quadros (como no app): as luzes não podem se acumular, e com mais de 8 luzes a cena
+// é dividida em pedaços grandes (poucas chamadas de desenho).
+static void testScene3DReuse() {
+    Json p = newProject("luz");
+    Json& sc = p["scenes"][0];
+    sc["cols"] = 40; sc["rows"] = 40; sc["projection"] = "3d";
+    normalizeProject(p);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json t = Json::object();
+    t["id"] = "lamp"; t["name"] = "lamp"; t["w"] = 10; t["h"] = 40;
+    Json lb = Json::object(); lb["type"] = "light"; lb["radius"] = 5;
+    t["behaviors"] = Json::array(); t["behaviors"].push(lb);
+    p["objectTypes"].push(t);
+    for (int k = 0; k < 12; ++k) {
+        Json in = Json::object();
+        in["uid"] = k + 1; in["type"] = "lamp"; in["layer"] = layer; in["x"] = 100.0 + (k % 4) * 300; in["y"] = 100.0 + (k / 4) * 400;
+        sc["instances"].push(in);
+    }
+    for (auto& l : sc["layers"].items())
+        if (l.getStr("kind") == "tiles") for (auto& c : l["tiles"].items()) c = 0;
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(1280, 720);
+    DrawList3D d;
+    size_t first = 0, batches = 0;
+    for (int f = 0; f < 5; ++f) {
+        w.update(1.f / 60);
+        View3D v = makeView3D(World::to3D(640, 640, 0), 0, 55, 900, 50, 1280, 720);
+        buildScene3D(w, v, d);
+        if (f == 0) first = d.lighting.lights.size();
+        batches = d.batches.size();
+    }
+    std::printf("luzes por quadro: %zu (depois de 5 quadros: %zu), lotes %zu\n", first, d.lighting.lights.size(), batches);
+    CHECK(first == 12 && d.lighting.lights.size() == 12 && d.lighting.shadowLights.size() <= kMaxShadowLights);
+    CHECK(batches < 40);
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -4780,6 +4820,7 @@ int main(int argc, char** argv) {
         {"Editor leve em projetos grandes (cópia sem tiles, desfazer em pedaços)", testEditorLiteAndUndo},
         {"Giro por objeto e tipos invisíveis", testYawAndInvisible},
         {"Bullet heaven: hordas, poderes, gemas e menu de nível", testBulletHeaven},
+        {"Cena 3D reaproveitada: luzes não se acumulam", testScene3DReuse},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

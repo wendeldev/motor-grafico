@@ -372,7 +372,7 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         // Muitas luzes na cena: o modelo já vai para o lote do seu pedaço do mapa (evita dividir e copiar depois).
         int region = -1;
         if (out.lighting.lights.size() > kMaxBatchLights && !blendPart) {
-            float chunk = 4.f * w.tileSize;
+            float chunk = kLightChunkTiles * w.tileSize;
             region = (int)std::floor(in.y / chunk) * 4096 + (int)std::floor(in.x / chunk) + 2048;
         }
         Batch3D& b = out.batch(tex, blendPart, !blendPart, &mat, false, region);
@@ -583,6 +583,10 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
 
 void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     out.clearAll();
+    // A lista é reaproveitada entre quadros (o app usa sempre a mesma): as luzes do quadro anterior saem. Sem isto
+    // elas se acumulavam a cada quadro (centenas de luzes repetidas em poucos segundos: o jogo ia a poucos FPS).
+    out.lighting.lights.clear();
+    out.lighting.shadowLights.clear();
     out.clear = w.bgColor;
     out.viewProj = view.viewProj;
     // Iluminação: sol (direção a partir de yaw/pitch), ambiente, sombras e luzes pontuais.
@@ -671,7 +675,7 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         }
     }
     buildSkillFx3D(w, view, out);
-    assignLights(out, 4.f * w.tileSize);
+    assignLights(out, kLightChunkTiles * w.tileSize);
     sortTranslucent(out, view.eye);
 }
 

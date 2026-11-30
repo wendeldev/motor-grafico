@@ -107,13 +107,14 @@ public class PlaySession {
         ctx.getSharedPreferences("motorgrafico", Context.MODE_PRIVATE).edit().putInt("graphicsQuality", q).apply();
     }
 
-    /** Aplica: efeitos (engine) e resolução de desenho (alta 100%, média 85%, baixa 70%). */
+    /** Aplica: efeitos (engine) e resolução de desenho (alta 100%, média 85%, baixa 70%; no máximo 1080/900/720 linhas). */
     public static void applyQuality(GameView view, int q) {
         try {
             NativeBridge.gameCommand(new JSONObject().put("cmd", "graphics").put("quality", q).toString());
         } catch (Exception ignored) {
         }
         view.setResolutionScale(q >= 2 ? 1f : q == 1 ? 0.85f : 0.7f);
+        view.setMaxRenderHeight(q >= 2 ? 1080 : q == 1 ? 900 : 720);   // telas muito densas: limite de linhas
     }
 
     /** Janela de opções do jogo: qualidade gráfica e contador de FPS. */

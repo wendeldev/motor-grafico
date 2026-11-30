@@ -87,7 +87,8 @@ def main():
         tipos[nome] = tid
         return tid
 
-    luz_tocha = {"type": "light", "color": "#ffb060", "radius": 5.5, "intensity": 1.5, "flicker": True, "shadows": True}
+    # Sem sombra das luzes (cada luz com sombra desenha a cena mais 6 vezes: pesado no celular); o luar faz sombra.
+    luz_tocha = {"type": "light", "color": "#ffb060", "radius": 5.5, "intensity": 1.5, "flicker": True, "shadows": False}
     tipo("t_casa_a", "Casa de pedra", "casa_a", 4.1, 3.3)
     tipo("t_casa_b", "Casa de palha", "casa_b", 3.5, 3.1)
     tipo("t_casa_c", "Casa grande", "casa_c", 4.7, 3.5)
@@ -157,7 +158,7 @@ def main():
 
     # ------------------------------------------------------------------ fase: a vila à noite
     luz = {"sunYaw": 210, "sunPitch": 38, "sunIntensity": 0.32, "ambient": 0.2, "sunColor": "#9fb4ff",
-           "ambientColor": "#55618f", "shadows": True, "pointShadows": True, "reflections": True, "ao": 0.7,
+           "ambientColor": "#55618f", "shadows": True, "pointShadows": False, "reflections": False, "ao": 0.7,
            "sky": True, "skyTop": "#04060d", "skyHorizon": "#1c2440", "fogStart": 9, "fogEnd": 26}
     mcp("alterar", projeto=P, operacoes=[
         {"op": "mesclar", "caminho": "scenes/0", "valor": {
@@ -170,6 +171,8 @@ def main():
         {"op": "definir", "caminho": "settings/title", "valor": {
             "enabled": True, "title": "Cinzas de Valtorre", "subtitle": "A Chama do Selo se apagou."}},
         {"op": "definir", "caminho": "settings/transition", "valor": {"type": "fade", "seconds": 1.2, "color": "#000000"}},
+        # Jogo 3D com muitas luzes e hordas: começa na qualidade média (o jogador muda no menu de pausa).
+        {"op": "definir", "caminho": "settings/export/graphicsQuality", "valor": "media"},
     ])
 
     # chão: grama (com folhas secas aqui e ali), trilhas de terra, praça calçada, cemitério

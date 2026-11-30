@@ -343,7 +343,7 @@
      "radius": 5.5,
      "intensity": 1.5,
      "flicker": true,
-     "shadows": true
+     "shadows": false
     },
     {
      "type": "solid"
@@ -2546,8 +2546,8 @@
     "sunColor": "#9fb4ff",
     "ambientColor": "#55618f",
     "shadows": true,
-    "pointShadows": true,
-    "reflections": true,
+    "pointShadows": false,
+    "reflections": false,
     "ao": 0.7,
     "sky": true,
     "skyTop": "#04060d",
@@ -2584,8 +2584,8 @@
     "sunColor": "#b4c4ff",
     "ambientColor": "#6c78a8",
     "shadows": true,
-    "pointShadows": true,
-    "reflections": true,
+    "pointShadows": false,
+    "reflections": false,
     "ao": 0.7,
     "sky": true,
     "skyTop": "#06050c",
@@ -3885,6 +3885,9 @@
    "enabled": true,
    "title": "Cinzas de Valtorre",
    "subtitle": "A Chama do Selo se apagou."
+  },
+  "export": {
+   "graphicsQuality": "media"
   }
  },
  "skills": [
