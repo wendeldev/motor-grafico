@@ -207,6 +207,7 @@ void normalizeProject(Json& p) {
         setDefault(t, "h", 24);
         setDefault(t, "scale", 1.0);
         setDefault(t, "shadow", false);
+        setDefault(t, "invisible", false);
         setDefault(t, "model", "");          // modelo 3D usado em fases 3D
         setDefault(t, "modelScale", 1.0);
         setDefault(t, "modelYaw", 0.0);

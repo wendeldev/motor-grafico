@@ -1,0 +1,414 @@
+"""Modelos low-poly de Cinzas de Valtorre (vila à noite). Uso: python3 modelos.py <pasta de saída>
+
+Escala: 1 unidade = 1 metro. ALTURAS (abaixo) guarda a altura de cada modelo, para o projeto calcular a escala.
+"""
+import math
+import os
+import random
+import sys
+
+from glb import Modelo, rot_x, rot_z, rot_y
+
+ALTURAS = {}
+random.seed(7)
+
+# Paleta noturna, um pouco dessaturada.
+C = {
+    "pedra": (0.36, 0.36, 0.40), "pedra_escura": (0.24, 0.24, 0.28), "pedra_clara": (0.50, 0.50, 0.54),
+    "madeira": (0.36, 0.24, 0.15), "madeira_escura": (0.22, 0.15, 0.10), "reboco": (0.62, 0.56, 0.46),
+    "telha": (0.34, 0.16, 0.13), "telha_azul": (0.18, 0.21, 0.30), "palha": (0.50, 0.40, 0.22),
+    "janela": (1.0, 0.62, 0.25), "ferro": (0.28, 0.28, 0.30), "folha_escura": (0.12, 0.22, 0.14),
+    "tronco_morto": (0.25, 0.21, 0.18), "runa": (0.35, 0.75, 1.0), "sino": (0.55, 0.42, 0.18),
+}
+
+
+def mat_padrao(m):
+    return {k: m.material(k, v, rugosidade=0.9) for k, v in C.items() if k not in ("janela", "runa", "ferro", "sino")} | {
+        "janela": m.material("janela", (1.0, 0.7, 0.35), rugosidade=0.5, emissivo=(1.0, 0.55, 0.2)),
+        "runa": m.material("runa", (0.4, 0.8, 1.0), rugosidade=0.4, emissivo=(0.15, 0.45, 0.9)),
+        "ferro": m.material("ferro", C["ferro"], rugosidade=0.5, metal=0.6),
+        "sino": m.material("sino", C["sino"], rugosidade=0.4, metal=0.8),
+    }
+
+
+def salvar(m, pasta, nome, altura):
+    m.salvar(os.path.join(pasta, nome + ".glb"))
+    ALTURAS[nome] = altura
+
+
+def janela(n, mt, x, y, z, larg=0.5, alt=0.6, eixo="z"):
+    """Janela acesa encostada na parede (eixo = parede perpendicular a z ou x)."""
+    if eixo == "z":
+        n.caixa(mt["madeira_escura"], (x, y, z), (larg + 0.14, alt + 0.14, 0.06))
+        n.caixa(mt["janela"], (x, y, z + (0.035 if z > 0 else -0.035)), (larg, alt, 0.04))
+    else:
+        n.caixa(mt["madeira_escura"], (x, y, z), (0.06, alt + 0.14, larg + 0.14))
+        n.caixa(mt["janela"], (x + (0.035 if x > 0 else -0.035), y, z), (0.04, alt, larg))
+
+
+def casa(pasta, nome, larg=4.0, prof=3.2, alt_parede=2.4, telha="telha", chamine=True, terreo_pedra=True):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no(nome)
+    if terreo_pedra:
+        n.caixa(mt["pedra"], (0, 0.45, 0), (larg + 0.1, 0.9, prof + 0.1))
+        n.caixa(mt["reboco"], (0, 0.9 + (alt_parede - 0.9) / 2, 0), (larg, alt_parede - 0.9, prof))
+    else:
+        n.caixa(mt["reboco"], (0, alt_parede / 2, 0), (larg, alt_parede, prof))
+    # vigas aparentes
+    for x in (-larg / 2, 0, larg / 2):
+        n.caixa(mt["madeira_escura"], (x, alt_parede / 2 + 0.2, prof / 2 + 0.02), (0.14, alt_parede - 0.4, 0.06))
+        n.caixa(mt["madeira_escura"], (x, alt_parede / 2 + 0.2, -prof / 2 - 0.02), (0.14, alt_parede - 0.4, 0.06))
+    n.caixa(mt["madeira_escura"], (0, alt_parede - 0.05, prof / 2 + 0.02), (larg, 0.14, 0.06))
+    n.caixa(mt["madeira_escura"], (0, alt_parede - 0.05, -prof / 2 - 0.02), (larg, 0.14, 0.06))
+    n.telhado(mt[telha], (0, alt_parede, 0), larg, prof, 1.6, beiral=0.25)
+    # porta e janelas (frente = +z)
+    n.caixa(mt["madeira"], (-larg / 4, 0.9, prof / 2 + 0.03), (0.8, 1.8, 0.08))
+    n.caixa(mt["ferro"], (-larg / 4 + 0.25, 0.95, prof / 2 + 0.08), (0.08, 0.08, 0.05))
+    janela(n, mt, larg / 4, 1.5, prof / 2 + 0.03)
+    janela(n, mt, -larg / 4, 1.5, -prof / 2 - 0.03)
+    janela(n, mt, larg / 4, 1.5, -prof / 2 - 0.03)
+    janela(n, mt, larg / 2 + 0.03, 1.5, 0, eixo="x")
+    if chamine:
+        n.caixa(mt["pedra_escura"], (larg / 3, alt_parede + 1.3, -prof / 5), (0.5, 1.6, 0.5))
+    salvar(m, pasta, nome, alt_parede + 2.1)
+
+
+def ferraria(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("ferraria")
+    n.caixa(mt["pedra"], (0, 1.2, -0.6), (4.2, 2.4, 2.4))
+    n.telhado(mt["telha"], (0, 2.4, -0.6), 4.2, 2.4, 1.3, beiral=0.2)
+    # alpendre aberto com a forja acesa
+    for x in (-2.0, 2.0):
+        n.caixa(mt["madeira_escura"], (x, 1.1, 1.3), (0.2, 2.2, 0.2))
+    n.caixa(mt["palha"], (0, 2.25, 1.0), (4.4, 0.12, 1.4))
+    n.caixa(mt["pedra_escura"], (-1.0, 0.5, 0.9), (1.2, 1.0, 0.9))
+    n.caixa(mt["janela"], (-1.0, 1.02, 0.9), (0.8, 0.06, 0.6))          # brasas
+    n.caixa(mt["pedra_escura"], (-1.0, 1.9, 0.4), (0.6, 1.8, 0.6))      # chaminé da forja
+    n.caixa(mt["ferro"], (1.0, 0.55, 1.0), (0.9, 0.3, 0.4))             # bigorna
+    n.caixa(mt["madeira_escura"], (1.0, 0.25, 1.0), (0.5, 0.5, 0.5))
+    janela(n, mt, 1.2, 1.4, -1.8 - 0.03)
+    salvar(m, pasta, "ferraria", 3.7)
+
+
+def capela(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("capela")
+    n.caixa(mt["pedra"], (0, 1.75, 0), (3.6, 3.5, 6.0))
+    n.telhado(mt["telha_azul"], (0, 3.5, 0), 6.0, 3.6, 2.2, beiral=0.25, giro=90)
+    for z in (-2.9, -1.0, 1.0, 2.9):
+        for x in (-1.85, 1.85):
+            n.caixa(mt["pedra_escura"], (x, 1.6, z), (0.3, 3.2, 0.4))   # contrafortes
+    for z in (-1.6, 0.0, 1.6):
+        janela(n, mt, 1.83, 2.0, z, larg=0.45, alt=1.2, eixo="x")
+        janela(n, mt, -1.83, 2.0, z, larg=0.45, alt=1.2, eixo="x")
+    # fachada (+z): porta dupla da cripta e rosácea
+    n.caixa(mt["madeira_escura"], (0, 1.1, 3.03), (1.4, 2.2, 0.1))
+    n.caixa(mt["ferro"], (0, 1.1, 3.1), (0.06, 2.0, 0.04))
+    n.cilindro(mt["runa"], (0, 2.9, 3.02), 0.45, 0.05, lados=10)
+    # torre do sino: só o toco (a torre caiu)
+    n.caixa(mt["pedra"], (0, 4.3, -2.3), (1.6, 2.0, 1.6))
+    for (x, y, z) in ((-0.6, 5.6, -2.9), (0.5, 5.4, -1.8), (0.6, 5.8, -2.8)):
+        n.caixa(mt["pedra"], (x, y, z), (0.4, 0.7 + random.random() * 0.8, 0.4))
+    # cruz/espiral no frontão
+    n.caixa(mt["pedra_clara"], (0, 6.0, 3.0), (0.15, 0.9, 0.15))
+    n.caixa(mt["pedra_clara"], (0, 6.15, 3.0), (0.6, 0.15, 0.15))
+    salvar(m, pasta, "capela", 6.5)
+
+
+def torre_caida(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("torre_caida")
+    for i in range(14):
+        x, z = random.uniform(-1.6, 1.6), random.uniform(-1.2, 1.2)
+        s = random.uniform(0.4, 0.9)
+        n.caixa(mt["pedra"] if i % 3 else mt["pedra_escura"], (x, s / 2, z), (s, s * 0.8, s * 1.1), giro=random.uniform(0, 90))
+    for i in range(3):
+        n.caixa(mt["madeira_escura"], (random.uniform(-1, 1), 0.25, random.uniform(-0.8, 0.8)), (2.2, 0.18, 0.18),
+                giro=random.uniform(0, 180))
+    # o sino tombado
+    n.cilindro(mt["sino"], (0.6, 0.3, 0.5), 0.55, 0.9, lados=10, raio_topo=0.3)
+    salvar(m, pasta, "torre_caida", 1.3)
+
+
+def poco(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("poco")
+    n.cilindro(mt["pedra"], (0, 0, 0), 0.9, 0.8, lados=10)
+    n.cilindro(mt["pedra_escura"], (0, 0.8, 0), 0.75, 0.02, lados=10)
+    for x in (-0.8, 0.8):
+        n.caixa(mt["madeira_escura"], (x, 1.3, 0), (0.15, 1.4, 0.15))
+    n.caixa(mt["madeira"], (0, 1.85, 0), (1.9, 0.12, 0.12))
+    n.telhado(mt["telha"], (0, 2.0, 0), 1.6, 1.2, 0.6, beiral=0.1)
+    n.cilindro(mt["madeira"], (0.2, 1.1, 0), 0.15, 0.25, lados=6)
+    salvar(m, pasta, "poco", 2.6)
+
+
+def pedra_selo(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("pedra_selo")
+    n.cilindro(mt["pedra_escura"], (0, 0, 0), 1.6, 0.35, lados=8)
+    n.cilindro(mt["pedra"], (0, 0.35, 0), 1.2, 0.3, lados=8)
+    n.cilindro(mt["pedra_clara"], (0, 0.65, 0), 0.55, 2.6, lados=5, raio_topo=0.25)     # o monólito
+    for i in range(5):
+        a = 2 * math.pi * i / 5 + 0.3
+        n.caixa(mt["runa"], (math.cos(a) * 0.47, 1.4 + (i % 2) * 0.5, math.sin(a) * 0.47), (0.12, 0.35, 0.12))
+    # braseiro apagado na frente (a Chama do Selo)
+    n.cilindro(mt["ferro"], (0, 0.65, 1.0), 0.35, 0.3, lados=8, raio_topo=0.45)
+    n.cilindro(mt["pedra_escura"], (0, 0.93, 1.0), 0.38, 0.03, lados=8)
+    salvar(m, pasta, "pedra_selo", 3.25)
+
+
+def arvore_morta(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("arvore_morta")
+    n.cilindro(mt["tronco_morto"], (0, 0, 0), 0.3, 3.2, lados=6, raio_topo=0.12)
+
+    def galho(x, y, z, ang, comp, incl):
+        a = math.radians(ang)
+        for k in range(4):
+            t = k / 4
+            px = x + math.cos(a) * comp * t
+            pz = z + math.sin(a) * comp * t
+            py = y + incl * comp * t
+            n.caixa(mt["tronco_morto"], (px, py, pz), (0.12 * (1 - t * 0.6), 0.12 * (1 - t * 0.6), comp / 4 + 0.05), giro=90 - ang)
+
+    galho(0, 2.0, 0, 20, 1.4, 0.6)
+    galho(0, 2.5, 0, 160, 1.2, 0.7)
+    galho(0, 1.6, 0, 260, 1.0, 0.4)
+    galho(0, 2.9, 0, 80, 0.9, 0.8)
+    salvar(m, pasta, "arvore_morta", 3.6)
+
+
+def pinheiro(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("pinheiro")
+    n.cilindro(mt["madeira_escura"], (0, 0, 0), 0.22, 1.0, lados=6)
+    for i, (r, y) in enumerate(((1.4, 0.8), (1.1, 1.8), (0.8, 2.7))):
+        n.cilindro(mt["folha_escura"], (0, y, 0), r, 1.5, lados=7, raio_topo=0.0, giro=i * 20)
+    salvar(m, pasta, "pinheiro", 4.2)
+
+
+def cerca(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("cerca")
+    for x in (-0.95, 0.95):
+        n.caixa(mt["madeira_escura"], (x, 0.55, 0), (0.14, 1.1, 0.14))
+    for y in (0.4, 0.85):
+        n.caixa(mt["madeira"], (0, y, 0), (2.0, 0.1, 0.06))
+    salvar(m, pasta, "cerca", 1.1)
+
+
+def lampiao(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("lampiao")
+    n.cilindro(mt["ferro"], (0, 0, 0), 0.08, 2.4, lados=6)
+    n.caixa(mt["ferro"], (0.25, 2.35, 0), (0.6, 0.06, 0.06))
+    n.caixa(mt["janela"], (0.5, 2.05, 0), (0.22, 0.3, 0.22))
+    n.cilindro(mt["ferro"], (0.5, 2.2, 0), 0.2, 0.15, lados=4, raio_topo=0.0, giro=45)
+    salvar(m, pasta, "lampiao", 2.45)
+
+
+def lapide(pasta, nome="lapide", cruz=False):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no(nome)
+    if cruz:
+        n.caixa(mt["pedra_clara"], (0, 0.6, 0), (0.18, 1.2, 0.14))
+        n.caixa(mt["pedra_clara"], (0, 0.85, 0), (0.65, 0.16, 0.14))
+    else:
+        n.caixa(mt["pedra"], (0, 0.4, 0), (0.6, 0.8, 0.16))
+        n.cilindro(mt["pedra"], (0, 0.8, 0), 0.3, 0.16, lados=8)
+    n.caixa(mt["pedra_escura"], (0, 0.04, 0.25), (0.7, 0.08, 0.9))
+    salvar(m, pasta, nome, 1.2 if cruz else 1.1)
+
+
+def portao(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("portao_vila")
+    for x in (-2.0, 2.0):
+        n.caixa(mt["pedra"], (x, 1.5, 0), (0.8, 3.0, 0.8))
+        n.cilindro(mt["janela"], (x, 3.0, 0), 0.18, 0.3, lados=6)    # tochas
+    n.caixa(mt["madeira_escura"], (0, 3.3, 0), (5.0, 0.35, 0.5))
+    n.telhado(mt["telha"], (0, 3.45, 0), 5.0, 0.8, 0.6, beiral=0.15)
+    n.caixa(mt["madeira"], (0, 3.0, 0.3), (1.6, 0.5, 0.06))            # placa
+    salvar(m, pasta, "portao_vila", 4.1)
+
+
+def carroca(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("carroca")
+    n.caixa(mt["madeira"], (0, 0.8, 0), (2.4, 0.15, 1.3))
+    for z in (-0.62, 0.62):
+        n.caixa(mt["madeira"], (0, 1.05, z), (2.4, 0.4, 0.08))
+    for x in (-0.7, 0.7):
+        for z in (-0.72, 0.72):
+            n.cilindro(mt["madeira_escura"], (x, 0.45, z), 0.45, 0.1, lados=10, deitado=True)
+    n.caixa(mt["madeira_escura"], (1.8, 0.75, 0), (1.4, 0.1, 0.1))
+    n.caixa(mt["palha"], (-0.3, 1.1, 0), (1.4, 0.45, 1.0))
+    salvar(m, pasta, "carroca", 1.4)
+
+
+def barril(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("barril")
+    n.cilindro(mt["madeira"], (0, 0, 0), 0.35, 0.45, lados=8, raio_topo=0.42)
+    n.cilindro(mt["madeira"], (0, 0.45, 0), 0.42, 0.45, lados=8, raio_topo=0.35)
+    n.cilindro(mt["ferro"], (0, 0.42, 0), 0.43, 0.06, lados=8)
+    salvar(m, pasta, "barril", 0.9)
+
+
+def caixote(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("caixote")
+    n.caixa(mt["madeira"], (0, 0.35, 0), (0.7, 0.7, 0.7))
+    n.caixa(mt["madeira_escura"], (0, 0.35, 0), (0.74, 0.12, 0.74))
+    salvar(m, pasta, "caixote", 0.7)
+
+
+# ------------------------------------------------------------------ personagens (partes articuladas + animações)
+
+def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0.1), altura=1.0, largura=1.0,
+               capuz=None, manto=None, barba=None, saia=False, cajado=False, espada=False, martelo=False, avental=None,
+               olhos=(0.06, 0.05, 0.05)):
+    m = Modelo()
+    M = {
+        "roupa": m.material("roupa", roupa), "pele": m.material("pele", pele), "cabelo": m.material("cabelo", cabelo),
+        "olho": m.material("olho", olhos, rugosidade=0.3), "bota": m.material("bota", (0.16, 0.11, 0.08)),
+        "madeira": m.material("madeira", C["madeira"]), "aco": m.material("aco", (0.65, 0.66, 0.70), rugosidade=0.35, metal=0.9),
+        "ferro": m.material("ferro", C["ferro"], rugosidade=0.5, metal=0.6),
+    }
+    if capuz:
+        M["capuz"] = m.material("capuz", capuz)
+    if manto:
+        M["manto"] = m.material("manto", manto)
+    if barba:
+        M["barba"] = m.material("barba", barba)
+    if avental:
+        M["avental"] = m.material("avental", avental)
+    h = altura
+    quadril = 0.85 * h
+    ombro = 1.45 * h
+    lw = 0.13 * largura
+    tronco = m.no("tronco", pivo=(0, quadril, 0))
+    tronco.caixa(M["roupa"], (0, quadril + 0.33 * h, 0), (0.46 * largura, 0.66 * h, 0.28 * largura))
+    tronco.caixa(M["bota"], (0, quadril + 0.03 * h, 0), (0.48 * largura, 0.08 * h, 0.30 * largura))   # cinto
+    if saia:
+        tronco.cilindro(M["roupa"], (0, 0.18 * h, 0), 0.34 * largura, quadril - 0.18 * h, lados=8, raio_topo=0.24 * largura)
+    if avental:
+        tronco.caixa(M["avental"], (0, quadril + 0.05 * h, 0.16 * largura), (0.36 * largura, 0.9 * h, 0.04))
+    if manto:
+        tronco.caixa(M["manto"], (0, quadril + 0.05 * h, -0.17 * largura), (0.5 * largura, 1.1 * h, 0.06))
+    if espada:
+        tronco.caixa(M["aco"], (0.1, quadril + 0.35 * h, -0.2 * largura), (0.06, 0.9 * h, 0.03))       # bainha nas costas
+        tronco.caixa(M["madeira"], (0.1, quadril + 0.85 * h, -0.2 * largura), (0.2, 0.05, 0.06))
+    cab = m.no("cabeca", pai=tronco, pivo=(0, ombro - quadril, 0))
+    ycab = ombro + 0.2 * h
+    cab.caixa(M["pele"], (0, ycab, 0), (0.3 * h, 0.32 * h, 0.3 * h))
+    cab.caixa(M["olho"], (-0.07 * h, ycab + 0.03 * h, 0.151 * h), (0.05 * h, 0.05 * h, 0.01))
+    cab.caixa(M["olho"], (0.07 * h, ycab + 0.03 * h, 0.151 * h), (0.05 * h, 0.05 * h, 0.01))
+    if capuz:
+        cab.caixa(M["capuz"], (0, ycab + 0.04 * h, -0.03 * h), (0.36 * h, 0.4 * h, 0.34 * h))
+        cab.caixa(M["capuz"], (0, ycab + 0.2 * h, 0.02 * h), (0.36 * h, 0.08 * h, 0.36 * h))
+    else:
+        cab.caixa(M["cabelo"], (0, ycab + 0.15 * h, -0.02 * h), (0.32 * h, 0.08 * h, 0.32 * h))
+        cab.caixa(M["cabelo"], (0, ycab + 0.02 * h, -0.14 * h), (0.32 * h, 0.28 * h, 0.06 * h))
+    if barba:
+        cab.caixa(M["barba"], (0, ycab - 0.14 * h, 0.12 * h), (0.24 * h, 0.22 * h, 0.08 * h))
+    bracos = {}
+    for lado, nome_b in ((-1, "braco_e"), (1, "braco_d")):
+        x = lado * (0.23 * largura + 0.06)
+        b = m.no(nome_b, pai=tronco, pivo=(x, ombro - quadril, 0))
+        b.caixa(M["roupa"], (x, ombro - 0.2 * h, 0), (0.12 * largura, 0.42 * h, 0.13 * largura))
+        b.caixa(M["pele"], (x, ombro - 0.5 * h, 0), (0.1 * largura, 0.16 * h, 0.1 * largura))
+        bracos[nome_b] = (b, x)
+    bd, xd = bracos["braco_d"]
+    mao = ombro - 0.56 * h
+    if espada:
+        bd.caixa(M["madeira"], (xd, mao, 0.05), (0.05, 0.05, 0.2))
+        bd.caixa(M["ferro"], (xd, mao, 0.16), (0.2, 0.05, 0.04))
+        bd.caixa(M["aco"], (xd, mao, 0.55), (0.06, 0.03, 0.75))
+    if cajado:
+        bd.cilindro(M["madeira"], (xd, 0.02, 0.08), 0.04, 1.75 * h, lados=5)
+        bd.esfera(M["madeira"], (xd, 1.8 * h, 0.08), 0.08, detalhe=0)
+    if martelo:
+        bd.cilindro(M["madeira"], (xd, mao - 0.05, 0.05), 0.035, 0.55, lados=5)
+        bd.caixa(M["ferro"], (xd, mao + 0.5, 0.05), (0.14, 0.14, 0.3))
+    for lado, nome_p in ((-1, "perna_e"), (1, "perna_d")):
+        x = lado * 0.11 * largura
+        p = m.no(nome_p, pai=tronco, pivo=(x, 0, 0))
+        if not saia:
+            p.caixa(M["roupa"], (x, quadril / 2 + 0.06, 0), (lw, quadril - 0.12, lw + 0.02))
+        p.caixa(M["bota"], (x, 0.08, 0.03), (lw + 0.02, 0.16, lw + 0.1))
+    # animações
+    m.animacao("idle", {
+        "braco_e": [(0, rot_z(-3)), (1.2, rot_z(-6)), (2.4, rot_z(-3))],
+        "braco_d": [(0, rot_z(3)), (1.2, rot_z(6)), (2.4, rot_z(3))],
+        "cabeca": [(0, rot_x(0)), (1.2, rot_x(4)), (2.4, rot_x(0))],
+    })
+    passo = 0.7
+    m.animacao("walk", {
+        "perna_e": [(0, rot_x(28)), (passo / 2, rot_x(-28)), (passo, rot_x(28))],
+        "perna_d": [(0, rot_x(-28)), (passo / 2, rot_x(28)), (passo, rot_x(-28))],
+        "braco_e": [(0, rot_x(-24)), (passo / 2, rot_x(24)), (passo, rot_x(-24))],
+        "braco_d": [(0, rot_x(24)), (passo / 2, rot_x(-24)), (passo, rot_x(24))],
+    })
+    m.animacao("attack", {
+        "braco_d": [(0, rot_x(0)), (0.1, rot_x(-150)), (0.22, rot_x(60)), (0.35, rot_x(0))],
+        "tronco": [(0, rot_y(0)), (0.1, rot_y(25)), (0.22, rot_y(-30)), (0.35, rot_y(0))],
+    })
+    m.animacao("hurt", {"tronco": [(0, rot_x(0)), (0.1, rot_x(-14)), (0.3, rot_x(0))]})
+    salvar(m, pasta, nome, 1.75 * h + (0.15 if capuz else 0.1))
+
+
+def main(pasta):
+    os.makedirs(pasta, exist_ok=True)
+    casa(pasta, "casa_a")
+    casa(pasta, "casa_b", larg=3.4, prof=3.0, alt_parede=2.2, telha="palha", chamine=False, terreo_pedra=False)
+    casa(pasta, "casa_c", larg=4.6, prof=3.4, alt_parede=2.8, telha="telha_azul")
+    ferraria(pasta)
+    capela(pasta)
+    torre_caida(pasta)
+    poco(pasta)
+    pedra_selo(pasta)
+    arvore_morta(pasta)
+    pinheiro(pasta)
+    cerca(pasta)
+    lampiao(pasta)
+    lapide(pasta)
+    lapide(pasta, "lapide_cruz", cruz=True)
+    portao(pasta)
+    carroca(pasta)
+    barril(pasta)
+    caixote(pasta)
+    personagem(pasta, "heroi", roupa=(0.22, 0.24, 0.28), capuz=(0.15, 0.13, 0.14), manto=(0.32, 0.08, 0.08), espada=True,
+               olhos=(0.9, 0.75, 0.4))
+    personagem(pasta, "anciao", roupa=(0.42, 0.40, 0.38), barba=(0.85, 0.85, 0.85), cabelo=(0.8, 0.8, 0.8), saia=True,
+               cajado=True, altura=0.95)
+    personagem(pasta, "lyra", roupa=(0.78, 0.80, 0.84), capuz=(0.22, 0.30, 0.52), saia=True, pele=(0.86, 0.70, 0.58),
+               largura=0.9)
+    personagem(pasta, "gorm", roupa=(0.30, 0.24, 0.20), avental=(0.40, 0.26, 0.14), barba=(0.45, 0.22, 0.10),
+               cabelo=(0.45, 0.22, 0.10), martelo=True, largura=1.35, altura=1.05, pele=(0.74, 0.54, 0.42))
+    personagem(pasta, "nina", roupa=(0.62, 0.14, 0.14), cabelo=(0.55, 0.32, 0.12), saia=True, altura=0.62, largura=0.8)
+    with open(os.path.join(pasta, "alturas.json"), "w") as f:
+        import json
+        json.dump(ALTURAS, f, indent=1)
+    print("%d modelos em %s" % (len(ALTURAS), pasta))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

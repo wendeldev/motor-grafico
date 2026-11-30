@@ -115,6 +115,13 @@ public class ObjectTypesDialog extends EditDialog {
             }
         }));
         into.addView(Ui.stepper(ctx, "Tamanho da sombra", t.optDouble("shadowScale", 1), 0.1, 5, 0.1, setter(t, "shadowScale")));
+        into.addView(Ui.check(ctx, "Invisível no jogo (áreas de gatilho; no editor aparece apagado)", t.optBoolean("invisible", false),
+                new Ui.Callback<Boolean>() {
+                    @Override
+                    public void on(Boolean v) {
+                        Proj.put(t, "invisible", v);
+                    }
+                }));
         into.addView(Proj.refChoice(ctx, project, "Som ambiente (em loop, mais alto perto)", "sound", t.optString("ambientSound"),
                 new Ui.Callback<String>() {
                     @Override

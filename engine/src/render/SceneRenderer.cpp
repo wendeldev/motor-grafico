@@ -170,6 +170,10 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
         const TypeRT& t = w.types[(size_t)in->type];
         float a = alpha * clampf(in->alpha, 0.f, 1.f);
         const float rad = in->rot * 3.14159265f / 180.f, ls = std::max(0.f, in->look);
+        if (t.invisible) {
+            if (!opt.editor) continue;
+            a *= 0.35f;
+        }
         if (a <= 0.001f && !opt.editor) continue;
         if (!opt.editor && in->invuln > 0 && ((int)(w.time * 16) & 1)) a *= 0.35f;
         Vec2 feet = w.project(in->x, in->y);

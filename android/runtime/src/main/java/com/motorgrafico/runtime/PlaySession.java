@@ -64,6 +64,7 @@ public class PlaySession {
     private final Button gear;
     private LinearLayout pauseMenu;
     private final View fadeView;           // escurecer/clarear das cutscenes
+    private final TextView narration;      // textos da cutscene com a tela escura: por cima do escuro (abertura)
     private final TransitionView transitionView;   // transição entre fases
     private boolean transitionActive;
     private final Button skipBtn;          // "Pular" cutscene
@@ -212,6 +213,14 @@ public class PlaySession {
         fadeView = new View(ctx);
         fadeView.setBackgroundColor(Color.BLACK);
         fadeView.setAlpha(0);
+        narration = new TextView(ctx);
+        narration.setTextColor(0xFFF2E6D0);
+        narration.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        narration.setGravity(Gravity.CENTER);
+        narration.setLineSpacing(0, 1.25f);
+        narration.setTypeface(android.graphics.Typeface.SERIF, android.graphics.Typeface.ITALIC);
+        int np = (int) (48 * dp);
+        narration.setPadding(np, np, np, np);
         errorText = new TextView(ctx);
         errorText.setTextColor(0xFFFF6B6B);
         errorText.setBackgroundColor(0xAA000000);
@@ -347,6 +356,8 @@ public class PlaySession {
         FrameLayout.LayoutParams gl = new FrameLayout.LayoutParams(gs, gs, Gravity.TOP | Gravity.END);
         gl.setMargins(0, (int) (8 * dp), (int) (8 * dp), 0);
         container.addView(fadeView, new FrameLayout.LayoutParams(-1, -1));
+        container.addView(narration, new FrameLayout.LayoutParams(-1, -1));
+        narration.setVisibility(View.GONE);
         container.addView(transitionView, new FrameLayout.LayoutParams(-1, -1));
         container.addView(errorText, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
         errorText.setVisibility(View.GONE);
@@ -400,6 +411,7 @@ public class PlaySession {
         container.removeView(stats);
         container.removeView(gear);
         container.removeView(fadeView);
+        container.removeView(narration);
         container.removeView(transitionView);
         container.removeView(errorText);
         container.removeView(skipBtn);
@@ -797,8 +809,12 @@ public class PlaySession {
         JSONArray msgs = g.optJSONArray("messages");
         StringBuilder m = new StringBuilder();
         if (msgs != null) for (int i = 0; i < msgs.length(); i++) m.append(msgs.optString(i)).append('\n');
+        // Cutscene com a tela escurecida: o texto vira narração, centralizada por cima do escuro.
+        boolean narrate = cs && g.optDouble("fade", 0) > 0.5 && m.length() > 0;
+        narration.setText(narrate ? m.toString().trim() : "");
+        narration.setVisibility(narrate ? View.VISIBLE : View.GONE);
         message.setText(m.toString().trim());
-        message.setVisibility(m.length() > 0 ? View.VISIBLE : View.GONE);
+        message.setVisibility(m.length() > 0 && !narrate ? View.VISIBLE : View.GONE);
 
         JSONObject st = g.optJSONObject("stats");
         if (showStats && st != null) {

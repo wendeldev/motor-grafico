@@ -28,6 +28,13 @@
 #include "render/Image.h"
 #include "render/SceneRenderer.h"
 #include "render/SoftRenderer.h"
+#ifdef MG_MCP_GL
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include <GLES2/gl2.h>
+#include "render/GLRenderer.h"
+#include "render/Scene3D.h"
+#endif
 
 extern "C" unsigned char* stbi_zlib_compress(unsigned char* data, int data_len, int* out_len, int quality);
 extern "C" char* stbi_zlib_decode_noheader_malloc(const char* buffer, int len, int* outlen);
@@ -351,6 +358,74 @@ std::string renderPng(World& w, const Camera2D& cam, int W, int H, const std::st
     std::string bytes;
     readTextFile(path, bytes);
     return bytes;
+}
+
+#ifdef MG_MCP_GL
+// Fases 3D: desenho de verdade com o renderer OpenGL ES 2.0 do jogo (Mesa sem tela: EGL + pbuffer).
+const int kGlMaxW = 1600, kGlMaxH = 1000;
+struct GlState {
+    bool tried = false, ok = false;
+    EGLDisplay dpy = EGL_NO_DISPLAY;
+    std::unique_ptr<GLRenderer> r;
+} g_gl;
+
+bool glReady() {
+    if (g_gl.tried) return g_gl.ok;
+    g_gl.tried = true;
+    auto getPlatformDisplay = (PFNEGLGETPLATFORMDISPLAYEXTPROC)eglGetProcAddress("eglGetPlatformDisplayEXT");
+    EGLDisplay dpy = getPlatformDisplay ? getPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, EGL_DEFAULT_DISPLAY, nullptr) : EGL_NO_DISPLAY;
+    if (dpy == EGL_NO_DISPLAY) dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (dpy == EGL_NO_DISPLAY || !eglInitialize(dpy, nullptr, nullptr)) return false;
+    const EGLint cfgAttr[] = {EGL_SURFACE_TYPE, EGL_PBUFFER_BIT, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_RED_SIZE, 8,
+                              EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 16, EGL_NONE};
+    EGLConfig cfg;
+    EGLint n = 0;
+    eglBindAPI(EGL_OPENGL_ES_API);
+    if (!eglChooseConfig(dpy, cfgAttr, &cfg, 1, &n) || n <= 0) return false;
+    const EGLint pb[] = {EGL_WIDTH, kGlMaxW, EGL_HEIGHT, kGlMaxH, EGL_NONE};
+    EGLSurface surf = eglCreatePbufferSurface(dpy, cfg, pb);
+    const EGLint ctxAttr[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+    EGLContext ctx = eglCreateContext(dpy, cfg, EGL_NO_CONTEXT, ctxAttr);
+    if (surf == EGL_NO_SURFACE || ctx == EGL_NO_CONTEXT || !eglMakeCurrent(dpy, surf, surf, ctx)) return false;
+    g_gl.dpy = dpy;
+    g_gl.r = std::make_unique<GLRenderer>();
+    std::string err;
+    if (!g_gl.r->init(err)) { std::fprintf(stderr, "mg_mcp: shaders: %s\n", err.c_str()); return false; }
+    g_gl.ok = true;
+    return true;
+}
+
+std::string render3DPng(const World& w, const View3D& v, int W, int H, const std::string& name) {
+    W = std::min(W, kGlMaxW);
+    H = std::min(H, kGlMaxH);
+    DrawList3D dl;
+    buildScene3D(w, v, dl);
+    g_gl.r->releaseTextures();   // as imagens podem ter mudado desde o último print
+    g_gl.r->render3D(dl, W, H);
+    glFinish();
+    std::vector<uint8_t> raw((size_t)W * H * 4), px(raw.size());
+    glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+    for (int y = 0; y < H; ++y)
+        std::copy(raw.begin() + (size_t)(H - 1 - y) * W * 4, raw.begin() + (size_t)(H - y) * W * 4, px.begin() + (size_t)y * W * 4);
+    for (size_t i = 3; i < px.size(); i += 4) px[i] = 255;
+    makeDirs(g_root + "/.prints");
+    std::string path = g_root + "/.prints/" + name + ".png";
+    writePng(path, W, H, px.data());
+    std::string bytes;
+    readTextFile(path, bytes);
+    return bytes;
+}
+#endif
+
+// Print do que o jogador vê agora (2D por software; 3D pelo OpenGL quando disponível).
+std::string renderGameView(World& w, const std::string& name) {
+#ifdef MG_MCP_GL
+    if (w.is3d && glReady()) {
+        View3D v = makeView3D(w.cam3d.target + w.cam3d.shake, w.cam3d.yaw, w.cam3d.pitch, w.cam3d.distance, w.cam3d.fov, 960, 540);
+        return render3DPng(w, v, 960, 540, name);
+    }
+#endif
+    return renderPng(w, w.camera, 960, 540, name);
 }
 
 Json imageContent(const std::string& png) {
@@ -678,6 +753,7 @@ Json toolColocar(const Json& a) {
         in["x"] = x; in["y"] = y;
         in["z"] = o.getNum("z");
         in["flip"] = o.getBool("flip");
+        if (o.has("giro")) in["yaw"] = o.getNum("giro");
         in["vars"] = o.get("vars").isObject() ? o.get("vars") : Json::object();
         s["instances"].push(in);
         uids.push(uid);
@@ -784,6 +860,34 @@ Json toolImportarSom(const Json& a) {
     Json r = Json::object();
     r["som"] = id;
     r["arquivo"] = rel;
+    return r;
+}
+
+Json toolImportarModelo(const Json& a) {
+    Editor& ed = openProj(a.getStr("projeto"));
+    std::string data = readSource(a, "modelo");
+    std::string file = safeFileName(a.getStr("arquivo", a.has("origem") ? a.getStr("origem") : a.getStr("nome", "modelo") + ".glb"));
+    std::string ext = file.substr(file.find_last_of('.') + 1);
+    if (ext != "glb" && ext != "obj" && ext != "mtl" && ext != "png" && ext != "jpg")
+        fail("modelo: use .glb (ou .obj com .mtl e texturas)");
+    makeDirs(ed.dir() + "/models");
+    if (!writeTextFile(ed.dir() + "/models/" + file, data)) fail("não gravou o modelo");
+    Json r = Json::object();
+    r["arquivo"] = "models/" + file;
+    if (ext == "mtl" || ext == "png" || ext == "jpg") return r;   // complementos do .obj
+    Json p = ed.project();
+    std::string rel = "models/" + file, id;
+    for (auto& m : p["models"].items()) if (m.getStr("file") == rel) id = m.getStr("id");
+    if (id.empty()) {
+        Json m = Json::object();
+        id = makeId(p, "model");
+        m["id"] = id;
+        m["file"] = rel;
+        m["name"] = a.getStr("nome", file.substr(0, file.find_last_of('.')));
+        p["models"].push(m);
+    }
+    applyProject(ed, p);
+    r["modelo"] = id;
     return r;
 }
 
@@ -928,6 +1032,18 @@ Json toolTestar(const Json& a, Json& content) {
                 if (id >= 0) in[id] = true;
             }
         }
+        for (auto& tp : a.get("teleportes").items()) {
+            if ((int)std::lround(tp.getNum("t") * 60) != f) continue;
+            Instance* h = heroUid >= 0 ? w.findInstance(heroUid) : nullptr;
+            if (h) {
+                float ts = (float)w.tileSize;
+                h->x = (float)tp.getNum("x") * ts;
+                h->y = (float)tp.getNum("y") * ts;
+                h->vx = h->vy = 0;
+                events.push("t=" + std::to_string((int)t) + "s teleporte para (" + Json(tp.getNum("x")).dump() + ", " +
+                            Json(tp.getNum("y")).dump() + ")");
+            }
+        }
         if (autopilot) {
             // Piloto automático (plataforma): anda para a direita, pula buraco, parede e inimigo, ataca quem estiver perto.
             Instance* h = heroUid >= 0 ? w.findInstance(heroUid) : nullptr;
@@ -979,7 +1095,7 @@ Json toolTestar(const Json& a, Json& content) {
         }
         if (w.ended) { events.push("t=" + std::to_string((int)t) + "s fim de jogo"); break; }
         if (std::find(shots.begin(), shots.end(), f) != shots.end())
-            content.push(imageContent(renderPng(w, w.camera, 960, 540, "teste_" + std::to_string(f))));
+            content.push(imageContent(renderGameView(w, "teste_" + std::to_string(f))));
     }
     Json r = stateReport(w, heroUid);
     r["segundosJogados"] = secs;
@@ -988,18 +1104,45 @@ Json toolTestar(const Json& a, Json& content) {
     r["mortes"] = deaths;
     r["dialogosAvancados"] = dialogs;
     r["eventos"] = events;
-    if (a.getBool("print_final", true)) content.push(imageContent(renderPng(w, w.camera, 960, 540, "teste_final")));
+    if (a.getBool("print_final", true)) content.push(imageContent(renderGameView(w, "teste_final")));
     return r;
 }
 
 Json toolPrint(const Json& a, Json& content) {
     Editor& ed = openProj(a.getStr("projeto"));
     const Json& s = findScene(ed.project(), a.getStr("fase"));
-    if (s.getStr("projection") == "3d") fail("fase 3D: o print por software só desenha fases 2D/isométricas");
     World w;
     startWorld(ed, w, s.getStr("id"));
     for (int i = 0; i < 3; ++i) w.update(1.f / 60);
     float ts = (float)s.getInt("tileSize", 32);
+    if (w.is3d) {
+#ifdef MG_MCP_GL
+        if (!glReady()) fail("fase 3D: este servidor não conseguiu abrir o OpenGL (EGL/Mesa) para desenhar");
+        Json r = Json::object();
+        r["fase"] = s.getStr("name");
+        if (a.getStr("modo", "fase") == "jogo") {
+            content.push(imageContent(renderGameView(w, slug(s.getStr("name")) + "_jogo")));
+            r["tamanho"] = "960x540";
+            return r;
+        }
+        // Vista de cima inclinada: alvo no centro do recorte (tiles), giro e inclinação escolhidos.
+        float cx = (float)(a.has("x") ? a.getNum("x") + a.getNum("largura", 0) / 2 : s.getInt("cols") / 2.0) * ts;
+        float cy = (float)(a.has("y") ? a.getNum("y") + a.getNum("altura", 0) / 2 : s.getInt("rows") / 2.0) * ts;
+        if (a.has("alvo_x")) cx = (float)a.getNum("alvo_x") * ts;
+        if (a.has("alvo_y")) cy = (float)a.getNum("alvo_y") * ts;
+        float span = (float)std::max(a.getNum("largura", s.getInt("cols")), a.getNum("altura", s.getInt("rows"))) * ts;
+        float dist = a.has("distancia") ? (float)a.getNum("distancia") * ts : span * 0.95f;
+        int W = 1280, H = 800;
+        if (!a.getBool("neblina", true)) w.light3d.fogEnd = 0;
+        View3D v = makeView3D(World::to3D(cx, cy, (float)a.getNum("alvo_z", 0) * ts), (float)a.getNum("giro", w.cam3d.yaw), (float)a.getNum("inclinacao", 55), dist,
+                              (float)a.getNum("fov", 50), W, H);
+        content.push(imageContent(render3DPng(w, v, W, H, slug(s.getStr("name")))));
+        r["tamanho"] = std::to_string(W) + "x" + std::to_string(H);
+        return r;
+#else
+        fail("fase 3D: este servidor foi compilado sem OpenGL (instale libgles-dev e libegl-dev e recompile)");
+#endif
+    }
     float worldW = s.getInt("cols") * ts, worldH = s.getInt("rows") * ts;
     Camera2D cam;
     int W, H;
@@ -1132,7 +1275,8 @@ std::vector<ToolDef> toolDefs() {
           {"retangulos", objArr}},
          {"projeto"}},
         {"colocar_objetos",
-         "Coloca objetos numa fase: [{tipo (id ou nome), coluna, linha | x, y em pixels (pés do objeto), camada?, flip?, z?, vars?}]. "
+         "Coloca objetos numa fase: [{tipo (id ou nome), coluna, linha | x, y em pixels (pés do objeto), camada?, flip?, z?, giro? "
+         "(graus, fases 3D: 0 = frente do modelo para o sul/baixo do mapa, 90 = leste...), vars?}]. "
          "Com coluna/linha o objeto fica em pé sobre a base da célula. Retorna os uids.",
          {{"projeto", proj}, {"fase", fase}, {"objetos", objArr}}, {"projeto", "objetos"}},
         {"remover_objetos", "Remove objetos de uma fase por uid e/ou todos de um tipo.",
@@ -1145,6 +1289,12 @@ std::vector<ToolDef> toolDefs() {
           {"largura_quadro", schemaProp("integer", "")}, {"altura_quadro", schemaProp("integer", "")}},
          {"projeto"}},
         {"importar_som", "Copia um som (WAV/OGG) para sounds/ e cria o som no projeto.",
+         {{"projeto", proj}, {"origem", schemaProp("string", "")}, {"base64", schemaProp("string", "")},
+          {"arquivo", schemaProp("string", "")}, {"nome", schemaProp("string", "")}},
+         {"projeto"}},
+        {"importar_modelo",
+         "Copia um modelo 3D (.glb; ou .obj, depois o .mtl e as texturas) para models/ e cria o modelo no projeto. "
+         "Para usar num tipo: alterar objectTypes/<tipo> com model=<id>, modelScale (1 = altura da caixa x 1,2) e modelYaw.",
          {{"projeto", proj}, {"origem", schemaProp("string", "")}, {"base64", schemaProp("string", "")},
           {"arquivo", schemaProp("string", "")}, {"nome", schemaProp("string", "")}},
          {"projeto"}},
@@ -1167,14 +1317,20 @@ std::vector<ToolDef> toolDefs() {
          "saber se dá para atravessar a fase.",
          {{"projeto", proj}, {"fase", fase}, {"segundos", schemaProp("number", "até 300")}, {"roteiro", objArr},
           {"prints", withDesc(numArr, "segundos em que tirar print")}, {"avancar_dialogos", schemaProp("boolean", "")},
-          {"print_final", schemaProp("boolean", "")}, {"piloto_automatico", schemaProp("boolean", "")}},
+          {"print_final", schemaProp("boolean", "")}, {"piloto_automatico", schemaProp("boolean", "")},
+          {"teleportes", withDesc(objArr, "[{t (segundos), x, y (tiles)}]: põe o herói num lugar (para testar conversas e áreas)")}},
          {"projeto"}},
         {"print",
-         "Imagem da fase (desenho por software, igual ao jogo). modo 'fase' (padrão): recorte em tiles x, y, largura, altura "
-         "(padrão: fase inteira, até 1600 px). modo 'jogo': o que a câmera mostra ao começar (960x540).",
+         "Imagem da fase. modo 'fase' (padrão): recorte em tiles x, y, largura, altura (padrão: fase inteira). modo 'jogo': o "
+         "que a câmera mostra ao começar (960x540). Fases 3D usam o renderer OpenGL do jogo, com luz e sombras; no modo fase "
+         "aceitam giro, inclinacao (graus), distancia (tiles), alvo_x/alvo_y (tiles) e fov.",
          {{"projeto", proj}, {"fase", fase}, {"modo", schemaProp("string", "")}, {"x", schemaProp("number", "")},
           {"y", schemaProp("number", "")}, {"largura", schemaProp("number", "")}, {"altura", schemaProp("number", "")},
-          {"escala", schemaProp("number", "pixels de imagem por pixel do mundo (padrão 1)")}},
+          {"escala", schemaProp("number", "pixels de imagem por pixel do mundo (padrão 1)")},
+          {"giro", schemaProp("number", "3D: giro da câmera (graus)")}, {"inclinacao", schemaProp("number", "3D: graus acima do horizonte")},
+          {"distancia", schemaProp("number", "3D: distância (tiles)")}, {"alvo_x", schemaProp("number", "3D")},
+          {"alvo_y", schemaProp("number", "3D")}, {"alvo_z", schemaProp("number", "3D: altura do alvo (tiles)")}, {"fov", schemaProp("number", "3D")},
+          {"neblina", schemaProp("boolean", "3D, modo fase: false tira a neblina (visão geral de longe)")}},
          {"projeto"}},
         {"desfazer", "Desfaz as últimas mudanças feitas nesta sessão.", {{"projeto", proj}, {"passos", schemaProp("integer", "")}}, {"projeto"}},
         {"receber",
@@ -1226,6 +1382,7 @@ Json callTool(const std::string& name, const Json& args) {
         else if (name == "importar_imagem") out = toolImportarImagem(args);
         else if (name == "importar_som") out = toolImportarSom(args);
         else if (name == "criar_tipo") out = toolCriarTipo(args);
+        else if (name == "importar_modelo") out = toolImportarModelo(args);
         else if (name == "catalogo") out = toolCatalogo(args);
         else if (name == "validar") out = toolValidar(args);
         else if (name == "testar") out = toolTestar(args, content);

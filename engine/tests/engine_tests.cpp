@@ -4553,6 +4553,42 @@ static void testEditorLiteAndUndo() {
     CHECK(ed.project().dump() == before);
 }
 
+// Giro por objeto (3D) e tipos invisíveis (áreas de gatilho).
+static void testYawAndInvisible() {
+    Json p = newProject("t");
+    std::string area = addPresetType(p, "decoration", "Área", "", 0);
+    findById(p["objectTypes"], area)->operator[]("invisible") = true;
+    std::string deco = addPresetType(p, "decoration", "Enfeite", "", 0);
+    Json& sc = p["scenes"][0];
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    auto add = [&](const std::string& type, double x, double yaw) {
+        Json in = Json::object();
+        int uid = sc.getInt("nextUid", 1);
+        sc["nextUid"] = uid + 1;
+        in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = 100.0; in["yaw"] = yaw;
+        sc["instances"].push(in);
+    };
+    add(area, 50, 0);
+    add(deco, 150, 90);
+    normalizeProject(p);
+    CHECK(findById(p["objectTypes"], deco)->getBool("invisible") == false);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    if (w.instances.size() != 2) std::printf("instâncias: %zu (%s)\n", w.instances.size(), err.c_str());
+    CHECK(w.instances.size() == 2 && std::fabs(w.instances[1].heading - 90) < 0.01f && w.instances[0].heading == 0);
+    DrawList dl;
+    RenderOptions opt;
+    Camera2D cam;
+    buildSceneDrawList(w, cam, 400, 300, opt, dl);
+    size_t game = dl.quads.size();
+    opt.editor = true;
+    DrawList de;
+    buildSceneDrawList(w, cam, 400, 300, opt, de);
+    CHECK(de.quads.size() > game);   // no editor a área aparece (apagada); no jogo, não
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4601,6 +4637,7 @@ int main(int argc, char** argv) {
         {"Poderes (MP, recarga e efeitos)", testSkills},
         {"Chefes: habilidades com aviso, fúria e barra", testBossAbilities},
         {"Editor leve em projetos grandes (cópia sem tiles, desfazer em pedaços)", testEditorLiteAndUndo},
+        {"Giro por objeto e tipos invisíveis", testYawAndInvisible},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

@@ -188,6 +188,7 @@ struct TypeRT {
     // Marca no minimapa: 0 nenhuma, 1 jogador, 2 inimigo, 3 item, 4 saída/objetivo, 5 personagem (NPC).
     int mapMark = 0;
     bool shadow = false;            // sombra projetada no chão (2.5D)
+    bool invisible = false;         // não é desenhado no jogo (áreas de gatilho); no editor aparece apagado
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
     float lightRadius = 160, lightIntensity = 1;

@@ -295,6 +295,13 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   entrar numa área*). Durante ela o jogador fica sem controle e os botões somem; com *Pode pular*, aparece
   **Pular** (os passos terminam na hora, sem abrir diálogos).
 - No exemplo, encostar na **fogueira** da Fase 4 aproxima a câmera, mostra um texto, cura o herói e volta.
+- **Narração (abertura de história)**: com a tela escurecida (*Escurecer* com a cor preta), os passos *Texto na tela*
+  aparecem grandes e centralizados por cima do escuro, como numa abertura de filme. Clareie a tela para os textos
+  voltarem a aparecer em cima do jogo.
+- **Áreas invisíveis**: em *Objetos*, marque **Invisível no jogo** num tipo usado só como área de gatilho (ex.: a porta
+  da cripta em "Cinzas de Valtorre"). No editor ele aparece apagado; no jogo, não aparece.
+- **Giro de cada objeto (3D)**: objetos colocados pelo Claude (MCP) podem ter um giro próprio (`yaw`, em graus), para
+  virar casas e personagens; o giro também vale para a colisão pela forma do modelo.
 
 ## Pausa e inventário
 

@@ -78,6 +78,7 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.h = std::max(1.f, f(t, "h", 24));
     o.scale = std::max(0.05f, f(t, "scale", 1));
     o.shadow = t.getBool("shadow", false);
+    o.invisible = t.getBool("invisible", false);
     if (const Json* snd = findById(proj_->get("sounds"), t.getStr("ambientSound")))
         if (!snd->getStr("file").empty()) {
             o.ambientPath = joinPath(dir_, snd->getStr("file"));
@@ -445,6 +446,7 @@ Instance World::makeInstance(const Json& j) {
     in.y = f(j, "y", 0);
     in.z = f(j, "z", 0);
     in.facingLeft = j.getBool("flip", false);
+    in.heading = f(j, "yaw", 0);   // 3D: para onde o objeto está virado (graus; 0 = frente do modelo para o sul)
     if (in.type >= 0) {
         const TypeRT& t = types[(size_t)in.type];
         in.vars = t.vars;

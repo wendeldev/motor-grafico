@@ -186,6 +186,18 @@ r, err, _ = call("criar_projeto", nome="Exemplo", tipo="exemplo")
 check(not err and len(r["resumo"]["fases"]) >= 5, "criar_projeto exemplo")
 v, err, _ = call("validar", projeto="exemplo")
 check(not err and v["ok"], "exemplo valida")
+m, err, _ = call("importar_modelo", projeto="exemplo", origem=os.path.join(root, "exemplo", "models", "bau.glb"), arquivo="bau2.glb",
+                 nome="Baú 2")
+lm, _, _ = call("ler", projeto="exemplo", caminho="models/Baú 2")
+check(not err and lm["file"] == "models/bau2.glb", "importar_modelo")
+r, err, imgs = call("print", projeto="exemplo", fase="Fase 4 (3D)", neblina=False)
+if err and "OpenGL" in r:
+    print("(print 3D pulado: %s)" % r)
+else:
+    png = base64.b64decode(imgs[0]["data"]) if imgs else b""
+    check(not err and png[:4] == b"\x89PNG" and len(png) > 20000, "print de fase 3D (OpenGL)")
+t, err, _ = call("testar", projeto=P, segundos=2, print_final=False, teleportes=[{"t": 1, "x": 30, "y": 9}])
+check(not err and abs(t["heroi"]["x"] - 960) < 40 and any("teleporte" in e for e in t["eventos"]), "testar com teleporte")
 t, err, _ = call("testar", projeto="exemplo", segundos=8, piloto_automatico=True, print_final=False)
 check(not err and t["andouParaDireita"] > 300, "piloto automático anda pela fase do exemplo (%s px)" % (t if err else t["andouParaDireita"]))
 r, err, _ = call("ler", projeto="../etc", caminho="")

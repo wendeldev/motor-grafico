@@ -12,7 +12,7 @@
 //   events[]      {id,name,enabled,scene,trigger{},conditions[],actions[]}
 //   touchControls[] {label,action,x,y,r}   (x,y,r normalizados pela tela)
 //   scenes[]      {id,name,cols,rows,tileSize,bgColor,viewHeight,music,nextUid,
-//                  layers[{id,name,kind:tiles|objects|image,...}], instances[{uid,type,layer,x,y,z,flip,vars}]}
+//                  layers[{id,name,kind:tiles|objects|image,...}], instances[{uid,type,layer,x,y,z,flip,yaw,vars}]}  (yaw: giro em graus, fases 3D)
 //
 // Posição de instância (x,y) = centro da base da caixa de colisão ("pés"), em pixels do mundo.
 #pragma once

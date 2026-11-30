@@ -362,6 +362,10 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         const TypeRT& t = w.types[(size_t)in.type];
         float a = (in.invuln > 0 && ((int)(w.time * 16) & 1)) ? 0.35f : 1.f;
         a *= clampf(in.alpha, 0.f, 1.f);
+        if (t.invisible) {
+            if (!w.previewClock) continue;   // jogo: área invisível; editor: aparece apagada
+            a *= 0.35f;
+        }
         if (a <= 0.001f) continue;
         // Quem se move tem altura própria (pulo, queda); objetos parados ficam sobre o que há na célula.
         bool mover = t.moves();

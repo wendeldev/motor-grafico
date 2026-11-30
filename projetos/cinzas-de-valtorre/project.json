@@ -1,0 +1,2719 @@
+{
+ "format": 1,
+ "name": "Cinzas de Valtorre",
+ "nextId": 38,
+ "sheets": [
+  {
+   "id": "sheet_5",
+   "file": "images/chao.png",
+   "name": "Chão da vila",
+   "imgW": 256,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  }
+ ],
+ "animations": [],
+ "sounds": [],
+ "objectTypes": [
+  {
+   "id": "t_casa_a",
+   "name": "Casa de pedra",
+   "sheet": "",
+   "frame": 0,
+   "w": 115,
+   "h": 92,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_6",
+   "modelScale": 1.1413,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_casa_b",
+   "name": "Casa de palha",
+   "sheet": "",
+   "frame": 0,
+   "w": 98,
+   "h": 87,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_7",
+   "modelScale": 1.1533,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_casa_c",
+   "name": "Casa grande",
+   "sheet": "",
+   "frame": 0,
+   "w": 132,
+   "h": 98,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_8",
+   "modelScale": 1.1667,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_ferraria",
+   "name": "Ferraria",
+   "sheet": "",
+   "frame": 0,
+   "w": 123,
+   "h": 104,
+   "behaviors": [
+    {
+     "type": "light",
+     "color": "#ff8a3a",
+     "radius": 4.5,
+     "intensity": 1.6,
+     "flicker": true,
+     "shadows": false
+    },
+    {
+     "type": "particles",
+     "preset": "fire",
+     "mode": "continuous",
+     "rate": 10,
+     "speed": 25,
+     "lifetime": 0.8,
+     "sizeStart": 4,
+     "sizeEnd": 1,
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "spread": 30,
+     "gravity": 0,
+     "glow": false
+    },
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_9",
+   "modelScale": 0.8301,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_capela",
+   "name": "Capela",
+   "sheet": "",
+   "frame": 0,
+   "w": 109,
+   "h": 174,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_10",
+   "modelScale": 0.8716,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_torre",
+   "name": "Torre do sino caída",
+   "sheet": "",
+   "frame": 0,
+   "w": 101,
+   "h": 78,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_11",
+   "modelScale": 0.3889,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_poco",
+   "name": "Poço",
+   "sheet": "",
+   "frame": 0,
+   "w": 53,
+   "h": 53,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_12",
+   "modelScale": 1.1447,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_selo",
+   "name": "Pedra-Selo",
+   "sheet": "",
+   "frame": 0,
+   "w": 90,
+   "h": 90,
+   "behaviors": [
+    {
+     "type": "light",
+     "color": "#80b0ff",
+     "radius": 3.5,
+     "intensity": 0.9,
+     "flicker": false,
+     "shadows": false
+    },
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_13",
+   "modelScale": 0.8426,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_arvore_morta",
+   "name": "Árvore morta",
+   "sheet": "",
+   "frame": 0,
+   "w": 20,
+   "h": 20,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_14",
+   "modelScale": 4.2,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_pinheiro",
+   "name": "Pinheiro",
+   "sheet": "",
+   "frame": 0,
+   "w": 39,
+   "h": 39,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_15",
+   "modelScale": 2.5128,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_cerca",
+   "name": "Cerca",
+   "sheet": "",
+   "frame": 0,
+   "w": 56,
+   "h": 8,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_16",
+   "modelScale": 3.2083,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_lampiao",
+   "name": "Lampião",
+   "sheet": "",
+   "frame": 0,
+   "w": 8,
+   "h": 8,
+   "behaviors": [
+    {
+     "type": "light",
+     "color": "#ffb060",
+     "radius": 5.5,
+     "intensity": 1.5,
+     "flicker": true,
+     "shadows": true
+    },
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_17",
+   "modelScale": 7.1458,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_lapide",
+   "name": "Lápide",
+   "sheet": "",
+   "frame": 0,
+   "w": 20,
+   "h": 8,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_18",
+   "modelScale": 3.2083,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_lapide_cruz",
+   "name": "Lápide com cruz",
+   "sheet": "",
+   "frame": 0,
+   "w": 20,
+   "h": 8,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_19",
+   "modelScale": 3.5,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_portao",
+   "name": "Portão da vila",
+   "sheet": "",
+   "frame": 0,
+   "w": 140,
+   "h": 22,
+   "behaviors": [
+    {
+     "type": "light",
+     "color": "#ffb060",
+     "radius": 4,
+     "intensity": 1.2,
+     "flicker": true,
+     "shadows": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_20",
+   "modelScale": 4.3485,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_carroca",
+   "name": "Carroça",
+   "sheet": "",
+   "frame": 0,
+   "w": 84,
+   "h": 42,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_21",
+   "modelScale": 0.7778,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_barril",
+   "name": "Barril",
+   "sheet": "",
+   "frame": 0,
+   "w": 24,
+   "h": 24,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_22",
+   "modelScale": 0.875,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_caixote",
+   "name": "Caixote",
+   "sheet": "",
+   "frame": 0,
+   "w": 21,
+   "h": 21,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_23",
+   "modelScale": 0.7778,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_heroi",
+   "name": "Andarilho",
+   "sheet": "",
+   "frame": 0,
+   "w": 18,
+   "h": 14,
+   "behaviors": [
+    {
+     "type": "topdown",
+     "speed": 105,
+     "accel": 900,
+     "controlled": true,
+     "jumpSpeed": 0,
+     "gravity3d": 900
+    },
+    {
+     "type": "health",
+     "max": 10,
+     "team": "player",
+     "invulnTime": 0.8,
+     "destroyOnDeath": false
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 2,
+     "range": 30,
+     "duration": 0.2,
+     "cooldown": 0.4,
+     "combo": 1,
+     "comboWindow": 0.6,
+     "finisherMul": 1.5
+    },
+    {
+     "type": "cameraFollow",
+     "smoothing": 6,
+     "offsetY": 0
+    },
+    {
+     "type": "light",
+     "color": "#ffd9a8",
+     "radius": 4.5,
+     "intensity": 1,
+     "flicker": false,
+     "shadows": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_24",
+   "modelScale": 3.1667,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_bertram",
+   "name": "Ancião Bertram",
+   "sheet": "",
+   "frame": 0,
+   "w": 45,
+   "h": 45,
+   "behaviors": [],
+   "shadow": true,
+   "minimap": "npc",
+   "model": "model_25",
+   "modelScale": 0.9139,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_lyra",
+   "name": "Irmã Lyra",
+   "sheet": "",
+   "frame": 0,
+   "w": 45,
+   "h": 45,
+   "behaviors": [],
+   "shadow": true,
+   "minimap": "npc",
+   "model": "model_26",
+   "modelScale": 0.9852,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_gorm",
+   "name": "Gorm, o ferreiro",
+   "sheet": "",
+   "frame": 0,
+   "w": 45,
+   "h": 45,
+   "behaviors": [],
+   "shadow": true,
+   "minimap": "npc",
+   "model": "model_27",
+   "modelScale": 1.0046,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_nina",
+   "name": "Nina",
+   "sheet": "",
+   "frame": 0,
+   "w": 45,
+   "h": 45,
+   "behaviors": [],
+   "shadow": true,
+   "minimap": "npc",
+   "model": "model_28",
+   "modelScale": 0.6144,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_porta_cripta",
+   "name": "Porta da cripta (área)",
+   "sheet": "",
+   "frame": 0,
+   "w": 67,
+   "h": 34,
+   "behaviors": [],
+   "shadow": false,
+   "minimap": "exit",
+   "invisible": true,
+   "scale": 1,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  }
+ ],
+ "items": [
+  {
+   "id": "pocao",
+   "name": "Poção de cura",
+   "usable": true,
+   "heal": 4,
+   "consume": true,
+   "sheet": "",
+   "frame": 0,
+   "slot": "",
+   "damage": 0,
+   "maxHp": 0,
+   "def": 0,
+   "mp": 0,
+   "crit": 0
+  }
+ ],
+ "quests": [
+  {
+   "id": "q_chama",
+   "name": "Reacender a Chama",
+   "autoComplete": true,
+   "rewards": [],
+   "description": "A Chama do Selo se apagou e os mortos despertaram. Descubra o que aconteceu em Valtorre e vá até a cripta sob a capela.",
+   "objectives": [
+    {
+     "text": "Fale com o Ancião Bertram",
+     "var": "falou_bertram",
+     "target": 1
+    },
+    {
+     "text": "Ouça a Irmã Lyra",
+     "var": "ouviu_lyra",
+     "target": 1
+    },
+    {
+     "text": "Ouça Gorm, o ferreiro",
+     "var": "ouviu_gorm",
+     "target": 1
+    },
+    {
+     "text": "Ouça Nina",
+     "var": "ouviu_nina",
+     "target": 1
+    },
+    {
+     "text": "Vá até a porta da capela",
+     "var": "chegou_capela",
+     "target": 1
+    }
+   ]
+  }
+ ],
+ "events": [
+  {
+   "name": "Abertura",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "viu_abertura",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_abertura"
+    }
+   ],
+   "id": "event_30"
+  },
+  {
+   "name": "Marca a abertura como vista",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "setGlobal",
+     "name": "viu_abertura",
+     "value": 1
+    }
+   ],
+   "id": "event_31"
+  },
+  {
+   "name": "Conversar com Bertram",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_bertram"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_bertram"
+    }
+   ],
+   "id": "event_32"
+  },
+  {
+   "name": "Conversar com Lyra",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_lyra"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_lyra"
+    }
+   ],
+   "id": "event_33"
+  },
+  {
+   "name": "Conversar com Gorm",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_gorm"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_gorm"
+    }
+   ],
+   "id": "event_34"
+  },
+  {
+   "name": "Conversar com Nina",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_nina"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_nina"
+    }
+   ],
+   "id": "event_35"
+  },
+  {
+   "name": "Capela: ainda não",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_porta_cripta"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "conversas",
+     "op": "<",
+     "value": 4,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Bertram pediu que você ouvisse todos antes de descer.",
+     "seconds": 3
+    }
+   ],
+   "id": "event_36"
+  },
+  {
+   "name": "Capela: a porta da cripta",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_porta_cripta"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "conversas",
+     "op": ">=",
+     "value": 4,
+     "negate": false
+    },
+    {
+     "type": "globalVar",
+     "name": "chegou_capela",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_capela"
+    }
+   ],
+   "id": "event_37"
+  }
+ ],
+ "touchControls": [
+  {
+   "label": "◀",
+   "action": "left",
+   "x": 0.08,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "▶",
+   "action": "right",
+   "x": 0.22,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "A",
+   "action": "jump",
+   "x": 0.9,
+   "y": 0.78,
+   "r": 0.09,
+   "kind": "button"
+  },
+  {
+   "label": "B",
+   "action": "attack",
+   "x": 0.77,
+   "y": 0.86,
+   "r": 0.075,
+   "kind": "button"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "scene_1",
+   "name": "Vila de Valtorre",
+   "cols": 44,
+   "rows": 36,
+   "tileSize": 32,
+   "bgColor": "#0a0d18",
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 95,
+   "layers": [
+    {
+     "id": "layer_3",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": false,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_5",
+     "oneWay": false,
+     "height3d": 1,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,0,1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,1,0,0,1,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,1,1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,1,0,0,0,1,5,5,5,5,5,5,5,5,5,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,1,0,0,1,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,1,5,5,5,5,5,5,5,5,5,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,1,0,1,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,2,2,2,2,2,2,2,2,2,2,2,5,5,5,5,5,5,5,5,0,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,5,5,5,5,5,5,5,5,0,1,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,2,2,0,0,1,0,0,1,1,0,0,0,5,5,5,5,5,5,5,5,5,0,1,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,1,1,2,2,0,0,0,0,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,1,2,2,0,0,0,0,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,1,0,0,1,0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,1,0,2,2,0,1,1,0,1,1,0,0,1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,3,3,3,3,3,3,3,3,3,3,3,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,1,1,0,1,0,0,0,0,0,0,0,0,0,1,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,1,0,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,1,0,0,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,1,0,1,0,1,0,0,0,0,0,0,1,1,0,0,0,0,1,0,1,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,1,0,0,1,1,0,1,0,0,1,0,0,0,0,0,1,0,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,1,0,0,1,0,1,0,1,0,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,0,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,0,0,0,0,0,1,0,0,1,1,0,1,1,0,0,0,0,0,0,1,0,0,0,1,0,0,1,0,0,0,1,1,0,0,1,0,0,0,1,2,2,0,0,1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0,1,1,0,0,0,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,0,0,1,1,0,0,0,0,0,0,0,0,1,0,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,2,2,0,0,0,0,0,0,0,1,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,2,2,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,2,2,0,0,0,0,0,0,1,1,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,1,0,1,1,0,0,1,0,1,0,0,0,0,0,0,1,1,1,2,2,0,0,1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,1,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,2,2,0,0,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,0,1,0,2,2,0,1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,1,1,0,0,0,1,1,0,0,0,1,0,0,1,0,0,0,0,0]
+    },
+    {
+     "name": "Muralha",
+     "kind": "tiles",
+     "tileset": "sheet_5",
+     "solid": true,
+     "height3d": 1.3,
+     "id": "layer_29",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "oneWay": false,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]
+    },
+    {
+     "id": "layer_4",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "t_capela",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 147.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "t_torre",
+     "layer": "layer_4",
+     "x": 857.6,
+     "y": 134.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "t_selo",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 544,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "t_poco",
+     "layer": "layer_4",
+     "x": 851.2,
+     "y": 652.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "t_casa_a",
+     "layer": "layer_4",
+     "x": 454.4,
+     "y": 454.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "t_casa_c",
+     "layer": "layer_4",
+     "x": 448,
+     "y": 665.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "t_casa_b",
+     "layer": "layer_4",
+     "x": 966.4,
+     "y": 454.4,
+     "z": 0,
+     "flip": false,
+     "yaw": -90,
+     "vars": {}
+    },
+    {
+     "uid": 8,
+     "type": "t_ferraria",
+     "layer": "layer_4",
+     "x": 972.8,
+     "y": 672,
+     "z": 0,
+     "flip": false,
+     "yaw": -90,
+     "vars": {}
+    },
+    {
+     "uid": 9,
+     "type": "t_casa_b",
+     "layer": "layer_4",
+     "x": 320,
+     "y": 915.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 10,
+     "type": "t_casa_a",
+     "layer": "layer_4",
+     "x": 1100.8,
+     "y": 928,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 11,
+     "type": "t_casa_c",
+     "layer": "layer_4",
+     "x": 272,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 12,
+     "type": "t_casa_b",
+     "layer": "layer_4",
+     "x": 480,
+     "y": 992,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 13,
+     "type": "t_portao",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 1129.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 14,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 784,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 15,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 761.6,
+     "y": 928,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 16,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 1056,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 17,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 528,
+     "y": 403.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 18,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 880,
+     "y": 403.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 19,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 528,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 20,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 880,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 21,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 22,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 1043.2,
+     "y": 243.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 23,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 384,
+     "y": 851.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 24,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1088,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 25,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1088,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 26,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1152,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 27,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1152,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 28,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1216,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 29,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1216,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 30,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1280,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 31,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1280,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 32,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 96,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 33,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1056,
+     "y": 96,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 34,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 160,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 35,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 36,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 37,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1056,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 38,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1127.9,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": 2.10248391,
+     "vars": {}
+    },
+    {
+     "uid": 39,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1190.1,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": -7.7665875,
+     "vars": {}
+    },
+    {
+     "uid": 40,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1239.5,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": -8.90082401,
+     "vars": {}
+    },
+    {
+     "uid": 41,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1296.6,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": 0.906741075,
+     "vars": {}
+    },
+    {
+     "uid": 42,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1120.3,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": 8.92037908,
+     "vars": {}
+    },
+    {
+     "uid": 43,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1186.7,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": 0.0618749882,
+     "vars": {}
+    },
+    {
+     "uid": 44,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1238.7,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": 9.66994576,
+     "vars": {}
+    },
+    {
+     "uid": 45,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1304.8,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": -11.1250593,
+     "vars": {}
+    },
+    {
+     "uid": 46,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1122,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": 9.73183522,
+     "vars": {}
+    },
+    {
+     "uid": 47,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1175.5,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": 4.12814565,
+     "vars": {}
+    },
+    {
+     "uid": 48,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1249.3,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": -11.9999591,
+     "vars": {}
+    },
+    {
+     "uid": 49,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1300.9,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": -9.18574137,
+     "vars": {}
+    },
+    {
+     "uid": 50,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1119.4,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": -0.626855098,
+     "vars": {}
+    },
+    {
+     "uid": 51,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1180.2,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": 4.71064396,
+     "vars": {}
+    },
+    {
+     "uid": 52,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1254.5,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": -11.5341168,
+     "vars": {}
+    },
+    {
+     "uid": 53,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1303.4,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": -6.36472877,
+     "vars": {}
+    },
+    {
+     "uid": 54,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1158.4,
+     "y": 204.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 188.552559,
+     "vars": {}
+    },
+    {
+     "uid": 55,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1286.4,
+     "y": 134.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 133.374332,
+     "vars": {}
+    },
+    {
+     "uid": 56,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1100.8,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "yaw": 258.061098,
+     "vars": {}
+    },
+    {
+     "uid": 57,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 112,
+     "y": 512,
+     "z": 0,
+     "flip": false,
+     "yaw": 142.216738,
+     "vars": {}
+    },
+    {
+     "uid": 58,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 192,
+     "y": 1056,
+     "z": 0,
+     "flip": false,
+     "yaw": 57.705463,
+     "vars": {}
+    },
+    {
+     "uid": 59,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1296,
+     "y": 704,
+     "z": 0,
+     "flip": false,
+     "yaw": 276.765927,
+     "vars": {}
+    },
+    {
+     "uid": 60,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 864,
+     "y": 1008,
+     "z": 0,
+     "flip": false,
+     "yaw": 99.1706138,
+     "vars": {}
+    },
+    {
+     "uid": 61,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 68.4,
+     "y": 82.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 134.583111,
+     "vars": {}
+    },
+    {
+     "uid": 62,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 140.4,
+     "y": 100.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 42.111859,
+     "vars": {}
+    },
+    {
+     "uid": 63,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 77.7,
+     "y": 182.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 62.9808524,
+     "vars": {}
+    },
+    {
+     "uid": 64,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 191.7,
+     "y": 180.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 161.868574,
+     "vars": {}
+    },
+    {
+     "uid": 65,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 87.6,
+     "y": 680.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 94.0795044,
+     "vars": {}
+    },
+    {
+     "uid": 66,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 59.5,
+     "y": 804.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 138.759586,
+     "vars": {}
+    },
+    {
+     "uid": 67,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 74.2,
+     "y": 972.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 20.2862811,
+     "vars": {}
+    },
+    {
+     "uid": 68,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 127,
+     "y": 1066.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 325.942482,
+     "vars": {}
+    },
+    {
+     "uid": 69,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1308.9,
+     "y": 449.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 174.799581,
+     "vars": {}
+    },
+    {
+     "uid": 70,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1331.2,
+     "y": 566.3,
+     "z": 0,
+     "flip": false,
+     "yaw": 65.5100666,
+     "vars": {}
+    },
+    {
+     "uid": 71,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1266.7,
+     "y": 615.5,
+     "z": 0,
+     "flip": false,
+     "yaw": 127.765625,
+     "vars": {}
+    },
+    {
+     "uid": 72,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1323.9,
+     "y": 810.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 71.5385475,
+     "vars": {}
+    },
+    {
+     "uid": 73,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1314,
+     "y": 1005.3,
+     "z": 0,
+     "flip": false,
+     "yaw": 226.76946,
+     "vars": {}
+    },
+    {
+     "uid": 74,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1222.7,
+     "y": 1059.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 70.5560713,
+     "vars": {}
+    },
+    {
+     "uid": 75,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 406.3,
+     "y": 91.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 108.570267,
+     "vars": {}
+    },
+    {
+     "uid": 76,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 504.8,
+     "y": 81.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 98.3667704,
+     "vars": {}
+    },
+    {
+     "uid": 77,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 979.5,
+     "y": 81.1,
+     "z": 0,
+     "flip": false,
+     "yaw": 216.101815,
+     "vars": {}
+    },
+    {
+     "uid": 78,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 915.7,
+     "y": 315.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 89.2870372,
+     "vars": {}
+    },
+    {
+     "uid": 79,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 294.8,
+     "y": 490,
+     "z": 0,
+     "flip": false,
+     "yaw": 199.353472,
+     "vars": {}
+    },
+    {
+     "uid": 80,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1171.5,
+     "y": 390.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 110.640242,
+     "vars": {}
+    },
+    {
+     "uid": 81,
+     "type": "t_carroca",
+     "layer": "layer_4",
+     "x": 819.2,
+     "y": 908.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 25,
+     "vars": {}
+    },
+    {
+     "uid": 82,
+     "type": "t_barril",
+     "layer": "layer_4",
+     "x": 1065.6,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 83,
+     "type": "t_barril",
+     "layer": "layer_4",
+     "x": 1081.6,
+     "y": 748.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 84,
+     "type": "t_barril",
+     "layer": "layer_4",
+     "x": 384,
+     "y": 524.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 85,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 390.4,
+     "y": 585.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 16.3335283,
+     "vars": {}
+    },
+    {
+     "uid": 86,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 371.2,
+     "y": 563.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 6.22152735,
+     "vars": {}
+    },
+    {
+     "uid": 87,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 825.6,
+     "y": 966.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 30.0533797,
+     "vars": {}
+    },
+    {
+     "uid": 88,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 576,
+     "y": 960,
+     "z": 0,
+     "flip": false,
+     "yaw": 4.47644403,
+     "vars": {}
+    },
+    {
+     "uid": 89,
+     "type": "t_bertram",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 614.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 90,
+     "type": "t_lyra",
+     "layer": "layer_4",
+     "x": 537.6,
+     "y": 704,
+     "z": 0,
+     "flip": false,
+     "yaw": 70,
+     "vars": {}
+    },
+    {
+     "uid": 91,
+     "type": "t_gorm",
+     "layer": "layer_4",
+     "x": 896,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": -100,
+     "vars": {}
+    },
+    {
+     "uid": 92,
+     "type": "t_nina",
+     "layer": "layer_4",
+     "x": 800,
+     "y": 691.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 20,
+     "vars": {}
+    },
+    {
+     "uid": 93,
+     "type": "t_heroi",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 912,
+     "z": 0,
+     "flip": false,
+     "yaw": 180,
+     "vars": {}
+    },
+    {
+     "uid": 94,
+     "type": "t_porta_cripta",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 259.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    }
+   ],
+   "projection": "3d",
+   "level": 1,
+   "lighting": {
+    "sunYaw": 210,
+    "sunPitch": 38,
+    "sunIntensity": 0.32,
+    "ambient": 0.2,
+    "sunColor": "#9fb4ff",
+    "ambientColor": "#55618f",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.7,
+    "sky": true,
+    "skyTop": "#04060d",
+    "skyHorizon": "#1c2440",
+    "fogStart": 9,
+    "fogEnd": 26
+   },
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 52,
+    "distance": 9.5,
+    "fov": 50
+   }
+  }
+ ],
+ "settings": {
+  "startScene": "scene_1",
+  "transition": {
+   "type": "fade",
+   "seconds": 1.2,
+   "color": "#000000"
+  },
+  "title": {
+   "enabled": true,
+   "title": "Cinzas de Valtorre",
+   "subtitle": "A Chama do Selo se apagou."
+  }
+ },
+ "skills": [],
+ "scripts": [],
+ "dialogs": [
+  {
+   "id": "dlg_bertram",
+   "name": "Bertram",
+   "lines": [
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Pelos deuses... alguém atravessou o portão vivo. Você ouviu o sino, não ouviu? Ele tocou sozinho, na noite em que a torre caiu.",
+     "if": {
+      "var": "falou_bertram",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Sou Bertram, o mais velho de Valtorre. Esta pedra é a Pedra-Selo. A Chama que ardia no braseiro mantinha os mortos dormindo lá embaixo.",
+     "if": {
+      "var": "falou_bertram",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Há sete noites ela se apagou. Desde então eles sobem da cripta, debaixo da capela, e levam quem encontram.",
+     "if": {
+      "var": "falou_bertram",
+      "op": "==",
+      "value": 0
+     },
+     "choices": [
+      {
+       "text": "O que aconteceu com o Vigilante?",
+       "goto": "aldric"
+      },
+      {
+       "text": "Como eu reacendo a Chama?",
+       "goto": "chama"
+      }
+     ]
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Aldric desceu sozinho para reacender a Chama. Levou a última tocha benta... e as portas da cripta se fecharam atrás dele. Nunca mais o vimos.",
+     "id": "aldric",
+     "goto": "pedido"
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Só o fogo nascido no fundo da cripta, no altar dos Vigilantes, reacende o Selo. Ninguém aqui teve coragem de descer.",
+     "id": "chama",
+     "goto": "pedido"
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Fale com os outros antes de ir. Lyra, a curandeira. Gorm, o ferreiro. Até a pequena Nina sabe coisas que eu não sei.",
+     "id": "pedido"
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Depois vá até a capela, ao norte. Que a luz que ainda resta te acompanhe.",
+     "set": [
+      {
+       "var": "falou_bertram",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas",
+       "op": "add",
+       "value": 1
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Fale com Lyra, Gorm e Nina. Depois, a capela ao norte.",
+     "if": {
+      "var": "falou_bertram",
+      "op": "==",
+      "value": 1
+     },
+     "end": true
+    }
+   ],
+   "choices": []
+  },
+  {
+   "id": "dlg_lyra",
+   "name": "Lyra",
+   "lines": [
+    {
+     "speaker": "Irmã Lyra",
+     "text": "Você está ferido? Não... ainda não. Mas vai estar, se for para onde eu acho que vai.",
+     "if": {
+      "var": "ouviu_lyra",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Irmã Lyra",
+     "text": "Meu irmão, Tomas, foi levado na terceira noite. Ouvi os passos deles arrastando no calçamento... e depois, silêncio.",
+     "if": {
+      "var": "ouviu_lyra",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Irmã Lyra",
+     "text": "Uma coisa eu aprendi: os mortos têm medo do fogo e da luz. Fique perto dos lampiões quando puder.",
+     "if": {
+      "var": "ouviu_lyra",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Irmã Lyra",
+     "text": "Leve estas poções. E se encontrar Tomas lá embaixo... traga-o de volta. Seja como for.",
+     "if": {
+      "var": "ouviu_lyra",
+      "op": "==",
+      "value": 0
+     },
+     "set": [
+      {
+       "var": "ouviu_lyra",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas",
+       "op": "add",
+       "value": 1
+      },
+      {
+       "var": "item:pocao",
+       "op": "add",
+       "value": 3
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Irmã Lyra",
+     "text": "A luz te guarde, andarilho.",
+     "end": true
+    }
+   ],
+   "choices": []
+  },
+  {
+   "id": "dlg_gorm",
+   "name": "Gorm",
+   "lines": [
+    {
+     "speaker": "Gorm",
+     "text": "Hm. Mais um que acha que resolve isso com uma espada.",
+     "if": {
+      "var": "ouviu_gorm",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Gorm",
+     "text": "Aldric era meu amigo. Nas últimas semanas vinha aqui de madrugada, pedindo para eu afiar uma lâmina que não era dele. Lâmina negra. Fria ao toque.",
+     "if": {
+      "var": "ouviu_gorm",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Gorm",
+     "text": "Dizia que ouvia alguém chamando lá de baixo. Achei que era o cansaço falando.",
+     "if": {
+      "var": "ouviu_gorm",
+      "op": "==",
+      "value": 0
+     },
+     "choices": [
+      {
+       "text": "Pode afiar a minha?",
+       "goto": "afiar"
+      },
+      {
+       "text": "Preciso ir.",
+       "goto": "ir"
+      }
+     ]
+    },
+    {
+     "speaker": "Gorm",
+     "text": "Deixa ver... gasta, mas é honesta. Pronto: agora corta até osso velho.",
+     "id": "afiar",
+     "set": [
+      {
+       "var": "ouviu_gorm",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas",
+       "op": "add",
+       "value": 1
+      },
+      {
+       "var": "lamina_afiada",
+       "op": "set",
+       "value": 1
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Gorm",
+     "text": "Vá. E se vir Aldric... não confie nos olhos dele.",
+     "id": "ir",
+     "set": [
+      {
+       "var": "ouviu_gorm",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas",
+       "op": "add",
+       "value": 1
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Gorm",
+     "text": "A forja não apaga. Pelo menos esse fogo ainda é nosso.",
+     "end": true
+    }
+   ],
+   "choices": []
+  },
+  {
+   "id": "dlg_nina",
+   "name": "Nina",
+   "lines": [
+    {
+     "speaker": "Nina",
+     "text": "Você é um cavaleiro? Minha mãe disse para eu não falar com estranhos... mas você não parece morto.",
+     "if": {
+      "var": "ouviu_nina",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Nina",
+     "text": "Sabe o poço? De noite, quando todo mundo dorme, alguém chama lá do fundo. Uma voz de homem. Ele diz o meu nome.",
+     "if": {
+      "var": "ouviu_nina",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Nina",
+     "text": "Ninguém acredita em mim. Mas a voz sabe o nome de todo mundo da vila.",
+     "if": {
+      "var": "ouviu_nina",
+      "op": "==",
+      "value": 0
+     },
+     "set": [
+      {
+       "var": "ouviu_nina",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas",
+       "op": "add",
+       "value": 1
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Nina",
+     "text": "Não chega perto do poço de noite, tá?",
+     "end": true
+    }
+   ],
+   "choices": []
+  }
+ ],
+ "models": [
+  {
+   "id": "model_6",
+   "file": "models/casa_a.glb",
+   "name": "casa_a"
+  },
+  {
+   "id": "model_7",
+   "file": "models/casa_b.glb",
+   "name": "casa_b"
+  },
+  {
+   "id": "model_8",
+   "file": "models/casa_c.glb",
+   "name": "casa_c"
+  },
+  {
+   "id": "model_9",
+   "file": "models/ferraria.glb",
+   "name": "ferraria"
+  },
+  {
+   "id": "model_10",
+   "file": "models/capela.glb",
+   "name": "capela"
+  },
+  {
+   "id": "model_11",
+   "file": "models/torre_caida.glb",
+   "name": "torre_caida"
+  },
+  {
+   "id": "model_12",
+   "file": "models/poco.glb",
+   "name": "poco"
+  },
+  {
+   "id": "model_13",
+   "file": "models/pedra_selo.glb",
+   "name": "pedra_selo"
+  },
+  {
+   "id": "model_14",
+   "file": "models/arvore_morta.glb",
+   "name": "arvore_morta"
+  },
+  {
+   "id": "model_15",
+   "file": "models/pinheiro.glb",
+   "name": "pinheiro"
+  },
+  {
+   "id": "model_16",
+   "file": "models/cerca.glb",
+   "name": "cerca"
+  },
+  {
+   "id": "model_17",
+   "file": "models/lampiao.glb",
+   "name": "lampiao"
+  },
+  {
+   "id": "model_18",
+   "file": "models/lapide.glb",
+   "name": "lapide"
+  },
+  {
+   "id": "model_19",
+   "file": "models/lapide_cruz.glb",
+   "name": "lapide_cruz"
+  },
+  {
+   "id": "model_20",
+   "file": "models/portao_vila.glb",
+   "name": "portao_vila"
+  },
+  {
+   "id": "model_21",
+   "file": "models/carroca.glb",
+   "name": "carroca"
+  },
+  {
+   "id": "model_22",
+   "file": "models/barril.glb",
+   "name": "barril"
+  },
+  {
+   "id": "model_23",
+   "file": "models/caixote.glb",
+   "name": "caixote"
+  },
+  {
+   "id": "model_24",
+   "file": "models/heroi.glb",
+   "name": "heroi"
+  },
+  {
+   "id": "model_25",
+   "file": "models/anciao.glb",
+   "name": "anciao"
+  },
+  {
+   "id": "model_26",
+   "file": "models/lyra.glb",
+   "name": "lyra"
+  },
+  {
+   "id": "model_27",
+   "file": "models/gorm.glb",
+   "name": "gorm"
+  },
+  {
+   "id": "model_28",
+   "file": "models/nina.glb",
+   "name": "nina"
+  }
+ ],
+ "paths": [],
+ "cutscenes": [
+  {
+   "id": "cs_abertura",
+   "name": "Abertura: a história de Valtorre",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "csFade",
+     "mode": "out",
+     "color": "#000000",
+     "seconds": 0
+    },
+    {
+     "type": "csCamera",
+     "target": "point",
+     "x": 22,
+     "y": 18,
+     "zoom": 0,
+     "seconds": 0,
+     "wait": true
+    },
+    {
+     "type": "wait",
+     "seconds": 1
+    },
+    {
+     "type": "csText",
+     "text": "Há trezentos anos, a vila de Valtorre foi erguida sobre a Pedra-Selo — a rocha que tranca o Abismo de Morvath, onde dorme tudo o que já morreu de forma errada.",
+     "seconds": 7
+    },
+    {
+     "type": "csText",
+     "text": "Os Vigilantes, guardiões da vila, mantiveram acesa a Chama do Selo por gerações. Enquanto ela queimasse, os mortos dormiriam.",
+     "seconds": 6
+    },
+    {
+     "type": "csFade",
+     "mode": "in",
+     "color": "#000000",
+     "seconds": 2.5
+    },
+    {
+     "type": "csText",
+     "text": "Há sete noites, a terra tremeu. A torre do sino caiu...",
+     "seconds": 4
+    },
+    {
+     "type": "csCamera",
+     "target": "point",
+     "x": 25,
+     "y": 6,
+     "zoom": 1.3,
+     "seconds": 3,
+     "wait": false
+    },
+    {
+     "type": "cameraShake",
+     "intensity": 6,
+     "seconds": 1.2
+    },
+    {
+     "type": "csText",
+     "text": "...e a Chama se apagou.",
+     "seconds": 3
+    },
+    {
+     "type": "csCamera",
+     "target": "point",
+     "x": 22,
+     "y": 8,
+     "zoom": 1.1,
+     "seconds": 3,
+     "wait": false
+    },
+    {
+     "type": "csText",
+     "text": "Da cripta sob a capela subiram os mortos. Levaram o moleiro, os filhos do ferreiro, metade dos que moravam perto do cemitério.",
+     "seconds": 6
+    },
+    {
+     "type": "csCamera",
+     "target": "point",
+     "x": 37,
+     "y": 6,
+     "zoom": 1.2,
+     "seconds": 3,
+     "wait": false
+    },
+    {
+     "type": "csText",
+     "text": "Aldric, o último Vigilante, desceu à cripta para reacender a Chama. Nunca voltou.",
+     "seconds": 5
+    },
+    {
+     "type": "csFade",
+     "mode": "out",
+     "color": "#000000",
+     "seconds": 1.5
+    },
+    {
+     "type": "csText",
+     "text": "Agora, a cada noite, eles voltam em maior número.\n\nE esta noite, um andarilho atravessa o portão de Valtorre...",
+     "seconds": 6
+    },
+    {
+     "type": "csCamera",
+     "target": "back",
+     "zoom": 1,
+     "seconds": 0,
+     "wait": true
+    },
+    {
+     "type": "csFade",
+     "mode": "in",
+     "color": "#000000",
+     "seconds": 2
+    },
+    {
+     "type": "startQuest",
+     "quest": "q_chama"
+    },
+    {
+     "type": "message",
+     "text": "Fale com o Ancião Bertram, perto da Pedra-Selo.",
+     "seconds": 4
+    }
+   ]
+  },
+  {
+   "id": "cs_capela",
+   "name": "A porta da cripta",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "setGlobal",
+     "name": "chegou_capela",
+     "value": 1
+    },
+    {
+     "type": "csCamera",
+     "target": "point",
+     "x": 22,
+     "y": 6.5,
+     "zoom": 1.4,
+     "seconds": 2,
+     "wait": true
+    },
+    {
+     "type": "csText",
+     "text": "As portas da cripta estão trancadas... por dentro.",
+     "seconds": 3.5
+    },
+    {
+     "type": "cameraShake",
+     "intensity": 4,
+     "seconds": 1.5
+    },
+    {
+     "type": "csText",
+     "text": "Do outro lado, algo arranha a madeira. E um sino que não existe mais começa a tocar.",
+     "seconds": 5
+    },
+    {
+     "type": "csFade",
+     "mode": "out",
+     "color": "#000000",
+     "seconds": 2
+    },
+    {
+     "type": "csText",
+     "text": "Fim do começo.\n\nA descida à cripta continua na próxima etapa.",
+     "seconds": 5
+    },
+    {
+     "type": "csCamera",
+     "target": "back",
+     "zoom": 1,
+     "seconds": 0,
+     "wait": true
+    },
+    {
+     "type": "csFade",
+     "mode": "in",
+     "color": "#000000",
+     "seconds": 1.5
+    }
+   ]
+  }
+ ],
+ "rpg": {
+  "enabled": false,
+  "classes": [
+   {
+    "id": "aventureiro",
+    "name": "Aventureiro",
+    "hp": 100,
+    "mp": 40,
+    "atk": 10,
+    "def": 3,
+    "crit": 0.05,
+    "hpLv": 11,
+    "mpLv": 4,
+    "atkLv": 1.5,
+    "defLv": 0.5
+   }
+  ],
+  "startClass": "aventureiro",
+  "expBase": 34,
+  "expPow": 1.27,
+  "maxLevel": 99,
+  "defWeight": 0.9,
+  "critMul": 2,
+  "enemyPerLevel": 0.105,
+  "enemyHpPow": 1.42,
+  "enemyAtkPow": 1.32,
+  "enemyExpPow": 1.15,
+  "enemyGoldPow": 1,
+  "goldItem": "ouro",
+  "mpRegen": 0.02
+ }
+}
