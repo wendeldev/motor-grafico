@@ -375,6 +375,90 @@ def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0
     salvar(m, pasta, nome, 1.75 * h + (0.15 if capuz else 0.1))
 
 
+# ------------------------------------------------------------------ mortos-vivos (leves: a horda tem muitos)
+
+def morto_vivo(pasta, nome, corpo, pele, olhos, altura=1.0, largura=1.0, curvado=0.0, bracos_frente=False, flutua=False,
+               armadura=None, arma=False, capuz=None):
+    m = Modelo()
+    M = {"corpo": m.material("corpo", corpo), "pele": m.material("pele", pele),
+         "olho": m.material("olho", olhos, rugosidade=0.3, emissivo=olhos)}
+    if armadura:
+        M["arm"] = m.material("armadura", armadura, rugosidade=0.45, metal=0.7)
+    if capuz:
+        M["capuz"] = m.material("capuz", capuz)
+    h = altura
+    quadril = 0.0 if flutua else 0.8 * h
+    ombro = (0.75 if flutua else 1.4) * h
+    tronco = m.no("tronco", pivo=(0, quadril + (0.35 if flutua else 0), 0))
+    base = quadril + (0.35 if flutua else 0)
+    if flutua:   # espectro: manto em cone, sem pernas
+        tronco.cilindro(M["corpo"], (0, base - 0.35, 0), 0.38 * largura, ombro - base + 0.5, lados=6, raio_topo=0.18 * largura)
+    else:
+        tronco.caixa(M["corpo"], (0, base + (ombro - base) / 2, -curvado * 0.3), (0.42 * largura, ombro - base, 0.24 * largura))
+    if armadura:
+        tronco.caixa(M["arm"], (0, ombro - 0.12 * h, -curvado * 0.3), (0.5 * largura, 0.22 * h, 0.3 * largura))
+    cab = m.no("cabeca", pai=tronco, pivo=(0, ombro - base, curvado * 0.25))
+    yc = ombro + 0.17 * h
+    zc = curvado * 0.25
+    cab.caixa(M["capuz"] if capuz else M["pele"], (0, yc, zc), (0.28 * h, 0.3 * h, 0.28 * h))
+    for x in (-0.07, 0.07):
+        cab.caixa(M["olho"], (x * h, yc + 0.03 * h, zc + 0.141 * h), (0.06 * h, 0.05 * h, 0.01))
+    if armadura:
+        cab.caixa(M["arm"], (0, yc + 0.12 * h, zc), (0.32 * h, 0.1 * h, 0.32 * h))
+    for lado, nb in ((-1, "braco_e"), (1, "braco_d")):
+        x = lado * (0.21 * largura + 0.06)
+        b = m.no(nb, pai=tronco, pivo=(x, ombro - base, 0))
+        b.caixa(M["pele"], (x, ombro - 0.28 * h, 0), (0.1 * largura, 0.56 * h, 0.1 * largura))
+        if arma and lado == 1:
+            b.caixa(M["arm"] if armadura else M["pele"], (x, ombro - 0.56 * h, 0.4), (0.06, 0.05, 0.85))
+    if not flutua:
+        for lado, np_ in ((-1, "perna_e"), (1, "perna_d")):
+            x = lado * 0.1 * largura
+            pn = m.no(np_, pai=tronco, pivo=(x, 0, 0))
+            pn.caixa(M["corpo"], (x, quadril / 2 - base + quadril, 0), (0.12 * largura, quadril, 0.13 * largura))
+    frente = -70 if bracos_frente else 0
+    passo = 0.9 if not flutua else 1.6
+    canais = {"braco_e": [(0, rot_x(frente - 15)), (passo / 2, rot_x(frente + 15)), (passo, rot_x(frente - 15))],
+              "braco_d": [(0, rot_x(frente + 15)), (passo / 2, rot_x(frente - 15)), (passo, rot_x(frente + 15))]}
+    if not flutua:
+        canais["perna_e"] = [(0, rot_x(25)), (passo / 2, rot_x(-25)), (passo, rot_x(25))]
+        canais["perna_d"] = [(0, rot_x(-25)), (passo / 2, rot_x(25)), (passo, rot_x(-25))]
+    else:
+        canais["tronco"] = [(0, rot_x(4)), (passo / 2, rot_x(-4)), (passo, rot_x(4))]
+    m.animacao("walk", canais)
+    m.animacao("idle", {"cabeca": [(0, rot_z(-6)), (1.0, rot_z(6)), (2.0, rot_z(-6))],
+                        "braco_e": [(0, rot_x(frente)), (2.0, rot_x(frente))]})
+    m.animacao("attack", {"braco_d": [(0, rot_x(frente)), (0.12, rot_x(-140)), (0.3, rot_x(30)), (0.45, rot_x(frente))],
+                          "braco_e": [(0, rot_x(frente)), (0.12, rot_x(-120)), (0.3, rot_x(20)), (0.45, rot_x(frente))]})
+    m.animacao("hurt", {"tronco": [(0, rot_x(0)), (0.08, rot_x(-18)), (0.25, rot_x(0))]})
+    salvar(m, pasta, nome, (ombro + 0.34 * h) + (0.15 if flutua else 0))
+
+
+def gema(pasta):
+    m = Modelo()
+    cr = m.material("cristal", (0.45, 0.8, 1.0), rugosidade=0.2, emissivo=(0.2, 0.6, 1.0))
+    n = m.no("gema")
+    n.cilindro(cr, (0, 0.25, 0), 0.22, 0.25, lados=4, raio_topo=0.0)
+    n.cilindro(cr, (0, 0.25, 0), 0.22, 0.02, lados=4, tampa=False)
+    tmp = m.no("baixo", pai=n)
+    tmp.cilindro(cr, (0, 0.0, 0), 0.0001, 0.25, lados=4, raio_topo=0.22)
+    salvar(m, pasta, "gema", 0.5)
+
+
+def mausoleu(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("mausoleu")
+    n.caixa(mt["pedra_escura"], (0, 0.15, 0), (3.2, 0.3, 3.6))
+    n.caixa(mt["pedra"], (0, 1.4, -0.2), (2.6, 2.2, 2.8))
+    for x in (-1.15, 1.15):
+        n.cilindro(mt["pedra_clara"], (x, 0.3, 1.35), 0.16, 2.2, lados=6)
+    n.telhado(mt["pedra_escura"], (0, 2.5, 0.1), 3.0, 3.4, 1.0, beiral=0.1, giro=90)
+    n.caixa(mt["madeira_escura"], (0, 1.0, 1.21), (1.0, 1.5, 0.06))
+    n.caixa(mt["runa"], (0, 2.15, 1.22), (0.5, 0.08, 0.04))
+    salvar(m, pasta, "mausoleu", 3.6)
+
+
 def main(pasta):
     os.makedirs(pasta, exist_ok=True)
     casa(pasta, "casa_a")
@@ -403,6 +487,17 @@ def main(pasta):
                largura=0.9)
     personagem(pasta, "gorm", roupa=(0.30, 0.24, 0.20), avental=(0.40, 0.26, 0.14), barba=(0.45, 0.22, 0.10),
                cabelo=(0.45, 0.22, 0.10), martelo=True, largura=1.35, altura=1.05, pele=(0.74, 0.54, 0.42))
+    morto_vivo(pasta, "esqueleto", corpo=(0.82, 0.8, 0.72), pele=(0.88, 0.86, 0.78), olhos=(1.0, 0.25, 0.15), largura=0.8)
+    morto_vivo(pasta, "zumbi", corpo=(0.28, 0.25, 0.2), pele=(0.45, 0.55, 0.38), olhos=(0.9, 0.9, 0.3), curvado=0.4,
+               bracos_frente=True)
+    morto_vivo(pasta, "carnical", corpo=(0.3, 0.22, 0.3), pele=(0.55, 0.45, 0.55), olhos=(1.0, 0.4, 0.9), altura=0.85,
+               curvado=0.7, largura=1.1)
+    morto_vivo(pasta, "espectro", corpo=(0.55, 0.7, 0.85), pele=(0.75, 0.85, 0.95), olhos=(0.4, 0.9, 1.0), flutua=True,
+               capuz=(0.4, 0.5, 0.65))
+    morto_vivo(pasta, "cavaleiro_ossudo", corpo=(0.75, 0.72, 0.64), pele=(0.85, 0.83, 0.75), olhos=(1.0, 0.1, 0.05),
+               altura=1.35, largura=1.2, armadura=(0.3, 0.3, 0.34), arma=True)
+    gema(pasta)
+    mausoleu(pasta)
     personagem(pasta, "nina", roupa=(0.62, 0.14, 0.14), cabelo=(0.55, 0.32, 0.12), saia=True, altura=0.62, largura=0.8)
     with open(os.path.join(pasta, "alturas.json"), "w") as f:
         import json

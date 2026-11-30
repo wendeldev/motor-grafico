@@ -19,7 +19,8 @@
 namespace mg {
 
 enum Input { In_Left, In_Right, In_Up, In_Down, In_Jump, In_Attack, In_Action1, In_Action2,
-             In_Skill1, In_Skill2, In_Skill3, In_Skill4, In_Count };
+             In_Skill1, In_Skill2, In_Skill3, In_Skill4, In_Skill5, In_Skill6, In_Count };
+constexpr int kSkillSlots = 6;   // botões Poder 1..6
 int inputFromName(const std::string& name);
 const char* inputName(int input);
 
@@ -102,8 +103,20 @@ struct RpgClass {
     // (o poder "evolui" no mesmo botão).
     std::vector<std::vector<std::string>> slots;
 };
+struct HordeP {
+    std::string types[3];         // tipos que nascem (o 2º e o 3º entram depois de t2 e t3 segundos)
+    float t2 = 60, t3 = 150;
+    float rate0 = 0.6f, rate1 = 4, ramp = 300;   // inimigos por segundo: do começo até "ramp" segundos
+    int maxAlive = 120;
+    float minDist = 9, maxDist = 13;             // em tiles, em volta do jogador (fora da tela)
+    std::string eliteType;
+    float eliteEvery = 60;                       // um elite a cada N segundos (0 = nunca)
+    std::string stopVar;                         // variável global: maior que 0 = a horda para (ex.: amanheceu)
+    float growth = 0.3f;                         // vida e ataque dos que nascem: +fração por minuto de horda
+};
+struct GemP { float value = 1, magnet = 3, speed = 260; };   // magnet em tiles
 // Poder (project.skills): custo, recarga, nível para liberar e efeito.
-enum class SkillKind { Slash, Dash, Projectile, Area, Rain, Heal, Shield, Fury };
+enum class SkillKind { Slash, Dash, Projectile, Area, Rain, Heal, Shield, Fury, Orbit, Aura, Chain };
 struct SkillDef {
     std::string id, name, cls;
     SkillKind kind = SkillKind::Slash;
@@ -112,6 +125,28 @@ struct SkillDef {
     int unlock = 1, count = 1, hits = 1;
     int fxAnim = -1;     // animação do efeito (sprite)
     bool pierce = false;
+    // Lançado sozinho quando a recarga acaba (e há inimigo no alcance, se o poder precisa de alvo): "arma".
+    bool autoCast = false;
+    // Nível do poder (menu de escolhas ao subir de nível): cada nível acima do 1º soma estes bônus.
+    int maxLevel = 5, lvCount = 0;
+    float lvDmg = 0.25f, lvCd = 0.07f, lvArea = 0.1f;
+    Color color{1, 0.75f, 0.35f, 1};   // cor do efeito em 3D
+    std::string desc, icon;
+};
+// Passiva escolhida ao subir de nível: soma "amount" por nível no atributo "stat".
+// stat: damage, cooldown, area, speed, maxHp, magnet, regen, armor, exp, count.
+struct PassiveDef {
+    std::string id, name, desc, stat, icon;
+    float amount = 0.1f;
+    int maxLevel = 5;
+    Color color{0.6f, 0.8f, 1, 1};
+};
+// Opção do menu de subir de nível.
+struct LevelChoice {
+    std::string kind, id, name, desc, icon;   // kind: "skill" (aprender/evoluir), "passive" ou "heal"
+    int level = 1;                             // nível que vai ter depois de escolher
+    bool isNew = false;
+    Color color{1, 1, 1, 1};
 };
 // Efeito de poder em andamento: área, corte, projétil (com animação) que acerta inimigos.
 struct SkillFx {
@@ -126,6 +161,11 @@ struct SkillFx {
     int ownerUid = -1;                    // segue este objeto (investida do chefe)
     bool warn = false;                    // só o aviso (círculo vermelho), não machuca
     std::vector<int> hit;                 // uids já acertados neste golpe
+    // Órbita (gira em volta do jogador), raio entre dois pontos (só visual) e cor do efeito em 3D.
+    bool orbit = false, beam = false, ground = false;
+    float orbitA = 0, orbitR = 0, orbitW = 0, x2 = 0, y2 = 0;
+    Color color{1, 0.75f, 0.35f, 1};
+    int kind = 0;                         // SkillKind (para o desenho)
 };
 struct RpgConfig {
     bool enabled = false;
@@ -136,6 +176,12 @@ struct RpgConfig {
     float lvPower = 0.105f, hpPow = 1.42f, atkPow = 1.32f, expPow2 = 1.15f, goldPow = 1.f;   // inimigos por nível
     std::string goldItem = "ouro";
     float mpRegen = 0.02f;                   // fração do MP máximo por segundo
+    // Bullet heaven: ao subir de nível abre um menu com N opções (aprender/evoluir poder, passiva).
+    bool choices = false;
+    int choiceCount = 3;
+    std::vector<std::string> startSkills;    // poderes que o jogador já começa sabendo
+    std::vector<PassiveDef> passives;
+    std::string gemType;                     // inimigo derrotado solta esta gema (com a EXP dele) em vez de dar EXP direto
 };
 struct RpgEnemyP { float hp = 30, atk = 6, def = 1, exp = 8, gold = 4; bool boss = false; bool enrage = false; };
 // Habilidade especial de inimigo (chefes): aviso (windup) e depois o golpe. Pode haver várias no mesmo tipo.
@@ -189,6 +235,10 @@ struct TypeRT {
     int mapMark = 0;
     bool shadow = false;            // sombra projetada no chão (2.5D)
     bool invisible = false;         // não é desenhado no jogo (áreas de gatilho); no editor aparece apagado
+    bool horde = false;             // gerador de hordas (bullet heaven)
+    HordeP hordeP;
+    bool gem = false;               // gema de EXP (atraída pelo jogador, dá EXP ao encostar)
+    GemP gemP;
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
     float lightRadius = 160, lightIntensity = 1;
@@ -300,7 +350,7 @@ struct Instance {
     float look = 1, rot = 0, alpha = 1;
     // RPG: inimigo com atributos no nível da fase; combo do golpe.
     float rpgAtk = 0, rpgDef = 0, rpgExp = 0, rpgGold = 0;
-    float dashTime = 0, dashVx = 0;   // investida de um poder
+    float dashTime = 0, dashVx = 0, dashVy = 0;   // investida de um poder
     int lookType = -1;                // aparência de outro tipo (ação "Usar a aparência de"); -1 = a própria
     // Habilidades: recarga de cada uma, a que está sendo preparada (aviso) e o tempo que falta.
     std::vector<float> abCd;
@@ -327,6 +377,9 @@ struct GameState {
     int level = 1;
     double exp = 0;
     float mp = -1;   // -1 = cheio ao começar
+    // Menu de escolhas ao subir de nível: nível de cada poder aprendido e de cada passiva, e os botões Poder 1..6.
+    std::map<std::string, int> skillLv, passiveLv;
+    std::vector<std::string> slots;
 };
 
 struct Message { std::string text; float timeLeft; };
@@ -607,7 +660,20 @@ public:
     std::map<std::string, float> skillCd;     // recarga restante (s) por poder
     std::vector<SkillFx> skillFx;
     float shieldTime = 0, furyTime = 0, furyMul = 1;
-    const SkillDef* skillInSlot(int slot) const;   // slot 0..3 da classe atual (nullptr se vazio)
+    const SkillDef* skillInSlot(int slot) const;   // slot 0..5 (classe atual, ou os aprendidos no modo escolhas)
+    const SkillDef* skillById(const std::string& id) const;
+    int skillLevel(const SkillDef& s) const;       // 1 fora do modo escolhas; senão o nível aprendido (0 = não tem)
+    bool castSkill(const SkillDef& s, bool manual);
+    // ---- Bullet heaven: menu de subir de nível, passivas, hordas e gemas
+    struct LevelUpState {
+        bool active = false;
+        int pending = 0;
+        std::vector<LevelChoice> options;
+    } levelUp;
+    bool chooseLevelUp(int option);                // aplica a opção e fecha (ou abre o próximo, se subiu vários)
+    float passive(const std::string& stat) const;  // soma das passivas escolhidas neste atributo
+    int kills = 0;                                 // inimigos derrotados nesta fase
+    float hordeTime = 0;                           // segundos de horda (gerador ativo)
     // Tipo usado para desenhar a instância (aparência trocada) — animações, folha e escala.
     const TypeRT& lookOf(const Instance& in) const {
         return in.lookType >= 0 && in.lookType < (int)types.size() ? types[(size_t)in.lookType] : types[(size_t)in.type];
@@ -619,6 +685,21 @@ public:
     // Chefe mais perto do jogador (barra de vida no HUD), ou -1.
     int bossIndex() const;
 private:
+    // Bullet heaven (Horde.cpp)
+    void buildLevelChoices();
+    void updateHorde(float dt);
+    void updateGems(float dt);
+    void buildCrowdGrid();
+    void crowdPush(const Instance& in, const TypeRT& t, float& vx, float& vy) const;
+    void onEnemyKilled(Instance& e, const TypeRT& t);
+    Vec2 aimDir(const Instance& pl, float range, int* target = nullptr) const;
+    int nearestEnemy(float x, float y, float range, const std::vector<int>* skip = nullptr) const;
+    int nextSpawnUid();
+    int spawnUid_ = 0;
+    std::vector<int> crowdHead_, crowdNext_;   // grade de vizinhos (inimigos que andam), recalculada a cada passo
+    int crowdCols_ = 0, crowdRows_ = 0;
+    float crowdCell_ = 48;
+    float hordeAcc_ = 0, eliteAcc_ = 0, regenAcc_ = 0;
     void smEnter(int idx, int state);
     bool smCond(const Instance& in, const TypeRT& t, const SMTrans& tr, int target, float dt);
 

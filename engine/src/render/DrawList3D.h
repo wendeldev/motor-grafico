@@ -51,6 +51,7 @@ struct Batch3D {
     Material3D mat;
     std::vector<int> lights; // luzes pontuais deste lote (índices em Lighting3D::lights, até 8)
     bool lightsAssigned = false;
+    int region = -1;         // pedaço do mapa (cenas com muitas luzes): já nasce separado, sem dividir depois
     std::vector<Vertex3D> verts;  // triângulos (3 vértices cada)
 };
 
@@ -98,12 +99,19 @@ struct DrawList3D {
         textures.push_back(path);
         return (int)textures.size() - 1;
     }
-    Batch3D& batch(int tex, bool translucent, bool caster = true, const Material3D* mat = nullptr, bool shadowOnly = false) {
+    Batch3D& batch(int tex, bool translucent, bool caster = true, const Material3D* mat = nullptr, bool shadowOnly = false,
+                   int region = -1) {
         Material3D m = mat ? *mat : Material3D();
         for (auto& b : batches)
-            if (b.tex == tex && b.translucent == translucent && b.caster == caster && b.shadowOnly == shadowOnly && b.mat == m)
+            if (b.tex == tex && b.translucent == translucent && b.caster == caster && b.shadowOnly == shadowOnly &&
+                b.region == region && b.mat == m)
                 return b;
         Batch3D nb;
+        if (!spare_.empty()) {   // reaproveita a memória de vértices do quadro anterior
+            nb.verts = std::move(spare_.back());
+            spare_.pop_back();
+        }
+        nb.region = region;
         nb.tex = tex;
         nb.translucent = translucent;
         nb.caster = caster;
@@ -133,7 +141,31 @@ struct DrawList3D {
         for (auto& b : batches) if (!b.shadowOnly) n += b.verts.size() / 3;
         return n;
     }
-    void clearAll() { textures.clear(); batches.clear(); }
+    // Limpa para o próximo quadro, guardando a memória dos vértices (evita realocar tudo a cada quadro).
+    void clearAll() {
+        textures.clear();
+        for (auto& b : batches) {
+            if (spare_.size() >= 256 || b.verts.capacity() == 0) continue;
+            b.verts.clear();
+            spare_.push_back(std::move(b.verts));
+        }
+        batches.clear();
+    }
+    // Devolve memória de vértices que não é mais usada (reaproveitada pelos próximos lotes).
+    std::vector<Vertex3D> takeSpare() {
+        if (spare_.empty()) return {};
+        std::vector<Vertex3D> v = std::move(spare_.back());
+        spare_.pop_back();
+        return v;
+    }
+    void recycle(std::vector<Vertex3D>&& v) {
+        if (spare_.size() >= 256 || v.capacity() == 0) return;
+        v.clear();
+        spare_.push_back(std::move(v));
+    }
+private:
+    std::vector<std::vector<Vertex3D>> spare_;
+public:
 };
 
 } // namespace mg

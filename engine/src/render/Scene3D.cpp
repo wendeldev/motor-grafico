@@ -1,5 +1,7 @@
 #include "Scene3D.h"
 
+#include <unordered_map>
+
 #include <atomic>
 #include <map>
 
@@ -265,6 +267,34 @@ void buildTiles(const World& w, const LayerRT& l, const AoGrid& ao, float aoStre
     }
 }
 
+// Poses já calculadas, por (modelo, animação, instante arredondado a 1/30 s): muitos objetos com o mesmo modelo
+// e a mesma animação (uma horda andando) reaproveitam a mesma pose em vez de recalcular e copiar.
+struct PoseKey {
+    uint64_t serial;
+    int anim;
+    int frame;
+    bool loop;
+    bool operator==(const PoseKey& o) const { return serial == o.serial && anim == o.anim && frame == o.frame && loop == o.loop; }
+};
+struct PoseKeyHash {
+    size_t operator()(const PoseKey& k) const {
+        return std::hash<uint64_t>()(k.serial * 1000003u ^ (uint64_t)(k.anim + 7) * 9176u ^ (uint64_t)k.frame * 31u ^ k.loop);
+    }
+};
+const std::vector<ModelPart>& cachedPose(const Model3D& m, int anim, float time, bool loop) {
+    static thread_local std::unordered_map<PoseKey, std::vector<ModelPart>, PoseKeyHash> cache;
+    static thread_local size_t cachedVerts = 0;
+    const float fps = 30.f;
+    PoseKey k{m.serial, anim, (int)std::lround(time * fps), loop};
+    auto it = cache.find(k);
+    if (it != cache.end()) return it->second;
+    if (cachedVerts > 4000000) { cache.clear(); cachedVerts = 0; }   // ~4 milhões de vértices: recomeça
+    std::vector<ModelPart>& dst = cache[k];
+    m.pose(anim, k.frame / fps, loop, dst, nullptr);
+    for (auto& p : dst) cachedVerts += p.verts.size();
+    return dst;
+}
+
 // Modelo 3D no lugar do objeto: altura ajustada à caixa de colisão (× escala do tipo), base no chão,
 // girado para a direção do movimento. Luz fixa calculada pelas normais (vem do sudeste, de cima).
 void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance& in, float baseZ, DrawList3D& out) {
@@ -290,8 +320,12 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         int anim = m.animationForState(state, ch == t.modelAnims.end() ? "" : ch->second);
         auto loops = [](const std::string& st) { return st == "idle" || st == "walk" || st == "climb"; };
         if (anim >= 0) {
-            m.pose(anim, w.previewClock ? w.time : in.stateTime, loops(state), posed, mo);
-            parts = &posed;
+            if (!mo && m.serial) {
+                parts = &cachedPose(m, anim, w.previewClock ? w.time : in.stateTime, loops(state));
+            } else {
+                m.pose(anim, w.previewClock ? w.time : in.stateTime, loops(state), posed, mo);
+                parts = &posed;
+            }
             // Transição suave: nos primeiros instantes do estado novo, mistura com a animação anterior.
             if (!w.previewClock && t.modelBlend > 0 && in.blendTime < t.modelBlend && in.prevState != in.state) {
                 std::string prev = animStateName(in.prevState);
@@ -300,7 +334,7 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
                 if (pa >= 0 && pa != anim) {
                     static thread_local std::vector<ModelPart> from, mixed;
                     m.pose(pa, in.prevStateTime + in.blendTime, loops(prev), from, mo);
-                    blendPoses(from, posed, in.blendTime / t.modelBlend, mixed);
+                    blendPoses(from, *parts, in.blendTime / t.modelBlend, mixed);
                     parts = &mixed;
                 }
             }
@@ -335,8 +369,16 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
         if (fadeA < 0.99f) blendPart = true;
         mat.blend = blendPart;
         if (blendPart) mat.cutoff = -1;
-        Batch3D& b = out.batch(tex, blendPart, !blendPart, &mat);
-        b.verts.reserve(b.verts.size() + p.verts.size());
+        // Muitas luzes na cena: o modelo já vai para o lote do seu pedaço do mapa (evita dividir e copiar depois).
+        int region = -1;
+        if (out.lighting.lights.size() > kMaxBatchLights && !blendPart) {
+            float chunk = 4.f * w.tileSize;
+            region = (int)std::floor(in.y / chunk) * 4096 + (int)std::floor(in.x / chunk) + 2048;
+        }
+        Batch3D& b = out.batch(tex, blendPart, !blendPart, &mat, false, region);
+        // Cresce dobrando (reservar o tamanho exato a cada peça copiava a lista inteira toda vez: custo quadrático).
+        if (b.verts.capacity() < b.verts.size() + p.verts.size())
+            b.verts.reserve(std::max(b.verts.size() + p.verts.size(), b.verts.capacity() * 2));
         // Arquivo: Y para cima, frente em +Z. Mapa: x leste, y sul (frente do modelo), z para cima.
         // Direções (normal, tangente) giram com o modelo; no espaço 3D o y do mapa é invertido.
         auto dir = [&](const Vec3& d) { return Vec3(d.x * c + d.z * sn, -(-d.x * sn + d.z * c), d.y); };
@@ -349,6 +391,83 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
             b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a * fadeA, n.x, n.y, n.z,
                                        tg.x, tg.y, tg.z, v.tw});
         }
+    }
+}
+
+// Efeitos de poder em 3D: brilho somado (aditivo) — discos e anéis no chão, projéteis e lâminas como bolas de luz,
+// raio como faixa entre dois pontos. Os avisos dos chefes são anéis vermelhos.
+void buildSkillFx3D(const World& w, const View3D& view, DrawList3D& out) {
+    if (w.skillFx.empty()) return;
+    int glowTex = out.texture(kBuiltinParticle), ringTex = out.texture(kBuiltinRing);
+    Material3D glow;
+    glow.additive = true;
+    Material3D blend;
+    auto groundQuad = [&](float x, float y, float r, int tex, Color c, bool add) {
+        float z = w.cellTopAt(x, y) + 1.5f;
+        out.quad(tex, true, World::to3D(x - r, y + r, z), World::to3D(x + r, y + r, z), World::to3D(x + r, y - r, z),
+                 World::to3D(x - r, y - r, z), 0, 0, 1, 1, c, Vec3(0, 0, 1), false, false, nullptr, add ? &glow : &blend);
+    };
+    auto billboard = [&](float x, float y, float z, float size, Color c) {
+        Vec3 c3 = World::to3D(x, y, z);
+        Vec3 r = view.right * (size * 0.5f), u = view.up * (size * 0.5f);
+        out.quad(glowTex, true, c3 - r - u, c3 + r - u, c3 + r + u, c3 - r + u, 0, 0, 1, 1, c, Vec3(0, 0, 1), false, false,
+                 nullptr, &glow);
+    };
+    for (const SkillFx& f : w.skillFx) {
+        if (f.delay > 0) {
+            if (!f.hostile) continue;
+        }
+        float k = f.maxLife > 0 ? clampf(1.f - f.life / f.maxLife, 0.f, 1.f) : 1.f;
+        Color c = f.hostile ? Color(1, 0.25f, 0.2f, 1) : f.color;
+        float fade = 1.f - k * k;
+        float hgt = w.cellTopAt(f.x, f.y);
+        if (f.warn) {   // aviso de golpe de chefe: anel vermelho pulsando
+            float pulse = 0.55f + 0.35f * std::sin(w.time * 14.f);
+            groundQuad(f.x, f.y, f.radius, ringTex, Color(1, 0.15f, 0.1f, pulse), false);
+            continue;
+        }
+        if (f.beam) {
+            // Raio: faixa entre os dois pontos, virada para a câmera, com um tremido.
+            Vec3 a = World::to3D(f.x, f.y, hgt + 22), b = World::to3D(f.x2, f.y2, w.cellTopAt(f.x2, f.y2) + 22);
+            Vec3 mid = (a + b) * 0.5f + Vec3(0, 0, 6.f * std::sin(w.time * 50.f + f.x));
+            Color bc(c.r, c.g, c.b, fade);
+            for (int s = 0; s < 2; ++s) {
+                Vec3 p0 = s == 0 ? a : mid, p1 = s == 0 ? mid : b;
+                Vec3 dir = p1 - p0, side = dir.cross(view.eye - p0);
+                if (side.length() < 1e-4f) continue;
+                side = side.normalized() * 4.f;
+                out.quad(glowTex, true, p0 - side, p1 - side, p1 + side, p0 + side, 0.5f, 0, 0.5f, 1, bc, Vec3(0, 0, 1), false,
+                         false, nullptr, &glow);
+            }
+            billboard(f.x2, f.y2, w.cellTopAt(f.x2, f.y2) + 22, 30, Color(c.r, c.g, c.b, fade));
+            continue;
+        }
+        if (f.projectile) {
+            billboard(f.x, f.y, hgt + 20, std::max(14.f, f.radius * 2.2f), Color(c.r, c.g, c.b, 0.95f));
+            billboard(f.x - f.vx * 0.03f, f.y - f.vy * 0.03f, hgt + 20, std::max(10.f, f.radius * 1.5f), Color(c.r, c.g, c.b, 0.5f));
+            billboard(f.x - f.vx * 0.06f, f.y - f.vy * 0.06f, hgt + 20, std::max(7.f, f.radius), Color(c.r, c.g, c.b, 0.25f));
+            continue;
+        }
+        if (f.orbit) {
+            billboard(f.x, f.y, hgt + 18, std::max(16.f, f.radius * 2.4f), Color(c.r, c.g, c.b, 0.9f));
+            groundQuad(f.x, f.y, std::max(10.f, f.radius * 1.4f), glowTex, Color(c.r, c.g, c.b, 0.35f), true);
+            continue;
+        }
+        const SkillKind kind = (SkillKind)f.kind;
+        float r = f.radius;
+        if (kind == SkillKind::Aura) {
+            float pulse = 0.8f + 0.2f * std::sin(w.time * 6.f);
+            groundQuad(f.x, f.y, r, ringTex, Color(c.r, c.g, c.b, 0.55f * pulse * std::min(1.f, f.life * 3.f)), true);
+            groundQuad(f.x, f.y, r * 0.95f, glowTex, Color(c.r, c.g, c.b, 0.18f * std::min(1.f, f.life * 3.f)), true);
+            continue;
+        }
+        if (kind == SkillKind::Rain) {   // coluna de luz caindo + impacto no chão
+            billboard(f.x, f.y, hgt + 10 + 60 * (1.f - std::min(1.f, k * 3.f)), r * 1.3f, Color(c.r, c.g, c.b, fade));
+        }
+        // Golpes, áreas, curas: anel que cresce e some + brilho no meio.
+        float grow = 0.55f + 0.45f * std::min(1.f, k * 2.5f);
+        groundQuad(f.x, f.y, r * grow, ringTex, Color(c.r, c.g, c.b, 0.9f * fade), true);
+        groundQuad(f.x, f.y, r * grow * 0.8f, glowTex, Color(c.r, c.g, c.b, 0.35f * fade), true);
     }
 }
 
@@ -372,6 +491,18 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         float gz = mover ? w.groundUnder(in.box(t), in.z) : w.cellTopAt(in.x, in.y);
         float baseZ = mover ? in.z : gz + in.z;
         float above = baseZ - gz;
+        {   // Fora da tela (com folga para as sombras que entram nela): não monta.
+            float hgt = std::max(48.f, t.modelPath.empty() ? t.h * 2.f : t.h * 1.2f * t.modelScale);
+            float sx, sy, d, tx, ty, td;
+            Vec3 mid = World::to3D(in.x, in.y, baseZ + hgt * 0.5f);
+            bool vis = view.toScreen(mid, sx, sy, d);
+            if (vis && view.toScreen(mid + Vec3(0, 0, hgt * 0.5f + t.w * 0.5f), tx, ty, td)) {
+                float rad = std::max(std::fabs(ty - sy), std::fabs(tx - sx)) + 8.f;
+                float mx = view.vw * 0.3f + rad, my = view.vh * 0.3f + rad;
+                vis = sx > -mx && sx < view.vw + mx && sy > -my && sy < view.vh + my;
+            }
+            if (!vis && !w.previewClock) continue;
+        }
         // Com sombras reais, modelos e sprites projetam a própria sombra: sem a sombra redonda.
         bool realShadow = out.lighting.shadows || !out.lighting.shadowLights.empty();
         // Sombra de contato: com sombras reais, uma mancha pequena e suave logo embaixo (o objeto "pisa" no
@@ -539,6 +670,7 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
                      nullptr, p.additive ? &glow : nullptr);
         }
     }
+    buildSkillFx3D(w, view, out);
     assignLights(out, 4.f * w.tileSize);
     sortTranslucent(out, view.eye);
 }
@@ -601,22 +733,32 @@ void assignLights(DrawList3D& out, float chunk) {
         std::vector<Batch3D> res;
         res.reserve(out.batches.size());
         for (Batch3D& b : out.batches) {
-            if (!needs(b) || count(b) <= (int)kMaxBatchLights) { res.push_back(std::move(b)); continue; }
-            std::map<std::pair<int, int>, size_t> where;
-            for (size_t i = 0; i + 2 < b.verts.size(); i += 3) {
-                float cx = (b.verts[i].x + b.verts[i + 1].x + b.verts[i + 2].x) / 3.f;
-                float cy = (b.verts[i].y + b.verts[i + 1].y + b.verts[i + 2].y) / 3.f;
-                std::pair<int, int> key((int)std::floor(cx / chunk), (int)std::floor(cy / chunk));
-                auto it = where.find(key);
-                if (it == where.end()) {
-                    Batch3D nb = b;
-                    nb.verts.clear();
-                    res.push_back(std::move(nb));
-                    it = where.emplace(key, res.size() - 1).first;
+            if (!needs(b) || b.region >= 0 || count(b) <= (int)kMaxBatchLights) { res.push_back(std::move(b)); continue; }
+            // Os vértices saem do lote antes: cada pedaço novo copia só a configuração (material, textura),
+            // não a lista inteira de vértices (era o que deixava cenas com muitas luzes lentas).
+            std::vector<Vertex3D> src = std::move(b.verts);
+            b.verts.clear();
+            // Pedaços numa grade simples sobre a caixa do lote (sem mapa por triângulo).
+            Vec3 lo, hi;
+            bounds(src, lo, hi);
+            int x0 = (int)std::floor(lo.x / chunk), y0 = (int)std::floor(lo.y / chunk);
+            int nx = (int)std::floor(hi.x / chunk) - x0 + 1, ny = (int)std::floor(hi.y / chunk) - y0 + 1;
+            std::vector<int> where((size_t)std::max(1, nx * ny), -1);
+            for (size_t i = 0; i + 2 < src.size(); i += 3) {
+                float cx = (src[i].x + src[i + 1].x + src[i + 2].x) / 3.f;
+                float cy = (src[i].y + src[i + 1].y + src[i + 2].y) / 3.f;
+                int gx = std::min(nx - 1, std::max(0, (int)std::floor(cx / chunk) - x0));
+                int gy = std::min(ny - 1, std::max(0, (int)std::floor(cy / chunk) - y0));
+                int& slot = where[(size_t)(gy * nx + gx)];
+                if (slot < 0) {
+                    res.push_back(b);
+                    res.back().verts = out.takeSpare();
+                    slot = (int)res.size() - 1;
                 }
-                std::vector<Vertex3D>& dst = res[it->second].verts;
-                dst.insert(dst.end(), b.verts.begin() + (long)i, b.verts.begin() + (long)i + 3);
+                std::vector<Vertex3D>& dst = res[(size_t)slot].verts;
+                dst.insert(dst.end(), src.begin() + (long)i, src.begin() + (long)i + 3);
             }
+            out.recycle(std::move(src));
         }
         out.batches = std::move(res);
     }

@@ -400,6 +400,29 @@ Em **RPG → Classes**, escolha os 4 **poderes nos botões** de cada classe. Par
 (azulado) e o nível que libera (escuro com "Nv N"). Teclado: K, L, I, O. Controle: L2, R2 e os botões dos
 analógicos.
 
+## Bullet heaven: hordas, poderes automáticos e menu de nível
+
+Para jogos no estilo "sobreviva à horda" (como *Cinzas de Valtorre*):
+
+- **Gerador de hordas** (comportamento): ponha um objeto com ele na fase (marque *Invisível no jogo*). Inimigos nascem
+  em volta do jogador, fora da tela, cada vez mais rápido (por segundo no começo → no máximo, em N segundos), até um
+  máximo vivo. O 2º e o 3º tipo entram depois de alguns segundos, um **elite** aparece de tempos em tempos e a horda
+  **endurece** (vida e ataque crescem por minuto). Para parar (ex.: amanheceu), use *Para quando esta variável > 0*.
+  As variáveis **tempo** (segundos de horda) e **abates** ficam disponíveis para regras e textos; o HUD mostra o
+  tempo e os abates no alto da tela.
+- **Gema de EXP** (comportamento) + **RPG → Inimigos soltam gema**: cada inimigo derrotado solta uma gema com a EXP
+  dele; o jogador puxa as gemas por perto (ímã). Com muitas no chão, elas se juntam.
+- **Poderes automáticos**: em **Poderes**, marque *Automático*: o poder ataca sozinho quando a recarga acaba (mirando
+  no inimigo mais perto). Os manuais continuam nos botões **Poder 1 a 6**, e o **⚔ ataque** continua manual (no 3D o
+  golpe vira para o inimigo mais perto). Tipos novos: **Órbita** (lâminas girando em volta), **Aura** (dano
+  contínuo em volta) e **Raio em cadeia** (salta de inimigo em inimigo).
+- **Menu de subir de nível**: em **RPG → Menu de escolhas ao subir de nível**, o jogo pausa a cada nível e mostra 3
+  cartas: aprender um poder novo, evoluir um que já tem (até o nível máximo do poder: mais dano, área, quantidade e
+  recarga menor) ou uma **passiva** (dano, recarga, área, velocidade, vida, ímã, regeneração, armadura, EXP,
+  projéteis a mais). Escolha os poderes iniciais. Os poderes manuais aprendidos ocupam o próximo botão livre (os
+  botões sem poder ficam escondidos). Toque na carta, ou use ◀ ▶ e A no controle.
+- Em 3D, os poderes aparecem como anéis e discos de luz no chão, bolas de luz e raios, na **cor do poder**.
+
 ## Subir degrau (rampas em escadinha)
 
 No comportamento **Personagem de plataforma**, a opção **Subir degrau andando (px)** faz o personagem subir

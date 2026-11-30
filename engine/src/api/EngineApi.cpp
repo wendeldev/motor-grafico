@@ -198,7 +198,7 @@ std::string EngineApi::pollGame() {
     // Poderes nos botões Poder 1..4: recarga (0..1 restante), pronto, bloqueado pelo nível.
     {
         Json sk = Json::array();
-        for (int s = 0; s < 4; ++s) {
+        for (int s = 0; s < kSkillSlots; ++s) {
             const SkillDef* d = w->skillInSlot(s);
             Json o = Json::object();
             o["action"] = "skill" + std::to_string(s + 1);
@@ -207,27 +207,77 @@ std::string EngineApi::pollGame() {
                 float cd = it == w->skillCd.end() ? 0.f : it->second;
                 o["id"] = d->id;
                 o["name"] = d->name;
+                o["icon"] = d->icon;
+                o["level"] = w->skillLevel(*d);
                 o["cd"] = d->cooldown > 0 ? std::round(cd / d->cooldown * 100) / 100 : 0;
                 o["locked"] = w->skillLocked(*d);
                 o["unlock"] = d->unlock;
                 o["ready"] = cd <= 0 && !w->skillLocked(*d) && (!w->rpg.enabled || w->state.mp >= d->mp);
             } else {
                 o["id"] = "";
+                // Modo escolhas: botão sem poder ainda (aparece quando aprender um poder manual).
+                if (w->rpg.choices) o["hidden"] = true;
             }
             sk.push(o);
         }
         hud["skills"] = sk;
+        // Poderes automáticos aprendidos (ícones com nível e recarga no HUD).
+        Json auto_ = Json::array();
+        for (auto& d : w->skills) {
+            if (!d.autoCast || w->skillLevel(d) <= 0) continue;
+            auto it = w->skillCd.find(d.id);
+            float cd = it == w->skillCd.end() ? 0.f : it->second;
+            Json o = Json::object();
+            o["id"] = d.id; o["name"] = d.name; o["icon"] = d.icon; o["level"] = w->skillLevel(d);
+            o["color"] = d.color.toHex();
+            o["cd"] = d.cooldown > 0 ? std::round(std::min(1.f, cd / d.cooldown) * 100) / 100 : 0;
+            auto_.push(o);
+        }
+        hud["autoSkills"] = auto_;
+        if (w->hordeTime > 0 || w->kills > 0) {
+            hud["time"] = std::floor(w->hordeTime);
+            hud["kills"] = w->kills;
+        }
+    }
+    // Menu de subir de nível (o jogo fica parado até escolher).
+    if (w->levelUp.active) {
+        Json lu = Json::object();
+        lu["level"] = w->state.level;
+        lu["pending"] = w->levelUp.pending;
+        Json ops = Json::array();
+        for (auto& c : w->levelUp.options) {
+            Json o = Json::object();
+            o["kind"] = c.kind; o["id"] = c.id; o["name"] = c.name; o["desc"] = c.desc; o["icon"] = c.icon;
+            o["level"] = c.level; o["new"] = c.isNew; o["color"] = c.color.toHex();
+            ops.push(o);
+        }
+        lu["options"] = ops;
+        r["levelUp"] = lu;
     }
     // Números de dano desde a última consulta (posição na tela, fração 0..1).
     {
         Json pops = Json::array();
         float sc = w->camera.scale > 0 ? w->camera.scale : 1;
+        View3D v3;
+        if (w->is3d)
+            v3 = makeView3D(w->cam3d.target + w->cam3d.shake, w->cam3d.yaw, w->cam3d.pitch, w->cam3d.distance, w->cam3d.fov,
+                            std::max(1, w_), std::max(1, h_));
         for (auto& pp : w->popups) {
-            if (w->is3d) break;
-            Vec2 sp = w->project(pp.x, pp.y);
+            float fx, fy;
+            if (w->is3d) {   // 3D: projeta o ponto acima do inimigo na tela
+                float sx, sy, d;
+                if (!v3.toScreen(World::to3D(pp.x, pp.y, 24), sx, sy, d)) continue;
+                fx = sx / std::max(1, w_);
+                fy = sy / std::max(1, h_);
+                if (fx < -0.1f || fx > 1.1f || fy < -0.1f || fy > 1.1f) continue;
+            } else {
+                Vec2 sp = w->project(pp.x, pp.y);
+                fx = (sp.x - w->camera.x) * sc / std::max(1, w->viewW());
+                fy = (sp.y - w->camera.y) * sc / std::max(1, w->viewH());
+            }
             Json o = Json::array();
-            o.push(std::round((sp.x - w->camera.x) * sc / std::max(1, w->viewW()) * 1000) / 1000);
-            o.push(std::round((sp.y - w->camera.y) * sc / std::max(1, w->viewH()) * 1000) / 1000);
+            o.push(std::round(fx * 1000) / 1000);
+            o.push(std::round(fy * 1000) / 1000);
             o.push(pp.value);
             o.push(pp.crit ? 1 : 0);
             o.push(pp.onPlayer ? 1 : 0);
@@ -424,6 +474,7 @@ std::string EngineApi::gameCommand(const std::string& json) {
     else if (cmd == "useItem") r["ok"] = w->useItem(c.getStr("item"));
     else if (cmd == "equip") r["ok"] = w->equipItem(c.getStr("item"), c.getBool("on", true));
     else if (cmd == "dialog") w->dialogAdvance(c.getInt("choice", -1));
+    else if (cmd == "levelUp") r["ok"] = w->chooseLevelUp(c.getInt("choice", 0));
     else if (cmd == "load") r["ok"] = w->loadGame();
     else if (cmd == "save") r["ok"] = w->saveGame();
     else if (cmd == "hasSave") r["ok"] = w->hasSave();

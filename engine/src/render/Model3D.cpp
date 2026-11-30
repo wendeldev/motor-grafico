@@ -845,6 +845,8 @@ std::shared_ptr<const Model3D> loadModel(const std::string& path) {
     else if (ext == ".glb" || ext == ".gltf") loadGltf(path, *m);
     else m->error = "formato não suportado (use .glb, .gltf ou .obj): " + path;
     finish(*m);
+    static uint64_t serials = 0;
+    m->serial = ++serials;
     g_cache[path] = m;
     return m;
 }

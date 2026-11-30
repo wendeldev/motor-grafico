@@ -4589,6 +4589,147 @@ static void testYawAndInvisible() {
     CHECK(de.quads.size() > game);   // no editor a área aparece (apagada); no jogo, não
 }
 
+// Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
+static void testBulletHeaven() {
+    Json p = newProject("bh");
+    Json& sc = p["scenes"][0];
+    sc["cols"] = 60; sc["rows"] = 60; sc["projection"] = "3d";
+    normalizeProject(p);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    auto blk = [](const char* type) { Json b = Json::object(); b["type"] = type; return b; };
+    auto type = [&](const char* id, double w, double h, std::vector<Json> bs) {
+        Json t = Json::object();
+        t["id"] = id; t["name"] = id; t["w"] = w; t["h"] = h;
+        t["behaviors"] = Json::array();
+        for (auto& b : bs) t["behaviors"].push(b);
+        p["objectTypes"].push(t);
+    };
+    Json td = blk("topdown"); td["speed"] = 120;
+    Json hp = blk("health"); hp["max"] = 50; hp["team"] = "player"; hp["destroyOnDeath"] = false;
+    Json mel = blk("meleeAttack"); mel["damage"] = 3; mel["range"] = 30;
+    type("heroi", 18, 14, {td, hp, mel});
+    Json ai = blk("enemyAI"); ai["mode"] = "chase"; ai["chaseSpeed"] = 40; ai["chaseRange"] = 5000; ai["gravity"] = 0;
+    ai["contactDamage"] = 1;
+    Json ehp = blk("health"); ehp["team"] = "enemy";
+    Json rpgE = blk("rpgEnemy"); rpgE["hp"] = 8; rpgE["atk"] = 2; rpgE["def"] = 0; rpgE["exp"] = 6;
+    type("zumbi", 16, 12, {ai, ehp, rpgE});
+    Json gem = blk("expGem"); gem["magnet"] = 4;
+    type("gema", 8, 8, {gem});
+    Json hs = blk("hordeSpawner"); hs["type1"] = "zumbi"; hs["rateStart"] = 3; hs["rateEnd"] = 6; hs["rampSeconds"] = 30;
+    hs["maxAlive"] = 60; hs["minDistance"] = 5; hs["maxDistance"] = 8;
+    type("gerador", 8, 8, {hs});
+    p["objectTypes"][3]["invisible"] = true;
+    auto place = [&](const char* t, double x, double y) {
+        Json in = Json::object();
+        int uid = sc.getInt("nextUid", 1);
+        sc["nextUid"] = uid + 1;
+        in["uid"] = uid; in["type"] = t; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+    };
+    place("heroi", 960, 960);
+    place("gerador", 100, 100);
+    // Poderes: dardo automático, órbita automática, raio automático e um manual (nova em volta).
+    auto skill = [&](const char* id, const char* kind, bool autoCast, double cd) {
+        Json s = Json::object();
+        s["id"] = id; s["name"] = id; s["kind"] = kind; s["auto"] = autoCast; s["cooldown"] = cd; s["mp"] = 0;
+        s["damageMul"] = 3; s["range"] = 220; s["radius"] = 24; s["speed"] = 360; s["count"] = 2; s["duration"] = 1.5;
+        p["skills"].push(s);
+    };
+    skill("dardo", "projectile", true, 0.5);
+    skill("orbita", "orbit", true, 3);
+    skill("raio", "chain", true, 1.2);
+    skill("nova", "area", false, 2);
+    p["skills"][3]["range"] = 0; p["skills"][3]["radius"] = 70;
+    Json& r = p["rpg"];
+    r["enabled"] = true; r["levelChoices"] = true; r["gemType"] = "gema"; r["expBase"] = 10; r["expPow"] = 1.1;
+    r["startSkills"] = Json::array(); r["startSkills"].push("dardo");
+    Json pas = Json::object();
+    pas["id"] = "forca"; pas["name"] = "Força"; pas["stat"] = "damage"; pas["amount"] = 0.2; pas["maxLevel"] = 3;
+    r["passives"] = Json::array(); r["passives"].push(pas);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    CHECK(w.rpg.choices && w.skillLevel(*w.skillById("dardo")) == 1 && w.state.slots.empty());
+    int menus = 0, chose = 0, maxAlive = 0;
+    float minHp = 1e9f;
+    for (int f = 0; f < 60 * 45; ++f) {
+        if (w.levelUp.active) {
+            ++menus;
+            CHECK(!w.levelUp.options.empty() && w.levelUp.options.size() <= 3);
+            // Prefere aprender a nova manual (ganha um botão); senão, a primeira opção.
+            int pick = 0;
+            for (size_t k = 0; k < w.levelUp.options.size(); ++k) if (w.levelUp.options[k].id == "nova") pick = (int)k;
+            float t0 = w.time;
+            w.update(1.f / 60);
+            CHECK(w.time == t0);   // pausado com o menu aberto
+            CHECK(w.chooseLevelUp(pick));
+            ++chose;
+        }
+        w.setInput(In_Skill1, f % 40 == 0);
+        w.update(1.f / 60);
+        int alive = 0;
+        for (auto& in : w.instances) if (!in.dead && in.type >= 0 && w.types[(size_t)in.type].ai) ++alive;
+        maxAlive = std::max(maxAlive, alive);
+        int pi = w.playerIndex();
+        if (pi >= 0) { minHp = std::min(minHp, w.instances[(size_t)pi].hp); w.instances[(size_t)pi].hp = 50; }
+    }
+    std::printf("bullet heaven: vivos no máximo %d, abates %d, nível %d, menus %d, tempo %.0f, poderes:", maxAlive, w.kills,
+                w.state.level, menus, w.state.globals["tempo"]);
+    for (auto& kv : w.state.skillLv) std::printf(" %s=%d", kv.first.c_str(), kv.second);
+    std::printf(", botões: %zu\n", w.state.slots.size());
+    CHECK(maxAlive > 10 && maxAlive <= 60);
+    CHECK(w.kills > 20 && w.state.level >= 3 && menus == chose && menus >= 2);
+    CHECK(w.state.globals["tempo"] >= 44 && w.state.globals["abates"] == w.kills);
+    CHECK(!w.state.slots.empty() && w.state.slots[0] == "nova" && w.skillInSlot(0) == w.skillById("nova"));
+    CHECK(w.skillCd["nova"] > 0 || w.skillCd["dardo"] >= 0);
+    // A horda não vira uma bola: ninguém fica muito colado.
+    int close = 0, pairs = 0;
+    for (size_t i = 0; i < w.instances.size(); ++i)
+        for (size_t j = i + 1; j < w.instances.size(); ++j) {
+            const Instance& a = w.instances[i];
+            const Instance& b = w.instances[j];
+            if (a.dead || b.dead || !w.types[(size_t)a.type].ai || !w.types[(size_t)b.type].ai) continue;
+            ++pairs;
+            if (std::hypot(a.x - b.x, a.y - b.y) < 3) ++close;
+        }
+    CHECK(pairs == 0 || close * 10 < pairs);
+    // Save: níveis dos poderes, passivas e botões voltam.
+    w.savePath = g_out + "/bh_save.json";
+    auto before = w.state.skillLv;
+    auto slots = w.state.slots;
+    CHECK(w.saveGame());
+    w.state.skillLv.clear();
+    w.state.slots.clear();
+    CHECK(w.loadGame());
+    CHECK(w.state.skillLv == before && w.state.slots == slots);
+    // Raio em cadeia e órbita, sozinhos: acertam vários inimigos.
+    World w2;
+    Json p2 = p;
+    p2["rpg"]["startSkills"] = Json::array();
+    p2["rpg"]["startSkills"].push("raio");
+    p2["rpg"]["startSkills"].push("orbita");
+    p2["skills"][2]["count"] = 4;
+    Json& sc2 = p2["scenes"][0];
+    sc2["instances"].erase(1);   // sem gerador: inimigos colocados à mão
+    for (int k = 0; k < 6; ++k) {
+        Json in = Json::object();
+        in["uid"] = 100 + k; in["type"] = "zumbi"; in["layer"] = layer; in["x"] = 960 + 40 + k * 30.0; in["y"] = 960.0 + (k % 2) * 20;
+        sc2["instances"].push(in);
+    }
+    CHECK(w2.init(p2, ".", true, err) && w2.loadScene(sc2.getStr("id"), err));
+    int beams = 0, orbits = 0;
+    for (int f = 0; f < 20; ++f) {
+        w2.update(1.f / 60);
+        for (auto& fx : w2.skillFx) { beams += fx.beam; orbits += fx.orbit; }
+    }
+    CHECK(beams >= 3 * 20 / 20 && orbits > 0);
+    int hurt = 0;
+    for (auto& in : w2.instances) if (in.type >= 0 && w2.types[(size_t)in.type].ai && (in.dead || in.hp < in.maxHp)) ++hurt;
+    CHECK(hurt + w2.kills >= 4);
+}
+
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     g_out = argc > 1 ? argv[1] : "test-out";
@@ -4638,6 +4779,7 @@ int main(int argc, char** argv) {
         {"Chefes: habilidades com aviso, fúria e barra", testBossAbilities},
         {"Editor leve em projetos grandes (cópia sem tiles, desfazer em pedaços)", testEditorLiteAndUndo},
         {"Giro por objeto e tipos invisíveis", testYawAndInvisible},
+        {"Bullet heaven: hordas, poderes, gemas e menu de nível", testBulletHeaven},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

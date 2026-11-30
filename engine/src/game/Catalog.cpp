@@ -122,6 +122,27 @@ Json buildCatalog() {
                   pNum("def", "Defesa", 1, 0, 1e5, 1), pNum("exp", "EXP", 8, 0, 1e6, 1), pNum("gold", "Ouro", 4, 0, 1e6, 1),
                   pBool("boss", "Chefe (barra de vida no alto da tela)", false),
                   pBool("enrage", "Fúria abaixo de 50% de vida (mais rápido)", false)}));
+    b.push(entry("hordeSpawner", "Gerador de hordas (bullet heaven)", "pronto",
+                 "Ponha um objeto com este comportamento na fase (pode ser invisível): inimigos nascem em volta do jogador, "
+                 "fora da tela, cada vez mais rápido. O 2º e o 3º tipo entram depois de alguns segundos; um elite de tempos em "
+                 "tempos. A variável \"tempo\" conta os segundos de horda e \"abates\" os inimigos derrotados.",
+                 {pRef("type1", "Inimigo 1", "type"), pRef("type2", "Inimigo 2", "type"), pNum("after2", "Inimigo 2 entra depois de (s)", 60, 0, 3600, 5),
+                  pRef("type3", "Inimigo 3", "type"), pNum("after3", "Inimigo 3 entra depois de (s)", 150, 0, 3600, 5),
+                  pNum("rateStart", "Inimigos por segundo no começo", 0.6, 0, 50, 0.1),
+                  pNum("rateEnd", "Inimigos por segundo no máximo", 4, 0, 50, 0.1),
+                  pNum("rampSeconds", "Segundos até o máximo", 300, 1, 3600, 10),
+                  pNum("maxAlive", "Máximo de inimigos vivos", 120, 1, 1000, 10),
+                  pNum("minDistance", "Distância mínima do jogador (tiles)", 9, 1, 100, 1),
+                  pNum("maxDistance", "Distância máxima do jogador (tiles)", 13, 1, 100, 1),
+                  pRef("eliteType", "Elite (mais forte)", "type"), pNum("eliteEvery", "Um elite a cada (s; 0 = nunca)", 60, 0, 3600, 5),
+                  pText("stopVariable", "Para quando esta variável for maior que 0", ""),
+                  pNum("growthPerMinute", "Vida e ataque a mais por minuto (fração)", 0.3, 0, 10, 0.05)}));
+    b.push(entry("expGem", "Gema de EXP", "pronto",
+                 "Escolha este tipo em RPG → \"Inimigos soltam gema\": cada inimigo derrotado solta uma gema com a EXP dele. "
+                 "O jogador puxa as gemas por perto (ímã) e ganha a EXP ao encostar.",
+                 {pNum("value", "EXP (se a gema for colocada à mão)", 1, 0, 1e6, 1),
+                  pNum("magnet", "Ímã: distância que puxa (tiles)", 3, 0, 50, 0.5),
+                  pNum("speed", "Velocidade ao ser puxada", 260, 10, 3000, 10)}));
     b.push(entry("enemyAbility", "Habilidade de inimigo (chefe)", "pronto",
                  "Golpe especial com aviso antes (círculo vermelho): pancada em volta, investida, rajada de tiros ou "
                  "invocar ajudantes. Adicione várias ao mesmo inimigo. Usa o ataque do inimigo (RPG) ou o dano ao encostar.",
@@ -393,7 +414,8 @@ Json buildCatalog() {
     Json& in = c["inputs"] = Json::array();
     const char* inputs[][2] = {{"left", "Esquerda"}, {"right", "Direita"}, {"up", "Cima"}, {"down", "Baixo"},
                                {"jump", "Pular"}, {"attack", "Atacar"}, {"action1", "Ação 1"}, {"action2", "Ação 2"},
-                               {"skill1", "Poder 1"}, {"skill2", "Poder 2"}, {"skill3", "Poder 3"}, {"skill4", "Poder 4"}};
+                               {"skill1", "Poder 1"}, {"skill2", "Poder 2"}, {"skill3", "Poder 3"}, {"skill4", "Poder 4"},
+                               {"skill5", "Poder 5"}, {"skill6", "Poder 6"}};
     for (auto& i : inputs) {
         Json e = Json::object();
         e["value"] = i[0]; e["label"] = i[1];

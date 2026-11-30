@@ -63,6 +63,8 @@ public class TouchControlsView extends View {
 
     // Poderes: recarga (0..1 restante) e se está pronto, por ação ("skill1"...).
     private final java.util.Map<String, float[]> skillState = new java.util.HashMap<>();
+    private final java.util.Map<String, String> skillIcon = new java.util.HashMap<>();
+    private final java.util.Set<String> hiddenActions = new java.util.HashSet<>();
     private final Paint cdPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     /** pollGame.hud.skills: [{action, cd, ready, locked, unlock}] — desenha a recarga nos botões de poder. */
@@ -73,9 +75,26 @@ public class TouchControlsView extends View {
             if (o == null) continue;
             float[] v = {(float) o.optDouble("cd", 0), o.optBoolean("ready", true) ? 1 : 0, o.optBoolean("locked") ? 1 : 0,
                     o.optString("id").isEmpty() ? 1 : 0, o.optInt("unlock", 1)};
-            float[] old = skillState.get(o.optString("action"));
+            String action = o.optString("action");
+            float[] old = skillState.get(action);
             if (old == null || old[0] != v[0] || old[1] != v[1] || old[2] != v[2] || old[3] != v[3]) changed = true;
-            skillState.put(o.optString("action"), v);
+            skillState.put(action, v);
+            // Ícone do poder no botão (modo escolhas: o botão mostra o poder aprendido) e nível.
+            String icon = o.optString("icon", "");
+            int lv = o.optInt("level", 0);
+            String shown = icon.isEmpty() ? "" : icon + (lv > 1 ? "\u00b7" + lv : "");
+            if (!shown.equals(skillIcon.containsKey(action) ? skillIcon.get(action) : "")) changed = true;
+            if (shown.isEmpty()) skillIcon.remove(action); else skillIcon.put(action, shown);
+            boolean hide = o.optBoolean("hidden", false);
+            if (hide != hiddenActions.contains(action)) {
+                changed = true;
+                if (hide) {
+                    hiddenActions.add(action);
+                    for (Button b : buttons) if (b.action.equals(action) && b.pressedBy > 0) releaseAll();
+                } else {
+                    hiddenActions.remove(action);
+                }
+            }
         }
         if (changed) invalidate();
     }
@@ -130,13 +149,16 @@ public class TouchControlsView extends View {
                 c.drawCircle(kx, ky, b.pr * 0.42f, stroke);
                 continue;
             }
+            if (hiddenActions.contains(b.action)) continue;   // poder ainda não aprendido
             fill.setColor(b.pressedBy > 0 ? 0x99FFFFFF : 0x55000000);
             c.drawCircle(b.px, b.py, b.pr, fill);
             c.drawCircle(b.px, b.py, b.pr, stroke);
-            text.setTextSize(b.pr * 0.8f);
             float[] st = skillState.get(b.action);
+            String icon = skillIcon.get(b.action);
+            String label = icon != null ? icon : b.label;
+            text.setTextSize(b.pr * (icon != null && label.length() > 2 ? 0.55f : 0.8f));
             if (st != null && st[3] > 0) text.setAlpha(70);   // botão sem poder
-            c.drawText(b.label, b.px, b.py + b.pr * 0.28f, text);
+            c.drawText(label, b.px, b.py + b.pr * 0.28f, text);
             text.setAlpha(255);
             if (st != null && st[3] == 0) {
                 if (st[2] > 0) {          // bloqueado pelo nível: escuro com o nível
@@ -160,7 +182,7 @@ public class TouchControlsView extends View {
         float bestD = Float.MAX_VALUE;
         for (int i = 0; i < buttons.size(); i++) {
             Button b = buttons.get(i);
-            if (b.stick) continue;
+            if (b.stick || hiddenActions.contains(b.action)) continue;
             float dx = x - b.px, dy = y - b.py;
             float d = (float) Math.sqrt(dx * dx + dy * dy);
             // Área de toque 25% maior que o desenho: mais fácil acertar sem olhar.

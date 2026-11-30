@@ -17,6 +17,14 @@
 - **Gorm** — ferreiro; Aldric pedia para afiar uma lâmina negra e dizia ouvir alguém chamando lá de baixo.
 - **Nina** — menina; ouve uma voz de homem no fundo do poço que sabe o nome de todos.
 
+## Etapa 2: a primeira noite (feita)
+- Na porta da cripta, o cemitério desperta: o jogador vai para o **Cemitério de Valtorre** e precisa **sobreviver até o
+  amanhecer (5:00)**. Esqueletos, zumbis (a partir de 0:40), carniçais (1:50), espectros e um **Cavaleiro Ossudo** (elite) a
+  cada 70 s. A horda fica mais forte a cada minuto.
+- Poderes automáticos: Dardo de Luz ✦, Lâminas Benditas ⚔, Corrente de Raios ⚡, Chama Sagrada 🔥, Chuva de Brasas ☄.
+- Poderes nos botões: Onda de Luz ✺, Passo Sombrio ➶, Lança Celeste ➹, Bênção de Lyra ✚, Escudo de Fé ⛨, Fúria do Vigilante ♛.
+- Passivas: Força, Agilidade, Vigor, Foco, Alcance, Ímã, Regeneração, Armadura, Sabedoria, Multiplicar.
+
 ## Rumo do jogo
 - Etapa 2: o núcleo bullet heaven (ataque automático, hordas, energia, subir de nível escolhendo poderes).
 - Etapa 3: itens no estilo Diablo, a cripta e o chefe — o Vigilante Caído (Aldric, corrompido pelo Abismo).

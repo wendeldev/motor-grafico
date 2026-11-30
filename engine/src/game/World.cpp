@@ -18,14 +18,14 @@ static const float kStep = 1.0f / 60.0f;
 
 int inputFromName(const std::string& n) {
     static const char* names[] = {"left", "right", "up", "down", "jump", "attack", "action1", "action2",
-                                  "skill1", "skill2", "skill3", "skill4"};
+                                  "skill1", "skill2", "skill3", "skill4", "skill5", "skill6"};
     for (int i = 0; i < In_Count; ++i)
         if (n == names[i]) return i;
     return -1;
 }
 const char* inputName(int i) {
     static const char* names[] = {"left", "right", "up", "down", "jump", "attack", "action1", "action2",
-                                  "skill1", "skill2", "skill3", "skill4"};
+                                  "skill1", "skill2", "skill3", "skill4", "skill5", "skill6"};
     return i >= 0 && i < In_Count ? names[i] : "";
 }
 const char* animStateName(AnimState s) {
@@ -106,6 +106,20 @@ void World::compileType(const Json& t, TypeRT& o) {
             o.plat = {f(bb, "speed", 160), f(bb, "accel", 1400), f(bb, "decel", 1800), f(bb, "gravity", 1100),
                       f(bb, "jumpSpeed", 480), f(bb, "maxFall", 700), clampf(f(bb, "airControl", 0.8f), 0, 1),
                       f(bb, "coyote", 0.08f), bb.getBool("controlled", true), std::max(0.f, f(bb, "stepUp", 0))};
+        } else if (ty == "hordeSpawner") {
+            o.horde = true;
+            HordeP& h = o.hordeP;
+            h.types[0] = bb.getStr("type1"); h.types[1] = bb.getStr("type2"); h.types[2] = bb.getStr("type3");
+            h.t2 = f(bb, "after2", 60); h.t3 = f(bb, "after3", 150);
+            h.rate0 = std::max(0.f, f(bb, "rateStart", 0.6f)); h.rate1 = std::max(0.f, f(bb, "rateEnd", 4));
+            h.ramp = std::max(1.f, f(bb, "rampSeconds", 300)); h.maxAlive = std::max(1, bb.getInt("maxAlive", 120));
+            h.minDist = std::max(1.f, f(bb, "minDistance", 9)); h.maxDist = std::max(h.minDist, f(bb, "maxDistance", 13));
+            h.eliteType = bb.getStr("eliteType"); h.eliteEvery = std::max(0.f, f(bb, "eliteEvery", 60));
+            h.stopVar = bb.getStr("stopVariable");
+            h.growth = std::max(0.f, f(bb, "growthPerMinute", 0.3f));
+        } else if (ty == "expGem") {
+            o.gem = true;
+            o.gemP = {std::max(0.f, f(bb, "value", 1)), std::max(0.f, f(bb, "magnet", 3)), std::max(10.f, f(bb, "speed", 260))};
         } else if (ty == "topdown") {
             o.topdown = true;
             o.td = {f(bb, "speed", 120), f(bb, "accel", 1000), bb.getBool("controlled", true),
@@ -346,6 +360,20 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         rpg.atkPow = f(rj, "enemyAtkPow", 1.32f); rpg.expPow2 = f(rj, "enemyExpPow", 1.15f);
         rpg.goldPow = f(rj, "enemyGoldPow", 1); rpg.goldItem = rj.getStr("goldItem", "ouro");
         rpg.mpRegen = f(rj, "mpRegen", 0.02f);
+        rpg.choices = rj.getBool("levelChoices", false);
+        rpg.choiceCount = std::max(1, std::min(4, rj.getInt("choiceCount", 3)));
+        rpg.gemType = rj.getStr("gemType");
+        rpg.startSkills.clear();
+        for (auto& s : rj.get("startSkills").items()) rpg.startSkills.push_back(s.str(""));
+        rpg.passives.clear();
+        for (auto& pj : rj.get("passives").items()) {
+            PassiveDef pd;
+            pd.id = pj.getStr("id"); pd.name = pj.getStr("name", pd.id); pd.desc = pj.getStr("description");
+            pd.stat = pj.getStr("stat", "damage"); pd.icon = pj.getStr("icon");
+            pd.amount = f(pj, "amount", 0.1f); pd.maxLevel = std::max(1, pj.getInt("maxLevel", 5));
+            if (!pj.getStr("color").empty()) pd.color = Color::fromHex(pj.getStr("color").c_str(), pd.color);
+            if (!pd.id.empty()) rpg.passives.push_back(pd);
+        }
         if (state.cls.empty()) state.cls = rj.getStr("startClass", rpg.classes[0].id);
     }
     // Poderes.
@@ -356,7 +384,8 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         std::string k = sj.getStr("kind", "slash");
         s.kind = k == "dash" ? SkillKind::Dash : k == "projectile" ? SkillKind::Projectile : k == "area" ? SkillKind::Area
                : k == "rain" ? SkillKind::Rain : k == "heal" ? SkillKind::Heal : k == "shield" ? SkillKind::Shield
-               : k == "fury" ? SkillKind::Fury : SkillKind::Slash;
+               : k == "fury" ? SkillKind::Fury : k == "orbit" ? SkillKind::Orbit : k == "aura" ? SkillKind::Aura
+               : k == "chain" ? SkillKind::Chain : SkillKind::Slash;
         s.mp = f(sj, "mp", 10); s.cooldown = f(sj, "cooldown", 3); s.dmgMul = f(sj, "damageMul", 1.5f);
         s.range = f(sj, "range", 60); s.radius = f(sj, "radius", 30); s.speed = f(sj, "speed", 300);
         s.duration = f(sj, "duration", 0.4f); s.heal = f(sj, "heal", 0.3f); s.knock = f(sj, "knockback", 160);
@@ -364,8 +393,21 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         s.unlock = std::max(1, sj.getInt("unlockLevel", 1)); s.count = std::max(1, sj.getInt("count", 1));
         s.hits = std::max(1, sj.getInt("hits", 1)); s.pierce = sj.getBool("pierce", false);
         s.fxAnim = animIndex(sj.getStr("fx"));
+        s.autoCast = sj.getBool("auto", false);
+        s.maxLevel = std::max(1, sj.getInt("maxLevel", 5));
+        s.lvDmg = f(sj, "levelDamage", 0.25f); s.lvCd = clampf(f(sj, "levelCooldown", 0.07f), 0, 0.5f);
+        s.lvArea = f(sj, "levelArea", 0.1f); s.lvCount = std::max(0, sj.getInt("levelCount", 0));
+        s.desc = sj.getStr("description"); s.icon = sj.getStr("icon");
+        if (!sj.getStr("color").empty()) s.color = Color::fromHex(sj.getStr("color").c_str(), s.color);
         skills.push_back(s);
     }
+    // Modo escolhas: começa com os poderes iniciais (os manuais ocupam os primeiros botões).
+    if (rpg.enabled && rpg.choices && state.skillLv.empty() && state.slots.empty())
+        for (auto& id : rpg.startSkills)
+            if (const SkillDef* s = skillById(id)) {
+                state.skillLv[id] = 1;
+                if (!s->autoCast && state.slots.size() < (size_t)kSkillSlots) state.slots.push_back(id);
+            }
     // Raio revelado pelo minimapa "só o explorado" (elemento do HUD).
     for (auto& e : p.get("hud").get("elements").items())
         if (e.getStr("kind") == "minimap") revealRadius = clampf((float)e.getNum("reveal", 6), 1.f, 50.f);
@@ -481,6 +523,9 @@ bool World::loadScene(const std::string& id, std::string& err) {
     explored.clear();
     ++exploredRev;
     skillFx.clear();
+    hordeTime = 0; hordeAcc_ = 0; eliteAcc_ = 0; kills = 0; spawnUid_ = 0;
+    crowdHead_.clear();
+    crowdNext_.clear();
     for (auto& pa : proj_->get("paths").items()) {
         if (!pa.getStr("scene").empty() && pa.getStr("scene") != id) continue;
         PathRT pr;
@@ -693,6 +738,9 @@ RpgStats World::rpgStats() const {
         s.maxMp += (float)it->getNum("mp");
         s.crit += (float)it->getNum("crit");
     }
+    // Passivas escolhidas ao subir de nível.
+    s.maxHp *= 1.f + passive("maxHp");
+    s.def += passive("armor");
     return s;
 }
 
@@ -719,7 +767,7 @@ float World::attackDamage(int attacker, int target, float base, float mul, bool 
     float dmg;
     if (playerSide) {
         RpgStats s = rpgStats();
-        dmg = rpgDamage(s.atk, tt.rpgEnemy ? tg.rpgDef : 0.f, mul, &crit, s.crit);
+        dmg = rpgDamage(s.atk, tt.rpgEnemy ? tg.rpgDef : 0.f, mul * (1.f + passive("damage")), &crit, s.crit);
     } else if (attacker >= 0 && types[(size_t)instances[(size_t)attacker].type].rpgEnemy) {
         float def = tt.isPlayer() ? rpgStats().def : 0.f;
         dmg = rpgDamage(instances[(size_t)attacker].rpgAtk, def, mul);
@@ -743,6 +791,10 @@ void World::gainExp(double amount) {
         messages.push_back({"Nível " + std::to_string(state.level) + "!", 2.5f});
         if (messages.size() > 4) messages.erase(messages.begin());
         for (auto& r : rules_) if (r.kind == TriggerKind::LevelUp) runRule(r, p, -1);
+        if (rpg.choices) {   // abre o menu (o jogo pausa); subiu vários níveis de uma vez: um menu por nível
+            ++levelUp.pending;
+            if (!levelUp.active) { levelUp.active = true; buildLevelChoices(); }
+        }
     }
 }
 
@@ -872,6 +924,10 @@ void World::updateAbilities(Instance& in, const TypeRT& t, int target, float dt)
 // ------------------------------------------------------------------ poderes
 
 const SkillDef* World::skillInSlot(int slot) const {
+    if (rpg.choices) {
+        if (slot < 0 || slot >= (int)state.slots.size() || state.slots[(size_t)slot].empty()) return nullptr;
+        return skillById(state.slots[(size_t)slot]);
+    }
     const RpgClass* c = rpgClass();
     if (!c || slot < 0 || slot >= (int)c->slots.size()) return nullptr;
     const SkillDef* pick = nullptr;
@@ -883,94 +939,8 @@ const SkillDef* World::skillInSlot(int slot) const {
 
 bool World::useSkill(int slot) {
     const SkillDef* sk = skillInSlot(slot);
-    int p = playerIndex();
-    if (!sk || p < 0 || skillLocked(*sk)) return false;
-    if (skillCd[sk->id] > 0) return false;
-    if (rpg.enabled && state.mp < sk->mp) return false;
-    Instance& pl = instances[(size_t)p];
-    const TypeRT& pt = types[(size_t)pl.type];
-    if (pl.hurtTimer > 0) return false;
-    if (rpg.enabled) state.mp -= sk->mp;
-    skillCd[sk->id] = sk->cooldown;
-    float dir = pl.facingLeft ? -1.f : 1.f;
-    float cy = pl.y - pt.h * 0.5f;
-    auto fx = [&](float x, float y) {
-        SkillFx f;
-        f.x = x; f.y = y; f.mul = sk->dmgMul; f.knock = sk->knock; f.anim = sk->fxAnim; f.scale = sk->fxScale;
-        f.flip = dir < 0; f.radius = sk->radius; f.hitsLeft = sk->hits;
-        f.life = f.maxLife = std::max(0.05f, sk->duration);
-        f.tick = sk->hits > 1 ? f.life / sk->hits : 0;
-        return f;
-    };
-    switch (sk->kind) {
-        case SkillKind::Slash: {
-            SkillFx f = fx(pl.x + dir * sk->range * 0.5f, cy);
-            f.w = sk->range; f.h = sk->radius * 2;
-            skillFx.push_back(f);
-            pl.attackTimer = std::max(pl.attackTimer, 0.25f);
-            break;
-        }
-        case SkillKind::Dash: {
-            pl.dashTime = sk->range / std::max(1.f, sk->speed);
-            pl.dashVx = dir * sk->speed;
-            pl.invuln = std::max(pl.invuln, pl.dashTime + 0.1f);
-            SkillFx f = fx(pl.x, cy);
-            f.follow = true; f.life = f.maxLife = pl.dashTime + 0.05f; f.radius = std::max(sk->radius, pt.w);
-            f.hitsLeft = 1; f.tick = 0;
-            skillFx.push_back(f);
-            break;
-        }
-        case SkillKind::Projectile: {
-            for (int k = 0; k < sk->count; ++k) {
-                float a = sk->count > 1 ? (k / (float)(sk->count - 1) - 0.5f) * 2 * sk->spread : 0.f;
-                SkillFx f = fx(pl.x + dir * pt.w * 0.6f, cy);
-                f.projectile = true; f.pierce = sk->pierce;
-                f.vx = dir * sk->speed * std::cos(a); f.vy = sk->speed * std::sin(a);
-                f.life = f.maxLife = sk->range / std::max(1.f, sk->speed);
-                f.hitsLeft = 1; f.tick = 0;
-                skillFx.push_back(f);
-            }
-            break;
-        }
-        case SkillKind::Area: {
-            skillFx.push_back(fx(pl.x + dir * (sk->range > sk->radius ? sk->range - sk->radius : 0.f), cy));
-            break;
-        }
-        case SkillKind::Rain: {
-            for (int k = 0; k < sk->count; ++k) {
-                rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
-                float off = 30 + (rng_ % 1000) / 1000.f * std::max(10.f, sk->range - 30);
-                SkillFx f = fx(pl.x + dir * off, pl.y - sk->radius);
-                f.delay = k * 0.12f;
-                skillFx.push_back(f);
-            }
-            break;
-        }
-        case SkillKind::Heal: {
-            float mx = effectiveMaxHp(pl);
-            pl.hp = std::min(mx, pl.hp + mx * sk->heal);
-            SkillFx f = fx(pl.x, cy);
-            f.damaging = false; f.follow = true;
-            skillFx.push_back(f);
-            break;
-        }
-        case SkillKind::Shield: {
-            shieldTime = sk->duration;
-            SkillFx f = fx(pl.x, cy);
-            f.damaging = false; f.follow = true;
-            skillFx.push_back(f);
-            break;
-        }
-        case SkillKind::Fury: {
-            furyTime = sk->duration;
-            furyMul = std::max(1.f, sk->dmgMul);
-            SkillFx f = fx(pl.x, cy);
-            f.damaging = false; f.follow = true; f.life = f.maxLife = std::min(sk->duration, 0.8f);
-            skillFx.push_back(f);
-            break;
-        }
-    }
-    return true;
+    if (!sk || skillLocked(*sk)) return false;
+    return castSkill(*sk, true);
 }
 
 void World::updateSkills(float dt) {
@@ -979,8 +949,12 @@ void World::updateSkills(float dt) {
     furyTime = std::max(0.f, furyTime - dt);
     if (furyTime <= 0) furyMul = 1;
     int p = playerIndex();
-    for (int s = 0; s < 4; ++s)
+    for (int s = 0; s < kSkillSlots; ++s)
         if (pressed_[In_Skill1 + s]) useSkill(s);
+    // Poderes automáticos ("armas"): lançam sozinhos quando a recarga acaba.
+    if (p >= 0 && !cutscene.active)
+        for (auto& sk : skills)
+            if (sk.autoCast && skillLevel(sk) > 0 && !skillLocked(sk) && skillCd[sk.id] <= 0) castSkill(sk, false);
     float base = 1;
     if (p >= 0) {
         const TypeRT& pt = types[(size_t)instances[(size_t)p].type];
@@ -989,10 +963,15 @@ void World::updateSkills(float dt) {
     for (SkillFx& f : skillFx) {
         if (f.delay > 0) { f.delay -= dt; continue; }
         f.life -= dt;
-        if (f.follow && p >= 0) {
+        if ((f.follow || f.orbit) && p >= 0) {
             const Instance& pl = instances[(size_t)p];
             f.x = pl.x;
             f.y = pl.y - types[(size_t)pl.type].h * 0.5f;
+            if (f.orbit) {
+                f.orbitA += f.orbitW * dt;
+                f.x += std::cos(f.orbitA) * f.orbitR;
+                f.y += std::sin(f.orbitA) * f.orbitR;
+            }
         }
         if (f.ownerUid >= 0) {
             const Instance* ow = nullptr;
@@ -1031,10 +1010,13 @@ void World::updateSkills(float dt) {
         // Vários acertos ao longo do efeito (ex.: redemoinho): a cada "tick" o mesmo inimigo pode levar de novo.
         if (f.tick > 0) {
             f.tickT -= dt;
-            if (f.tickT > 0) continue;
-            f.tickT = f.tick;
-            f.hit.clear();
-            --f.hitsLeft;
+            if (f.tickT > 0) {
+                if (!f.orbit) continue;   // órbita: encosta a qualquer momento (cada inimigo 1 vez por "tick")
+            } else {
+                f.tickT = f.tick;
+                f.hit.clear();
+                --f.hitsLeft;
+            }
         }
         bool any = false;
         for (size_t i = 0; i < instances.size(); ++i) {
@@ -1054,7 +1036,14 @@ void World::updateSkills(float dt) {
             any = true;
             o.invuln = 0;   // poderes acertam mesmo durante a piscada do golpe anterior
             damage((int)i, attackDamage(-1, (int)i, base, f.mul * furyMul, true), f.x - (f.flip ? -1.f : 1.f) * 8);
-            if (f.knock > 0 && !o.dead) o.vx = (o.x >= f.x ? 1.f : -1.f) * f.knock;
+            if (f.knock > 0 && !o.dead) {
+                if (ot.topdown || (ot.ai && ot.aiP.gravity <= 0)) {   // no plano: empurra para longe do golpe
+                    float kx = o.x - f.x, ky = (o.y - ot.h * 0.5f) - f.y, kl = std::sqrt(kx * kx + ky * ky);
+                    if (kl > 0.5f) { o.vx = kx / kl * f.knock; o.vy = ky / kl * f.knock; }
+                } else {
+                    o.vx = (o.x >= f.x ? 1.f : -1.f) * f.knock;
+                }
+            }
             if (f.projectile && !f.pierce) { f.life = 0; break; }
         }
         if (f.tick <= 0 && !f.projectile && any) f.hitsLeft = 0;   // golpe único: acerta todos de uma vez
@@ -1430,9 +1419,10 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
     }
     float len = std::sqrt(dx * dx + dy * dy);
     if (len > 0) { dx /= len; dy /= len; }
+    float speed = p.speed * (p.controlled ? 1.f + passive("speed") : 1.f);
     if (in.hurtTimer <= 0) {
-        in.vx = approach(in.vx, dx * p.speed * mag, p.accel * dt);
-        in.vy = approach(in.vy, dy * p.speed * mag, p.accel * dt);
+        in.vx = approach(in.vx, dx * speed * mag, p.accel * dt);
+        in.vy = approach(in.vy, dy * speed * mag, p.accel * dt);
     } else {
         in.vx = approach(in.vx, 0, p.accel * dt);
         in.vy = approach(in.vy, 0, p.accel * dt);
@@ -1516,6 +1506,11 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
     }
     if (usedPath) {
         if (targetVx != 0) in.aiDir = targetVx > 0 ? 1 : -1;
+    } else if (chasing && p.gravity <= 0) {
+        // No plano: vai reto até o alvo (velocidade igual em qualquer direção).
+        float dl = std::sqrt(dxT * dxT + dyT * dyT);
+        if (dl > 2) { targetVx = dxT / dl * chaseSpd; targetVy = dyT / dl * chaseSpd; }
+        if (std::fabs(targetVx) > 1) in.aiDir = targetVx > 0 ? 1 : -1;
     } else if (chasing) {
         if (std::fabs(dxT) > 2) targetVx = (dxT > 0 ? 1.f : -1.f) * chaseSpd;
         if (p.gravity <= 0 && std::fabs(dyT) > 2) targetVy = (dyT > 0 ? 1.f : -1.f) * chaseSpd;
@@ -1575,6 +1570,7 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
         }
     }
     if (in.attackTimer > 0) { targetVx = 0; targetVy = 0; }
+    if (p.gravity <= 0 && !crowdHead_.empty()) crowdPush(in, t, targetVx, targetVy);
     if (!hurt) {
         in.vx = targetVx;
         if (p.gravity <= 0) in.vy = targetVy;
@@ -1607,6 +1603,16 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
     in.attackCooldown -= dt;
     in.comboTimer -= dt;
     if (t.isPlayer() && pressed_[In_Attack] && in.attackCooldown <= 0 && in.hurtTimer <= 0) {
+        if (t.topdown) {   // no plano: vira para o inimigo mais perto antes do golpe
+            int e = nearestEnemy(in.x, in.y - t.h * 0.5f, t.mel.range * 2.5f + t.w);
+            if (e >= 0) {
+                const Instance& o = instances[(size_t)e];
+                float dx = o.x - in.x, dy = o.y - in.y;
+                if (std::fabs(dx) + std::fabs(dy) > 0.5f) in.heading = std::atan2(dx, dy) * 57.2957795f;
+                if (dx < -1) in.facingLeft = true;
+                else if (dx > 1) in.facingLeft = false;
+            }
+        }
         // Combo: apertar de novo logo depois do golpe passa para o próximo (o último bate mais forte).
         in.comboStep = (t.mel.combo > 1 && in.comboTimer > 0) ? (in.comboStep + 1) % t.mel.combo : 0;
         in.attackTimer = t.mel.duration;
@@ -1619,6 +1625,13 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
     Rect b = in.box(t);
     Rect hit = in.facingLeft ? Rect(b.x - t.mel.range, b.y, t.mel.range + b.w * 0.5f, b.h)
                              : Rect(b.cx(), b.y, t.mel.range + b.w * 0.5f, b.h);
+    if (t.topdown && (is3d || iso)) {
+        // No plano (3D/isométrico): o golpe é na direção em que o personagem olha (qualquer ângulo).
+        float h = in.heading * 3.14159265f / 180.f;
+        float reach = t.mel.range * 0.5f + b.w * 0.5f, half = t.mel.range * 0.6f + b.w * 0.3f;
+        float cx = in.x + std::sin(h) * reach, cy = b.cy() + std::cos(h) * reach;
+        hit = Rect(cx - half, cy - half, half * 2, half * 2);
+    }
     Team myTeam = t.health ? t.hp.team : (t.isPlayer() ? Team::Player : Team::Enemy);
     float dmg = t.mel.damage;
     if (t.isPlayer() && !rpg.enabled) {
@@ -2549,11 +2562,11 @@ void World::processDeaths() {
             int idx = -1;
             for (size_t i = 0; i < instances.size(); ++i) if (instances[i].uid == uid) idx = (int)i;
             if (idx < 0) continue;
-            // RPG: EXP e ouro do inimigo derrotado.
-            if (rpg.enabled && types[(size_t)instances[(size_t)idx].type].rpgEnemy) {
-                const Instance& d = instances[(size_t)idx];
-                if (d.rpgGold > 0 && !rpg.goldItem.empty()) state.items[rpg.goldItem] += (int)std::lround(d.rpgGold);
-                gainExp(std::round(d.rpgExp));
+            // Inimigo derrotado: conta, e com RPG dá EXP (ou solta uma gema) e ouro.
+            {
+                Instance& d = instances[(size_t)idx];
+                const TypeRT& dt2 = types[(size_t)d.type];
+                if (dt2.health && dt2.hp.team != Team::Player && dt2.hp.team != Team::Neutral) onEnemyKilled(d, dt2);
             }
             for (auto& r : rules_) {
                 if (r.kind == TriggerKind::Death && (r.typeA < 0 || r.typeA == instances[(size_t)idx].type))
@@ -2977,6 +2990,7 @@ double World::varValue(const std::string& name) const {
         return it == state.quests.end() ? 0 : it->second;
     }
     auto it = state.globals.find(name);
+    if (it == state.globals.end() && (name == "nivel" || name == "nível")) return state.level;   // nível do jogador (RPG)
     return it == state.globals.end() ? 0 : it->second;
 }
 
@@ -3197,6 +3211,11 @@ bool World::saveGame() {
     for (auto& kv : state.equipped) eq[kv.first] = kv.second;
     j["globals"] = g; j["items"] = it; j["quests"] = q; j["equipped"] = eq;
     j["class"] = state.cls; j["level"] = state.level; j["exp"] = state.exp; j["mp"] = state.mp;
+    Json sl = Json::object(), pl = Json::object(), slots = Json::array();
+    for (auto& kv : state.skillLv) sl[kv.first] = kv.second;
+    for (auto& kv : state.passiveLv) pl[kv.first] = kv.second;
+    for (auto& id : state.slots) slots.push(id);
+    j["skillLevels"] = sl; j["passiveLevels"] = pl; j["slots"] = slots;
     return writeTextFile(savePath, j.dump(1));
 }
 
@@ -3214,6 +3233,9 @@ bool World::loadGame() {
     state.level = std::max(1, j.getInt("level", 1));
     state.exp = j.getNum("exp", 0);
     state.mp = (float)j.getNum("mp", -1);
+    for (auto& m : j.get("skillLevels").members()) state.skillLv[m.first] = m.second.integer();
+    for (auto& m : j.get("passiveLevels").members()) state.passiveLv[m.first] = m.second.integer();
+    for (auto& s : j.get("slots").items()) state.slots.push_back(s.str(""));
     std::string scene = j.getStr("scene");
     if (!findById(proj_->get("scenes"), scene)) scene = proj_->get("settings").getStr("startScene");
     dialog = DialogState();
@@ -3242,8 +3264,8 @@ void World::newGame() {
 
 void World::update(float dt) {
     dt = std::min(dt, 0.1f);
-    if (dialog.active || ended || paused) {
-        // Diálogo aberto, tela de fim ou menu de pausa: o jogo fica parado.
+    if (dialog.active || ended || paused || levelUp.active) {
+        // Diálogo aberto, tela de fim, menu de pausa ou menu de subir de nível: o jogo fica parado.
         accumulator_ = 0;
         return;
     }
@@ -3325,6 +3347,10 @@ void World::step(float dt) {
         solidRects_.push_back(instances[i].box(t));
         solidOwners_.push_back((int)i);
     }
+    // Bullet heaven: hordas, gemas de EXP e a grade de vizinhos da multidão.
+    updateHorde(dt);
+    updateGems(dt);
+    buildCrowdGrid();
 
     for (size_t i = 0; i < instances.size(); ++i) {
         Instance& in = instances[i];
@@ -3337,6 +3363,7 @@ void World::step(float dt) {
         if (in.dashTime > 0) {   // investida de um poder
             in.dashTime -= dt;
             in.vx = in.dashVx;
+            if (t.topdown) in.vy = in.dashVy;
             if (t.gravity() > 0 && in.vy > 0) in.vy = 0;
         }
         else if (t.ai) controlAI(in, t, dt);
@@ -3514,7 +3541,7 @@ void World::updateCutscene(float dt) {
             done = !dialog.active;
         } else if (ty == "csText") {
             if (first && !cutscene.skipping) {
-                messages.push_back({s.getStr("text"), std::max(0.2f, secs)});
+                messages.push_back({interpolate(s.getStr("text")), std::max(0.2f, secs)});
                 if (messages.size() > 4) messages.erase(messages.begin());
             }
             done = cutscene.skipping || cutscene.t >= secs;

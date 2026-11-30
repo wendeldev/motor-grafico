@@ -370,10 +370,70 @@ public class HudView extends View {
         c.drawText(b.optString("name"), (getWidth() - tw) / 2, y + h + 15 * density, text);
     }
 
+    /**
+     * Horda (bullet heaven): tempo e abates no alto, no meio; os poderes automáticos aprendidos como ícones com
+     * nível e a recarga (fatia escura), embaixo do tempo.
+     */
+    private void drawHorde(Canvas c) {
+        if (!data.has("time") && !data.has("autoSkills")) return;
+        float cx = getWidth() / 2f, y = 30 * density;
+        if (data.has("time")) {
+            int s = data.optInt("time");
+            String t = String.format(java.util.Locale.US, "%02d:%02d", s / 60, s % 60);
+            String k = "☠ " + data.optInt("kills");
+            text.setTextSize(22 * density);
+            text.setFakeBoldText(true);
+            float tw = text.measureText(t);
+            text.setTextSize(15 * density);
+            float kw = text.measureText(k);
+            float w = tw + kw + 34 * density, h = 34 * density;
+            fill.setColor(0x88000000);
+            c.drawRoundRect(new RectF(cx - w / 2, y - h + 8 * density, cx + w / 2, y + 8 * density), h / 2, h / 2, fill);
+            text.setTextSize(22 * density);
+            text.setColor(0xFFFFE6B0);
+            c.drawText(t, cx - w / 2 + 14 * density, y, text);
+            text.setTextSize(15 * density);
+            text.setColor(0xFFE0D6C6);
+            c.drawText(k, cx - w / 2 + 20 * density + tw, y - 2 * density, text);
+            text.setFakeBoldText(false);
+            y += 26 * density;
+        }
+        JSONArray a = data.optJSONArray("autoSkills");
+        if (a == null || a.length() == 0) return;
+        float r = 15 * density, gap = 8 * density;
+        float x = cx - (a.length() * (2 * r + gap) - gap) / 2 + r;
+        for (int i = 0; i < a.length(); i++, x += 2 * r + gap) {
+            JSONObject o = a.optJSONObject(i);
+            int col = color(o.optString("color", "#ffcc66"), 0xFFFFCC66);
+            fill.setColor(0xAA000000);
+            c.drawCircle(x, y + r, r + 2 * density, fill);
+            fill.setColor((col & 0xFFFFFF) | 0x99000000);
+            c.drawCircle(x, y + r, r, fill);
+            float cd = (float) o.optDouble("cd", 0);
+            if (cd > 0) {
+                fill.setColor(0x99000000);
+                c.drawArc(x - r, y, x + r, y + 2 * r, -90, 360 * cd, true, fill);
+            }
+            String ic = o.optString("icon");
+            if (ic.isEmpty()) ic = o.optString("name", "?").substring(0, 1);
+            text.setTextSize(r * 1.1f);
+            text.setColor(Color.WHITE);
+            float iw = text.measureText(ic);
+            c.drawText(ic, x - iw / 2, y + r + r * 0.38f, text);
+            int lv = o.optInt("level", 1);
+            if (lv > 1) {
+                text.setTextSize(10 * density);
+                text.setColor(0xFFFFE6B0);
+                c.drawText(String.valueOf(lv), x + r * 0.55f, y + 2 * r + 2 * density, text);
+            }
+        }
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         drawPops(c);
         drawBoss(c);
+        drawHorde(c);
         for (int i = 0; i < elements.length(); i++) {
             JSONObject e = elements.optJSONObject(i);
             if (e == null) continue;

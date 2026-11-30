@@ -1,5 +1,7 @@
 // Math.h - tipos geométricos básicos.
 #pragma once
+#include <cstdio>
+#include <string>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -34,6 +36,12 @@ struct Color {
     float r = 1, g = 1, b = 1, a = 1;
     Color() = default;
     Color(float r_, float g_, float b_, float a_ = 1) : r(r_), g(g_), b(b_), a(a_) {}
+    std::string toHex() const {   // "#rrggbb"
+        auto c = [](float v) { int i = (int)(v * 255.f + 0.5f); return i < 0 ? 0 : i > 255 ? 255 : i; };
+        char buf[8];
+        std::snprintf(buf, sizeof buf, "#%02x%02x%02x", c(r), c(g), c(b));
+        return buf;
+    }
     // Aceita "#rrggbb" ou "#rrggbbaa".
     static Color fromHex(const char* s, Color def = Color(0, 0, 0, 1)) {
         if (!s || s[0] != '#') return def;

@@ -1009,7 +1009,7 @@ Json toolTestar(const Json& a, Json& content) {
     const Json& s = findScene(ed.project(), a.getStr("fase"));
     World w;
     startWorld(ed, w, s.getStr("id"));
-    float secs = std::min(300.f, (float)a.getNum("segundos", 10));
+    float secs = std::min(900.f, (float)a.getNum("segundos", 10));
     int frames = (int)(secs * 60);
     bool autoDialog = a.getBool("avancar_dialogos", true);
     bool autopilot = a.getBool("piloto_automatico");
@@ -1021,6 +1021,7 @@ Json toolTestar(const Json& a, Json& content) {
     Json events = Json::array();
     std::string lastScene = w.sceneId, lastMsg;
     int deaths = 0, dialogs = 0;
+    float minHpSeen = 1e9f;
     bool heroAlive = pi >= 0;
     for (int f = 0; f < frames; ++f) {
         float t = f / 60.f;
@@ -1068,6 +1069,18 @@ Json toolTestar(const Json& a, Json& content) {
             }
         }
         for (int i = 0; i < In_Count; ++i) w.setInput(i, in[i]);
+        if (w.levelUp.active) {   // menu de subir de nível: escolhe a carta pedida (ou a 1ª)
+            int pick = 0;
+            const Json& pref = a.get("preferir");
+            for (size_t k = 0; k < w.levelUp.options.size() && pref.isArray(); ++k)
+                for (auto& pid : pref.items())
+                    if (w.levelUp.options[k].id == pid.str("")) { pick = (int)k; break; }
+            std::string nm = w.levelUp.options.empty() ? "" : w.levelUp.options[(size_t)pick].name;
+            int lvl = w.levelUp.options.empty() ? 0 : w.levelUp.options[(size_t)pick].level;
+            w.chooseLevelUp(pick);
+            events.push("t=" + std::to_string((int)t) + "s nível " + std::to_string(w.state.level) + ": escolheu " + nm +
+                        " (nv " + std::to_string(lvl) + ")");
+        }
         if (w.dialog.active && autoDialog) {
             ++dialogs;
             if (w.dialogChoiceTexts().empty()) w.dialogAdvance(-1);
@@ -1085,6 +1098,7 @@ Json toolTestar(const Json& a, Json& content) {
             events.push("t=" + std::to_string((int)t) + "s mensagem: " + lastMsg);
         }
         Instance* h = heroUid >= 0 ? w.findInstance(heroUid) : nullptr;
+        if (h && a.getBool("vida_infinita")) { minHpSeen = std::min(minHpSeen, h->hp); h->hp = w.effectiveMaxHp(*h); }
         if (h) { maxX = std::max(maxX, h->x); minX = std::min(minX, h->x); heroAlive = true; }
         else if (heroAlive) {
             ++deaths;
@@ -1102,7 +1116,26 @@ Json toolTestar(const Json& a, Json& content) {
     r["andouParaDireita"] = std::round(maxX - startX);
     r["andouParaEsquerda"] = std::round(startX - minX);
     r["mortes"] = deaths;
+    if (a.getBool("vida_infinita") && minHpSeen < 1e9f) r["vidaMinima"] = std::round(minHpSeen);
     r["dialogosAvancados"] = dialogs;
+    if (w.kills > 0 || w.hordeTime > 0) {
+        r["abates"] = w.kills;
+        r["tempoDeHorda"] = std::floor(w.hordeTime);
+        int alive = 0;
+        for (auto& in : w.instances) if (!in.dead && in.type >= 0 && w.types[(size_t)in.type].ai) ++alive;
+        r["inimigosVivos"] = alive;
+    }
+    if (w.rpg.enabled) {
+        Json sk = Json::object();
+        for (auto& kv : w.state.skillLv) sk[kv.first] = kv.second;
+        r["poderes"] = sk;
+        Json ps = Json::object();
+        for (auto& kv : w.state.passiveLv) ps[kv.first] = kv.second;
+        r["passivas"] = ps;
+        Json sl = Json::array();
+        for (auto& id : w.state.slots) sl.push(id);
+        r["botoes"] = sl;
+    }
     r["eventos"] = events;
     if (a.getBool("print_final", true)) content.push(imageContent(renderGameView(w, "teste_final")));
     return r;
@@ -1315,10 +1348,12 @@ std::vector<ToolDef> toolDefs() {
          "e um print do fim (e dos segundos em 'prints'). Diálogos avançam sozinhos (1ª escolha) se avancar_dialogos. "
          "piloto_automatico=true (plataforma): anda para a direita pulando buracos, paredes e inimigos e atacando — bom para "
          "saber se dá para atravessar a fase.",
-         {{"projeto", proj}, {"fase", fase}, {"segundos", schemaProp("number", "até 300")}, {"roteiro", objArr},
+         {{"projeto", proj}, {"fase", fase}, {"segundos", schemaProp("number", "até 900")}, {"roteiro", objArr},
           {"prints", withDesc(numArr, "segundos em que tirar print")}, {"avancar_dialogos", schemaProp("boolean", "")},
           {"print_final", schemaProp("boolean", "")}, {"piloto_automatico", schemaProp("boolean", "")},
-          {"teleportes", withDesc(objArr, "[{t (segundos), x, y (tiles)}]: põe o herói num lugar (para testar conversas e áreas)")}},
+          {"teleportes", withDesc(objArr, "[{t (segundos), x, y (tiles)}]: põe o herói num lugar (para testar conversas e áreas)")},
+          {"preferir", withDesc(strArr, "menu de subir de nível: ids de poderes/passivas a escolher quando aparecerem (senão a 1ª carta)")},
+          {"vida_infinita", schemaProp("boolean", "o herói não morre (para medir a horda)")}},
          {"projeto"}},
         {"print",
          "Imagem da fase. modo 'fase' (padrão): recorte em tiles x, y, largura, altura (padrão: fase inteira). modo 'jogo': o "

@@ -139,6 +139,7 @@ public class RpgDialog {
                         Proj.put(r, "goldItem", v);
                     }
                 }));
+                buildChoices(act, project, r, box, rebuild[0]);
             }
         };
         rebuild[0].run();
@@ -155,5 +156,120 @@ public class RpgDialog {
                 })
                 .setNegativeButton("Cancelar", null)
                 .show();
+    }
+
+    static final String[] STATS = {"damage", "cooldown", "area", "speed", "maxHp", "magnet", "regen", "armor", "exp", "count"};
+    static final String[] STAT_LABELS = {"Dano (+fração)", "Recarga (−fração)", "Área (+fração)", "Velocidade (+fração)",
+            "Vida máxima (+fração)", "Ímã das gemas (+fração)", "Regeneração (vida/s)", "Armadura (+defesa)", "EXP (+fração)",
+            "Projéteis/golpes (+N)"};
+
+    /** Bullet heaven: menu de escolhas ao subir de nível, poderes iniciais, gema de EXP e passivas. */
+    private static void buildChoices(final EditorActivity act, final JSONObject project, final JSONObject r, LinearLayout box,
+                                     final Runnable rebuild) {
+        box.addView(Ui.header(act, "Subir de nível com escolhas (bullet heaven)"));
+        box.addView(Ui.hint(act, "Ao subir de nível o jogo pausa e mostra cartas: aprender ou evoluir um poder, ou uma passiva. "
+                + "Os poderes manuais aprendidos vão para os botões Poder 1..6; os automáticos atacam sozinhos."));
+        box.addView(Ui.check(act, "Menu de escolhas ao subir de nível", r.optBoolean("levelChoices"), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(r, "levelChoices", v);
+                rebuild.run();
+            }
+        }));
+        if (!r.optBoolean("levelChoices")) return;
+        box.addView(Ui.stepper(act, "Cartas por nível", r.optDouble("choiceCount", 3), 1, 4, 1, ObjectTypesDialog.setter(r, "choiceCount")));
+        box.addView(Proj.refChoice(act, project, "Inimigos soltam gema (tipo com \"Gema de EXP\"; vazio = EXP direta)", "type",
+                r.optString("gemType"), new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(r, "gemType", v);
+                    }
+                }));
+        // Poderes iniciais.
+        final JSONArray skills = project.optJSONArray("skills");
+        if (skills != null && skills.length() > 0) {
+            box.addView(Ui.label(act, "Começa sabendo:"));
+            JSONArray st = r.optJSONArray("startSkills");
+            final java.util.Set<String> start = new java.util.HashSet<>();
+            for (int i = 0; st != null && i < st.length(); i++) start.add(st.optString(i));
+            for (int i = 0; i < skills.length(); i++) {
+                final String id = skills.optJSONObject(i).optString("id");
+                box.addView(Ui.check(act, skills.optJSONObject(i).optString("name"), start.contains(id), new Ui.Callback<Boolean>() {
+                    @Override
+                    public void on(Boolean v) {
+                        if (v) start.add(id); else start.remove(id);
+                        JSONArray a = new JSONArray();
+                        for (int k = 0; k < skills.length(); k++) {
+                            String sid = skills.optJSONObject(k).optString("id");
+                            if (start.contains(sid)) a.put(sid);
+                        }
+                        Proj.put(r, "startSkills", a);
+                    }
+                }));
+            }
+        }
+        // Passivas.
+        box.addView(Ui.header(act, "Passivas"));
+        JSONArray ps = r.optJSONArray("passives");
+        if (ps == null) {
+            ps = new JSONArray();
+            Proj.put(r, "passives", ps);
+        }
+        final JSONArray passives = ps;
+        final java.util.List<String> stats = java.util.Arrays.asList(STATS), labels = java.util.Arrays.asList(STAT_LABELS);
+        for (int i = 0; i < passives.length(); i++) {
+            final JSONObject p = passives.optJSONObject(i);
+            final int idx = i;
+            box.addView(Ui.textField(act, "Nome", p.optString("name"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(p, "name", v);
+                }
+            }));
+            box.addView(Ui.choice(act, "Atributo", stats, labels, p.optString("stat", "damage"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(p, "stat", v);
+                }
+            }));
+            box.addView(Ui.stepper(act, "Por nível", p.optDouble("amount", 0.1), 0, 100, 0.01, ObjectTypesDialog.setter(p, "amount")));
+            box.addView(Ui.stepper(act, "Nível máximo", p.optDouble("maxLevel", 5), 1, 20, 1, ObjectTypesDialog.setter(p, "maxLevel")));
+            box.addView(Ui.textField(act, "Ícone e cor (ex.: ⚔ #ff9040)", (p.optString("icon") + " " + p.optString("color")).trim(),
+                    new Ui.Callback<String>() {
+                        @Override
+                        public void on(String v) {
+                            String[] parts = v.trim().split("\\s+");
+                            Proj.put(p, "icon", parts.length > 0 ? parts[0] : "");
+                            Proj.put(p, "color", parts.length > 1 ? parts[1] : "");
+                        }
+                    }));
+            box.addView(Ui.textField(act, "Descrição", p.optString("description"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(p, "description", v);
+                }
+            }));
+            box.addView(Ui.button(act, "Excluir passiva", new Runnable() {
+                @Override
+                public void run() {
+                    passives.remove(idx);
+                    rebuild.run();
+                }
+            }));
+            box.addView(Ui.divider(act));
+        }
+        box.addView(Ui.button(act, "+ Passiva", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject p = new JSONObject();
+                Proj.put(p, "id", "passiva" + (passives.length() + 1) + "_" + System.currentTimeMillis() % 10000);
+                Proj.put(p, "name", "Passiva " + (passives.length() + 1));
+                Proj.put(p, "stat", "damage");
+                Proj.put(p, "amount", 0.1);
+                Proj.put(p, "maxLevel", 5);
+                passives.put(p);
+                rebuild.run();
+            }
+        }));
     }
 }

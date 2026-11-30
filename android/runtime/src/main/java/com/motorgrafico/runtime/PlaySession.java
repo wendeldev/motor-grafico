@@ -65,6 +65,7 @@ public class PlaySession {
     private LinearLayout pauseMenu;
     private final View fadeView;           // escurecer/clarear das cutscenes
     private final TextView narration;      // textos da cutscene com a tela escura: por cima do escuro (abertura)
+    private final LevelUpView levelUpView;  // menu de subir de nível (bullet heaven)
     private final TransitionView transitionView;   // transição entre fases
     private boolean transitionActive;
     private final Button skipBtn;          // "Pular" cutscene
@@ -188,6 +189,13 @@ public class PlaySession {
             }
         });
 
+        levelUpView = new LevelUpView(ctx);
+        levelUpView.setListener(new LevelUpView.Listener() {
+            @Override
+            public void onChoose(int index) {
+                command("{\"cmd\":\"levelUp\",\"choice\":" + index + "}");
+            }
+        });
         endScreen = new LinearLayout(ctx);
         endScreen.setOrientation(LinearLayout.VERTICAL);
         endScreen.setGravity(Gravity.CENTER);
@@ -348,6 +356,7 @@ public class PlaySession {
         dl.setMargins(m, m, m, m);
         container.addView(dialogBox, dl);
         dialogBox.setVisibility(View.GONE);
+        container.addView(levelUpView, new FrameLayout.LayoutParams(-1, -1));
         container.addView(endScreen, new FrameLayout.LayoutParams(-1, -1));
         endScreen.setVisibility(View.GONE);
         container.addView(stats, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
@@ -407,6 +416,7 @@ public class PlaySession {
         container.removeView(hud);
         container.removeView(message);
         container.removeView(dialogBox);
+        container.removeView(levelUpView);
         container.removeView(endScreen);
         container.removeView(stats);
         container.removeView(gear);
@@ -458,6 +468,14 @@ public class PlaySession {
         int code = e.getKeyCode();
         boolean down = e.getAction() == KeyEvent.ACTION_DOWN, repeat = e.getRepeatCount() > 0;
         String action = InputMapper.actionFor(code);
+        if (levelUpView.isShowing() && pauseMenu == null) {   // menu de subir de nível: ◀ ▶ e A/Enter
+            if (down && !repeat) {
+                boolean confirm = code == InputMapper.KEYCODE_BUTTON_A || code == InputMapper.KEYCODE_ENTER
+                        || "jump".equals(action) || "attack".equals(action);
+                levelUpView.key(action, confirm);
+            }
+            return action != null || code == InputMapper.KEYCODE_ENTER;
+        }
         View menu = pauseMenu != null ? pauseMenu : endScreen.getVisibility() == View.VISIBLE ? endScreen
                   : dialogBox.getVisibility() == View.VISIBLE ? dialogBox : null;
         if (menu != null) {
@@ -824,6 +842,12 @@ public class PlaySession {
         }
         updateDialog(g.optJSONObject("dialog"));
         updateEnd(g.optBoolean("ended"), g.optString("endedText"));
+        JSONObject lu = g.optJSONObject("levelUp");
+        if (lu != null && !levelUpView.isShowing()) {   // o jogo pausou: solta os botões e o joystick
+            controls.releaseAll();
+            pad.releaseAll();
+        }
+        levelUpView.update(lu);
     }
 
     private void updateDialog(JSONObject d) {

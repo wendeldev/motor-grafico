@@ -20,6 +20,7 @@ set(MG_CORE_SOURCES
     src/game/Catalog.cpp
     src/game/Project.cpp
     src/game/World.cpp
+    src/game/Horde.cpp
     src/render/Image.cpp
     src/render/SceneRenderer.cpp
     src/render/Scene3D.cpp

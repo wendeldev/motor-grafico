@@ -33,6 +33,20 @@ bool makeBuiltin(const std::string& name, Image& out) {
             }
         return true;
     }
+    if (name == "ring") {   // anel de borda suave (efeitos de poder no chão)
+        out.w = out.h = 64;
+        out.rgba.assign(64 * 64 * 4, 255);
+        for (int y = 0; y < 64; ++y)
+            for (int x = 0; x < 64; ++x) {
+                float dx = (x + 0.5f) / 32.f - 1.f, dy = (y + 0.5f) / 32.f - 1.f;
+                float d = std::sqrt(dx * dx + dy * dy);
+                float ring = std::exp(-(d - 0.82f) * (d - 0.82f) * 90.f);
+                float fill = d < 0.82f ? 0.22f * d : 0.f;
+                float a = d >= 1 ? 0.f : std::min(1.f, ring + fill);
+                out.rgba[(size_t)(y * 64 + x) * 4 + 3] = (uint8_t)(a * 255);
+            }
+        return true;
+    }
     if (name == "diamond" || name == "diamondfill") {
         bool fill = name == "diamondfill";
         out.w = 64;

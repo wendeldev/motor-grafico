@@ -113,8 +113,8 @@ def main():
     tipo("t_caixote", "Caixote", "caixote", 0.75, 0.75)
     heroi = [{"type": "topdown", "speed": 105, "accel": 900, "controlled": True, "jumpSpeed": 0, "gravity3d": 900},
              {"type": "health", "max": 10, "team": "player", "invulnTime": 0.8, "destroyOnDeath": False},
-             {"type": "meleeAttack", "damage": 2, "range": 30, "duration": 0.2, "cooldown": 0.4, "combo": 1,
-              "comboWindow": 0.6, "finisherMul": 1.5},
+             {"type": "meleeAttack", "damage": 2, "range": 34, "duration": 0.2, "cooldown": 0.32, "combo": 3,
+              "comboWindow": 0.6, "finisherMul": 1.8},
              {"type": "cameraFollow", "smoothing": 6, "offsetY": 0},
              # o raio de luz em volta do herói (os mortos têm medo da luz)
              {"type": "light", "color": "#ffd9a8", "radius": 4.5, "intensity": 1.0, "flicker": False, "shadows": False}]
@@ -125,6 +125,34 @@ def main():
         tipo(tid, nome, modelo, 1.6, 1.6, solido=False, minimap="npc")
     tipo("t_porta_cripta", "Porta da cripta (área)", None, 2.4, 1.2, solido=False, sombra=False, minimap="exit",
          extra={"invisible": True})
+    # ---- Etapa 2: a horda do cemitério
+    def morto(tid, nome, modelo, larg, vel, hp, atk, defesa, exp, extra_b=None):
+        comps = [{"type": "enemyAI", "mode": "chase", "speed": vel, "chaseSpeed": vel, "chaseRange": 5000, "gravity": 0,
+                  "contactDamage": 1, "knockback": 120, "turnAtLedges": False},
+                 {"type": "health", "max": 3, "team": "enemy", "invulnTime": 0.12, "destroyOnDeath": True},
+                 {"type": "rpgEnemy", "hp": hp, "atk": atk, "def": defesa, "exp": exp, "gold": 0}]
+        comps += extra_b or []
+        tipo(tid, nome, modelo, larg, larg * 0.8, solido=False, comps=comps, extra={"modelBlend": 0.12})
+    morto("t_esqueleto", "Esqueleto", "esqueleto", 0.6, 46, 14, 4, 0, 3)
+    morto("t_zumbi", "Zumbi", "zumbi", 0.65, 32, 26, 6, 1, 4)
+    morto("t_carnical", "Carniçal", "carnical", 0.7, 72, 16, 7, 0, 5)
+    morto("t_espectro", "Espectro", "espectro", 0.6, 56, 12, 5, 0, 4)
+    morto("t_cavaleiro", "Cavaleiro Ossudo", "cavaleiro_ossudo", 0.9, 38, 220, 12, 4, 45,
+          [{"type": "light", "color": "#ff4030", "radius": 2.5, "intensity": 0.9, "flicker": True, "shadows": False}])
+    tipo("t_gema", "Gema de EXP", "gema", 0.35, 0.35, solido=False, sombra=False, minimap="item",
+         comps=[{"type": "expGem", "value": 1, "magnet": 4.5, "speed": 300}])
+    tipo("t_horda", "Gerador de hordas (cemitério)", None, 1, 1, solido=False, sombra=False, minimap="",
+         comps=[{"type": "hordeSpawner", "type1": "t_esqueleto", "type2": "t_zumbi", "after2": 40, "type3": "t_carnical",
+                 "after3": 110, "rateStart": 0.9, "rateEnd": 6.5, "rampSeconds": 270, "maxAlive": 130, "minDistance": 10,
+                 "maxDistance": 14, "eliteType": "t_cavaleiro", "eliteEvery": 70, "stopVariable": "amanheceu",
+                 "growthPerMinute": 0.45}],
+         extra={"invisible": True})
+    tipo("t_horda2", "Gerador de espectros", None, 1, 1, solido=False, sombra=False, minimap="",
+         comps=[{"type": "hordeSpawner", "type1": "t_espectro", "rateStart": 0, "rateEnd": 1.2, "rampSeconds": 300,
+                 "maxAlive": 130, "minDistance": 11, "maxDistance": 14, "eliteEvery": 0, "stopVariable": "amanheceu",
+                 "growthPerMinute": 0.45}],
+         extra={"invisible": True})
+    tipo("t_mausoleu", "Mausoléu", "mausoleu", 3.2, 3.6)
     mcp("alterar", projeto=P, operacoes=ops)
 
     # ------------------------------------------------------------------ fase: a vila à noite
@@ -331,10 +359,11 @@ def main():
         {"type": "cameraShake", "intensity": 4, "seconds": 1.5},
         {"type": "csText", "text": "Do outro lado, algo arranha a madeira. E um sino que não existe mais começa a tocar.",
          "seconds": 5},
-        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
-        {"type": "csText", "text": "Fim do começo.\n\nA descida à cripta continua na próxima etapa.", "seconds": 5},
-        {"type": "csCamera", "target": "back", "zoom": 1, "seconds": 0, "wait": True},
-        {"type": "csFade", "mode": "in", "color": "#000000", "seconds": 1.5},
+        {"type": "csCamera", "target": "point", "x": 37, "y": 6, "zoom": 1.2, "seconds": 2, "wait": True},
+        {"type": "csText", "text": "No cemitério, a terra se mexe. Mãos ossudas rasgam o chão.", "seconds": 4},
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 1.5},
+        {"type": "csText", "text": "Os mortos não vão esperar a porta abrir.\n\nSobreviva até o amanhecer.", "seconds": 5},
+        {"type": "goToScene", "scene": "cemiterio"},
     ]}
     missao = {"id": "q_chama", "name": "Reacender a Chama", "autoComplete": True, "rewards": [],
               "description": "A Chama do Selo se apagou e os mortos despertaram. Descubra o que aconteceu em Valtorre e vá até a "
@@ -345,8 +374,10 @@ def main():
                              {"text": "Ouça Nina", "var": "ouviu_nina", "target": 1},
                              {"text": "Vá até a porta da capela", "var": "chegou_capela", "target": 1}]}
 
+    vila = mcp("resumo", projeto=P)["fases"][0]["id"]
+
     def evento(nome, gatilho, acoes, cond=None):
-        return {"op": "adicionar", "caminho": "events", "valor": {"name": nome, "enabled": True, "scene": "", "trigger": gatilho,
+        return {"op": "adicionar", "caminho": "events", "valor": {"name": nome, "enabled": True, "scene": vila, "trigger": gatilho,
                                                                    "conditions": cond or [], "actions": acoes}}
 
     def area(tid):
@@ -372,8 +403,181 @@ def main():
                    [{"type": "globalVar", "name": "conversas", "op": ">=", "value": 4},
                     {"type": "globalVar", "name": "chegou_capela", "op": "==", "value": 0}])]
     mcp("alterar", projeto=P, operacoes=ops)
+    etapa2(mcp, chao, luz)
     print(json.dumps(mcp("validar", projeto=P), ensure_ascii=False))
     return mcp
+
+
+# ====================================================================== Etapa 2: a horda do cemitério
+
+def poder(pid, nome, tipo_, icone, cor, desc, auto=False, mp=0, cd=2.0, dano=1.5, alcance=120, raio=30, vel=360, qtd=1,
+          dur=0.4, acertos=1, empurrao=140, abertura=0.3, atravessa=False, cura=0.3, max_nv=5, nv_dano=0.25, nv_cd=0.07,
+          nv_area=0.1, nv_qtd=0):
+    return {"id": pid, "name": nome, "kind": tipo_, "icon": icone, "color": cor, "description": desc, "auto": auto, "mp": mp,
+            "cooldown": cd, "damageMul": dano, "range": alcance, "radius": raio, "speed": vel, "count": qtd, "duration": dur,
+            "hits": acertos, "knockback": empurrao, "spread": abertura, "pierce": atravessa, "heal": cura, "maxLevel": max_nv,
+            "levelDamage": nv_dano, "levelCooldown": nv_cd, "levelArea": nv_area, "levelCount": nv_qtd, "unlockLevel": 1}
+
+
+PODERES = [
+    # Automáticos ("armas"): atacam sozinhos.
+    poder("dardo_luz", "Dardo de Luz", "projectile", "✦", "#ffe08a", "Dispara no inimigo mais perto.", auto=True,
+          cd=0.9, dano=1.1, alcance=300, raio=10, vel=420, nv_qtd=0, nv_cd=0.1),
+    poder("laminas", "Lâminas Benditas", "orbit", "⚔", "#9fd0ff", "Lâminas giram em volta de você.", auto=True,
+          cd=7, dano=0.8, alcance=62, raio=22, vel=300, qtd=2, dur=4.5, nv_qtd=1),
+    poder("corrente", "Corrente de Raios", "chain", "⚡", "#b48cff", "Um raio que salta de inimigo em inimigo.",
+          auto=True, cd=2.4, dano=1.4, alcance=200, raio=40, qtd=3, nv_qtd=1),
+    poder("chama", "Chama Sagrada", "aura", "🔥", "#ff7a3a", "Fogo em volta que queima quem chega perto.", auto=True,
+          cd=9, dano=0.5, raio=70, dur=5, acertos=10, empurrao=40, nv_area=0.15),
+    poder("brasas", "Chuva de Brasas", "rain", "☄", "#ffa040", "Brasas caem sobre os inimigos.", auto=True,
+          cd=3.6, dano=1.6, alcance=260, raio=34, qtd=3, nv_qtd=1),
+    # Manuais (botões Poder 1..6).
+    poder("onda_luz", "Onda de Luz", "area", "✺", "#fff1b0", "Explosão de luz em volta. Toque no botão.", mp=14,
+          cd=5, dano=2.4, alcance=0, raio=95, dur=0.4, empurrao=260),
+    poder("passo", "Passo Sombrio", "dash", "➶", "#b88cff", "Avança atravessando a horda, sem levar dano.", mp=6,
+          cd=3, dano=1.2, alcance=150, raio=26, vel=620),
+    poder("lanca", "Lança Celeste", "projectile", "➹", "#8fe3ff", "Leque de lanças que atravessam inimigos.", mp=12,
+          cd=4, dano=2.0, alcance=380, raio=14, vel=520, qtd=5, abertura=0.5, atravessa=True, nv_qtd=1),
+    poder("bencao", "Bênção de Lyra", "heal", "✚", "#7dffa0", "Recupera parte da vida.", mp=20, cd=18, cura=0.35,
+          max_nv=3, nv_cd=0.15),
+    poder("escudo", "Escudo de Fé", "shield", "⛨", "#d9e6ff", "Reduz o dano recebido por alguns segundos.", mp=15, cd=20,
+          dur=6, max_nv=3, nv_cd=0.15),
+    poder("furia", "Fúria do Vigilante", "fury", "♛", "#ff5050", "Seus golpes ficam muito mais fortes por um tempo.",
+          mp=25, cd=26, dano=1.8, dur=8, max_nv=3, nv_cd=0.12),
+]
+
+PASSIVAS = [
+    ("forca", "Força", "damage", 0.15, 5, "⚔", "#ff9040", "+15% de dano em tudo."),
+    ("agilidade", "Agilidade", "speed", 0.08, 5, "»", "#9fffb0", "+8% de velocidade."),
+    ("vigor", "Vigor", "maxHp", 0.15, 5, "♥", "#ff5a6a", "+15% de vida máxima."),
+    ("foco", "Foco", "cooldown", 0.08, 5, "⌛", "#9fd0ff", "Poderes recarregam 8% mais rápido."),
+    ("alcance", "Alcance", "area", 0.12, 5, "◎", "#ffd27a", "+12% de área dos poderes."),
+    ("ima", "Ímã", "magnet", 0.4, 4, "✧", "#7fd8ff", "Puxa as gemas de mais longe."),
+    ("regeneracao", "Regeneração", "regen", 0.6, 5, "✚", "#7dffa0", "Recupera vida aos poucos."),
+    ("armadura", "Armadura", "armor", 2.0, 5, "⛨", "#c0c8d8", "+2 de defesa."),
+    ("sabedoria", "Sabedoria", "exp", 0.12, 5, "★", "#fff08a", "+12% de EXP."),
+    ("multiplicar", "Multiplicar", "count", 1, 2, "✶", "#ffb0f0", "+1 projétil, lâmina, salto ou brasa."),
+]
+
+
+def etapa2(mcp, chao, luz_vila):
+    ops = []
+    for s in PODERES:
+        ops.append({"op": "adicionar", "caminho": "skills", "valor": s})
+    passivas = [{"id": i, "name": n, "stat": st, "amount": a, "maxLevel": mx, "icon": ic, "color": c, "description": d}
+                for (i, n, st, a, mx, ic, c, d) in PASSIVAS]
+    ops.append({"op": "definir", "caminho": "rpg", "valor": {
+        "enabled": True, "startClass": "andarilho", "expBase": 10, "expPow": 1.17, "maxLevel": 60, "mpRegen": 0.045,
+        "defWeight": 0.9, "critMul": 2,
+        "classes": [{"id": "andarilho", "name": "Andarilho", "hp": 100, "hpLv": 6, "mp": 50, "mpLv": 3, "atk": 10,
+                     "atkLv": 1.2, "def": 2, "defLv": 0.3, "crit": 0.06, "slots": []}],
+        "levelChoices": True, "choiceCount": 3, "gemType": "t_gema", "startSkills": ["dardo_luz", "onda_luz"],
+        "passives": passivas, "enemyPerLevel": 0.08}})
+    # Controles: joystick à esquerda; ataque grande à direita e os 6 poderes em arco em volta dele.
+    controles = [{"label": "◎", "action": "left", "kind": "stick", "x": 0.13, "y": 0.74, "r": 0.13},
+                 {"label": "⚔", "action": "attack", "x": 0.88, "y": 0.78, "r": 0.095},
+                 {"label": "✋", "action": "action1", "x": 0.95, "y": 0.5, "r": 0.05}]
+    arco = [(0.735, 0.86), (0.72, 0.68), (0.775, 0.52), (0.88, 0.47), (0.66, 0.53), (0.62, 0.75)]
+    for i, (x, y) in enumerate(arco):
+        controles.append({"label": str(i + 1), "action": "skill%d" % (i + 1), "x": x, "y": y, "r": 0.058})
+    ops.append({"op": "definir", "caminho": "touchControls", "valor": controles})
+    ops.append({"op": "definir", "caminho": "hud", "valor": {"elements": [
+        {"kind": "level", "x": 0.02, "y": 0.02, "size": 0.9, "color": "#ffe6b0"},
+        {"kind": "health", "style": "bar", "label": "Vida", "x": 0.02, "y": 0.075, "size": 1.1, "color": "#ff5a6e"},
+        {"kind": "mp", "label": "MP", "x": 0.02, "y": 0.125, "size": 1.0, "color": "#5f9dff"},
+        {"kind": "exp", "label": "EXP", "x": 0.02, "y": 0.17, "size": 0.8, "color": "#ffd36b"},
+        {"kind": "quests", "x": 0.72, "y": 0.03, "size": 0.75, "color": "#ffffff"}]}})
+    # A fase do cemitério: arena aberta à noite, com mausoléus, lápides e árvores mortas.
+    cols, rows = 56, 56
+    luz = dict(luz_vila)
+    luz.update({"fogStart": 9, "fogEnd": 24, "ambient": 0.36, "ambientColor": "#6c78a8", "sunIntensity": 0.5,
+                "sunColor": "#b4c4ff", "skyHorizon": "#2a2140", "skyTop": "#06050c"})
+    ops.append({"op": "adicionar", "caminho": "scenes", "valor": {
+        "id": "cemiterio", "name": "Cemitério de Valtorre", "cols": cols, "rows": rows, "tileSize": 32, "projection": "3d",
+        "bgColor": "#0a0812", "camera3d": {"yaw": 0, "pitch": 55, "distance": 10.5, "fov": 50}, "lighting": luz,
+        "level": 1,
+        "layers": [{"name": "Chão", "kind": "tiles", "tileset": chao, "solid": False},
+                   {"name": "Muralha", "kind": "tiles", "tileset": chao, "solid": True, "height3d": 1.4},
+                   {"name": "Objetos", "kind": "objects"}],
+        "instances": []}})
+    mcp("alterar", projeto=P, operacoes=ops)
+    # chão: terra de cemitério com manchas de grama e trilhas
+    rnd = random.Random(21)
+    mapa = [[5] * cols for _ in range(rows)]
+    for _ in range(34):   # manchas de grama (em vez de quadradinhos soltos)
+        bx, by, br = rnd.uniform(0, cols), rnd.uniform(0, rows), rnd.uniform(1.5, 4.5)
+        for y in range(max(0, int(by - br)), min(rows, int(by + br) + 1)):
+            for x in range(max(0, int(bx - br)), min(cols, int(bx + br) + 1)):
+                if (x - bx) ** 2 + (y - by) ** 2 <= br * br * rnd.uniform(0.7, 1.0):
+                    mapa[y][x] = 1 if rnd.random() < 0.35 else 0
+    for k in range(cols):
+        for w in (27, 28):
+            mapa[w][k] = 2
+            mapa[k][w] = 2
+    legenda = {str(i): i for i in range(8)}
+    mcp("pintar", projeto=P, fase="cemiterio", camada="Chão", x=0, y=0, linhas=["".join(str(t) for t in r) for r in mapa],
+        legenda=legenda)
+    muro = [[" "] * cols for _ in range(rows)]
+    for k in range(cols):
+        muro[0][k] = muro[rows - 1][k] = muro[k][0] = muro[k][cols - 1] = "M"
+    mcp("pintar", projeto=P, fase="cemiterio", camada="Muralha", x=0, y=0, linhas=["".join(r) for r in muro], legenda={"M": 4})
+    objs = []
+
+    def pos(nome, cx, cy, giro=0):
+        objs.append({"tipo": nome, "x": round(cx * TS, 1), "y": round(cy * TS, 1), "giro": giro})
+
+    pos("Andarilho", 28, 30, 180)
+    pos("Gerador de hordas (cemitério)", 2, 2)
+    pos("Gerador de espectros", 3, 2)
+    for (x, y, g) in ((14, 14, 45), (42, 14, -45), (14, 42, 135), (42, 42, -135), (28, 9, 0)):
+        pos("Mausoléu", x, y, g)
+    for (x, y) in ((20, 20), (36, 20), (20, 36), (36, 36), (28, 18), (28, 38), (18, 28), (38, 28)):
+        pos("Lampião", x, y)
+    for _ in range(70):   # lápides espalhadas (deixando a cruz das trilhas e o centro livres)
+        while True:
+            x, y = rnd.uniform(3, cols - 3), rnd.uniform(3, rows - 3)
+            if abs(x - 28) > 2.5 and abs(y - 28) > 2.5 and (x - 28) ** 2 + (y - 30) ** 2 > 36:
+                break
+        pos("Lápide com cruz" if rnd.random() < 0.35 else "Lápide", x, y, rnd.uniform(-20, 20))
+    for _ in range(16):
+        while True:
+            x, y = rnd.uniform(3, cols - 3), rnd.uniform(3, rows - 3)
+            if abs(x - 28) > 3 and abs(y - 28) > 3:
+                break
+        pos("Árvore morta", x, y, rnd.uniform(0, 360))
+    for (x, y) in ((4, 4), (6, 3), (3, 7), (52, 4), (50, 3), (52, 52), (4, 52), (6, 53), (50, 53)):
+        pos("Pinheiro", x, y, rnd.uniform(0, 360))
+    mcp("colocar_objetos", projeto=P, fase="cemiterio", objetos=objs)
+
+    def evento(nome, cena, gatilho, acoes, cond=None):
+        return {"op": "adicionar", "caminho": "events", "valor": {"name": nome, "enabled": True, "scene": cena,
+                                                                   "trigger": gatilho, "conditions": cond or [],
+                                                                   "actions": acoes}}
+
+    chegada = {"id": "cs_cemiterio", "name": "Chegada ao cemitério", "skippable": True, "steps": [
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 0},
+        {"type": "csFade", "mode": "in", "color": "#000000", "seconds": 1.5},
+        {"type": "message", "text": "Sobreviva até o amanhecer (5:00). Seus poderes atacam sozinhos; ⚔ e os botões são seus.",
+         "seconds": 5},
+    ]}
+    amanhecer = {"id": "cs_amanhecer", "name": "O amanhecer", "skippable": True, "steps": [
+        {"type": "slowMotion", "speed": 0.3, "seconds": 1.5},
+        {"type": "csText", "text": "O primeiro raio de sol toca as lápides...", "seconds": 3},
+        {"type": "csFade", "mode": "out", "color": "#fff1d0", "seconds": 2},
+        {"type": "csText", "text": "Os mortos voltam para a terra. Por enquanto.", "seconds": 4},
+        {"type": "csText", "text": "Você sobreviveu à primeira noite de Valtorre.\n\nNível {nivel} · {abates} mortos derrotados",
+         "seconds": 5},
+        {"type": "endGame", "text": "Fim da Etapa 2 — a descida à cripta vem a seguir."},
+    ]}
+    ops = [{"op": "adicionar", "caminho": "cutscenes", "valor": chegada},
+           {"op": "adicionar", "caminho": "cutscenes", "valor": amanhecer},
+           evento("Cemitério: começo", "cemiterio", {"type": "start"}, [{"type": "playCutscene", "cutscene": "cs_cemiterio"}]),
+           evento("Cemitério: amanhecer", "cemiterio", {"type": "everyFrame"},
+                  [{"type": "setGlobal", "name": "amanheceu", "value": 1},
+                   {"type": "playCutscene", "cutscene": "cs_amanhecer"}],
+                  [{"type": "globalVar", "name": "tempo", "op": ">=", "value": 300},
+                   {"type": "globalVar", "name": "amanheceu", "op": "==", "value": 0}])]
+    mcp("alterar", projeto=P, operacoes=ops)
 
 
 if __name__ == "__main__":

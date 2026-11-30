@@ -94,6 +94,7 @@ struct Model3D {
     std::vector<ModelPart> parts;     // pose de repouso (sem animação)
     Vec3 min, max;                    // caixa que envolve o modelo em repouso
     std::string error;                // vazio = carregou
+    uint64_t serial = 0;              // único por carregamento (cache de poses)
     std::vector<ModelNode> nodes;
     std::vector<ModelRawPart> raw;
     std::vector<ModelSkin> skins;
