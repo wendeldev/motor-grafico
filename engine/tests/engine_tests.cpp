@@ -4810,6 +4810,36 @@ static void testStaticCacheAndPlayerIndex() {
     std::printf("cache 3D: %zu montagens em 13 quadros, %zu triângulos\n", cached.staticCache.rebuilds, cached.triangles());
 }
 
+// "Ver em 3D" no editor com neblina: a câmera do editor fica longe (enquadra o mapa inteiro); a neblina da fase não
+// pode cobrir o mapa todo (bug: só aparecia a cor do céu).
+static void testEditorView3DFog() {
+    Json p = newProject("neblina");
+    Json& sc = p["scenes"][0];
+    sc["cols"] = 50; sc["rows"] = 50; sc["projection"] = "3d";
+    sc["lighting"] = Json::object();
+    sc["lighting"]["fogStart"] = 9; sc["lighting"]["fogEnd"] = 20;   // em tiles, pensada para a câmera do jogo
+    normalizeProject(p);
+    for (auto& c : sc["layers"][1]["tiles"].items()) c = 0;
+    std::string dir = g_out + "/neblina", err;
+    makeDirs(dir);
+    CHECK(saveProject(dir, p, err));
+    Editor ed;
+    ed.setViewport(960, 540, 1);
+    CHECK(ed.openProject(dir, err));
+    Json o = Json::object(); o["cmd"] = "setOption"; o["view3d"] = true;
+    ed.command(o);
+    CHECK(ed.wants3D());
+    DrawList3D d;
+    ed.buildDrawList3D(d);
+    // Distância da câmera do editor até o centro do mapa: precisa estar antes do fim da neblina.
+    Vec3 eye = d.lighting.eye, center = World::to3D(25 * 32, 25 * 32, 0);
+    float dist = (eye - center).length();
+    std::printf("editor 3D: câmera a %.0f px do centro, neblina %.0f..%.0f px\n", dist, d.lighting.fogStart, d.lighting.fogEnd);
+    CHECK(d.lighting.fogEnd > d.lighting.fogStart);   // a neblina continua existindo
+    CHECK(dist < d.lighting.fogStart + 0.5f * (d.lighting.fogEnd - d.lighting.fogStart));
+    CHECK(d.triangles() > 1000);
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5004,6 +5034,7 @@ int main(int argc, char** argv) {
         {"Cena 3D reaproveitada: luzes não se acumulam", testScene3DReuse},
         {"Cache da geometria 3D e jogador guardado", testStaticCacheAndPlayerIndex},
         {"Modelos de jogo (plataforma, vista de cima, 3D)", testTemplates},
+        {"Ver em 3D no editor com neblina mostra o mapa", testEditorView3DFog},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
