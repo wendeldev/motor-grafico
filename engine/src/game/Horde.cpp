@@ -108,6 +108,7 @@ bool World::castSkill(const SkillDef& sk, bool manual) {
     }
     if (rpg.enabled) state.mp -= sk.mp;
     skillCd[sk.id] = cd;
+    queueSound(sk.soundPath, manual ? 0.85f : 0.4f);
     if (flat && target >= 0) {   // vira para o alvo (o modelo 3D olha para onde golpeia)
         pl.heading = std::atan2(aim.x, aim.y) * 57.2957795f;
         if (aim.x < -0.2f) pl.facingLeft = true;
@@ -477,6 +478,7 @@ void World::updateGems(float dt) {
             auto it = g.vars.find("exp");
             gainExp((it != g.vars.end() ? it->second : gt.gemP.value) * (1.0 + passive("exp")));
             g.dead = true;
+            queueSound(gt.pickupSound, 0.35f);
             continue;
         }
         if (d < mag || g.vars.count("puxada")) {

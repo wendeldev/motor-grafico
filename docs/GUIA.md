@@ -423,6 +423,16 @@ Para jogos no estilo "sobreviva à horda" (como *Cinzas de Valtorre*):
   botões sem poder ficam escondidos). Toque na carta, ou use ◀ ▶ e A no controle.
 - Em 3D, os poderes aparecem como anéis e discos de luz no chão, bolas de luz e raios, na **cor do poder**.
 
+## Sons automáticos
+
+Além da ação *Tocar som* nas regras, a engine toca sons sozinha (com um limite para muitos iguais juntos não virarem um
+estouro):
+- **Objetos** (campos `hurtSound`, `deathSound`, `attackSound`, `pickupSound` do tipo): ao levar dano, ao morrer, ao
+  atacar e ao ser pego (gemas, saque). Inimigos soam pela posição (mais baixo longe, esquerda/direita).
+- **Poderes**: campo `sound` (ao lançar; os automáticos tocam mais baixo).
+- **RPG**: `levelUpSound` (subir de nível) e `loot.rareSound` (item raro/lendário caindo).
+- **Música** de cada fase em *Fases → Música*.
+
 ## Saque estilo Diablo (itens gerados)
 
 - **RPG → Saque → Ligar o saque**: inimigos soltam armas, armaduras, elmos, amuletos e anéis **gerados na hora**, com

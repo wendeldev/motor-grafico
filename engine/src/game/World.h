@@ -132,6 +132,7 @@ struct SkillDef {
     float lvDmg = 0.25f, lvCd = 0.07f, lvArea = 0.1f;
     Color color{1, 0.75f, 0.35f, 1};   // cor do efeito em 3D
     std::string desc, icon;
+    std::string soundPath;             // som ao lançar (arquivo resolvido)
 };
 // Passiva escolhida ao subir de nível: soma "amount" por nível no atributo "stat".
 // stat: damage, cooldown, area, speed, maxHp, magnet, regen, armor, exp, count.
@@ -188,7 +189,9 @@ struct RpgConfig {
         float chance = 0.03f;                // por inimigo comum (× "loot" do inimigo); chefe: sempre, e melhor
         std::string dropType;                // tipo do objeto no chão (o saque, com feixe de luz na cor da raridade)
         bool autoEquip = true;               // ao pegar, equipa se for melhor que o atual
+        std::string rareSound;               // arquivo: raro/lendário caindo no chão
     } loot;
+    std::string levelUpSound;                // arquivo: subir de nível
 };
 struct RpgEnemyP { float hp = 30, atk = 6, def = 1, exp = 8, gold = 4; bool boss = false; bool enrage = false; float loot = 1; };
 // Habilidade especial de inimigo (chefes): aviso (windup) e depois o golpe. Pode haver várias no mesmo tipo.
@@ -246,6 +249,8 @@ struct TypeRT {
     HordeP hordeP;
     bool gem = false;               // gema de EXP (atraída pelo jogador, dá EXP ao encostar)
     GemP gemP;
+    // Sons automáticos do tipo (arquivos já resolvidos): ao levar dano, ao morrer, ao atacar e ao ser pego.
+    std::string hurtSound, deathSound, attackSound, pickupSound;
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
     float lightRadius = 160, lightIntensity = 1;
@@ -626,6 +631,10 @@ public:
     std::vector<SoundCmd> soundQueue;
     // Som posicional: volume e lado de um som no ponto (x, y) ouvido pelo jogador (ou centro da câmera).
     void spatial(float x, float y, float range, float& vol, float& pan) const;
+    // Som automático (poder, golpe, dano, morte, item): limitado para muitos iguais juntos não virarem um estouro.
+    void queueSound(const std::string& path, float vol, float x = 0, float y = 0, bool positional = false);
+    std::string soundFile(const std::string& soundId) const;
+    std::map<std::string, float> soundLast_;
     // Sons ambiente em loop (objetos com "Som ambiente") audíveis agora: uid, caminho, volume, lado.
     struct LoopCmd { int uid; std::string path; float vol, pan; };
     std::vector<LoopCmd> ambientLoops() const;

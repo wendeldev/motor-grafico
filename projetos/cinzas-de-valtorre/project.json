@@ -1,7 +1,7 @@
 {
  "format": 1,
  "name": "Cinzas de Valtorre",
- "nextId": 67,
+ "nextId": 103,
  "sheets": [
   {
    "id": "sheet_5",
@@ -17,7 +17,128 @@
   }
  ],
  "animations": [],
- "sounds": [],
+ "sounds": [
+  {
+   "id": "sound_45",
+   "file": "sounds/acerto.wav",
+   "name": "acerto"
+  },
+  {
+   "id": "sound_46",
+   "file": "sounds/bau.wav",
+   "name": "bau"
+  },
+  {
+   "id": "sound_47",
+   "file": "sounds/cura.wav",
+   "name": "cura"
+  },
+  {
+   "id": "sound_48",
+   "file": "sounds/dardo.wav",
+   "name": "dardo"
+  },
+  {
+   "id": "sound_49",
+   "file": "sounds/dor.wav",
+   "name": "dor"
+  },
+  {
+   "id": "sound_50",
+   "file": "sounds/espada.wav",
+   "name": "espada"
+  },
+  {
+   "id": "sound_51",
+   "file": "sounds/espectro.wav",
+   "name": "espectro"
+  },
+  {
+   "id": "sound_52",
+   "file": "sounds/fogo.wav",
+   "name": "fogo"
+  },
+  {
+   "id": "sound_53",
+   "file": "sounds/furia.wav",
+   "name": "furia"
+  },
+  {
+   "id": "sound_54",
+   "file": "sounds/gema.wav",
+   "name": "gema"
+  },
+  {
+   "id": "sound_55",
+   "file": "sounds/gemido.wav",
+   "name": "gemido"
+  },
+  {
+   "id": "sound_56",
+   "file": "sounds/laminas.wav",
+   "name": "laminas"
+  },
+  {
+   "id": "sound_57",
+   "file": "sounds/musica_cemiterio.ogg",
+   "name": "musica_cemiterio"
+  },
+  {
+   "id": "sound_58",
+   "file": "sounds/musica_cripta.ogg",
+   "name": "musica_cripta"
+  },
+  {
+   "id": "sound_59",
+   "file": "sounds/musica_vila.ogg",
+   "name": "musica_vila"
+  },
+  {
+   "id": "sound_60",
+   "file": "sounds/nivel.wav",
+   "name": "nivel"
+  },
+  {
+   "id": "sound_61",
+   "file": "sounds/onda.wav",
+   "name": "onda"
+  },
+  {
+   "id": "sound_62",
+   "file": "sounds/ossos.wav",
+   "name": "ossos"
+  },
+  {
+   "id": "sound_63",
+   "file": "sounds/pancada.wav",
+   "name": "pancada"
+  },
+  {
+   "id": "sound_64",
+   "file": "sounds/passo.wav",
+   "name": "passo"
+  },
+  {
+   "id": "sound_65",
+   "file": "sounds/raio.wav",
+   "name": "raio"
+  },
+  {
+   "id": "sound_66",
+   "file": "sounds/raro.wav",
+   "name": "raro"
+  },
+  {
+   "id": "sound_67",
+   "file": "sounds/rugido.wav",
+   "name": "rugido"
+  },
+  {
+   "id": "sound_68",
+   "file": "sounds/saque.wav",
+   "name": "saque"
+  }
+ ],
  "objectTypes": [
   {
    "id": "t_casa_a",
@@ -575,7 +696,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "attackSound": "sound_50",
+   "hurtSound": "sound_49"
   },
   {
    "id": "t_bertram",
@@ -650,7 +773,7 @@
    "behaviors": [],
    "shadow": true,
    "minimap": "npc",
-   "model": "model_43",
+   "model": "model_44",
    "modelScale": 0.6144,
    "scale": 1,
    "invisible": false,
@@ -734,7 +857,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_62"
   },
   {
    "id": "t_zumbi",
@@ -788,7 +913,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_55"
   },
   {
    "id": "t_carnical",
@@ -842,7 +969,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_62"
   },
   {
    "id": "t_espectro",
@@ -896,7 +1025,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_51"
   },
   {
    "id": "t_cavaleiro",
@@ -958,7 +1089,10 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_62",
+   "attackSound": "sound_50"
   },
   {
    "id": "t_gema",
@@ -986,7 +1120,8 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "pickupSound": "sound_54"
   },
   {
    "id": "t_horda",
@@ -1112,7 +1247,8 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "pickupSound": "sound_68"
   },
   {
    "id": "t_bau",
@@ -1411,7 +1547,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_62"
   },
   {
    "id": "t_zumbi_c",
@@ -1465,7 +1603,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_55"
   },
   {
    "id": "t_carnical_c",
@@ -1519,7 +1659,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_62"
   },
   {
    "id": "t_espectro_c",
@@ -1573,7 +1715,9 @@
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_51"
   },
   {
    "id": "t_cavaleiro_c",
@@ -1632,6 +1776,51 @@
    "scale": 1,
    "invisible": false,
    "modelYaw": 0,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_62",
+   "attackSound": "sound_50"
+  },
+  {
+   "id": "t_dalia",
+   "name": "Dália, a mercadora",
+   "sheet": "",
+   "frame": 0,
+   "w": 45,
+   "h": 45,
+   "behaviors": [],
+   "shadow": true,
+   "minimap": "npc",
+   "model": "model_43",
+   "modelScale": 0.9852,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_poco_area",
+   "name": "Poço (área)",
+   "sheet": "",
+   "frame": 0,
+   "w": 73,
+   "h": 73,
+   "behaviors": [],
+   "shadow": false,
+   "minimap": "exit",
+   "invisible": true,
+   "scale": 1,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
    "modelAnims": {},
    "shadowScale": 1,
    "anims": {},
@@ -1767,7 +1956,10 @@
    "modelYaw": 0,
    "modelAnims": {},
    "anims": {},
-   "vars": {}
+   "vars": {},
+   "hurtSound": "sound_45",
+   "deathSound": "sound_67",
+   "attackSound": "sound_63"
   }
  ],
  "items": [
@@ -1785,6 +1977,36 @@
    "def": 0,
    "mp": 0,
    "crit": 0
+  },
+  {
+   "id": "amuleto_mare",
+   "name": "Amuleto da Maré",
+   "slot": "amuleto",
+   "mp": 30,
+   "def": 4,
+   "crit": 0.02,
+   "sheet": "",
+   "frame": 0,
+   "damage": 0,
+   "maxHp": 0,
+   "usable": false,
+   "heal": 0,
+   "consume": true
+  },
+  {
+   "id": "lamina_vigilante",
+   "name": "Lâmina do Vigilante",
+   "slot": "arma",
+   "damage": 38,
+   "crit": 0.07,
+   "sheet": "",
+   "frame": 0,
+   "maxHp": 0,
+   "usable": false,
+   "heal": 0,
+   "consume": true,
+   "def": 0,
+   "mp": 0
   }
  ],
  "quests": [
@@ -1845,6 +2067,40 @@
      "target": 1
     }
    ]
+  },
+  {
+   "id": "q_poco",
+   "name": "A Voz no Poço",
+   "autoComplete": true,
+   "rewards": [],
+   "description": "Nina sumiu. Prepare-se na vila e desça pelo poço atrás da voz.",
+   "objectives": [
+    {
+     "text": "Fale com Bertram",
+     "var": "falou_bertram2",
+     "target": 1
+    },
+    {
+     "text": "Fale com Lyra",
+     "var": "ouviu_lyra2",
+     "target": 1
+    },
+    {
+     "text": "Fale com Gorm",
+     "var": "ouviu_gorm2",
+     "target": 1
+    },
+    {
+     "text": "Conheça a mercadora",
+     "var": "conheceu_dalia",
+     "target": 1
+    },
+    {
+     "text": "Desça pelo poço",
+     "var": "desceu_poco",
+     "target": 1
+    }
+   ]
   }
  ],
  "events": [
@@ -1870,7 +2126,7 @@
      "cutscene": "cs_abertura"
     }
    ],
-   "id": "event_45"
+   "id": "event_70"
   },
   {
    "name": "Marca a abertura como vista",
@@ -1887,7 +2143,7 @@
      "value": 1
     }
    ],
-   "id": "event_46"
+   "id": "event_71"
   },
   {
    "name": "Conversar com Bertram",
@@ -1904,7 +2160,7 @@
      "dialog": "dlg_bertram"
     }
    ],
-   "id": "event_47"
+   "id": "event_72"
   },
   {
    "name": "Conversar com Lyra",
@@ -1921,7 +2177,7 @@
      "dialog": "dlg_lyra"
     }
    ],
-   "id": "event_48"
+   "id": "event_73"
   },
   {
    "name": "Conversar com Gorm",
@@ -1938,7 +2194,7 @@
      "dialog": "dlg_gorm"
     }
    ],
-   "id": "event_49"
+   "id": "event_74"
   },
   {
    "name": "Conversar com Nina",
@@ -1955,7 +2211,7 @@
      "dialog": "dlg_nina"
     }
    ],
-   "id": "event_50"
+   "id": "event_75"
   },
   {
    "name": "Capela: ainda não",
@@ -1981,7 +2237,7 @@
      "seconds": 3
     }
    ],
-   "id": "event_51"
+   "id": "event_76"
   },
   {
    "name": "Capela: a porta da cripta",
@@ -2013,7 +2269,7 @@
      "cutscene": "cs_capela"
     }
    ],
-   "id": "event_52"
+   "id": "event_77"
   },
   {
    "name": "Cemitério: começo",
@@ -2029,7 +2285,7 @@
      "cutscene": "cs_cemiterio"
     }
    ],
-   "id": "event_56"
+   "id": "event_81"
   },
   {
    "name": "Cemitério: amanhecer",
@@ -2065,7 +2321,7 @@
      "cutscene": "cs_amanhecer"
     }
    ],
-   "id": "event_57"
+   "id": "event_82"
   },
   {
    "name": "Cripta: começo",
@@ -2081,7 +2337,7 @@
      "cutscene": "cs_cripta"
     }
    ],
-   "id": "event_61"
+   "id": "event_86"
   },
   {
    "name": "Cripta: baú",
@@ -2093,6 +2349,13 @@
    },
    "conditions": [],
    "actions": [
+    {
+     "type": "playSound",
+     "sound": "sound_46",
+     "volume": 1,
+     "from": "none",
+     "range": 12
+    },
     {
      "type": "dropLoot",
      "at": "other",
@@ -2119,7 +2382,7 @@
      "target": "other"
     }
    ],
-   "id": "event_62"
+   "id": "event_87"
   },
   {
    "name": "Cripta: Aldric aparece",
@@ -2144,7 +2407,7 @@
      "cutscene": "cs_aldric"
     }
    ],
-   "id": "event_63"
+   "id": "event_88"
   },
   {
    "name": "Cripta: Aldric derrotado",
@@ -2166,7 +2429,7 @@
      "cutscene": "cs_vitoria"
     }
    ],
-   "id": "event_64"
+   "id": "event_89"
   },
   {
    "name": "Cripta: reacender a Chama",
@@ -2205,7 +2468,7 @@
      "cutscene": "cs_final"
     }
    ],
-   "id": "event_65"
+   "id": "event_90"
   },
   {
    "name": "Cripta: altar antes da hora",
@@ -2231,7 +2494,270 @@
      "seconds": 3
     }
    ],
-   "id": "event_66"
+   "id": "event_91"
+  },
+  {
+   "name": "Ato II: começo",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "viu_ato2",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_ato2"
+    }
+   ],
+   "id": "event_92"
+  },
+  {
+   "name": "Ato II: marca o começo",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "setGlobal",
+     "name": "viu_ato2",
+     "value": 1
+    }
+   ],
+   "id": "event_93"
+  },
+  {
+   "name": "Ato II: Bertram",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_bertram"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_bertram2"
+    }
+   ],
+   "id": "event_94"
+  },
+  {
+   "name": "Ato II: Lyra",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_lyra"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_lyra2"
+    }
+   ],
+   "id": "event_95"
+  },
+  {
+   "name": "Ato II: Gorm",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_gorm"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_gorm2"
+    }
+   ],
+   "id": "event_96"
+  },
+  {
+   "name": "Ato II: Dália",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_dalia"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "showDialog",
+     "dialog": "dlg_dalia"
+    }
+   ],
+   "id": "event_97"
+  },
+  {
+   "name": "Ato II: equipa o amuleto",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "everyFrame"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "equipar_amuleto",
+     "op": "==",
+     "value": 1,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "equip",
+     "item": "amuleto_mare"
+    },
+    {
+     "type": "setGlobal",
+     "name": "equipar_amuleto",
+     "value": 2
+    }
+   ],
+   "id": "event_98"
+  },
+  {
+   "name": "Ato II: equipa a lâmina",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "everyFrame"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "equipar_lamina",
+     "op": "==",
+     "value": 1,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "equip",
+     "item": "lamina_vigilante"
+    },
+    {
+     "type": "setGlobal",
+     "name": "equipar_lamina",
+     "value": 2
+    },
+    {
+     "type": "message",
+     "text": "Lâmina do Vigilante — equipada",
+     "seconds": 3
+    }
+   ],
+   "id": "event_99"
+  },
+  {
+   "name": "Ato II: saco misterioso",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "everyFrame"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "sacos",
+     "op": ">",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "dropLoot",
+     "at": "self",
+     "count": 1,
+     "minRarity": 2,
+     "luck": 2.5,
+     "levelBonus": 0
+    },
+    {
+     "type": "addGlobal",
+     "name": "sacos",
+     "amount": -1
+    }
+   ],
+   "id": "event_100"
+  },
+  {
+   "name": "Ato II: poço (ainda não)",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_poco_area"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "conversas2",
+     "op": "<",
+     "value": 3,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Prepare-se antes: fale com Bertram, Lyra e Gorm.",
+     "seconds": 3
+    }
+   ],
+   "id": "event_101"
+  },
+  {
+   "name": "Ato II: descer pelo poço",
+   "enabled": true,
+   "scene": "vila_dia",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_poco_area"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "conversas2",
+     "op": ">=",
+     "value": 3,
+     "negate": false
+    },
+    {
+     "type": "globalVar",
+     "name": "desceu_poco",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_descida"
+    }
+   ],
+   "id": "event_102"
   }
  ],
  "touchControls": [
@@ -2317,7 +2843,7 @@
    "tileSize": 32,
    "bgColor": "#0a0d18",
    "viewHeight": 288,
-   "music": "",
+   "music": "sound_59",
    "nextUid": 95,
    "layers": [
     {
@@ -2346,7 +2872,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 1.3,
-     "id": "layer_44",
+     "id": "layer_69",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -3471,7 +3997,7 @@
      "kind": "tiles",
      "tileset": "sheet_5",
      "solid": false,
-     "id": "layer_53",
+     "id": "layer_78",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -3492,7 +4018,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 1.4,
-     "id": "layer_54",
+     "id": "layer_79",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -3509,7 +4035,7 @@
     {
      "name": "Objetos",
      "kind": "objects",
-     "id": "layer_55",
+     "id": "layer_80",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -3521,7 +4047,7 @@
     {
      "uid": 1,
      "type": "t_heroi",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 896,
      "y": 960,
      "z": 0,
@@ -3532,7 +4058,7 @@
     {
      "uid": 2,
      "type": "t_horda",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 64,
      "y": 64,
      "z": 0,
@@ -3543,7 +4069,7 @@
     {
      "uid": 3,
      "type": "t_horda2",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 96,
      "y": 64,
      "z": 0,
@@ -3554,7 +4080,7 @@
     {
      "uid": 4,
      "type": "t_mausoleu",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 448,
      "y": 448,
      "z": 0,
@@ -3565,7 +4091,7 @@
     {
      "uid": 5,
      "type": "t_mausoleu",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1344,
      "y": 448,
      "z": 0,
@@ -3576,7 +4102,7 @@
     {
      "uid": 6,
      "type": "t_mausoleu",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 448,
      "y": 1344,
      "z": 0,
@@ -3587,7 +4113,7 @@
     {
      "uid": 7,
      "type": "t_mausoleu",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1344,
      "y": 1344,
      "z": 0,
@@ -3598,7 +4124,7 @@
     {
      "uid": 8,
      "type": "t_mausoleu",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 896,
      "y": 288,
      "z": 0,
@@ -3609,7 +4135,7 @@
     {
      "uid": 9,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 640,
      "y": 640,
      "z": 0,
@@ -3620,7 +4146,7 @@
     {
      "uid": 10,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1152,
      "y": 640,
      "z": 0,
@@ -3631,7 +4157,7 @@
     {
      "uid": 11,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 640,
      "y": 1152,
      "z": 0,
@@ -3642,7 +4168,7 @@
     {
      "uid": 12,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1152,
      "y": 1152,
      "z": 0,
@@ -3653,7 +4179,7 @@
     {
      "uid": 13,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 896,
      "y": 576,
      "z": 0,
@@ -3664,7 +4190,7 @@
     {
      "uid": 14,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 896,
      "y": 1216,
      "z": 0,
@@ -3675,7 +4201,7 @@
     {
      "uid": 15,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 576,
      "y": 896,
      "z": 0,
@@ -3686,7 +4212,7 @@
     {
      "uid": 16,
      "type": "t_lampiao",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1216,
      "y": 896,
      "z": 0,
@@ -3697,7 +4223,7 @@
     {
      "uid": 17,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 535.5,
      "y": 178.5,
      "z": 0,
@@ -3708,7 +4234,7 @@
     {
      "uid": 18,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1150.1,
      "y": 392.9,
      "z": 0,
@@ -3719,7 +4245,7 @@
     {
      "uid": 19,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1284.2,
      "y": 1123.7,
      "z": 0,
@@ -3730,7 +4256,7 @@
     {
      "uid": 20,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 794.5,
      "y": 1393.8,
      "z": 0,
@@ -3741,7 +4267,7 @@
     {
      "uid": 21,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 491.9,
      "y": 327.2,
      "z": 0,
@@ -3752,7 +4278,7 @@
     {
      "uid": 22,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1070.9,
      "y": 1608.8,
      "z": 0,
@@ -3763,7 +4289,7 @@
     {
      "uid": 23,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1333.1,
      "y": 458.5,
      "z": 0,
@@ -3774,7 +4300,7 @@
     {
      "uid": 24,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1476.9,
      "y": 1107.4,
      "z": 0,
@@ -3785,7 +4311,7 @@
     {
      "uid": 25,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 417.6,
      "y": 1167.2,
      "z": 0,
@@ -3796,7 +4322,7 @@
     {
      "uid": 26,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1677.5,
      "y": 1452.6,
      "z": 0,
@@ -3807,7 +4333,7 @@
     {
      "uid": 27,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 225.8,
      "y": 194.3,
      "z": 0,
@@ -3818,7 +4344,7 @@
     {
      "uid": 28,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1631.9,
      "y": 1541.3,
      "z": 0,
@@ -3829,7 +4355,7 @@
     {
      "uid": 29,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 294.4,
      "y": 476.9,
      "z": 0,
@@ -3840,7 +4366,7 @@
     {
      "uid": 30,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 610.4,
      "y": 1658.6,
      "z": 0,
@@ -3851,7 +4377,7 @@
     {
      "uid": 31,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1337,
      "y": 456.4,
      "z": 0,
@@ -3862,7 +4388,7 @@
     {
      "uid": 32,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 243.2,
      "y": 599.1,
      "z": 0,
@@ -3873,7 +4399,7 @@
     {
      "uid": 33,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1350.6,
      "y": 1488.8,
      "z": 0,
@@ -3884,7 +4410,7 @@
     {
      "uid": 34,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1127.4,
      "y": 1253.1,
      "z": 0,
@@ -3895,7 +4421,7 @@
     {
      "uid": 35,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1035.9,
      "y": 1377,
      "z": 0,
@@ -3906,7 +4432,7 @@
     {
      "uid": 36,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 540.1,
      "y": 665.1,
      "z": 0,
@@ -3917,7 +4443,7 @@
     {
      "uid": 37,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1674.3,
      "y": 1684.5,
      "z": 0,
@@ -3928,7 +4454,7 @@
     {
      "uid": 38,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1006.9,
      "y": 639.7,
      "z": 0,
@@ -3939,7 +4465,7 @@
     {
      "uid": 39,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 174.8,
      "y": 1048.9,
      "z": 0,
@@ -3950,7 +4476,7 @@
     {
      "uid": 40,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1265.2,
      "y": 137.5,
      "z": 0,
@@ -3961,7 +4487,7 @@
     {
      "uid": 41,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 567.5,
      "y": 1377.8,
      "z": 0,
@@ -3972,7 +4498,7 @@
     {
      "uid": 42,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1013.2,
      "y": 526.8,
      "z": 0,
@@ -3983,7 +4509,7 @@
     {
      "uid": 43,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1593.8,
      "y": 432.5,
      "z": 0,
@@ -3994,7 +4520,7 @@
     {
      "uid": 44,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 173.8,
      "y": 1357.4,
      "z": 0,
@@ -4005,7 +4531,7 @@
     {
      "uid": 45,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1695,
      "y": 1470.9,
      "z": 0,
@@ -4016,7 +4542,7 @@
     {
      "uid": 46,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1502.8,
      "y": 163.2,
      "z": 0,
@@ -4027,7 +4553,7 @@
     {
      "uid": 47,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1361.6,
      "y": 1557.1,
      "z": 0,
@@ -4038,7 +4564,7 @@
     {
      "uid": 48,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 785.6,
      "y": 736.8,
      "z": 0,
@@ -4049,7 +4575,7 @@
     {
      "uid": 49,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1311.8,
      "y": 132.1,
      "z": 0,
@@ -4060,7 +4586,7 @@
     {
      "uid": 50,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 586.9,
      "y": 1263.8,
      "z": 0,
@@ -4071,7 +4597,7 @@
     {
      "uid": 51,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 243.1,
      "y": 1238.3,
      "z": 0,
@@ -4082,7 +4608,7 @@
     {
      "uid": 52,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1648.1,
      "y": 1104.6,
      "z": 0,
@@ -4093,7 +4619,7 @@
     {
      "uid": 53,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 550.4,
      "y": 387.8,
      "z": 0,
@@ -4104,7 +4630,7 @@
     {
      "uid": 54,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 706.3,
      "y": 606.9,
      "z": 0,
@@ -4115,7 +4641,7 @@
     {
      "uid": 55,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1528.5,
      "y": 1215.7,
      "z": 0,
@@ -4126,7 +4652,7 @@
     {
      "uid": 56,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 279.8,
      "y": 555.6,
      "z": 0,
@@ -4137,7 +4663,7 @@
     {
      "uid": 57,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1306.2,
      "y": 1467.4,
      "z": 0,
@@ -4148,7 +4674,7 @@
     {
      "uid": 58,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1117.5,
      "y": 1062.7,
      "z": 0,
@@ -4159,7 +4685,7 @@
     {
      "uid": 59,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1450.4,
      "y": 809.9,
      "z": 0,
@@ -4170,7 +4696,7 @@
     {
      "uid": 60,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1612.9,
      "y": 184.1,
      "z": 0,
@@ -4181,7 +4707,7 @@
     {
      "uid": 61,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 252.2,
      "y": 570.6,
      "z": 0,
@@ -4192,7 +4718,7 @@
     {
      "uid": 62,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 464.4,
      "y": 367.8,
      "z": 0,
@@ -4203,7 +4729,7 @@
     {
      "uid": 63,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 644.5,
      "y": 193.9,
      "z": 0,
@@ -4214,7 +4740,7 @@
     {
      "uid": 64,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1659.2,
      "y": 1213.6,
      "z": 0,
@@ -4225,7 +4751,7 @@
     {
      "uid": 65,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 117.6,
      "y": 1613.9,
      "z": 0,
@@ -4236,7 +4762,7 @@
     {
      "uid": 66,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 207.7,
      "y": 1330.7,
      "z": 0,
@@ -4247,7 +4773,7 @@
     {
      "uid": 67,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 697.1,
      "y": 1030.8,
      "z": 0,
@@ -4258,7 +4784,7 @@
     {
      "uid": 68,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 310,
      "y": 196.3,
      "z": 0,
@@ -4269,7 +4795,7 @@
     {
      "uid": 69,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 492.1,
      "y": 1559.1,
      "z": 0,
@@ -4280,7 +4806,7 @@
     {
      "uid": 70,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 771.2,
      "y": 1525.2,
      "z": 0,
@@ -4291,7 +4817,7 @@
     {
      "uid": 71,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1228.3,
      "y": 562.1,
      "z": 0,
@@ -4302,7 +4828,7 @@
     {
      "uid": 72,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 695.6,
      "y": 1636.1,
      "z": 0,
@@ -4313,7 +4839,7 @@
     {
      "uid": 73,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1562.4,
      "y": 762.8,
      "z": 0,
@@ -4324,7 +4850,7 @@
     {
      "uid": 74,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 109.8,
      "y": 778.6,
      "z": 0,
@@ -4335,7 +4861,7 @@
     {
      "uid": 75,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1306.4,
      "y": 1355.5,
      "z": 0,
@@ -4346,7 +4872,7 @@
     {
      "uid": 76,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 152.8,
      "y": 525.7,
      "z": 0,
@@ -4357,7 +4883,7 @@
     {
      "uid": 77,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 130.6,
      "y": 1324.7,
      "z": 0,
@@ -4368,7 +4894,7 @@
     {
      "uid": 78,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 702.7,
      "y": 257.9,
      "z": 0,
@@ -4379,7 +4905,7 @@
     {
      "uid": 79,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1242.7,
      "y": 1422.2,
      "z": 0,
@@ -4390,7 +4916,7 @@
     {
      "uid": 80,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 815.9,
      "y": 1642.2,
      "z": 0,
@@ -4401,7 +4927,7 @@
     {
      "uid": 81,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 995.2,
      "y": 1534.5,
      "z": 0,
@@ -4412,7 +4938,7 @@
     {
      "uid": 82,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 675.6,
      "y": 1353.3,
      "z": 0,
@@ -4423,7 +4949,7 @@
     {
      "uid": 83,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1133.2,
      "y": 257.9,
      "z": 0,
@@ -4434,7 +4960,7 @@
     {
      "uid": 84,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 517.8,
      "y": 579.1,
      "z": 0,
@@ -4445,7 +4971,7 @@
     {
      "uid": 85,
      "type": "t_lapide",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1548.6,
      "y": 1268.3,
      "z": 0,
@@ -4456,7 +4982,7 @@
     {
      "uid": 86,
      "type": "t_lapide_cruz",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 612.8,
      "y": 1395.5,
      "z": 0,
@@ -4467,7 +4993,7 @@
     {
      "uid": 87,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 105.1,
      "y": 153.8,
      "z": 0,
@@ -4478,7 +5004,7 @@
     {
      "uid": 88,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 103.9,
      "y": 225.2,
      "z": 0,
@@ -4489,7 +5015,7 @@
     {
      "uid": 89,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1482.6,
      "y": 270.4,
      "z": 0,
@@ -4500,7 +5026,7 @@
     {
      "uid": 90,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1160.7,
      "y": 1392.5,
      "z": 0,
@@ -4511,7 +5037,7 @@
     {
      "uid": 91,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1668,
      "y": 1306.2,
      "z": 0,
@@ -4522,7 +5048,7 @@
     {
      "uid": 92,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 450.6,
      "y": 1603.7,
      "z": 0,
@@ -4533,7 +5059,7 @@
     {
      "uid": 93,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1650.2,
      "y": 1583.1,
      "z": 0,
@@ -4544,7 +5070,7 @@
     {
      "uid": 94,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 430.4,
      "y": 178.8,
      "z": 0,
@@ -4555,7 +5081,7 @@
     {
      "uid": 95,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 124.2,
      "y": 1340.8,
      "z": 0,
@@ -4566,7 +5092,7 @@
     {
      "uid": 96,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1559.6,
      "y": 518.7,
      "z": 0,
@@ -4577,7 +5103,7 @@
     {
      "uid": 97,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 290.3,
      "y": 1078.8,
      "z": 0,
@@ -4588,7 +5114,7 @@
     {
      "uid": 98,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1233.1,
      "y": 1253,
      "z": 0,
@@ -4599,7 +5125,7 @@
     {
      "uid": 99,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 406.2,
      "y": 156.8,
      "z": 0,
@@ -4610,7 +5136,7 @@
     {
      "uid": 100,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 100.7,
      "y": 1079.3,
      "z": 0,
@@ -4621,7 +5147,7 @@
     {
      "uid": 101,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1602,
      "y": 1142.9,
      "z": 0,
@@ -4632,7 +5158,7 @@
     {
      "uid": 102,
      "type": "t_arvore_morta",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1645,
      "y": 1117.5,
      "z": 0,
@@ -4643,7 +5169,7 @@
     {
      "uid": 103,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 128,
      "y": 128,
      "z": 0,
@@ -4654,7 +5180,7 @@
     {
      "uid": 104,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 192,
      "y": 96,
      "z": 0,
@@ -4665,7 +5191,7 @@
     {
      "uid": 105,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 96,
      "y": 224,
      "z": 0,
@@ -4676,7 +5202,7 @@
     {
      "uid": 106,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1664,
      "y": 128,
      "z": 0,
@@ -4687,7 +5213,7 @@
     {
      "uid": 107,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1600,
      "y": 96,
      "z": 0,
@@ -4698,7 +5224,7 @@
     {
      "uid": 108,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1664,
      "y": 1664,
      "z": 0,
@@ -4709,7 +5235,7 @@
     {
      "uid": 109,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 128,
      "y": 1664,
      "z": 0,
@@ -4720,7 +5246,7 @@
     {
      "uid": 110,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 192,
      "y": 1696,
      "z": 0,
@@ -4731,7 +5257,7 @@
     {
      "uid": 111,
      "type": "t_pinheiro",
-     "layer": "layer_55",
+     "layer": "layer_80",
      "x": 1600,
      "y": 1696,
      "z": 0,
@@ -4741,7 +5267,7 @@
     }
    ],
    "viewHeight": 288,
-   "music": "",
+   "music": "sound_57",
    "nextUid": 112
   },
   {
@@ -4782,7 +5308,7 @@
      "kind": "tiles",
      "tileset": "sheet_5",
      "solid": false,
-     "id": "layer_58",
+     "id": "layer_83",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -4803,7 +5329,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 2.2,
-     "id": "layer_59",
+     "id": "layer_84",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -4820,7 +5346,7 @@
     {
      "name": "Objetos",
      "kind": "objects",
-     "id": "layer_60",
+     "id": "layer_85",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -4832,7 +5358,7 @@
     {
      "uid": 1,
      "type": "t_heroi",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 640,
      "y": 1888,
      "z": 0,
@@ -4843,7 +5369,7 @@
     {
      "uid": 2,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 512,
      "y": 1760,
      "z": 0,
@@ -4854,7 +5380,7 @@
     {
      "uid": 3,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 752,
      "y": 1760,
      "z": 0,
@@ -4865,7 +5391,7 @@
     {
      "uid": 4,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 416,
      "y": 1120,
      "z": 0,
@@ -4876,7 +5402,7 @@
     {
      "uid": 5,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 848,
      "y": 1120,
      "z": 0,
@@ -4887,7 +5413,7 @@
     {
      "uid": 6,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 416,
      "y": 1360,
      "z": 0,
@@ -4898,7 +5424,7 @@
     {
      "uid": 7,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 848,
      "y": 1360,
      "z": 0,
@@ -4909,7 +5435,7 @@
     {
      "uid": 8,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 96,
      "y": 992,
      "z": 0,
@@ -4920,7 +5446,7 @@
     {
      "uid": 9,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 96,
      "y": 1328,
      "z": 0,
@@ -4931,7 +5457,7 @@
     {
      "uid": 10,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1168,
      "y": 992,
      "z": 0,
@@ -4942,7 +5468,7 @@
     {
      "uid": 11,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1168,
      "y": 1328,
      "z": 0,
@@ -4953,7 +5479,7 @@
     {
      "uid": 12,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 224,
      "y": 128,
      "z": 0,
@@ -4964,7 +5490,7 @@
     {
      "uid": 13,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1040,
      "y": 128,
      "z": 0,
@@ -4975,7 +5501,7 @@
     {
      "uid": 14,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 224,
      "y": 720,
      "z": 0,
@@ -4986,7 +5512,7 @@
     {
      "uid": 15,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1040,
      "y": 720,
      "z": 0,
@@ -4997,7 +5523,7 @@
     {
      "uid": 16,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 608,
      "y": 832,
      "z": 0,
@@ -5008,7 +5534,7 @@
     {
      "uid": 17,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 224,
      "y": 416,
      "z": 0,
@@ -5019,7 +5545,7 @@
     {
      "uid": 18,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1040,
      "y": 416,
      "z": 0,
@@ -5030,7 +5556,7 @@
     {
      "uid": 19,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 416,
      "y": 128,
      "z": 0,
@@ -5041,7 +5567,7 @@
     {
      "uid": 20,
      "type": "t_candelabro",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 832,
      "y": 128,
      "z": 0,
@@ -5052,7 +5578,7 @@
     {
      "uid": 21,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 480,
      "y": 1184,
      "z": 0,
@@ -5063,7 +5589,7 @@
     {
      "uid": 22,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 768,
      "y": 1184,
      "z": 0,
@@ -5074,7 +5600,7 @@
     {
      "uid": 23,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 480,
      "y": 1312,
      "z": 0,
@@ -5085,7 +5611,7 @@
     {
      "uid": 24,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 768,
      "y": 1312,
      "z": 0,
@@ -5096,7 +5622,7 @@
     {
      "uid": 25,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 320,
      "y": 256,
      "z": 0,
@@ -5107,7 +5633,7 @@
     {
      "uid": 26,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 944,
      "y": 256,
      "z": 0,
@@ -5118,7 +5644,7 @@
     {
      "uid": 27,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 320,
      "y": 512,
      "z": 0,
@@ -5129,7 +5655,7 @@
     {
      "uid": 28,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 944,
      "y": 512,
      "z": 0,
@@ -5140,7 +5666,7 @@
     {
      "uid": 29,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 448,
      "y": 384,
      "z": 0,
@@ -5151,7 +5677,7 @@
     {
      "uid": 30,
      "type": "t_coluna",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 816,
      "y": 384,
      "z": 0,
@@ -5162,7 +5688,7 @@
     {
      "uid": 31,
      "type": "t_sarcofago",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 992,
      "y": 1024,
      "z": 0,
@@ -5173,7 +5699,7 @@
     {
      "uid": 32,
      "type": "t_sarcofago",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1072,
      "y": 1024,
      "z": 0,
@@ -5184,7 +5710,7 @@
     {
      "uid": 33,
      "type": "t_sarcofago",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1152,
      "y": 1024,
      "z": 0,
@@ -5195,7 +5721,7 @@
     {
      "uid": 34,
      "type": "t_sarcofago",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 992,
      "y": 1296,
      "z": 0,
@@ -5206,7 +5732,7 @@
     {
      "uid": 35,
      "type": "t_sarcofago",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1152,
      "y": 1296,
      "z": 0,
@@ -5217,7 +5743,7 @@
     {
      "uid": 36,
      "type": "t_bau",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 192,
      "y": 1008,
      "z": 0,
@@ -5228,7 +5754,7 @@
     {
      "uid": 37,
      "type": "t_bau",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1072,
      "y": 1296,
      "z": 0,
@@ -5239,7 +5765,7 @@
     {
      "uid": 38,
      "type": "t_altar",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 624,
      "y": 166.4,
      "z": 0,
@@ -5250,7 +5776,7 @@
     {
      "uid": 39,
      "type": "t_altar_area",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 624,
      "y": 224,
      "z": 0,
@@ -5261,7 +5787,7 @@
     {
      "uid": 40,
      "type": "t_area_chefe",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 624,
      "y": 720,
      "z": 0,
@@ -5272,7 +5798,7 @@
     {
      "uid": 41,
      "type": "t_aldric",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 624,
      "y": 320,
      "z": 0,
@@ -5283,7 +5809,7 @@
     {
      "uid": 42,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 583.2,
      "y": 1803.8,
      "z": 0,
@@ -5294,7 +5820,7 @@
     {
      "uid": 43,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 553.2,
      "y": 1805.6,
      "z": 0,
@@ -5305,7 +5831,7 @@
     {
      "uid": 44,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 617.9,
      "y": 1763.9,
      "z": 0,
@@ -5316,7 +5842,7 @@
     {
      "uid": 45,
      "type": "t_zumbi_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 620,
      "y": 1248.3,
      "z": 0,
@@ -5327,7 +5853,7 @@
     {
      "uid": 46,
      "type": "t_zumbi_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 610.9,
      "y": 1243.1,
      "z": 0,
@@ -5338,7 +5864,7 @@
     {
      "uid": 47,
      "type": "t_zumbi_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 621.9,
      "y": 1230.2,
      "z": 0,
@@ -5349,7 +5875,7 @@
     {
      "uid": 48,
      "type": "t_zumbi_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 607.6,
      "y": 1207.9,
      "z": 0,
@@ -5360,7 +5886,7 @@
     {
      "uid": 49,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 664.2,
      "y": 1145.4,
      "z": 0,
@@ -5371,7 +5897,7 @@
     {
      "uid": 50,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 683.8,
      "y": 1157,
      "z": 0,
@@ -5382,7 +5908,7 @@
     {
      "uid": 51,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 600.8,
      "y": 1112.2,
      "z": 0,
@@ -5393,7 +5919,7 @@
     {
      "uid": 52,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 169.9,
      "y": 1126.3,
      "z": 0,
@@ -5404,7 +5930,7 @@
     {
      "uid": 53,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 217.6,
      "y": 1118.2,
      "z": 0,
@@ -5415,7 +5941,7 @@
     {
      "uid": 54,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 165.7,
      "y": 1131.6,
      "z": 0,
@@ -5426,7 +5952,7 @@
     {
      "uid": 55,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 194.5,
      "y": 1134.5,
      "z": 0,
@@ -5437,7 +5963,7 @@
     {
      "uid": 56,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 159.8,
      "y": 1117.1,
      "z": 0,
@@ -5448,7 +5974,7 @@
     {
      "uid": 57,
      "type": "t_esqueleto_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 230.2,
      "y": 1174.2,
      "z": 0,
@@ -5459,7 +5985,7 @@
     {
      "uid": 58,
      "type": "t_cavaleiro_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 153.5,
      "y": 1216.5,
      "z": 0,
@@ -5470,7 +5996,7 @@
     {
      "uid": 59,
      "type": "t_carnical_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1037.2,
      "y": 1112.4,
      "z": 0,
@@ -5481,7 +6007,7 @@
     {
      "uid": 60,
      "type": "t_carnical_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1025.6,
      "y": 1124.5,
      "z": 0,
@@ -5492,7 +6018,7 @@
     {
      "uid": 61,
      "type": "t_carnical_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1051.7,
      "y": 1149.6,
      "z": 0,
@@ -5503,7 +6029,7 @@
     {
      "uid": 62,
      "type": "t_carnical_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1060,
      "y": 1177.6,
      "z": 0,
@@ -5514,7 +6040,7 @@
     {
      "uid": 63,
      "type": "t_espectro_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1012,
      "y": 1086.3,
      "z": 0,
@@ -5525,7 +6051,7 @@
     {
      "uid": 64,
      "type": "t_espectro_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 1084.7,
      "y": 1053.1,
      "z": 0,
@@ -5536,7 +6062,7 @@
     {
      "uid": 65,
      "type": "t_cavaleiro_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 574.3,
      "y": 899.8,
      "z": 0,
@@ -5547,7 +6073,7 @@
     {
      "uid": 66,
      "type": "t_zumbi_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 605.1,
      "y": 1538.8,
      "z": 0,
@@ -5558,7 +6084,7 @@
     {
      "uid": 67,
      "type": "t_zumbi_c",
-     "layer": "layer_60",
+     "layer": "layer_85",
      "x": 589.5,
      "y": 1503.5,
      "z": 0,
@@ -5568,8 +6094,1131 @@
     }
    ],
    "viewHeight": 288,
-   "music": "",
+   "music": "sound_58",
    "nextUid": 68
+  },
+  {
+   "id": "vila_dia",
+   "name": "Vila de Valtorre (dia)",
+   "cols": 44,
+   "rows": 36,
+   "tileSize": 32,
+   "bgColor": "#c8d2de",
+   "viewHeight": 288,
+   "music": "sound_59",
+   "nextUid": 97,
+   "layers": [
+    {
+     "id": "layer_3",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": false,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_5",
+     "oneWay": false,
+     "height3d": 1,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,0,1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,1,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,1,0,0,1,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,1,1,0,1,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,1,0,0,0,1,5,5,5,5,5,5,5,5,5,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,1,0,0,1,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,0,1,1,0,0,0,0,0,1,5,5,5,5,5,5,5,5,5,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,1,0,1,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,2,2,2,2,2,2,2,2,2,2,2,5,5,5,5,5,5,5,5,0,0,0,0,1,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,2,2,2,2,2,2,2,2,2,2,2,2,2,5,5,5,5,5,5,5,5,0,1,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,2,2,0,0,1,0,0,1,1,0,0,0,5,5,5,5,5,5,5,5,5,0,1,0,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,1,1,2,2,0,0,0,0,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,1,2,2,0,0,0,0,0,0,0,0,0,0,5,5,5,5,5,5,5,5,5,0,0,1,0,0,1,0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,1,0,2,2,0,1,1,0,1,1,0,0,1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,3,3,3,3,3,3,3,3,3,3,3,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,1,1,0,1,0,0,0,0,0,0,0,0,0,1,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,1,0,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,1,0,0,1,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,1,0,1,0,1,0,0,0,0,0,0,1,1,0,0,0,0,1,0,1,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,1,0,0,1,1,0,1,0,0,1,0,0,0,0,0,1,0,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,1,0,0,1,0,1,0,1,0,0,0,0,0,1,0,0,1,0,0,0,1,0,0,0,0,1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,3,3,3,3,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,3,3,3,3,3,3,3,0,0,0,0,0,1,0,0,1,1,0,1,1,0,0,0,0,0,0,1,0,0,0,1,0,0,1,0,0,0,1,1,0,0,1,0,0,0,1,2,2,0,0,1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,1,0,0,0,1,1,0,0,0,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1,1,1,0,0,1,1,0,0,0,0,0,0,0,0,1,0,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1,1,0,0,0,2,2,0,0,0,0,0,0,0,1,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,2,2,0,0,0,0,0,0,0,0,1,1,1,0,0,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,2,2,0,0,0,0,0,0,1,1,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,1,0,1,1,0,0,1,0,1,0,0,0,0,0,0,1,1,1,2,2,0,0,1,0,0,0,0,0,0,0,0,0,0,1,1,0,0,1,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,2,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,0,0,0,1,1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,2,2,0,0,0,0,1,0,0,1,0,0,0,0,0,0,1,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,1,0,1,0,2,2,0,1,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,2,0,0,1,1,0,0,0,1,1,0,0,0,1,0,0,1,0,0,0,0,0]
+    },
+    {
+     "name": "Muralha",
+     "kind": "tiles",
+     "tileset": "sheet_5",
+     "solid": true,
+     "height3d": 1.3,
+     "id": "layer_69",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "oneWay": false,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]
+    },
+    {
+     "id": "layer_4",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "t_capela",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 147.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "t_torre",
+     "layer": "layer_4",
+     "x": 857.6,
+     "y": 134.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "t_selo",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 544,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "t_poco",
+     "layer": "layer_4",
+     "x": 851.2,
+     "y": 652.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "t_casa_a",
+     "layer": "layer_4",
+     "x": 454.4,
+     "y": 454.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "t_casa_c",
+     "layer": "layer_4",
+     "x": 448,
+     "y": 665.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "t_casa_b",
+     "layer": "layer_4",
+     "x": 966.4,
+     "y": 454.4,
+     "z": 0,
+     "flip": false,
+     "yaw": -90,
+     "vars": {}
+    },
+    {
+     "uid": 8,
+     "type": "t_ferraria",
+     "layer": "layer_4",
+     "x": 972.8,
+     "y": 672,
+     "z": 0,
+     "flip": false,
+     "yaw": -90,
+     "vars": {}
+    },
+    {
+     "uid": 9,
+     "type": "t_casa_b",
+     "layer": "layer_4",
+     "x": 320,
+     "y": 915.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 10,
+     "type": "t_casa_a",
+     "layer": "layer_4",
+     "x": 1100.8,
+     "y": 928,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 11,
+     "type": "t_casa_c",
+     "layer": "layer_4",
+     "x": 272,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 12,
+     "type": "t_casa_b",
+     "layer": "layer_4",
+     "x": 480,
+     "y": 992,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 13,
+     "type": "t_portao",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 1129.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 14,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 784,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 15,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 761.6,
+     "y": 928,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 16,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 1056,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 17,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 528,
+     "y": 403.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 18,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 880,
+     "y": 403.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 19,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 528,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 20,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 880,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 21,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 22,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 1043.2,
+     "y": 243.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 23,
+     "type": "t_lampiao",
+     "layer": "layer_4",
+     "x": 384,
+     "y": 851.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 24,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1088,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 25,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1088,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 26,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1152,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 27,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1152,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 28,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1216,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 29,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1216,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 30,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1280,
+     "y": 57.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 31,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1280,
+     "y": 345.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 32,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 96,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 33,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1056,
+     "y": 96,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 34,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 160,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 35,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 36,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1344,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 37,
+     "type": "t_cerca",
+     "layer": "layer_4",
+     "x": 1056,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "yaw": 90,
+     "vars": {}
+    },
+    {
+     "uid": 38,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1127.9,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": 2.10248391,
+     "vars": {}
+    },
+    {
+     "uid": 39,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1190.1,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": -7.7665875,
+     "vars": {}
+    },
+    {
+     "uid": 40,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1239.5,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": -8.90082401,
+     "vars": {}
+    },
+    {
+     "uid": 41,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1296.6,
+     "y": 112,
+     "z": 0,
+     "flip": false,
+     "yaw": 0.906741075,
+     "vars": {}
+    },
+    {
+     "uid": 42,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1120.3,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": 8.92037908,
+     "vars": {}
+    },
+    {
+     "uid": 43,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1186.7,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": 0.0618749882,
+     "vars": {}
+    },
+    {
+     "uid": 44,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1238.7,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": 9.66994576,
+     "vars": {}
+    },
+    {
+     "uid": 45,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1304.8,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "yaw": -11.1250593,
+     "vars": {}
+    },
+    {
+     "uid": 46,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1122,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": 9.73183522,
+     "vars": {}
+    },
+    {
+     "uid": 47,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1175.5,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": 4.12814565,
+     "vars": {}
+    },
+    {
+     "uid": 48,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1249.3,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": -11.9999591,
+     "vars": {}
+    },
+    {
+     "uid": 49,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1300.9,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "yaw": -9.18574137,
+     "vars": {}
+    },
+    {
+     "uid": 50,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1119.4,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": -0.626855098,
+     "vars": {}
+    },
+    {
+     "uid": 51,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1180.2,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": 4.71064396,
+     "vars": {}
+    },
+    {
+     "uid": 52,
+     "type": "t_lapide",
+     "layer": "layer_4",
+     "x": 1254.5,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": -11.5341168,
+     "vars": {}
+    },
+    {
+     "uid": 53,
+     "type": "t_lapide_cruz",
+     "layer": "layer_4",
+     "x": 1303.4,
+     "y": 304,
+     "z": 0,
+     "flip": false,
+     "yaw": -6.36472877,
+     "vars": {}
+    },
+    {
+     "uid": 54,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1158.4,
+     "y": 204.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 188.552559,
+     "vars": {}
+    },
+    {
+     "uid": 55,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1286.4,
+     "y": 134.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 133.374332,
+     "vars": {}
+    },
+    {
+     "uid": 56,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1100.8,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "yaw": 258.061098,
+     "vars": {}
+    },
+    {
+     "uid": 57,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 112,
+     "y": 512,
+     "z": 0,
+     "flip": false,
+     "yaw": 142.216738,
+     "vars": {}
+    },
+    {
+     "uid": 58,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 192,
+     "y": 1056,
+     "z": 0,
+     "flip": false,
+     "yaw": 57.705463,
+     "vars": {}
+    },
+    {
+     "uid": 59,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 1296,
+     "y": 704,
+     "z": 0,
+     "flip": false,
+     "yaw": 276.765927,
+     "vars": {}
+    },
+    {
+     "uid": 60,
+     "type": "t_arvore_morta",
+     "layer": "layer_4",
+     "x": 864,
+     "y": 1008,
+     "z": 0,
+     "flip": false,
+     "yaw": 99.1706138,
+     "vars": {}
+    },
+    {
+     "uid": 61,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 68.4,
+     "y": 82.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 134.583111,
+     "vars": {}
+    },
+    {
+     "uid": 62,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 140.4,
+     "y": 100.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 42.111859,
+     "vars": {}
+    },
+    {
+     "uid": 63,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 77.7,
+     "y": 182.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 62.9808524,
+     "vars": {}
+    },
+    {
+     "uid": 64,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 191.7,
+     "y": 180.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 161.868574,
+     "vars": {}
+    },
+    {
+     "uid": 65,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 87.6,
+     "y": 680.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 94.0795044,
+     "vars": {}
+    },
+    {
+     "uid": 66,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 59.5,
+     "y": 804.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 138.759586,
+     "vars": {}
+    },
+    {
+     "uid": 67,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 74.2,
+     "y": 972.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 20.2862811,
+     "vars": {}
+    },
+    {
+     "uid": 68,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 127,
+     "y": 1066.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 325.942482,
+     "vars": {}
+    },
+    {
+     "uid": 69,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1308.9,
+     "y": 449.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 174.799581,
+     "vars": {}
+    },
+    {
+     "uid": 70,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1331.2,
+     "y": 566.3,
+     "z": 0,
+     "flip": false,
+     "yaw": 65.5100666,
+     "vars": {}
+    },
+    {
+     "uid": 71,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1266.7,
+     "y": 615.5,
+     "z": 0,
+     "flip": false,
+     "yaw": 127.765625,
+     "vars": {}
+    },
+    {
+     "uid": 72,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1323.9,
+     "y": 810.7,
+     "z": 0,
+     "flip": false,
+     "yaw": 71.5385475,
+     "vars": {}
+    },
+    {
+     "uid": 73,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1314,
+     "y": 1005.3,
+     "z": 0,
+     "flip": false,
+     "yaw": 226.76946,
+     "vars": {}
+    },
+    {
+     "uid": 74,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1222.7,
+     "y": 1059.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 70.5560713,
+     "vars": {}
+    },
+    {
+     "uid": 75,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 406.3,
+     "y": 91.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 108.570267,
+     "vars": {}
+    },
+    {
+     "uid": 76,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 504.8,
+     "y": 81.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 98.3667704,
+     "vars": {}
+    },
+    {
+     "uid": 77,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 979.5,
+     "y": 81.1,
+     "z": 0,
+     "flip": false,
+     "yaw": 216.101815,
+     "vars": {}
+    },
+    {
+     "uid": 78,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 915.7,
+     "y": 315.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 89.2870372,
+     "vars": {}
+    },
+    {
+     "uid": 79,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 294.8,
+     "y": 490,
+     "z": 0,
+     "flip": false,
+     "yaw": 199.353472,
+     "vars": {}
+    },
+    {
+     "uid": 80,
+     "type": "t_pinheiro",
+     "layer": "layer_4",
+     "x": 1171.5,
+     "y": 390.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 110.640242,
+     "vars": {}
+    },
+    {
+     "uid": 81,
+     "type": "t_carroca",
+     "layer": "layer_4",
+     "x": 819.2,
+     "y": 908.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 25,
+     "vars": {}
+    },
+    {
+     "uid": 82,
+     "type": "t_barril",
+     "layer": "layer_4",
+     "x": 1065.6,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 83,
+     "type": "t_barril",
+     "layer": "layer_4",
+     "x": 1081.6,
+     "y": 748.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 84,
+     "type": "t_barril",
+     "layer": "layer_4",
+     "x": 384,
+     "y": 524.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 85,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 390.4,
+     "y": 585.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 16.3335283,
+     "vars": {}
+    },
+    {
+     "uid": 86,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 371.2,
+     "y": 563.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 6.22152735,
+     "vars": {}
+    },
+    {
+     "uid": 87,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 825.6,
+     "y": 966.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 30.0533797,
+     "vars": {}
+    },
+    {
+     "uid": 88,
+     "type": "t_caixote",
+     "layer": "layer_4",
+     "x": 576,
+     "y": 960,
+     "z": 0,
+     "flip": false,
+     "yaw": 4.47644403,
+     "vars": {}
+    },
+    {
+     "uid": 89,
+     "type": "t_bertram",
+     "layer": "layer_4",
+     "x": 646.4,
+     "y": 614.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 90,
+     "type": "t_lyra",
+     "layer": "layer_4",
+     "x": 537.6,
+     "y": 704,
+     "z": 0,
+     "flip": false,
+     "yaw": 70,
+     "vars": {}
+    },
+    {
+     "uid": 91,
+     "type": "t_gorm",
+     "layer": "layer_4",
+     "x": 896,
+     "y": 723.2,
+     "z": 0,
+     "flip": false,
+     "yaw": -100,
+     "vars": {}
+    },
+    {
+     "uid": 93,
+     "type": "t_heroi",
+     "layer": "layer_4",
+     "x": 704,
+     "y": 912,
+     "z": 0,
+     "flip": false,
+     "yaw": 180,
+     "vars": {}
+    },
+    {
+     "uid": 95,
+     "type": "t_dalia",
+     "layer": "layer_4",
+     "x": 787.2,
+     "y": 742.4,
+     "z": 0,
+     "flip": false,
+     "yaw": -30,
+     "vars": {}
+    },
+    {
+     "uid": 96,
+     "type": "t_poco_area",
+     "layer": "layer_4",
+     "x": 851.2,
+     "y": 678.4,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "3d",
+   "level": 1,
+   "lighting": {
+    "sunYaw": 150,
+    "sunPitch": 48,
+    "sunIntensity": 0.95,
+    "ambient": 0.55,
+    "sunColor": "#fff1d8",
+    "ambientColor": "#c8d4ee",
+    "shadows": true,
+    "pointShadows": false,
+    "reflections": false,
+    "ao": 0.7,
+    "sky": true,
+    "skyTop": "#7f9cc4",
+    "skyHorizon": "#d8dde6",
+    "fogStart": 14,
+    "fogEnd": 34
+   },
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 52,
+    "distance": 9.5,
+    "fov": 50
+   }
   }
  ],
  "settings": {
@@ -5615,7 +7264,8 @@
    "levelCooldown": 0.1,
    "levelArea": 0.1,
    "levelCount": 0,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_48"
   },
   {
    "id": "laminas",
@@ -5643,7 +7293,8 @@
    "levelCooldown": 0.07,
    "levelArea": 0.1,
    "levelCount": 1,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_56"
   },
   {
    "id": "corrente",
@@ -5671,7 +7322,8 @@
    "levelCooldown": 0.07,
    "levelArea": 0.1,
    "levelCount": 1,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_65"
   },
   {
    "id": "chama",
@@ -5699,7 +7351,8 @@
    "levelCooldown": 0.07,
    "levelArea": 0.15,
    "levelCount": 0,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_52"
   },
   {
    "id": "brasas",
@@ -5727,7 +7380,8 @@
    "levelCooldown": 0.07,
    "levelArea": 0.1,
    "levelCount": 1,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_52"
   },
   {
    "id": "onda_luz",
@@ -5755,7 +7409,8 @@
    "levelCooldown": 0.07,
    "levelArea": 0.1,
    "levelCount": 0,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_61"
   },
   {
    "id": "passo",
@@ -5783,7 +7438,8 @@
    "levelCooldown": 0.07,
    "levelArea": 0.1,
    "levelCount": 0,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_64"
   },
   {
    "id": "lanca",
@@ -5811,7 +7467,8 @@
    "levelCooldown": 0.07,
    "levelArea": 0.1,
    "levelCount": 1,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_48"
   },
   {
    "id": "bencao",
@@ -5839,7 +7496,8 @@
    "levelCooldown": 0.15,
    "levelArea": 0.1,
    "levelCount": 0,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_47"
   },
   {
    "id": "escudo",
@@ -5867,7 +7525,8 @@
    "levelCooldown": 0.15,
    "levelArea": 0.1,
    "levelCount": 0,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_47"
   },
   {
    "id": "furia",
@@ -5895,7 +7554,8 @@
    "levelCooldown": 0.12,
    "levelArea": 0.1,
    "levelCount": 0,
-   "unlockLevel": 1
+   "unlockLevel": 1,
+   "sound": "sound_53"
   }
  ],
  "scripts": [],
@@ -6255,6 +7915,283 @@
      "text": "E tome cuidado. A voz não era minha. Ela vem de mais fundo... do poço."
     }
    ]
+  },
+  {
+   "id": "dlg_bertram2",
+   "name": "Bertram (Ato II)",
+   "choices": [],
+   "lines": [
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Andarilho! A Nina sumiu esta noite. Junto ao poço só ficaram os sapatinhos dela... e uma marca de mão gelada na pedra.",
+     "if": {
+      "var": "falou_bertram2",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "O poço foi cavado antes da vila, sobre algo mais velho que a Pedra-Selo. Meu avô dizia que lá embaixo correm águas que não vêm de lugar nenhum.",
+     "if": {
+      "var": "falou_bertram2",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Fale com Lyra e com Gorm antes de descer. E tem uma mercadora nova na praça: talvez ela tenha o que você precisa.",
+     "if": {
+      "var": "falou_bertram2",
+      "op": "==",
+      "value": 0
+     },
+     "set": [
+      {
+       "var": "falou_bertram2",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas2",
+       "op": "add",
+       "value": 1
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Ancião Bertram",
+     "text": "Lyra, Gorm, a mercadora... depois, o poço. Traga a menina de volta.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "id": "dlg_lyra2",
+   "name": "Lyra (Ato II)",
+   "choices": [],
+   "lines": [
+    {
+     "speaker": "Irmã Lyra",
+     "text": "Eu sabia que você ia descer. Fiz isto a noite inteira: um Amuleto da Maré.",
+     "if": {
+      "var": "ouviu_lyra2",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Irmã Lyra",
+     "text": "Ele segura o ar no peito quando a água escura subir. E... se encontrar a mãe da Nina lá embaixo, seja gentil. Ela foi levada na primeira noite.",
+     "if": {
+      "var": "ouviu_lyra2",
+      "op": "==",
+      "value": 0
+     },
+     "set": [
+      {
+       "var": "ouviu_lyra2",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas2",
+       "op": "add",
+       "value": 1
+      },
+      {
+       "var": "item:amuleto_mare",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "item:pocao",
+       "op": "add",
+       "value": 2
+      },
+      {
+       "var": "equipar_amuleto",
+       "op": "set",
+       "value": 1
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Irmã Lyra",
+     "text": "Que a Chama te guarde, lá embaixo também.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "id": "dlg_gorm2",
+   "name": "Gorm (Ato II)",
+   "choices": [],
+   "lines": [
+    {
+     "speaker": "Gorm",
+     "text": "Tirei o metal da armadura de Aldric e forjei de novo. Ele ia querer que isso protegesse alguém.",
+     "if": {
+      "var": "ouviu_gorm2",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "speaker": "Gorm",
+     "text": "A Lâmina do Vigilante. Ainda está morna da forja... e acho que da raiva dele também.",
+     "if": {
+      "var": "ouviu_gorm2",
+      "op": "==",
+      "value": 0
+     },
+     "set": [
+      {
+       "var": "ouviu_gorm2",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "conversas2",
+       "op": "add",
+       "value": 1
+      },
+      {
+       "var": "item:lamina_vigilante",
+       "op": "set",
+       "value": 1
+      },
+      {
+       "var": "equipar_lamina",
+       "op": "set",
+       "value": 1
+      }
+     ],
+     "end": true
+    },
+    {
+     "speaker": "Gorm",
+     "text": "Volte inteiro. Não tenho metal para outra.",
+     "end": true
+    }
+   ]
+  },
+  {
+   "id": "dlg_dalia",
+   "name": "Dália (loja)",
+   "choices": [],
+   "lines": [
+    {
+     "speaker": "Dália",
+     "text": "Viajo de vila em vila comprando o que os mortos deixam para trás. Você tem cara de quem traz bastante.",
+     "if": {
+      "var": "conheceu_dalia",
+      "op": "==",
+      "value": 0
+     },
+     "set": [
+      {
+       "var": "conheceu_dalia",
+       "op": "set",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "speaker": "Dália",
+     "text": "Ouro na mão, mercadoria na sua. O que vai ser? (Itens do saque você vende no inventário.)",
+     "id": "loja",
+     "choices": [
+      {
+       "text": "Poção de cura — 25 ouro",
+       "goto": "pocao_ok"
+      },
+      {
+       "text": "Saco misterioso (item raro ou melhor) — 150 ouro",
+       "goto": "saco_ok"
+      },
+      {
+       "text": "Só olhando.",
+       "goto": "tchau"
+      }
+     ]
+    },
+    {
+     "speaker": "Dália",
+     "text": "Uma poção. Beba devagar.",
+     "id": "pocao_ok",
+     "if": {
+      "var": "item:ouro",
+      "op": ">=",
+      "value": 25
+     },
+     "set": [
+      {
+       "var": "item:ouro",
+       "op": "add",
+       "value": -25
+      },
+      {
+       "var": "item:pocao",
+       "op": "add",
+       "value": 1
+      }
+     ],
+     "goto": "loja"
+    },
+    {
+     "speaker": "Dália",
+     "text": "Faltou ouro, andarilho.",
+     "if": {
+      "var": "item:ouro",
+      "op": "<",
+      "value": 25
+     },
+     "goto": "loja"
+    },
+    {
+     "speaker": "Dália",
+     "text": "Não me pergunte de onde veio. Abra lá fora.",
+     "id": "saco_ok",
+     "if": {
+      "var": "item:ouro",
+      "op": ">=",
+      "value": 150
+     },
+     "set": [
+      {
+       "var": "item:ouro",
+       "op": "add",
+       "value": -150
+      },
+      {
+       "var": "sacos",
+       "op": "add",
+       "value": 1
+      }
+     ],
+     "goto": "loja"
+    },
+    {
+     "speaker": "Dália",
+     "text": "Esse saco custa mais do que você tem.",
+     "if": {
+      "var": "item:ouro",
+      "op": "<",
+      "value": 150
+     },
+     "goto": "loja"
+    },
+    {
+     "speaker": "Dália",
+     "text": "Volte quando os bolsos pesarem.",
+     "id": "tchau",
+     "end": true
+    }
+   ]
   }
  ],
  "models": [
@@ -6445,6 +8382,11 @@
   },
   {
    "id": "model_43",
+   "file": "models/dalia.glb",
+   "name": "dalia"
+  },
+  {
+   "id": "model_44",
    "file": "models/nina.glb",
    "name": "nina"
   }
@@ -6761,6 +8703,11 @@
      "wait": true
     },
     {
+     "type": "playSound",
+     "sound": "sound_67",
+     "volume": 1
+    },
+    {
      "type": "cameraShake",
      "intensity": 3,
      "seconds": 1
@@ -6858,8 +8805,118 @@
      "seconds": 5
     },
     {
+     "type": "csText",
+     "text": "FIM DO ATO I\n\nATO II — A VOZ NO POÇO",
+     "seconds": 4
+    },
+    {
+     "type": "goToScene",
+     "scene": "vila_dia"
+    }
+   ]
+  },
+  {
+   "id": "cs_ato2",
+   "name": "Ato II: a abertura",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "csFade",
+     "mode": "out",
+     "color": "#000000",
+     "seconds": 0
+    },
+    {
+     "type": "csCamera",
+     "target": "point",
+     "x": 26.6,
+     "y": 21,
+     "zoom": 1.3,
+     "seconds": 0,
+     "wait": true
+    },
+    {
+     "type": "csText",
+     "text": "Três dias de paz.",
+     "seconds": 3
+    },
+    {
+     "type": "csText",
+     "text": "Na quarta noite, o sino que não existe voltou a tocar.",
+     "seconds": 4
+    },
+    {
+     "type": "csFade",
+     "mode": "in",
+     "color": "#000000",
+     "seconds": 2
+    },
+    {
+     "type": "csText",
+     "text": "De manhã, a cama de Nina estava vazia.",
+     "seconds": 4
+    },
+    {
+     "type": "csCamera",
+     "target": "back",
+     "zoom": 1,
+     "seconds": 1.5,
+     "wait": true
+    },
+    {
+     "type": "startQuest",
+     "quest": "q_poco"
+    },
+    {
+     "type": "message",
+     "text": "Fale com o Ancião Bertram na praça.",
+     "seconds": 4
+    }
+   ]
+  },
+  {
+   "id": "cs_descida",
+   "name": "A descida ao poço",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "setGlobal",
+     "name": "desceu_poco",
+     "value": 1
+    },
+    {
+     "type": "csCamera",
+     "target": "point",
+     "x": 26.6,
+     "y": 20.4,
+     "zoom": 1.6,
+     "seconds": 2,
+     "wait": true
+    },
+    {
+     "type": "csText",
+     "text": "Você amarra a corda na roldana e desce. A água lá embaixo está quente como sangue.",
+     "seconds": 4
+    },
+    {
+     "type": "csFade",
+     "mode": "out",
+     "color": "#000000",
+     "seconds": 2
+    },
+    {
+     "type": "csText",
+     "text": "Lá do fundo, uma voz de menina canta o seu nome.",
+     "seconds": 4
+    },
+    {
+     "type": "csText",
+     "text": "Continua: As Cisternas Afogadas.",
+     "seconds": 4
+    },
+    {
      "type": "endGame",
-     "text": "Fim do Ato I — Cinzas de Valtorre"
+     "text": "Ato II — a descida continua na próxima etapa."
     }
    ]
   }
@@ -7000,13 +9057,15 @@
    "enabled": true,
    "chance": 0.025,
    "dropType": "t_saque",
-   "autoEquip": true
+   "autoEquip": true,
+   "rareSound": "sound_66"
   },
   "enemyHpPow": 1.42,
   "enemyAtkPow": 1.32,
   "enemyExpPow": 1.15,
   "enemyGoldPow": 1,
-  "goldItem": "ouro"
+  "goldItem": "ouro",
+  "levelUpSound": "sound_60"
  },
  "hud": {
   "elements": [

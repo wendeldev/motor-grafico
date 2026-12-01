@@ -1022,6 +1022,7 @@ Json toolTestar(const Json& a, Json& content) {
     std::string lastScene = w.sceneId, lastMsg;
     int deaths = 0, dialogs = 0;
     float minHpSeen = 1e9f;
+    std::map<std::string, int> soundsPlayed;
     bool heroAlive = pi >= 0;
     for (int f = 0; f < frames; ++f) {
         float t = f / 60.f;
@@ -1087,6 +1088,8 @@ Json toolTestar(const Json& a, Json& content) {
             else w.dialogAdvance(0);
         }
         w.update(1.f / 60);
+        for (auto& sc : w.soundQueue) ++soundsPlayed[sc.path.substr(sc.path.find_last_of('/') + 1)];
+        w.soundQueue.clear();
         if (w.sceneId != lastScene) {
             events.push("t=" + std::to_string((int)t) + "s trocou para a fase " + w.sceneName);
             lastScene = w.sceneId;
@@ -1141,6 +1144,12 @@ Json toolTestar(const Json& a, Json& content) {
         for (auto& id : w.state.slots) sl.push(id);
         r["botoes"] = sl;
     }
+    if (!soundsPlayed.empty()) {
+        Json so = Json::object();
+        for (auto& kv : soundsPlayed) so[kv.first] = kv.second;
+        r["sons"] = so;
+    }
+    if (!w.music.empty()) r["musica"] = w.music.substr(w.music.find_last_of('/') + 1);
     r["eventos"] = events;
     if (a.getBool("print_final", true)) content.push(imageContent(renderGameView(w, "teste_final")));
     return r;

@@ -15,6 +15,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.abspath(os.path.join(AQUI, "..", ".."))
 sys.path.insert(0, AQUI)
 import modelos  # noqa: E402
+import sons  # noqa: E402
 import tileset  # noqa: E402
 
 P = "cinzas-de-valtorre"
@@ -67,6 +68,13 @@ def main():
     mid = {}
     for nome in alturas:
         mid[nome] = mcp("importar_modelo", projeto=P, origem=os.path.join(tmp, nome + ".glb"), nome=nome)["modelo"]
+    # Sons e músicas (sintetizados por sons.py).
+    pasta_sons = os.path.join(tmp, "sons")
+    sons.main(pasta_sons)
+    snd = {}
+    for arq in sorted(os.listdir(pasta_sons)):
+        nome = arq.rsplit(".", 1)[0]
+        snd[nome] = mcp("importar_som", projeto=P, origem=os.path.join(pasta_sons, arq), arquivo=arq, nome=nome)["som"]
 
     # ------------------------------------------------------------------ tipos de objeto
     ops = []
@@ -196,6 +204,9 @@ def main():
                "spread": 0.6, "speed": 300, "range": 430},
               {"type": "enemyAbility", "kind": "summon", "cooldown": 15, "windup": 1.0, "count": 3, "summon": "t_esqueleto_c"},
               {"type": "light", "color": "#a060ff", "radius": 4, "intensity": 1.3, "flicker": True, "shadows": False}]
+    # ---- Ato II
+    tipo("t_dalia", "Dália, a mercadora", "dalia", 1.6, 1.6, solido=False, minimap="npc")
+    tipo("t_poco_area", "Poço (área)", None, 2.6, 2.6, solido=False, sombra=False, minimap="exit", extra={"invisible": True})
     tipo("t_aldric", "Aldric, o Vigilante Caído", "aldric", 1.1, 0.9, solido=False, comps=aldric,
          extra={"modelBlend": 0.12, "shadowScale": 1.6})
     mcp("alterar", projeto=P, operacoes=ops)
@@ -452,6 +463,9 @@ def main():
     mcp("alterar", projeto=P, operacoes=ops)
     etapa2(mcp, chao, luz)
     etapa3(mcp, chao)
+    vila_id = mcp("resumo", projeto=P)["fases"][0]["id"]
+    ato2_abertura(mcp, vila_id)
+    ligar_sons(mcp, snd, vila_id=vila_id)
     print(json.dumps(mcp("validar", projeto=P), ensure_ascii=False))
     return mcp
 
@@ -749,7 +763,8 @@ def etapa3(mcp, chao):
         {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
         {"type": "csText", "text": "Em Valtorre, pela primeira vez em sete noites, os sinos ficam em silêncio.", "seconds": 5},
         {"type": "csText", "text": "Mas no fundo do poço, alguém ainda chama o nome de Nina...", "seconds": 5},
-        {"type": "endGame", "text": "Fim do Ato I — Cinzas de Valtorre"},
+        {"type": "csText", "text": "FIM DO ATO I\n\nATO II — A VOZ NO POÇO", "seconds": 4},
+        {"type": "goToScene", "scene": "vila_dia"},
     ]}
     missao = {"id": "q_cripta", "name": "A Cripta dos Vigilantes", "autoComplete": True, "rewards": [],
               "description": "Desça à cripta, encontre Aldric e reacenda a Chama do Selo.",
@@ -788,6 +803,191 @@ def etapa3(mcp, chao):
            evento("Cripta: altar antes da hora", {"type": "enterArea", "area": "t_altar_area"},
                   [{"type": "message", "text": "O braseiro está frio. A tocha benta está com Aldric.", "seconds": 3}],
                   [g("aldric_derrotado", "==", 0)])]
+    mcp("alterar", projeto=P, operacoes=ops)
+
+
+# ====================================================================== sons e música
+
+def ligar_sons(mcp, snd, vila_id):
+    tipos = {
+        "t_heroi": {"attackSound": "espada", "hurtSound": "dor"},
+        "t_esqueleto": {"hurtSound": "acerto", "deathSound": "ossos"},
+        "t_zumbi": {"hurtSound": "acerto", "deathSound": "gemido"},
+        "t_carnical": {"hurtSound": "acerto", "deathSound": "ossos"},
+        "t_espectro": {"hurtSound": "acerto", "deathSound": "espectro"},
+        "t_cavaleiro": {"hurtSound": "acerto", "deathSound": "ossos", "attackSound": "espada"},
+        "t_esqueleto_c": {"hurtSound": "acerto", "deathSound": "ossos"},
+        "t_zumbi_c": {"hurtSound": "acerto", "deathSound": "gemido"},
+        "t_carnical_c": {"hurtSound": "acerto", "deathSound": "ossos"},
+        "t_espectro_c": {"hurtSound": "acerto", "deathSound": "espectro"},
+        "t_cavaleiro_c": {"hurtSound": "acerto", "deathSound": "ossos", "attackSound": "espada"},
+        "t_aldric": {"hurtSound": "acerto", "deathSound": "rugido", "attackSound": "pancada"},
+        "t_gema": {"pickupSound": "gema"},
+        "t_saque": {"pickupSound": "saque"},
+    }
+    poderes = {"dardo_luz": "dardo", "laminas": "laminas", "corrente": "raio", "chama": "fogo", "brasas": "fogo",
+               "onda_luz": "onda", "passo": "passo", "lanca": "dardo", "bencao": "cura", "escudo": "cura", "furia": "furia"}
+    ops = []
+    for tid, m in tipos.items():
+        ops.append({"op": "mesclar", "caminho": "objectTypes/" + tid, "valor": {k: snd[v] for k, v in m.items()}})
+    for pid, som in poderes.items():
+        ops.append({"op": "definir", "caminho": "skills/%s/sound" % pid, "valor": snd[som]})
+    ops.append({"op": "definir", "caminho": "rpg/levelUpSound", "valor": snd["nivel"]})
+    ops.append({"op": "definir", "caminho": "rpg/loot/rareSound", "valor": snd["raro"]})
+    for fase, mus in ((vila_id, "musica_vila"), ("vila_dia", "musica_vila"), ("cemiterio", "musica_cemiterio"),
+                      ("cripta", "musica_cripta")):
+        ops.append({"op": "definir", "caminho": "scenes/%s/music" % fase, "valor": snd[mus]})
+    # Baú rangendo e o rugido de Aldric ao aparecer.
+    ops.append({"op": "adicionar", "caminho": "events/Cripta: baú/actions", "posicao": 0,
+                "valor": {"type": "playSound", "sound": snd["bau"], "volume": 1}})
+    ops.append({"op": "adicionar", "caminho": "cutscenes/cs_aldric/steps", "posicao": 2,
+                "valor": {"type": "playSound", "sound": snd["rugido"], "volume": 1}})
+    mcp("alterar", projeto=P, operacoes=ops)
+
+
+# ====================================================================== Ato II: a abertura (a vila de dia)
+
+def ato2_abertura(mcp, vila_id):
+    # A mesma vila, de dia: cópia da fase (os tiles vêm da original pelo "__src").
+    vila = mcp("ler", projeto=P, caminho="scenes/" + vila_id)
+    dia = dict(vila)
+    dia["id"] = "vila_dia"
+    dia["name"] = "Vila de Valtorre (dia)"
+    dia["__src"] = vila_id
+    dia["lighting"] = dict(vila["lighting"], sunIntensity=0.95, sunPitch=48, sunYaw=150, sunColor="#fff1d8", ambient=0.55,
+                           ambientColor="#c8d4ee", skyTop="#7f9cc4", skyHorizon="#d8dde6", fogStart=14, fogEnd=34,
+                           pointShadows=False)
+    dia["bgColor"] = "#c8d2de"
+    dia["music"] = ""
+    mcp("alterar", projeto=P, operacoes=[{"op": "adicionar", "caminho": "scenes", "valor": dia}])
+    mcp("remover_objetos", projeto=P, fase="vila_dia", tipo="t_nina")
+    mcp("remover_objetos", projeto=P, fase="vila_dia", tipo="t_porta_cripta")
+    mcp("colocar_objetos", projeto=P, fase="vila_dia", objetos=[
+        {"tipo": "Dália, a mercadora", "x": 24.6 * TS, "y": 23.2 * TS, "giro": -30},
+        {"tipo": "Poço (área)", "x": 26.6 * TS, "y": 21.2 * TS}])
+
+    def fala(quem, texto, **k):
+        d = {"speaker": quem, "text": texto}
+        d.update(k)
+        return d
+
+    def se(var, valor, op="=="):
+        return {"var": var, "op": op, "value": valor}
+
+    def muda(var, valor, op="set"):
+        return {"var": var, "op": op, "value": valor}
+
+    B, L, G, D = "Ancião Bertram", "Irmã Lyra", "Gorm", "Dália"
+    dialogos = [
+        {"id": "dlg_bertram2", "name": "Bertram (Ato II)", "choices": [], "lines": [
+            fala(B, "Andarilho! A Nina sumiu esta noite. Junto ao poço só ficaram os sapatinhos dela... e uma marca de mão "
+                    "gelada na pedra.", **{"if": se("falou_bertram2", 0)}),
+            fala(B, "O poço foi cavado antes da vila, sobre algo mais velho que a Pedra-Selo. Meu avô dizia que lá embaixo "
+                    "correm águas que não vêm de lugar nenhum.", **{"if": se("falou_bertram2", 0)}),
+            fala(B, "Fale com Lyra e com Gorm antes de descer. E tem uma mercadora nova na praça: talvez ela tenha o que "
+                    "você precisa.", **{"if": se("falou_bertram2", 0)},
+                 set=[muda("falou_bertram2", 1), muda("conversas2", 1, "add")], end=True),
+            fala(B, "Lyra, Gorm, a mercadora... depois, o poço. Traga a menina de volta.", end=True),
+        ]},
+        {"id": "dlg_lyra2", "name": "Lyra (Ato II)", "choices": [], "lines": [
+            fala(L, "Eu sabia que você ia descer. Fiz isto a noite inteira: um Amuleto da Maré.", **{"if": se("ouviu_lyra2", 0)}),
+            fala(L, "Ele segura o ar no peito quando a água escura subir. E... se encontrar a mãe da Nina lá embaixo, seja "
+                    "gentil. Ela foi levada na primeira noite.", **{"if": se("ouviu_lyra2", 0)},
+                 set=[muda("ouviu_lyra2", 1), muda("conversas2", 1, "add"), muda("item:amuleto_mare", 1), muda("item:pocao", 2, "add"),
+                      muda("equipar_amuleto", 1)], end=True),
+            fala(L, "Que a Chama te guarde, lá embaixo também.", end=True),
+        ]},
+        {"id": "dlg_gorm2", "name": "Gorm (Ato II)", "choices": [], "lines": [
+            fala(G, "Tirei o metal da armadura de Aldric e forjei de novo. Ele ia querer que isso protegesse alguém.",
+                 **{"if": se("ouviu_gorm2", 0)}),
+            fala(G, "A Lâmina do Vigilante. Ainda está morna da forja... e acho que da raiva dele também.",
+                 **{"if": se("ouviu_gorm2", 0)},
+                 set=[muda("ouviu_gorm2", 1), muda("conversas2", 1, "add"), muda("item:lamina_vigilante", 1),
+                      muda("equipar_lamina", 1)], end=True),
+            fala(G, "Volte inteiro. Não tenho metal para outra.", end=True),
+        ]},
+        {"id": "dlg_dalia", "name": "Dália (loja)", "choices": [], "lines": [
+            fala(D, "Viajo de vila em vila comprando o que os mortos deixam para trás. Você tem cara de quem traz bastante.",
+                 **{"if": se("conheceu_dalia", 0)}, set=[muda("conheceu_dalia", 1)]),
+            fala(D, "Ouro na mão, mercadoria na sua. O que vai ser? (Itens do saque você vende no inventário.)", id="loja",
+                 choices=[{"text": "Poção de cura — 25 ouro", "goto": "pocao_ok"},
+                          {"text": "Saco misterioso (item raro ou melhor) — 150 ouro", "goto": "saco_ok"},
+                          {"text": "Só olhando.", "goto": "tchau"}]),
+            fala(D, "Uma poção. Beba devagar.", id="pocao_ok", **{"if": se("item:ouro", 25, ">=")},
+                 set=[muda("item:ouro", -25, "add"), muda("item:pocao", 1, "add")], goto="loja"),
+            fala(D, "Faltou ouro, andarilho.", **{"if": se("item:ouro", 25, "<")}, goto="loja"),
+            fala(D, "Não me pergunte de onde veio. Abra lá fora.", id="saco_ok", **{"if": se("item:ouro", 150, ">=")},
+                 set=[muda("item:ouro", -150, "add"), muda("sacos", 1, "add")], goto="loja"),
+            fala(D, "Esse saco custa mais do que você tem.", **{"if": se("item:ouro", 150, "<")}, goto="loja"),
+            fala(D, "Volte quando os bolsos pesarem.", id="tchau", end=True),
+        ]},
+    ]
+    abertura = {"id": "cs_ato2", "name": "Ato II: a abertura", "skippable": True, "steps": [
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 0},
+        {"type": "csCamera", "target": "point", "x": 26.6, "y": 21, "zoom": 1.3, "seconds": 0, "wait": True},
+        {"type": "csText", "text": "Três dias de paz.", "seconds": 3},
+        {"type": "csText", "text": "Na quarta noite, o sino que não existe voltou a tocar.", "seconds": 4},
+        {"type": "csFade", "mode": "in", "color": "#000000", "seconds": 2},
+        {"type": "csText", "text": "De manhã, a cama de Nina estava vazia.", "seconds": 4},
+        {"type": "csCamera", "target": "back", "zoom": 1, "seconds": 1.5, "wait": True},
+        {"type": "startQuest", "quest": "q_poco"},
+        {"type": "message", "text": "Fale com o Ancião Bertram na praça.", "seconds": 4},
+    ]}
+    descida = {"id": "cs_descida", "name": "A descida ao poço", "skippable": True, "steps": [
+        {"type": "setGlobal", "name": "desceu_poco", "value": 1},
+        {"type": "csCamera", "target": "point", "x": 26.6, "y": 20.4, "zoom": 1.6, "seconds": 2, "wait": True},
+        {"type": "csText", "text": "Você amarra a corda na roldana e desce. A água lá embaixo está quente como sangue.", "seconds": 4},
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
+        {"type": "csText", "text": "Lá do fundo, uma voz de menina canta o seu nome.", "seconds": 4},
+        {"type": "csText", "text": "Continua: As Cisternas Afogadas.", "seconds": 4},
+        {"type": "endGame", "text": "Ato II — a descida continua na próxima etapa."},
+    ]}
+    missao = {"id": "q_poco", "name": "A Voz no Poço", "autoComplete": True, "rewards": [],
+              "description": "Nina sumiu. Prepare-se na vila e desça pelo poço atrás da voz.",
+              "objectives": [{"text": "Fale com Bertram", "var": "falou_bertram2", "target": 1},
+                             {"text": "Fale com Lyra", "var": "ouviu_lyra2", "target": 1},
+                             {"text": "Fale com Gorm", "var": "ouviu_gorm2", "target": 1},
+                             {"text": "Conheça a mercadora", "var": "conheceu_dalia", "target": 1},
+                             {"text": "Desça pelo poço", "var": "desceu_poco", "target": 1}]}
+
+    def evento(nome, gatilho, acoes, cond=None):
+        return {"op": "adicionar", "caminho": "events", "valor": {"name": nome, "enabled": True, "scene": "vila_dia",
+                                                                   "trigger": gatilho, "conditions": cond or [],
+                                                                   "actions": acoes}}
+
+    g = lambda nome, op, v: {"type": "globalVar", "name": nome, "op": op, "value": v}
+    area = lambda tid: {"type": "enterArea", "area": tid}
+    ops = [{"op": "adicionar", "caminho": "dialogs", "valor": d} for d in dialogos]
+    ops += [{"op": "adicionar", "caminho": "items", "valor": {
+                "id": "amuleto_mare", "name": "Amuleto da Maré", "slot": "amuleto", "mp": 30, "def": 4, "crit": 0.02}},
+            {"op": "adicionar", "caminho": "items", "valor": {
+                "id": "lamina_vigilante", "name": "Lâmina do Vigilante", "slot": "arma", "damage": 38, "crit": 0.07}},
+            {"op": "adicionar", "caminho": "cutscenes", "valor": abertura},
+            {"op": "adicionar", "caminho": "cutscenes", "valor": descida},
+            {"op": "adicionar", "caminho": "quests", "valor": missao},
+            evento("Ato II: começo", {"type": "start"}, [{"type": "playCutscene", "cutscene": "cs_ato2"}],
+                   [g("viu_ato2", "==", 0)]),
+            evento("Ato II: marca o começo", {"type": "start"}, [{"type": "setGlobal", "name": "viu_ato2", "value": 1}]),
+            evento("Ato II: Bertram", area("t_bertram"), [{"type": "showDialog", "dialog": "dlg_bertram2"}]),
+            evento("Ato II: Lyra", area("t_lyra"), [{"type": "showDialog", "dialog": "dlg_lyra2"}]),
+            evento("Ato II: Gorm", area("t_gorm"), [{"type": "showDialog", "dialog": "dlg_gorm2"}]),
+            evento("Ato II: Dália", area("t_dalia"), [{"type": "showDialog", "dialog": "dlg_dalia"}]),
+            evento("Ato II: equipa o amuleto", {"type": "everyFrame"},
+                   [{"type": "equip", "item": "amuleto_mare"}, {"type": "setGlobal", "name": "equipar_amuleto", "value": 2}],
+                   [g("equipar_amuleto", "==", 1)]),
+            evento("Ato II: equipa a lâmina", {"type": "everyFrame"},
+                   [{"type": "equip", "item": "lamina_vigilante"}, {"type": "setGlobal", "name": "equipar_lamina", "value": 2},
+                    {"type": "message", "text": "Lâmina do Vigilante — equipada", "seconds": 3}],
+                   [g("equipar_lamina", "==", 1)]),
+            evento("Ato II: saco misterioso", {"type": "everyFrame"},
+                   [{"type": "dropLoot", "at": "self", "count": 1, "minRarity": 2, "luck": 2.5},
+                    {"type": "addGlobal", "name": "sacos", "amount": -1}],
+                   [g("sacos", ">", 0)]),
+            evento("Ato II: poço (ainda não)", area("t_poco_area"),
+                   [{"type": "message", "text": "Prepare-se antes: fale com Bertram, Lyra e Gorm.", "seconds": 3}],
+                   [g("conversas2", "<", 3)]),
+            evento("Ato II: descer pelo poço", area("t_poco_area"), [{"type": "playCutscene", "cutscene": "cs_descida"}],
+                   [g("conversas2", ">=", 3), g("desceu_poco", "==", 0)])]
     mcp("alterar", projeto=P, operacoes=ops)
 
 

@@ -34,6 +34,17 @@
 - Levar a tocha ao altar reacende a Chama do Selo (azul). Final: "no fundo do poço, alguém ainda chama o nome de Nina...".
 - Saque estilo Diablo em todo o jogo: itens comuns, mágicos, raros e lendários com feixes de luz coloridos.
 
+## Ato II — A Voz no Poço (em construção)
+- **Abertura (feita):** três dias de paz; o sino volta a tocar; Nina some. Na vila **de dia**: Bertram conta que o poço é
+  mais velho que a Pedra-Selo; Lyra dá o **Amuleto da Maré** (e poções); Gorm forja a **Lâmina do Vigilante** com o metal
+  de Aldric; **Dália, a mercadora**, vende poções e o "saco misterioso" (item raro ou melhor). Descer pelo poço termina a
+  abertura.
+- **Próximas etapas:** As Cisternas Afogadas (horda com a água subindo, alavancas), As Catacumbas de Morvath (masmorra e a
+  mini-chefe **Afogada**, a mãe de Nina), O Coração do Abismo (o chefe **Sussurrante**); final: Nina salva, o Sussurrante
+  foge para o Abismo de Morvath (gancho do Ato III).
+- **Sons e música (feitos):** efeitos sintetizados (espada, acertos, ossos, gemidos, espectros, gemas, saque, raro, nível,
+  poderes, baú, rugido) e três músicas (vila, cemitério, cripta), em `tools/valtorre/sons.py`.
+
 ## Rumo do jogo
 - Etapa 2: o núcleo bullet heaven (ataque automático, hordas, energia, subir de nível escolhendo poderes).
 - Etapa 3: itens no estilo Diablo, a cripta e o chefe — o Vigilante Caído (Aldric, corrompido pelo Abismo).

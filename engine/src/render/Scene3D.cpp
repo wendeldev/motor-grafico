@@ -801,7 +801,10 @@ void assignLights(DrawList3D& out, float chunk) {
             if (r < 1.f) cand.push_back({r, (int)i});
         }
         std::sort(cand.begin(), cand.end());
-        for (size_t i = 0; i < cand.size() && i < kMaxBatchLights; ++i) b.lights.push_back(cand[i].second);
+        // Cada pixel soma as luzes do seu lote: na qualidade baixa só as 3 mais perto (média 6, alta 8).
+        const int q = graphicsQuality();
+        const size_t maxL = q <= 0 ? 3 : q == 1 ? 6 : kMaxBatchLights;
+        for (size_t i = 0; i < cand.size() && i < maxL; ++i) b.lights.push_back(cand[i].second);
     }
 }
 

@@ -585,6 +585,8 @@ def main(pasta):
     coluna(pasta)
     altar(pasta)
     bolsa(pasta)
+    personagem(pasta, "dalia", roupa=(0.45, 0.2, 0.5), capuz=(0.6, 0.45, 0.2), saia=True, pele=(0.7, 0.52, 0.4),
+               largura=0.95, cabelo=(0.1, 0.08, 0.06))
     personagem(pasta, "nina", roupa=(0.62, 0.14, 0.14), cabelo=(0.55, 0.32, 0.12), saia=True, altura=0.62, largura=0.8)
     with open(os.path.join(pasta, "alturas.json"), "w") as f:
         import json

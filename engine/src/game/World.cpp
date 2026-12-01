@@ -79,6 +79,10 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.scale = std::max(0.05f, f(t, "scale", 1));
     o.shadow = t.getBool("shadow", false);
     o.invisible = t.getBool("invisible", false);
+    o.hurtSound = soundFile(t.getStr("hurtSound"));
+    o.deathSound = soundFile(t.getStr("deathSound"));
+    o.attackSound = soundFile(t.getStr("attackSound"));
+    o.pickupSound = soundFile(t.getStr("pickupSound"));
     if (const Json* snd = findById(proj_->get("sounds"), t.getStr("ambientSound")))
         if (!snd->getStr("file").empty()) {
             o.ambientPath = joinPath(dir_, snd->getStr("file"));
@@ -369,6 +373,10 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
             rpg.loot.chance = clampf(f(lj, "chance", 0.03f), 0, 1);
             rpg.loot.dropType = lj.getStr("dropType");
             rpg.loot.autoEquip = lj.getBool("autoEquip", true);
+            rpg.loot.rareSound = soundFile(lj.getStr("rareSound"));
+        }
+        rpg.levelUpSound = soundFile(rj.getStr("levelUpSound"));
+        {
         }
         rpg.startSkills.clear();
         for (auto& s : rj.get("startSkills").items()) rpg.startSkills.push_back(s.str(""));
@@ -405,6 +413,7 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         s.lvDmg = f(sj, "levelDamage", 0.25f); s.lvCd = clampf(f(sj, "levelCooldown", 0.07f), 0, 0.5f);
         s.lvArea = f(sj, "levelArea", 0.1f); s.lvCount = std::max(0, sj.getInt("levelCount", 0));
         s.desc = sj.getStr("description"); s.icon = sj.getStr("icon");
+        s.soundPath = soundFile(sj.getStr("sound"));
         if (!sj.getStr("color").empty()) s.color = Color::fromHex(sj.getStr("color").c_str(), s.color);
         skills.push_back(s);
     }
@@ -798,6 +807,7 @@ void World::gainExp(double amount) {
         messages.push_back({"Nível " + std::to_string(state.level) + "!", 2.5f});
         if (messages.size() > 4) messages.erase(messages.begin());
         for (auto& r : rules_) if (r.kind == TriggerKind::LevelUp) runRule(r, p, -1);
+        queueSound(rpg.levelUpSound, 1.f);
         if (rpg.choices) {   // abre o menu (o jogo pausa); subiu vários níveis de uma vez: um menu por nível
             ++levelUp.pending;
             if (!levelUp.active) { levelUp.active = true; buildLevelChoices(); }
@@ -1599,6 +1609,7 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
         if (gap <= t.mel.range && vertical) {
             in.facingLeft = tg.x < in.x;
             in.attackTimer = t.mel.duration;
+            queueSound(t.attackSound, 0.5f, in.x, in.y, true);
             in.attackCooldown = t.mel.cooldown + t.mel.duration;
             in.hitThisSwing.clear();
         }
@@ -1623,6 +1634,7 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
         // Combo: apertar de novo logo depois do golpe passa para o próximo (o último bate mais forte).
         in.comboStep = (t.mel.combo > 1 && in.comboTimer > 0) ? (in.comboStep + 1) % t.mel.combo : 0;
         in.attackTimer = t.mel.duration;
+        queueSound(t.attackSound, 0.8f);
         in.attackCooldown = t.mel.cooldown + t.mel.duration;
         in.comboTimer = t.mel.cooldown + t.mel.duration + t.mel.comboWindow;
         in.hitThisSwing.clear();
@@ -1664,6 +1676,29 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
     }
 }
 
+std::string World::soundFile(const std::string& id) const {
+    if (id.empty() || !proj_) return "";
+    const Json* s = findById(proj_->get("sounds"), id);
+    return s && !s->getStr("file").empty() ? joinPath(dir_, s->getStr("file")) : std::string();
+}
+
+void World::queueSound(const std::string& path, float vol, float x, float y, bool positional) {
+    if (path.empty() || soundQueue.size() >= 16) return;
+    float& last = soundLast_[path];
+    if (time - last < 0.07f && last > 0) return;   // o mesmo som no máximo ~14 vezes por segundo
+    last = time;
+    SoundCmd sc;
+    sc.path = path;
+    sc.vol = vol;
+    if (positional) {
+        float v, pan;
+        spatial(x, y, 14.f * tileSize, v, pan);
+        sc.vol *= v;
+        sc.pan = pan;
+    }
+    if (sc.vol > 0.02f) soundQueue.push_back(sc);
+}
+
 void World::damage(int idx, float amount, float fromX) {
     if (idx < 0) return;
     Instance& o = instances[(size_t)idx];
@@ -1677,6 +1712,7 @@ void World::damage(int idx, float amount, float fromX) {
     float kb = 200;
     o.vx = dir * kb;
     if (t.gravity() > 0) { o.vy = -180; o.onGround = false; }
+    if (o.hp > 0) queueSound(t.hurtSound, t.isPlayer() ? 0.9f : 0.5f, o.x, o.y, !t.isPlayer());
     if (o.hp <= 0) kill(idx);
 }
 
@@ -1687,6 +1723,7 @@ void World::kill(int idx) {
     o.deathFired = true;
     deathQueue_.push_back(o.uid);
     const TypeRT& t = types[(size_t)o.type];
+    queueSound(t.deathSound, 0.7f, o.x, o.y, !t.isPlayer());
     if (!t.health || t.hp.destroyOnDeath) o.dead = true;
 }
 

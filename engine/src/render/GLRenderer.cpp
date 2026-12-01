@@ -741,30 +741,56 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     int cubes = programCube_ && cubeOk_ ? std::min(cubeSlots_, (int)L.shadowLights.size()) : 0;
     struct Range { GLint first; GLsizei count; GLuint tex; Vec3 lo, hi; };
     std::vector<Range> ranges;
-    if (shadows || cubes > 0) {
-        casterVerts_.clear();
-        for (const Batch3D& b : list.batches) {
-            if (b.translucent || !b.caster || b.verts.empty()) continue;   // inclui as silhuetas (shadowOnly)
-            const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
-            Range r{(GLint)(casterVerts_.size() / 19), (GLsizei)b.verts.size(), e->tex, Vec3(1e30f, 1e30f, 1e30f),
-                    Vec3(-1e30f, -1e30f, -1e30f)};
-            float du = e->u1 - e->u0, dv = e->v1 - e->v0;
-            for (const Vertex3D& v : b.verts) {
-                casterVerts_.insert(casterVerts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a,
-                                                         v.nx, v.ny, v.nz, v.u, v.v, v.tx, v.ty, v.tz, v.tw, v.ao});
+    // Todos os lotes vão para a GPU de uma vez só, num buffer do quadro (antes: um envio por lote e por passada —
+    // centenas de envios por quadro, caros no celular). Cada lote desenha o seu pedaço (first, count).
+    std::vector<GLint> first(list.batches.size(), -1);
+    casterVerts_.clear();
+    {
+        size_t total = 0;
+        for (const Batch3D& b : list.batches) total += b.verts.size();
+        casterVerts_.reserve(total * 19);
+    }
+    for (size_t bi = 0; bi < list.batches.size(); ++bi) {
+        const Batch3D& b = list.batches[bi];
+        if (b.verts.empty()) continue;
+        const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
+        first[bi] = (GLint)(casterVerts_.size() / 19);
+        bool caster = !b.translucent && b.caster;   // inclui as silhuetas (shadowOnly)
+        Range r{first[bi], (GLsizei)b.verts.size(), e->tex, Vec3(1e30f, 1e30f, 1e30f), Vec3(-1e30f, -1e30f, -1e30f)};
+        float du = e->u1 - e->u0, dv = e->v1 - e->v0;
+        for (const Vertex3D& v : b.verts) {
+            casterVerts_.insert(casterVerts_.end(), {v.x, v.y, v.z, e->u0 + v.u * du, e->v0 + v.v * dv, v.r, v.g, v.b, v.a,
+                                                     v.nx, v.ny, v.nz, v.u, v.v, v.tx, v.ty, v.tz, v.tw, v.ao});
+            if (caster) {
                 r.lo = Vec3(std::min(r.lo.x, v.x), std::min(r.lo.y, v.y), std::min(r.lo.z, v.z));
                 r.hi = Vec3(std::max(r.hi.x, v.x), std::max(r.hi.y, v.y), std::max(r.hi.z, v.z));
             }
-            ranges.push_back(r);
         }
-        if (!casterVbo_) glGenBuffers(1, &casterVbo_);
-        glBindBuffer(GL_ARRAY_BUFFER, casterVbo_);
-        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(casterVerts_.size() * sizeof(float)), casterVerts_.data(), GL_STREAM_DRAW);
+        if (caster) ranges.push_back(r);
+    }
+    if (!casterVbo_) glGenBuffers(1, &casterVbo_);
+    glBindBuffer(GL_ARRAY_BUFFER, casterVbo_);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(casterVerts_.size() * sizeof(float)), casterVerts_.data(), GL_STREAM_DRAW);
+    // Liga o buffer do quadro: completo (cena) ou só posição e UV (mapas de sombra).
+    auto bindFrame = [&](bool full) {
         const GLsizei stride = 19 * sizeof(float);
+        glBindBuffer(GL_ARRAY_BUFFER, casterVbo_);
+        glEnableVertexAttribArray(0);
+        glEnableVertexAttribArray(1);
         glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, stride, (const void*)0);
         glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(3 * sizeof(float)));
-        for (GLuint a = 2; a < 7; ++a) glDisableVertexAttribArray(a);
-    }
+        if (!full) {
+            for (GLuint a = 2; a < 7; ++a) glDisableVertexAttribArray(a);
+            return;
+        }
+        for (GLuint a = 2; a < 7; ++a) glEnableVertexAttribArray(a);
+        glVertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(5 * sizeof(float)));
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, stride, (const void*)(9 * sizeof(float)));
+        glVertexAttribPointer(4, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(12 * sizeof(float)));
+        glVertexAttribPointer(5, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(14 * sizeof(float)));
+        glVertexAttribPointer(6, 1, GL_FLOAT, GL_FALSE, stride, (const void*)(18 * sizeof(float)));
+    };
+    if (shadows || cubes > 0) bindFrame(false);
     auto beginDepthPass = [&](GLuint fbo, int size) {
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glViewport(0, 0, size, size);
@@ -824,8 +850,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     if (shadows || cubes > 0) glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo);
 
     // 2) Configuração do programa da cena (vale para o mapa de ambiente e para a tela).
-    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    for (GLuint a = 0; a < 7; ++a) glEnableVertexAttribArray(a);
+    bindFrame(true);
     glUseProgram(program3d_);
     glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_mvp"), 1, GL_FALSE, list.viewProj.m);
     glUniformMatrix4fv(glGetUniformLocation(program3d_, "u_lightMvp"), 1, GL_FALSE, L.lightViewProj.m);
@@ -976,7 +1001,8 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
                 glUniform1f(uCut, 0.5f);   // sprites: pixel transparente não escreve profundidade
                 glUniform1f(uLit, 1.f);
             }
-            for (const Batch3D& b : list.batches) {
+            for (size_t bi = 0; bi < list.batches.size(); ++bi) {
+                const Batch3D& b = list.batches[bi];
                 if (b.translucent != translucent || b.shadowOnly || b.verts.empty()) continue;
                 sendMaterial(b);
                 // Transparentes iluminados (vidro, água) recebem luz; sombras redondas não.
@@ -988,8 +1014,7 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
                 if (!translucent || b.mat.blend) sendLights(b);
                 const Entry* e = b.tex >= 0 ? ents[(size_t)b.tex] : &whiteEntry;
                 glBindTexture(GL_TEXTURE_2D, e->tex);
-                uploadBatch(b, e);
-                glDrawArrays(GL_TRIANGLES, 0, (GLsizei)b.verts.size());
+                glDrawArrays(GL_TRIANGLES, first[bi], (GLsizei)b.verts.size());
                 ++drawCalls_;
             }
         }
@@ -1053,8 +1078,10 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
             glUniform1f(uLit, 0.f);
             sendMaterial(skyB);
             glBindTexture(GL_TEXTURE_2D, white_);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo_);   // o céu vai num buffer à parte (não sobrescreve o do quadro)
             uploadBatch(skyB, &whiteEntry);
             glDrawArrays(GL_TRIANGLES, 0, (GLsizei)skyB.verts.size());
+            bindFrame(true);
             drawBatches();
             drawCalls_ += 1;
             ++envReady_;
@@ -1073,10 +1100,12 @@ void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
     glClearDepthf(1.f);
     glDepthMask(GL_TRUE);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    if (L.sky && program_) renderSkyGradient(L.skyTop, L.skyHorizon, L.horizonY, w, h);
+    if (L.sky && program_) {
+        glBindBuffer(GL_ARRAY_BUFFER, vbo_);   // degradê do céu num buffer à parte
+        renderSkyGradient(L.skyTop, L.skyHorizon, L.horizonY, w, h);
+    }
     glUseProgram(program3d_);
-    glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    for (GLuint a = 0; a < 7; ++a) glEnableVertexAttribArray(a);
+    bindFrame(true);
     glUniformMatrix4fv(uMvp3, 1, GL_FALSE, list.viewProj.m);
     glUniform3f(uEye3, L.eye.x, L.eye.y, L.eye.z);
     glUniform1f(uUseEnv, useEnv ? 1.f : 0.f);

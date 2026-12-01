@@ -131,6 +131,7 @@ void World::dropLoot(float x, float y, int layer, const std::string& itemId) {
     in.vars["corR"] = c.r; in.vars["corG"] = c.g; in.vars["corB"] = c.b;
     in.vars["raridade"] = d->getNum("rarity");
     pending_.push_back(in);
+    if (d->getInt("rarity") >= 2) queueSound(rpg.loot.rareSound, d->getInt("rarity") >= 3 ? 1.f : 0.7f, x, y, true);
 }
 
 void World::updateLootPickup() {
@@ -152,6 +153,7 @@ void World::updateLootPickup() {
         const Json* d = itemDef(id);
         if (!d) continue;
         state.items[id] += 1;
+        queueSound(types[(size_t)ti].pickupSound, 0.7f);
         std::string msg = "★ " + d->getStr("name") + " (" + d->getStr("rarityName") + ")";
         // Equipa sozinho se o encaixe está vazio ou se é melhor que o atual.
         if (rpg.loot.autoEquip && !d->getStr("slot").empty()) {
