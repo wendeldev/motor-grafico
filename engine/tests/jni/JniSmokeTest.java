@@ -88,6 +88,17 @@ public class JniSmokeTest {
         check(NativeBridge.openProject(dir.toString()).isEmpty(), "openProject (reabrir)");
         check(NativeBridge.getProject().contains("Meu jogo 🎮"), "reaberto com as alterações");
         check(NativeBridge.imageInfo(dir.resolve("images/tiles.png").toString()).contains("\"w\":128"), "imageInfo");
+        // Modelo de jogo (tela "Criar novo jogo"): mesmos arquivos do exemplo, só as fases 3D.
+        Path tpl = Paths.get(args[1], "jni_modelo");
+        for (String sub : new String[]{"images", "sounds"}) {
+            Files.createDirectories(tpl.resolve(sub));
+            try (var s = Files.list(demo.resolve(sub))) {
+                for (Path f : (Iterable<Path>) s::iterator)
+                    Files.copy(f, tpl.resolve(sub).resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        check(NativeBridge.createTemplate(tpl.toString(), "3d", "Meu mundo").isEmpty(), "createTemplate (3D)");
+        check(NativeBridge.getProjectLite().contains("Meu mundo"), "modelo aberto no editor");
         System.out.println(fails == 0 ? "JNI: tudo ok" : "JNI: " + fails + " falhas");
         System.exit(fails == 0 ? 0 : 1);
     }

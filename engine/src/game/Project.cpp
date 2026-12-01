@@ -493,6 +493,50 @@ static std::string typeIndexByName(Json& p, const char* name) {
     return "";
 }
 
+// Remove de qualquer lista (fora "scenes") os elementos que apontam para uma fase removida ("scene": id).
+static void dropSceneRefs(Json& j, const std::vector<std::string>& gone) {
+    if (j.isArray()) {
+        for (size_t i = j.size(); i-- > 0;) {
+            Json& e = j[i];
+            if (e.isObject() && e.has("scene")) {
+                std::string sc = e.getStr("scene");
+                if (!sc.empty() && std::find(gone.begin(), gone.end(), sc) != gone.end()) { j.erase(i); continue; }
+            }
+            dropSceneRefs(e, gone);
+        }
+    } else if (j.isObject()) {
+        for (auto& m : j.members())
+            if (m.first != "scenes") dropSceneRefs(m.second, gone);
+    }
+}
+
+bool createTemplateProject(const std::string& dir, const std::string& kind, const std::string& name, std::string& err) {
+    if (!createDemoProject(dir, err)) return false;
+    Json p;
+    if (!loadProject(dir, p, err)) return false;
+    if (kind != "platform" && kind != "topdown" && kind != "3d") { err = "Modelo desconhecido: " + kind; return false; }
+    Json& scenes = p["scenes"];
+    // Quais fases do exemplo ficam (pela projeção) e o nome que ganham.
+    std::vector<std::string> gone;
+    Json keep = Json::array();
+    int n = 0;
+    for (size_t i = 0; i < scenes.size(); ++i) {
+        Json& sc = scenes[i];
+        std::string proj = sc.getStr("projection", "ortho");
+        bool k = kind == "3d" ? proj == "3d" : kind == "topdown" ? proj == "iso" : (proj != "3d" && proj != "iso");
+        if (!k) { gone.push_back(sc.getStr("id")); continue; }
+        sc["name"] = "Fase " + std::to_string(++n);
+        keep.push(sc);
+    }
+    if (keep.size() == 0) { err = "Modelo desconhecido: " + kind; return false; }
+    p["scenes"] = keep;
+    p["settings"]["startScene"] = keep[0].getStr("id");
+    dropSceneRefs(p, gone);
+    p["name"] = name.empty() ? std::string("Meu jogo") : name;
+    normalizeProject(p);
+    return saveProject(dir, p, err);
+}
+
 bool createDemoProject(const std::string& dir, std::string& err) {
     Json p = newProject("Exemplo de plataforma");
     p["scenes"] = Json::array();

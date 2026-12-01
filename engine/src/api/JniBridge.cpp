@@ -75,6 +75,10 @@ MG_FN(jstring, createProject)(JNIEnv* env, jclass, jstring dir, jstring name) {
 MG_FN(jstring, createDemo)(JNIEnv* env, jclass, jstring dir) {
     return jstr(env, EngineApi::get().createDemo(str(env, dir)));
 }
+
+MG_FN(jstring, createTemplate)(JNIEnv* env, jclass, jstring dir, jstring kind, jstring name) {
+    return jstr(env, EngineApi::get().createTemplate(str(env, dir), str(env, kind), str(env, name)));
+}
 MG_FN(jstring, openProject)(JNIEnv* env, jclass, jstring dir) {
     return jstr(env, EngineApi::get().openProject(str(env, dir)));
 }

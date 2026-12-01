@@ -23,6 +23,8 @@ public final class NativeBridge {
     // Projeto
     public static native String createProject(String dir, String name);
     public static native String createDemo(String dir);
+    /** Projeto já jogável a partir de um modelo: "platform", "topdown" ou "3d" (arquivos do exemplo já copiados). */
+    public static native String createTemplate(String dir, String kind, String name);
     public static native String openProject(String dir);
     public static native String saveProject();
     public static native String getProject();

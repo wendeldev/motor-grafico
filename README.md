@@ -92,6 +92,9 @@ com textura embutida).*
 | Cutscenes (câmera, falas, esperas, movimentos, escurecer, ações) | pronto |
 | Terreno com relevo (morros e vales; ferramenta Relevo) | pronto |
 | Colisão pela forma do modelo 3D (e ficar em pé em cima) | pronto |
+| Editor para iniciantes: novo jogo por modelo jogável, menus agrupados e explicados, tour guiado, receitas, modo simples | pronto (etapa 7) |
+| Salvamento automático, "Desfazer" depois de excluir, dica da ferramenta no mapa, ícone do app | pronto (etapa 7) |
+| Desempenho: geometria 3D estática em cache, luzes, A*, dano por contato e jogador sem buscas repetidas; `-O2` no Android | pronto (etapa 7) |
 | Qualidade automática pelo FPS | planejado |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)

@@ -80,7 +80,13 @@ if(ANDROID)
     target_link_options(motorgrafico PRIVATE "-Wl,-z,max-page-size=16384")
     # Release (o AGP usa RelWithDebInfo) sem símbolos de depuração: jogos exportados bem menores.
     target_link_options(motorgrafico PRIVATE $<$<NOT:$<CONFIG:Debug>>:-s>)
-    target_compile_options(mgcore PRIVATE $<$<NOT:$<CONFIG:Debug>>:-Os>)
+    # Velocidade (-O2) no código que roda a cada quadro (física, IA, montagem da cena, modelos, renderer);
+    # tamanho (-Os) no resto (Lua, leitura de imagens, JSON), que quase não pesa no FPS.
+    target_compile_options(mgcore PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O2>)
+    target_compile_options(motorgrafico PRIVATE $<$<NOT:$<CONFIG:Debug>>:-O2>)
+    set_source_files_properties(${MG_LUA_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;$<$<NOT:$<CONFIG:Debug>>:-Os>")
+    set_source_files_properties(third_party/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w;$<$<NOT:$<CONFIG:Debug>>:-Os>")
+    set_source_files_properties(src/core/Json.cpp PROPERTIES COMPILE_OPTIONS "$<$<NOT:$<CONFIG:Debug>>:-Os>")
     return()
 endif()
 
@@ -127,6 +133,8 @@ if(MG_BUILD_TESTS)
     add_test(NAME engine_tests COMMAND engine_tests ${CMAKE_CURRENT_BINARY_DIR}/test-out)
     add_executable(engine_bench tests/bench.cpp)
     target_link_libraries(engine_bench mgcore)
+    add_executable(engine_bench3d tests/bench3d.cpp)
+    target_link_libraries(engine_bench3d mgcore)
 
     if(MG_BUILD_GL_TEST AND GLES2_LIB AND EGL_LIB)
         add_executable(gl_render_test tests/gl_render_test.cpp)

@@ -140,6 +140,35 @@ static void testDemoProject() {
     CHECK(w.sheets[0].imgW == 256 && w.sheets[0].cols == 8);
 }
 
+// Modelos de jogo (tela "Criar novo jogo"): cada um abre jogável, sem fases nem regras sobrando.
+static void testTemplates() {
+    const char* kinds[][3] = {{"platform", "ortho", "2"}, {"topdown", "iso", "1"}, {"3d", "3d", "2"}};
+    for (auto& k : kinds) {
+        std::string dir = prepareDemoDir(std::string("modelo_") + k[0]), err;
+        CHECK(createTemplateProject(dir, k[0], "Meu jogo", err));
+        Json p;
+        CHECK(loadProject(dir, p, err));
+        CHECK(p.getStr("name") == "Meu jogo");
+        CHECK((int)p["scenes"].size() == std::atoi(k[2]));
+        CHECK(p["scenes"][0].getStr("name") == "Fase 1");
+        CHECK(p["scenes"][0].getStr("projection", "ortho") == k[1]);
+        // Nenhuma regra ou caminho aponta para fase que não existe mais.
+        for (const Json& e : p["events"].items()) {
+            std::string sc = e.getStr("scene");
+            CHECK(sc.empty() || indexById(p["scenes"], sc) >= 0);
+        }
+        World w;
+        CHECK(w.init(p, dir, true, err));
+        CHECK(w.loadScene(p["settings"].getStr("startScene"), err));
+        CHECK(w.playerIndex() >= 0);
+        w.setInput(In_Right, true);
+        stepN(w, 120);
+        CHECK(w.lastError.empty());
+    }
+    std::string err;
+    CHECK(!createTemplateProject(prepareDemoDir("modelo_x"), "xyz", "x", err) && !err.empty());
+}
+
 static void testPlatformerPhysics() {
     std::string dir = prepareDemoDir("physics"), err;
     createDemoProject(dir, err);
@@ -4725,6 +4754,62 @@ static void testScene3DReuse() {
     CHECK(batches < 40);
 }
 
+// Otimizações: a geometria dos tiles em 3D é guardada entre quadros e refeita só quando o mapa muda, sem mudar o
+// resultado; o jogador guardado por playerIndex() acompanha mortes e trocas de fase.
+static void testStaticCacheAndPlayerIndex() {
+    Json p = newProject("cache");
+    Json& sc = p["scenes"][0];
+    sc["cols"] = 20; sc["rows"] = 20; sc["projection"] = "3d";
+    normalizeProject(p);
+    int li = 0;
+    for (size_t i = 0; i < sc["layers"].size(); ++i)
+        if (sc["layers"][i].getStr("kind") == "tiles") { li = (int)i; break; }
+    for (auto& c : sc["layers"][(size_t)li]["tiles"].items()) c = 0;
+    sc["layers"][(size_t)li]["height3d"] = 0;
+    std::string hero = addPresetType(p, "topdownPlayer", "Herói", "", 0);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object();
+    in["uid"] = 1; in["type"] = hero; in["layer"] = layer; in["x"] = 200; in["y"] = 200;
+    sc["instances"].push(in);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(800, 600);
+    DrawList3D cached;
+    auto frame = [&](DrawList3D& d) {
+        w.update(1.f / 60);
+        buildScene3D(w, makeView3D(World::to3D(320, 320, 0), 0, 55, 700, 50, 800, 600), d);
+    };
+    frame(cached);
+    size_t tris0 = cached.triangles();
+    for (int f = 0; f < 10; ++f) frame(cached);
+    CHECK(cached.staticCache.rebuilds == 1);          // mapa parado: montado uma vez só
+    CHECK(cached.triangles() == tris0);
+    // Muda um tile: o cache percebe e o resultado é igual ao de uma lista nova (sem cache).
+    w.layers[(size_t)li].tiles[5] = -1;
+    frame(cached);
+    CHECK(cached.staticCache.rebuilds == 2);
+    DrawList3D fresh;
+    buildScene3D(w, makeView3D(World::to3D(320, 320, 0), 0, 55, 700, 50, 800, 600), fresh);
+    buildScene3D(w, makeView3D(World::to3D(320, 320, 0), 0, 55, 700, 50, 800, 600), cached);
+    CHECK(cached.triangles() == fresh.triangles() && cached.triangles() == tris0 - 2);
+    CHECK(cached.batches.size() == fresh.batches.size());
+    // Camada vira bloco alto: cache refeito, mais triângulos (laterais).
+    w.layers[(size_t)li].height3d = 32;
+    frame(cached);
+    CHECK(cached.staticCache.rebuilds == 3 && cached.triangles() > tris0);
+    // playerIndex(): jogador vivo encontrado; morto -> -1 (mesmo com a lista igual); nova fase -> de novo.
+    int pi = w.playerIndex();
+    CHECK(pi >= 0);
+    w.instances[(size_t)pi].dead = true;
+    CHECK(w.playerIndex() == -1);
+    CHECK(w.loadScene(sc.getStr("id"), err));
+    CHECK(w.playerIndex() >= 0);
+    std::printf("cache 3D: %zu montagens em 13 quadros, %zu triângulos\n", cached.staticCache.rebuilds, cached.triangles());
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -4917,6 +5002,8 @@ int main(int argc, char** argv) {
         {"Giro por objeto e tipos invisíveis", testYawAndInvisible},
         {"Bullet heaven: hordas, poderes, gemas e menu de nível", testBulletHeaven},
         {"Cena 3D reaproveitada: luzes não se acumulam", testScene3DReuse},
+        {"Cache da geometria 3D e jogador guardado", testStaticCacheAndPlayerIndex},
+        {"Modelos de jogo (plataforma, vista de cima, 3D)", testTemplates},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

@@ -50,6 +50,11 @@ std::string addPresetType(Json& project, const std::string& preset, const std::s
 // em dir/images e dir/sounds — o app Android copia de assets/demo).
 bool createDemoProject(const std::string& dir, std::string& err);
 
+// Modelos de jogo para quem está começando: um projeto já jogável, feito a partir do exemplo, só com as fases do
+// estilo escolhido. kind: "platform" (plataforma, 2 fases), "topdown" (aventura vista de cima, isométrica) ou
+// "3d" (mundo 3D de blocos). Mesmos arquivos de imagem/som do exemplo (precisam já estar em dir).
+bool createTemplateProject(const std::string& dir, const std::string& kind, const std::string& name, std::string& err);
+
 bool makeDirs(const std::string& dir);
 std::string joinPath(const std::string& a, const std::string& b);
 

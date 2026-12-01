@@ -20,8 +20,9 @@ python3 tools/mcp/test_mcp.py build/mg_mcp build/test-out/mcp
 
 echo "== Desempenho (CPU, build otimizado; no tablet use o contador de FPS)"
 cmake -S engine -B build-bench -DCMAKE_BUILD_TYPE=Release -DMG_BUILD_GL_TEST=OFF >/dev/null
-cmake --build build-bench -j"$(nproc)" --target engine_bench >/dev/null
+cmake --build build-bench -j"$(nproc)" --target engine_bench engine_bench3d >/dev/null
 ./build-bench/engine_bench
+./build-bench/engine_bench3d projetos/cinzas-de-valtorre 120
 
 echo "== Ponte JNI"
 cmake -S engine -B build-jni -DMG_BUILD_JNI=ON -DMG_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release >/dev/null

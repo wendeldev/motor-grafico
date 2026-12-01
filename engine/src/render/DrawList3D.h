@@ -2,6 +2,7 @@
 // Opacos (blocos, chão) e recortados (sprites em pé, com alpha "tudo ou nada") usam teste e escrita
 // de profundidade; os translúcidos (sombras) usam teste mas não escrevem profundidade.
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -163,6 +164,36 @@ struct DrawList3D {
         v.clear();
         spare_.push_back(std::move(v));
     }
+    // Acrescenta uma cópia do lote b (configuração e vértices), reaproveitando memória guardada.
+    void appendCopy(const Batch3D& b) {
+        std::vector<Vertex3D> v;
+        if (!spare_.empty()) {
+            v = std::move(spare_.back());
+            spare_.pop_back();
+        }
+        v.assign(b.verts.begin(), b.verts.end());
+        batches.emplace_back();
+        Batch3D& nb = batches.back();
+        nb.tex = b.tex;
+        nb.translucent = b.translucent;
+        nb.caster = b.caster;
+        nb.shadowOnly = b.shadowOnly;
+        nb.shadowPush = b.shadowPush;
+        nb.mat = b.mat;
+        nb.region = b.region;
+        nb.verts = std::move(v);
+    }
+
+    // Geometria estática da fase (blocos, chão, água, relevo) já montada: só é refeita quando o mapa muda
+    // (chave = resumo de tudo o que ela usa). Antes era recalculada a cada quadro (~1/3 do custo da cena 3D).
+    struct StaticCache {
+        bool valid = false;
+        uint64_t key = 0;
+        std::vector<std::string> textures;
+        std::vector<Batch3D> batches;
+        size_t rebuilds = 0;   // quantas vezes foi refeita (testes e medições)
+    } staticCache;
+
 private:
     std::vector<std::vector<Vertex3D>> spare_;
 public:

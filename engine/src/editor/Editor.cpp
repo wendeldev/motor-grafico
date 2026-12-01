@@ -33,6 +33,11 @@ bool Editor::createDemo(const std::string& dir, std::string& err) {
     return openProject(dir, err);
 }
 
+bool Editor::createTemplate(const std::string& dir, const std::string& kind, const std::string& name, std::string& err) {
+    if (!createTemplateProject(dir, kind, name, err)) return false;
+    return openProject(dir, err);
+}
+
 bool Editor::openProject(const std::string& dir, std::string& err) {
     Json p;
     if (!loadProject(dir, p, err)) return false;

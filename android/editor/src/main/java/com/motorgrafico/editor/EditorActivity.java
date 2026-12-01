@@ -56,7 +56,9 @@ public class EditorActivity extends Activity {
     private View topScroll, rightScroll;
     private Button stopButton;
     private TextView title;
-    private Button undoBtn, redoBtn, sceneBtn, saveBtn;
+    private Button undoBtn, redoBtn, sceneBtn, saveBtn, playBtn, artBtn, gameBtn, publishBtn, helpBtn, fpsBtn;
+    private TextView hintBar, undoText;
+    private LinearLayout undoBar;
     private final Map<String, Button> toolButtons = new LinkedHashMap<>();
     private Button gridBtn, snapBtn, boxBtn, dimBtn, view3dBtn;
     private JSONObject state = new JSONObject();
@@ -78,6 +80,15 @@ public class EditorActivity extends Activity {
         SheetView.clearCache();
         buildUi();
         refreshState(true);
+        // Primeira vez no editor: tour guiado pelas partes da tela.
+        if (Ui.firstTime(this, "tourEditor")) {
+            gameView.post(new Runnable() {
+                @Override
+                public void run() {
+                    startTour();
+                }
+            });
+        }
     }
 
     // ------------------------------------------------------------------ interface
@@ -86,11 +97,12 @@ public class EditorActivity extends Activity {
         LinearLayout root = Ui.vbox(this);
         root.setBackgroundColor(Ui.BG);
 
+        // Barra de cima: poucos botões, agrupados. Cada grupo abre um menu que explica o que cada opção faz.
         topBar = Ui.hbox(this);
         topBar.setBackgroundColor(Ui.PANEL);
         int p = Ui.dp(this, 4);
         topBar.setPadding(p, p, p, p);
-        topBar.addView(Ui.button(this, "‹ Projetos", new Runnable() {
+        topBar.addView(Ui.button(this, "‹ Meus jogos", new Runnable() {
             @Override
             public void run() {
                 onBackPressed();
@@ -99,19 +111,10 @@ public class EditorActivity extends Activity {
         title = Ui.label(this, "");
         title.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
         topBar.addView(title);
-        saveBtn = Ui.button(this, "Salvar", new Runnable() {
-            @Override
-            public void run() {
-                save(true);
-            }
-        });
-        topBar.addView(saveBtn);
         undoBtn = Ui.button(this, "↶ Desfazer", new Runnable() {
             @Override
             public void run() {
-                cmd("{\"cmd\":\"undo\"}");
-                SheetView.clearCache();
-                refreshState(true);
+                undo();
             }
         });
         topBar.addView(undoBtn);
@@ -123,14 +126,6 @@ public class EditorActivity extends Activity {
             }
         });
         topBar.addView(redoBtn);
-        Button playBtn = Ui.button(this, "▶ Jogar", new Runnable() {
-            @Override
-            public void run() {
-                startPlay();
-            }
-        });
-        Ui.setActive(playBtn, true);
-        topBar.addView(playBtn);
         sceneBtn = Ui.button(this, "Fase", new Runnable() {
             @Override
             public void run() {
@@ -138,24 +133,49 @@ public class EditorActivity extends Activity {
             }
         });
         topBar.addView(sceneBtn);
-        addMenu("Sprites", new Runnable() { @Override public void run() { new SpritesDialog(EditorActivity.this).show(); } });
-        addMenu("Animações", new Runnable() { @Override public void run() { new AnimationsDialog(EditorActivity.this).show(); } });
-        addMenu("Objetos", new Runnable() { @Override public void run() { new ObjectTypesDialog(EditorActivity.this).show(); } });
-        addMenu("Eventos", new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } });
-        addMenu("Fases/Camadas", new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } });
-        addMenu("Sons", new Runnable() { @Override public void run() { new SoundsDialog(EditorActivity.this).show(); } });
-        addMenu("Itens", new Runnable() { @Override public void run() { new ItemsDialog(EditorActivity.this).show(); } });
-        addMenu("Missões", new Runnable() { @Override public void run() { new QuestsDialog(EditorActivity.this).show(); } });
-        addMenu("Diálogos", new Runnable() { @Override public void run() { new DialogsDialog(EditorActivity.this).show(); } });
-        addMenu("Cutscenes", new Runnable() { @Override public void run() { new CutscenesDialog(EditorActivity.this).show(); } });
-        addMenu("RPG", new Runnable() { @Override public void run() { RpgDialog.show(EditorActivity.this); } });
-        addMenu("Poderes", new Runnable() { @Override public void run() { new SkillsDialog(EditorActivity.this).show(); } });
-        addMenu("Scripts (Lua)", new Runnable() { @Override public void run() { new ScriptsDialog(EditorActivity.this).show(); } });
-        addMenu("HUD", new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } });
-        addMenu("Título e transições", new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } });
-        addMenu("Controles", new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } });
-        addMenu("Modelos 3D", new Runnable() { @Override public void run() { new ModelsDialog(EditorActivity.this).show(); } });
-        addMenu("Exportar APK", new Runnable() { @Override public void run() { new ExportDialog(EditorActivity.this).show(); } });
+        playBtn = Ui.button(this, "▶ Jogar", new Runnable() {
+            @Override
+            public void run() {
+                startPlay();
+            }
+        });
+        Ui.setActive(playBtn, true);
+        topBar.addView(playBtn);
+        artBtn = Ui.button(this, "🎨 Arte", new Runnable() {
+            @Override
+            public void run() {
+                artMenu();
+            }
+        });
+        topBar.addView(artBtn);
+        gameBtn = Ui.button(this, "🎮 Jogo", new Runnable() {
+            @Override
+            public void run() {
+                gameMenu();
+            }
+        });
+        topBar.addView(gameBtn);
+        publishBtn = Ui.button(this, "📦 Publicar", new Runnable() {
+            @Override
+            public void run() {
+                publishMenu();
+            }
+        });
+        topBar.addView(publishBtn);
+        saveBtn = Ui.button(this, "Salvo ✓", new Runnable() {
+            @Override
+            public void run() {
+                save(true);
+            }
+        });
+        topBar.addView(saveBtn);
+        helpBtn = Ui.button(this, "❓ Ajuda", new Runnable() {
+            @Override
+            public void run() {
+                helpMenu();
+            }
+        });
+        topBar.addView(helpBtn);
         HorizontalScrollView ts = new HorizontalScrollView(this);
         ts.addView(topBar);
         topScroll = ts;
@@ -164,45 +184,38 @@ public class EditorActivity extends Activity {
         LinearLayout body = Ui.hbox(this);
         body.setGravity(Gravity.TOP);
 
-        // Ferramentas
+        // Ferramentas (ícone + nome). Segurar o dedo num botão explica a ferramenta.
         leftBar = Ui.vbox(this);
         leftBar.setBackgroundColor(Ui.PANEL);
         leftBar.setPadding(p, p, p, p);
-        addTool("select", "Selecionar");
-        addTool("paint", "Pintar");
-        addTool("rect", "Retângulo");
-        addTool("fill", "Balde");
-        addTool("pick", "Conta-gotas");
-        addTool("erase", "Apagar");
-        addTool("place", "Colocar");
-        addTool("path", "Caminho");
-        addTool("sculpt", "Relevo");
-        addTool("pan", "Mover visão");
+        for (String id : HelpTexts.TOOLS.keySet()) addTool(id);
         leftBar.addView(Ui.divider(this));
-        leftBar.addView(Ui.toolButton(this, "Zoom +", new Runnable() {
+        LinearLayout zoom = Ui.hbox(this);
+        zoom.addView(Ui.toolButton(this, "＋", new Runnable() {
             @Override
             public void run() {
                 cmd("{\"cmd\":\"zoomBy\",\"factor\":1.25}");
             }
-        }));
-        leftBar.addView(Ui.toolButton(this, "Zoom −", new Runnable() {
+        }), Ui.weight(1));
+        zoom.addView(Ui.toolButton(this, "－", new Runnable() {
             @Override
             public void run() {
                 cmd("{\"cmd\":\"zoomBy\",\"factor\":0.8}");
             }
-        }));
-        leftBar.addView(Ui.toolButton(this, "Ver tudo", new Runnable() {
+        }), Ui.weight(1));
+        leftBar.addView(zoom);
+        leftBar.addView(Ui.toolButton(this, "🔍 Ver tudo", new Runnable() {
             @Override
             public void run() {
                 cmd("{\"cmd\":\"centerView\"}");
             }
         }));
-        gridBtn = option("Grade", "grid");
-        snapBtn = option("Encaixar", "snap");
-        boxBtn = option("Caixas", "hitboxes");
-        dimBtn = option("Destacar camada", "dim");
-        view3dBtn = option("Ver em 3D", "view3d");
-        final Button fpsBtn = Ui.toolButton(this, "FPS ao jogar", null);
+        gridBtn = option("▦ Grade", "grid");
+        snapBtn = option("🧲 Encaixar", "snap");
+        boxBtn = option("⬚ Caixas", "hitboxes");
+        dimBtn = option("◐ Destacar camada", "dim");
+        view3dBtn = option("🧊 Ver em 3D", "view3d");
+        fpsBtn = Ui.toolButton(this, "FPS ao jogar", null);
         fpsBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -220,7 +233,7 @@ public class EditorActivity extends Activity {
             @Override
             public void run() {
                 String[] names = {"baixa", "média", "alta"};
-                qualityBtn.setText("Qualidade: " + names[PlaySession.savedQuality(EditorActivity.this, projectCopy())]);
+                qualityBtn.setText("⚙ Qualidade: " + names[PlaySession.savedQuality(EditorActivity.this, projectCopy())]);
                 Ui.setActive(fpsBtn, PlaySession.showStats);
             }
         };
@@ -236,7 +249,7 @@ public class EditorActivity extends Activity {
         leftBar.addView(qualityBtn, ql);
         ScrollView lsv = new ScrollView(this);
         lsv.addView(leftBar);
-        body.addView(lsv, new LinearLayout.LayoutParams(Ui.dp(this, 128), -1));
+        body.addView(lsv, new LinearLayout.LayoutParams(Ui.dp(this, 140), -1));
 
         // Mapa
         center = new FrameLayout(this);
@@ -246,9 +259,44 @@ public class EditorActivity extends Activity {
             @Override
             public void run() {
                 refreshState(false);
+                scheduleAutosave();
             }
         });
         center.addView(gameView, new FrameLayout.LayoutParams(-1, -1));
+        // Dica da ferramenta atual, no pé do mapa (toque para ver a explicação completa).
+        hintBar = Ui.label(this, "");
+        hintBar.setTextColor(0xFFFFFFFF);
+        hintBar.setBackground(Ui.rounded(this, 0xB0101216, 10));
+        hintBar.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
+        hintBar.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                explainTool(state.optString("tool"));
+            }
+        });
+        FrameLayout.LayoutParams hl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        hl.bottomMargin = Ui.dp(this, 10);
+        hl.leftMargin = hl.rightMargin = Ui.dp(this, 10);
+        center.addView(hintBar, hl);
+        // Barra "Desfazer" depois de excluir algo (some sozinha).
+        undoBar = Ui.hbox(this);
+        undoBar.setBackground(Ui.rounded(this, 0xF0303440, 10));
+        undoBar.setPadding(Ui.dp(this, 12), 0, Ui.dp(this, 4), 0);
+        undoText = Ui.label(this, "");
+        undoBar.addView(undoText);
+        Button ub = Ui.button(this, "↶ Desfazer", new Runnable() {
+            @Override
+            public void run() {
+                undoBar.setVisibility(View.GONE);
+                undo();
+            }
+        });
+        ub.setTextColor(Ui.ACCENT);
+        undoBar.addView(ub);
+        undoBar.setVisibility(View.GONE);
+        FrameLayout.LayoutParams ubl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        ubl.topMargin = Ui.dp(this, 10);
+        center.addView(undoBar, ubl);
         stopButton = Ui.button(this, "■ Parar", new Runnable() {
             @Override
             public void run() {
@@ -271,24 +319,35 @@ public class EditorActivity extends Activity {
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         play = new PlaySession(gameView, center);
+        applySimpleMode();
     }
 
-    private void addMenu(String text, Runnable r) {
-        topBar.addView(Ui.button(this, text, r));
-    }
-
-    private void addTool(final String id, String text) {
-        Button b = Ui.toolButton(this, text, new Runnable() {
+    private void addTool(final String id) {
+        String[] info = HelpTexts.TOOLS.get(id);
+        Button b = Ui.toolButton(this, info[0] + " " + info[1], new Runnable() {
             @Override
             public void run() {
                 cmd("{\"cmd\":\"setTool\",\"tool\":\"" + id + "\"}");
                 refreshState(true);
             }
         });
+        b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        b.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
+                explainTool(id);
+                return true;
+            }
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.bottomMargin = Ui.dp(this, 4);
         leftBar.addView(b, lp);
         toolButtons.put(id, b);
+    }
+
+    private void explainTool(String id) {
+        String[] info = HelpTexts.TOOLS.get(id);
+        if (info != null) Ui.explain(this, info[0] + " " + info[1], info[2]);
     }
 
     private Button option(String text, final String key) {
@@ -304,6 +363,194 @@ public class EditorActivity extends Activity {
         lp.topMargin = Ui.dp(this, 4);
         leftBar.addView(b, lp);
         return b;
+    }
+
+    // ------------------------------------------------------------------ modo simples, menus e ajuda
+
+    /** Modo simples: esconde ferramentas e opções avançadas (continuam funcionando no projeto). */
+    private void applySimpleMode() {
+        boolean simple = Ui.simpleMode(this);
+        int adv = simple ? View.GONE : View.VISIBLE;
+        toolButtons.get("path").setVisibility(adv);
+        toolButtons.get("sculpt").setVisibility(adv);
+        boxBtn.setVisibility(adv);
+        dimBtn.setVisibility(adv);
+        fpsBtn.setVisibility(adv);
+        // Se a ferramenta atual sumiu, volta para Selecionar.
+        String tool = state.optString("tool");
+        if (simple && (tool.equals("path") || tool.equals("sculpt"))) cmd("{\"cmd\":\"setTool\",\"tool\":\"select\"}");
+    }
+
+    private void artMenu() {
+        List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("🖼", "Imagens (sprites)", "Traga desenhos de personagens, blocos e cenários (PNG/JPG) "
+                + "ou desenhe em pixel art.", new Runnable() { @Override public void run() { new SpritesDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎞", "Animações", "Junte quadros para o personagem andar, pular e atacar.",
+                new Runnable() { @Override public void run() { new AnimationsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🔊", "Sons e música", "Importe áudios ou crie efeitos sonoros sem arquivo.",
+                new Runnable() { @Override public void run() { new SoundsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🧊", "Modelos 3D", "Importe modelos .glb/.gltf/.obj para usar nas fases 3D.",
+                new Runnable() { @Override public void run() { new ModelsDialog(EditorActivity.this).show(); } }).advanced());
+        Ui.menu(this, "🎨 Arte", "Tudo o que aparece e se ouve no jogo.", items);
+    }
+
+    private void gameMenu() {
+        List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("🧍", "Personagens e objetos", "Herói, inimigos, moedas, portas... e como cada um se comporta.",
+                new Runnable() { @Override public void run() { new ObjectTypesDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("📜", "Regras", "O que acontece quando: \"QUANDO o herói tocar na moeda → ENTÃO somar 1\".",
+                new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🗺", "Fases e camadas", "Crie fases, mude o tamanho, a música, a câmera e o estilo (2D, isométrico, 3D).",
+                new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("❤️", "Tela do jogo (vida, pontos)", "Corações, barra de vida, contador de moedas e textos na tela.",
+                new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🏁", "Tela de título e transições", "Tela inicial com Jogar/Continuar e efeitos ao trocar de fase.",
+                new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } }));
+        items.add(new Ui.MenuItem("🕹", "Botões na tela", "Posição e tamanho dos botões de andar, pular e atacar.",
+                new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎒", "Itens", "Objetos que o jogador guarda e equipa (espada, poção, chave...).",
+                new Runnable() { @Override public void run() { new ItemsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("💬", "Diálogos", "Conversas com personagens, com escolhas.",
+                new Runnable() { @Override public void run() { new DialogsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("⭐", "Missões", "Objetivos com recompensa (ex.: pegar 10 moedas).",
+                new Runnable() { @Override public void run() { new QuestsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎬", "Cutscenes", "Cenas de história: câmera, falas e movimentos em sequência.",
+                new Runnable() { @Override public void run() { new CutscenesDialog(EditorActivity.this).show(); } }).advanced());
+        items.add(new Ui.MenuItem("⚔️", "RPG", "Classes, nível, experiência e atributos.",
+                new Runnable() { @Override public void run() { RpgDialog.show(EditorActivity.this); } }).advanced());
+        items.add(new Ui.MenuItem("✨", "Poderes", "Magias e habilidades com recarga e MP.",
+                new Runnable() { @Override public void run() { new SkillsDialog(EditorActivity.this).show(); } }).advanced());
+        items.add(new Ui.MenuItem("🧩", "Scripts (Lua)", "Para quem programa: funções chamadas pelas regras.",
+                new Runnable() { @Override public void run() { new ScriptsDialog(EditorActivity.this).show(); } }).advanced());
+        Ui.menu(this, "🎮 Jogo", "Como o jogo funciona: personagens, regras, fases e telas.", items);
+    }
+
+    private void publishMenu() {
+        List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("▶", "Testar agora", "Jogue a fase atual (■ Parar volta a editar).",
+                new Runnable() { @Override public void run() { startPlay(); } }));
+        items.add(new Ui.MenuItem("📱", "Exportar APK", "Gera o instalador do seu jogo para instalar ou enviar para amigos.",
+                new Runnable() { @Override public void run() { new ExportDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("💾", "Salvar agora", "O editor já salva sozinho, mas você pode salvar quando quiser.",
+                new Runnable() { @Override public void run() { save(true); } }));
+        Ui.menu(this, "📦 Publicar", null, items);
+    }
+
+    private void helpMenu() {
+        List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("🧭", "Tour guiado", "Mostra, passo a passo, cada parte do editor.",
+                new Runnable() { @Override public void run() { startTour(); } }));
+        items.add(new Ui.MenuItem("📖", "Como fazer…", "Receitas rápidas: trocar o personagem, criar inimigo, moedas, fases...",
+                new Runnable() { @Override public void run() { recipesMenu(); } }));
+        items.add(new Ui.MenuItem("🛠", "O que faz cada ferramenta", "Dica: segure o dedo num botão de ferramenta para ver a explicação dele.",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        StringBuilder sb = new StringBuilder();
+                        for (String[] t : HelpTexts.TOOLS.values()) sb.append(t[0]).append(' ').append(t[1]).append('\n').append(t[2]).append("\n\n");
+                        Ui.explain(EditorActivity.this, "Ferramentas", sb.toString().trim());
+                    }
+                }));
+        final boolean simple = Ui.simpleMode(this);
+        items.add(new Ui.MenuItem(simple ? "🧰" : "🌱", simple ? "Mostrar opções avançadas" : "Voltar ao modo simples",
+                simple ? "Mostra tudo: RPG, poderes, scripts, caminhos, relevo, caixas de colisão, FPS..."
+                        : "Esconde as opções avançadas para deixar a tela mais limpa.", new Runnable() {
+            @Override
+            public void run() {
+                Ui.setSimpleMode(EditorActivity.this, !simple);
+                applySimpleMode();
+                refreshState(true);
+                Ui.toast(EditorActivity.this, simple ? "Opções avançadas visíveis" : "Modo simples ligado");
+            }
+        }));
+        Ui.menu(this, "❓ Ajuda", null, items);
+    }
+
+    private void recipesMenu() {
+        List<Ui.MenuItem> items = new ArrayList<>();
+        for (final Map.Entry<String, String> e : HelpTexts.RECIPES.entrySet()) {
+            String k = e.getKey();
+            int sp = k.indexOf(' ');
+            items.add(new Ui.MenuItem(k.substring(0, sp), k.substring(sp + 1), null, new Runnable() {
+                @Override
+                public void run() {
+                    Ui.explain(EditorActivity.this, e.getKey(), e.getValue());
+                }
+            }));
+        }
+        Ui.menu(this, "📖 Como fazer…", null, items);
+    }
+
+    private void startTour() {
+        new GuidedTour(this)
+                .step(null, "Bem-vindo ao editor! 👋", "Vamos conhecer as partes da tela em 1 minuto. Você pode rever este "
+                        + "tour quando quiser em ❓ Ajuda.")
+                .step(center, "Seu jogo", "Este é o mapa da fase. Use dois dedos para mover a visão e a pinça para aproximar "
+                        + "ou afastar.")
+                .step(leftBar, "Ferramentas", "Escolha o que o dedo faz no mapa: pintar o chão, colocar objetos, apagar... "
+                        + "Segure o dedo num botão para ver a explicação dele.")
+                .step(rightScroll, "Painel de opções", "Aqui aparecem as opções da ferramenta escolhida: a paleta de blocos "
+                        + "para pintar, a lista de objetos para colocar, os ajustes do objeto selecionado.")
+                .step(hintBar, "Dica do momento", "Esta faixa sempre diz o que fazer com a ferramenta atual. Toque nela para "
+                        + "mais detalhes.")
+                .step(playBtn, "▶ Jogar", "Teste o jogo a qualquer momento. ■ Parar volta exatamente para onde você estava.")
+                .step(artBtn, "🎨 Arte", "Imagens, animações e sons do jogo.")
+                .step(gameBtn, "🎮 Jogo", "Personagens, regras (\"quando… então…\"), fases, a tela de vida e pontos e mais.")
+                .step(publishBtn, "📦 Publicar", "Quando estiver pronto, gere o APK para instalar o jogo em qualquer celular.")
+                .step(undoBtn, "Desfazer", "Errou? Desfaça. Tudo é salvo sozinho enquanto você edita.")
+                .step(helpBtn, "❓ Ajuda", "Receitas passo a passo (\"como criar um inimigo\", \"como trocar de fase\"...), "
+                        + "este tour e as opções avançadas.")
+                .start(this, null);
+    }
+
+    // ------------------------------------------------------------------ dica, desfazer e salvamento automático
+
+    private void updateHint() {
+        if (hintBar == null) return;
+        String tool = state.optString("tool");
+        String[] info = HelpTexts.TOOLS.get(tool);
+        String text = info == null ? "" : info[0] + "  " + info[3];
+        if (state.optBoolean("view3d") && state.optBoolean("is3dScene"))
+            text += "  ·  Um dedo no vazio gira a câmera.";
+        hintBar.setText(text + "   ⓘ");
+        hintBar.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private final Runnable hideUndo = new Runnable() {
+        @Override
+        public void run() {
+            undoBar.setVisibility(View.GONE);
+        }
+    };
+
+    void showUndoBar(String msg) {
+        undoText.setText(msg);
+        undoBar.setVisibility(View.VISIBLE);
+        undoBar.bringToFront();
+        undoBar.removeCallbacks(hideUndo);
+        undoBar.postDelayed(hideUndo, 5000);
+    }
+
+    private void undo() {
+        cmd("{\"cmd\":\"undo\"}");
+        SheetView.clearCache();
+        refreshState(true);
+    }
+
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable autosave = new Runnable() {
+        @Override
+        public void run() {
+            if (dir == null || (play != null && play.isRunning())) return;
+            cmd("{\"cmd\":\"state\"}");
+            if (state.optBoolean("unsaved") && NativeBridge.saveProject().isEmpty()) refreshState(false);
+        }
+    };
+
+    /** Salva sozinho alguns segundos depois da última mudança (não perde nada se o app fechar). */
+    private void scheduleAutosave() {
+        handler.removeCallbacks(autosave);
+        handler.postDelayed(autosave, 8000);
     }
 
     // ------------------------------------------------------------------ comunicação com o núcleo
@@ -395,8 +642,13 @@ public class EditorActivity extends Activity {
         undoBtn.setAlpha(state.optBoolean("canUndo") ? 1f : 0.4f);
         redoBtn.setAlpha(state.optBoolean("canRedo") ? 1f : 0.4f);
         // Nome do projeto e da fase vêm do estado (sem copiar o projeto a cada toque).
-        title.setText(state.optString("projectName") + (state.optBoolean("unsaved") ? " •" : ""));
-        sceneBtn.setText("Fase: " + state.optString("sceneName") + " ▾");
+        boolean unsaved = state.optBoolean("unsaved");
+        title.setText(state.optString("projectName"));
+        saveBtn.setText(unsaved ? "💾 Salvar" : "Salvo ✓");
+        saveBtn.setAlpha(unsaved ? 1f : 0.6f);
+        if (unsaved) scheduleAutosave();
+        sceneBtn.setText("🗺 " + state.optString("sceneName") + " ▾");
+        updateHint();
         JSONObject sel = state.optJSONObject("selected");
         String key = tool + "|" + state.optString("scene") + "|" + state.optInt("layer") + "|" + state.optString("placeType")
                 + "|" + (sel == null ? "-" : sel.optInt("uid") + "@" + sel.optDouble("x") + "," + sel.optDouble("y"));
@@ -625,9 +877,27 @@ public class EditorActivity extends Activity {
     }
 
     private void buildPalette(final JSONObject project, final JSONObject layer) {
-        rightPanel.addView(Ui.header(this, "Paleta de tiles"));
+        rightPanel.addView(Ui.header(this, "Paleta de blocos"));
         if (layer == null || !"tiles".equals(layer.optString("kind"))) {
-            rightPanel.addView(Ui.hint(this, "Selecione uma camada de tiles acima para pintar."));
+            rightPanel.addView(Ui.hint(this, "A camada escolhida guarda objetos ou uma imagem de fundo: não dá para pintar "
+                    + "blocos nela."));
+            // Atalho: pular direto para a primeira camada de blocos da fase.
+            JSONObject sc = Proj.findById(project.optJSONArray("scenes"), state.optString("scene"));
+            JSONArray ls = Proj.list(sc, "layers");
+            for (int i = 0; i < ls.length(); i++) {
+                if (!"tiles".equals(ls.optJSONObject(i).optString("kind"))) continue;
+                final int li = i;
+                Button go = Ui.button(this, "Pintar na camada \"" + ls.optJSONObject(i).optString("name") + "\"", new Runnable() {
+                    @Override
+                    public void run() {
+                        cmd("{\"cmd\":\"setLayer\",\"layer\":" + li + "}");
+                        refreshState(true);
+                    }
+                });
+                Ui.setActive(go, true);
+                rightPanel.addView(go);
+                break;
+            }
             return;
         }
         rightPanel.addView(Proj.refChoice(this, project, "Tileset", "sheet", layer.optString("tileset"), new Ui.Callback<String>() {
@@ -711,7 +981,9 @@ public class EditorActivity extends Activity {
     private void buildPlaceList(JSONObject project) {
         rightPanel.addView(Ui.header(this, "Objeto para colocar"));
         JSONArray types = Proj.list(project, "objectTypes");
-        if (types.length() == 0) rightPanel.addView(Ui.hint(this, "Nenhum objeto ainda."));
+        if (types.length() == 0)
+            rightPanel.addView(Ui.hint(this, "Ainda não há personagens nem objetos neste jogo. Crie o primeiro em "
+                    + "\"+ Novo objeto…\" (herói, inimigo, moeda...)."));
         String current = state.optString("placeType");
         for (int i = 0; i < types.length(); i++) {
             final JSONObject t = types.optJSONObject(i);
@@ -798,11 +1070,14 @@ public class EditorActivity extends Activity {
                 refreshState(true);
             }
         }), Ui.weight(1));
-        Button del = Ui.button(this, "Excluir", new Runnable() {
+        Button del = Ui.button(this, "🗑 Excluir", new Runnable() {
             @Override
             public void run() {
+                String name = state.optJSONObject("selected") == null ? "Objeto"
+                        : state.optJSONObject("selected").optString("typeName", "Objeto");
                 cmd("{\"cmd\":\"deleteSelected\"}");
                 refreshState(true);
+                showUndoBar("\"" + name + "\" excluído");
             }
         });
         del.setTextColor(0xFFFF6B6B);
@@ -976,7 +1251,7 @@ public class EditorActivity extends Activity {
             Ui.error(this, "Não foi possível salvar: " + err);
             return false;
         }
-        if (feedback) Ui.toast(this, "Projeto salvo");
+        if (feedback) Ui.toast(this, "Salvo ✓");
         refreshState(false);
         return true;
     }
@@ -1114,6 +1389,7 @@ public class EditorActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(autosave);
         if (play != null) play.release();
         super.onDestroy();
     }

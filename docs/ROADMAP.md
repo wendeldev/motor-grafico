@@ -355,3 +355,28 @@ Limite: a pegada é convexa (um modelo em "U" colide como se fosse cheio) e a al
 
 Nenhuma etapa gera "qualquer mecânica automaticamente". Mecânicas novas entram como comportamentos,
 condições ou ações implementados no `World` e registrados no catálogo; até lá aparecem como "(em breve)".
+
+## Etapa 7 — editor para quem não programa e desempenho ✅
+
+**Intuitivo** (pensando na Play Store):
+- Tela inicial nova: **＋ Criar novo jogo** com modelos já jogáveis (Plataforma, Aventura vista de cima, Mundo 3D,
+  Exemplo completo, Em branco), jogos em cartões com **⋮** (renomear, duplicar, cópia de segurança, excluir).
+- Editor: a barra de cima passou de ~20 botões soltos para 4 grupos (**🎨 Arte**, **🎮 Jogo**, **📦 Publicar**,
+  **❓ Ajuda**), cada opção com ícone e uma linha explicando para que serve; "Eventos" virou **Regras**.
+- Ferramentas com ícone; segurar o dedo explica; faixa de dica no pé do mapa; **tour guiado** na primeira vez;
+  receitas "Como fazer…"; **modo simples** (padrão) esconde o avançado sem apagar nada.
+- Salvamento automático; barra "excluído · ↶ Desfazer"; atalhos quando o painel não tem o que mostrar
+  (ex.: "Pintar na camada Chão").
+- Ícone próprio do app (adaptativo, vetorial) e versão 0.2.0.
+
+**Desempenho** (medido com `engine_bench`, `engine_bench3d` e callgrind):
+- 3D: a geometria dos tiles (blocos, chão, água, relevo, oclusão) fica guardada e só é refeita quando o mapa muda —
+  antes era recalculada a cada quadro. Distribuição das luzes com uma só passada pelos vértices por lote.
+  Montagem da cena das fases de *Cinzas de Valtorre*: ~1,3–1,8 ms → ~0,5–0,8 ms por quadro (CPU do PC).
+- Lógica: busca de caminho (A*) com paredes consultadas uma vez por passo; `playerIndex()` guardado; dano por contato
+  só percorre quem tem vida. Bench de plataforma (800 objetos): 1,0 → 0,23 ms; isométrico com 200 A*: 2,5 → 1,4 ms
+  (16,2 → 5,2 bilhões de instruções no total).
+- Android: núcleo compilado com `-O2` (antes `-Os`, que prioriza tamanho); Lua, stb_image e JSON continuam `-Os`.
+
+Falta medir no tablet (contador de FPS) e preparar o AAB com chave de upload para a Play Store.
+

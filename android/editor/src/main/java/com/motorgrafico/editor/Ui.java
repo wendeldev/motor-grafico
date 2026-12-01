@@ -3,6 +3,7 @@ package com.motorgrafico.editor;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -20,10 +21,12 @@ import android.widget.CheckBox;
 import android.widget.CompoundButton;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -315,6 +318,142 @@ public final class Ui {
                 })
                 .setNegativeButton("Não", null)
                 .show();
+    }
+
+    // ------------------------------------------------------------------ preferências do editor
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("editor", Context.MODE_PRIVATE);
+    }
+
+    /**
+     * Modo simples (padrão para quem acabou de instalar): esconde ferramentas e menus avançados (RPG, poderes,
+     * scripts, caminhos, relevo, caixas de colisão...). Tudo continua funcionando; só não aparece.
+     */
+    public static boolean simpleMode(Context c) {
+        return prefs(c).getBoolean("modoSimples", true);
+    }
+
+    public static void setSimpleMode(Context c, boolean v) {
+        prefs(c).edit().putBoolean("modoSimples", v).apply();
+    }
+
+    /** Marca de "já viu" (tour guiado, dicas): true só na primeira vez que é perguntado. */
+    public static boolean firstTime(Context c, String key) {
+        SharedPreferences p = prefs(c);
+        if (p.getBoolean("visto_" + key, false)) return false;
+        p.edit().putBoolean("visto_" + key, true).apply();
+        return true;
+    }
+
+    public static void resetFirstTime(Context c, String key) {
+        prefs(c).edit().remove("visto_" + key).apply();
+    }
+
+    // ------------------------------------------------------------------ menus explicados
+
+    /** Item de menu com ícone, título e uma linha explicando para que serve. */
+    public static final class MenuItem {
+        public final String icon, title, description;
+        public final Runnable action;
+        public boolean advanced;
+
+        public MenuItem(String icon, String title, String description, Runnable action) {
+            this.icon = icon;
+            this.title = title;
+            this.description = description;
+            this.action = action;
+        }
+
+        /** Só aparece fora do modo simples. */
+        public MenuItem advanced() {
+            advanced = true;
+            return this;
+        }
+    }
+
+    /** Fundo arredondado (cartões e botões grandes). */
+    public static GradientDrawable rounded(Context c, int color, float radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(dp(c, radiusDp));
+        d.setColor(color);
+        return d;
+    }
+
+    /** Linha de cartão: ícone grande, título em negrito e explicação. */
+    public static LinearLayout card(Context c, String icon, String title, String description) {
+        LinearLayout row = hbox(c);
+        row.setBackground(rounded(c, 0xFF353841, 12));
+        int p = dp(c, 12);
+        row.setPadding(p, p, p, p);
+        row.setMinimumHeight(dp(c, 64));
+        TextView ic = new TextView(c);
+        ic.setText(icon);
+        ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        ic.setGravity(Gravity.CENTER);
+        row.addView(ic, new LinearLayout.LayoutParams(dp(c, 52), ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout texts = vbox(c);
+        TextView t = label(c, title);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        t.setPadding(dp(c, 6), 0, dp(c, 4), 0);
+        texts.addView(t);
+        if (description != null && !description.isEmpty()) {
+            TextView d = hint(c, description);
+            d.setPadding(dp(c, 6), dp(c, 2), dp(c, 4), 0);
+            texts.addView(d);
+        }
+        row.addView(texts, weight(1));
+        return row;
+    }
+
+    /**
+     * Menu em janela: cada opção é um cartão com ícone, título e explicação. No modo simples, os itens marcados
+     * como avançados não aparecem.
+     */
+    public static AlertDialog menu(final Context c, String title, String subtitle, List<MenuItem> items) {
+        final AlertDialog[] dlg = new AlertDialog[1];
+        LinearLayout box = vbox(c);
+        int p = dp(c, 12);
+        box.setPadding(p, dp(c, 4), p, p);
+        if (subtitle != null && !subtitle.isEmpty()) box.addView(hint(c, subtitle));
+        boolean simple = simpleMode(c);
+        List<MenuItem> shown = new ArrayList<>();
+        for (MenuItem it : items) if (!(simple && it.advanced)) shown.add(it);
+        for (final MenuItem it : shown) {
+            LinearLayout row = card(c, it.icon, it.title, it.description);
+            row.setClickable(true);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (dlg[0] != null) dlg[0].dismiss();
+                    it.action.run();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = dp(c, 8);
+            box.addView(row, lp);
+        }
+        if (simple && shown.size() < items.size())
+            box.addView(hint(c, "Algumas opções avançadas estão escondidas (modo simples). Para ver todas: ❓ Ajuda → "
+                    + "Mostrar opções avançadas."));
+        ScrollView sv = new ScrollView(c);
+        sv.addView(box);
+        dlg[0] = new AlertDialog.Builder(c).setTitle(title).setView(sv).setNegativeButton("Fechar", null).show();
+        return dlg[0];
+    }
+
+    /** Janela de explicação (texto com quebras de linha), com um botão OK. */
+    public static void explain(Context c, String title, String text) {
+        TextView t = label(c, text);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        t.setLineSpacing(0, 1.15f);
+        int p = dp(c, 20);
+        t.setPadding(p, dp(c, 8), p, dp(c, 8));
+        ScrollView sv = new ScrollView(c);
+        sv.addView(t);
+        new AlertDialog.Builder(c).setTitle(title).setView(sv).setPositiveButton("Entendi", null).show();
     }
 
     public static void toast(Context c, String msg) {

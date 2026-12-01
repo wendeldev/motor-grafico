@@ -654,6 +654,8 @@ public:
     int layerIndex(const std::string& id) const;
     Instance* findInstance(int uid);
     int playerIndex() const;
+    // Esquece o jogador guardado por playerIndex() (início de cada passo e troca de fase).
+    void forgetPlayerIndex() const { pcSize_ = (size_t)-1; }
     // Linha de visão de a até b: nenhum bloco sólido no caminho (em 3D, só os mais altos que a linha dos olhos);
     // range em px (0 = sem limite); front = só se b estiver à frente de a (cone de 120° em 3D; lado em 2D).
     bool lineOfSight(const Instance& a, const Instance& b, float range, bool front) const;
@@ -819,6 +821,15 @@ private:
     std::vector<std::pair<int, AnimState>> animEnds_;
     float camBaseX_ = 0, camBaseY_ = 0;
     bool pendingLoad_ = false;
+    // playerIndex() é chamado por cada inimigo várias vezes por quadro: guarda a resposta enquanto a lista de objetos
+    // não muda (mesmo endereço e tamanho) e o jogador guardado continua vivo. Antes: uma busca na lista inteira a cada
+    // chamada (com centenas de inimigos, milhares de buscas por quadro).
+    mutable const Instance* pcData_ = nullptr;
+    mutable size_t pcSize_ = (size_t)-1;
+    mutable int pcIdx_ = -1;
+    struct ContactVictim { int idx; Team team; };
+    std::vector<ContactVictim> contactVictims_;   // reaproveitada a cada passo (dano por contato)
+    mutable std::vector<signed char> pathWalls_;  // busca de caminho: parede por célula neste passo (-1 = não testada)
 };
 
 } // namespace mg

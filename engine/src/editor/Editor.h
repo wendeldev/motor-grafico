@@ -32,6 +32,7 @@ public:
     // ---- projeto
     bool createProject(const std::string& dir, const std::string& name, std::string& err);
     bool createDemo(const std::string& dir, std::string& err);
+    bool createTemplate(const std::string& dir, const std::string& kind, const std::string& name, std::string& err);
     bool openProject(const std::string& dir, std::string& err);
     bool save(std::string& err);
     bool hasProject() const { return !dir_.empty(); }

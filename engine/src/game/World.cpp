@@ -673,6 +673,8 @@ bool World::loadScene(const std::string& id, std::string& err) {
         }
     }
     instances.clear();
+    forgetPlayerIndex();
+    pathWalls_.clear();
     for (auto& j : s->get("instances").items()) {
         Instance in = makeInstance(j);
         if (in.type >= 0) instances.push_back(in);
@@ -717,11 +719,22 @@ Instance* World::findInstance(int uid) {
 }
 
 int World::playerIndex() const {
+    // Os tipos não mudam e quem morre não volta: com a lista igual, "sem jogador" continua sem jogador, e o
+    // jogador guardado continua sendo o primeiro enquanto estiver vivo.
+    if (pcData_ == instances.data() && pcSize_ == instances.size() && pcIdx_ < (int)instances.size()) {
+        if (pcIdx_ < 0) return -1;
+        const Instance& in = instances[(size_t)pcIdx_];
+        if (!in.dead && types[(size_t)in.type].isPlayer()) return pcIdx_;
+    }
+    int found = -1;
     for (size_t i = 0; i < instances.size(); ++i) {
         const Instance& in = instances[i];
-        if (!in.dead && types[(size_t)in.type].isPlayer()) return (int)i;
+        if (!in.dead && types[(size_t)in.type].isPlayer()) { found = (int)i; break; }
     }
-    return -1;
+    pcData_ = instances.data();
+    pcSize_ = instances.size();
+    pcIdx_ = found;
+    return found;
 }
 
 // ------------------------------------------------------------------ RPG
@@ -3000,6 +3013,17 @@ bool World::findPath(const Instance& in, const TypeRT& t, float tx, float ty, st
     if (sc < 0 || sr < 0 || sc >= cols || sr >= rows || gc < 0 || gr < 0 || gc >= cols || gr >= rows) return false;
     if (cellBlocked(gc, gr)) return false;
     const int n = cols * rows;
+    // Paredes já consultadas: cada célula é testada uma vez por passo do jogo e o resultado vale para todas as buscas
+    // desse passo (antes, até 24 testes por célula em cada busca, cada um varrendo todas as camadas e os sólidos).
+    // Os sólidos só mudam no começo do passo (pathWalls_ é esvaziada lá). -1 = ainda não testada.
+    std::vector<signed char>& wall = pathWalls_;
+    if (wall.size() != (size_t)n) wall.assign((size_t)n, -1);
+    auto blocked = [&](int c, int r) {
+        if (c < 0 || r < 0 || c >= cols || r >= rows) return true;
+        signed char& m = wall[(size_t)(r * cols + c)];
+        if (m < 0) m = cellBlocked(c, r) ? 1 : 0;
+        return m == 1;
+    };
     std::vector<float> g((size_t)n, 1e30f);
     std::vector<int> from((size_t)n, -1);
     std::vector<char> closed((size_t)n, 0);
@@ -3023,8 +3047,8 @@ bool World::findPath(const Instance& in, const TypeRT& t, float tx, float ty, st
             for (int dx = -1; dx <= 1; ++dx) {
                 if (!dx && !dy) continue;
                 int nc = c + dx, nr = r + dy;
-                if (cellBlocked(nc, nr)) continue;
-                if (dx && dy && (cellBlocked(c + dx, r) || cellBlocked(c, r + dy))) continue;
+                if (blocked(nc, nr)) continue;
+                if (dx && dy && (blocked(c + dx, r) || blocked(c, r + dy))) continue;
                 int ni = nr * cols + nc;
                 float ng = g[(size_t)cur] + (dx && dy ? 1.414f : 1.f);
                 if (ng < g[(size_t)ni]) {
@@ -3387,6 +3411,7 @@ void World::step(float dt) {
         updateTransition(dt);
         return;
     }
+    forgetPlayerIndex();
     time += dt;
     if (rpg.enabled) {
         float maxMp = rpgStats().maxMp;
@@ -3418,6 +3443,7 @@ void World::step(float dt) {
     updateTweens(dt);   // antes dos obstáculos: uma porta animada já colide na posição nova
 
     // Obstáculos sólidos formados por objetos.
+    pathWalls_.clear();   // a busca de caminho volta a consultar as paredes (tiles e sólidos podem ter mudado)
     solidRects_.clear();
     solidOwners_.clear();
     solidShapes_.clear();
@@ -3488,22 +3514,37 @@ void World::step(float dt) {
         const TypeRT& t = types[(size_t)in.type];
         if (!in.dead && t.melee) updateMelee(instances[i], t, dt);
     }
-    // Dano por contato dos inimigos.
-    for (size_t i = 0; i < instances.size(); ++i) {
+    // Dano por contato dos inimigos. Só quem tem vida pode levar dano: lista compacta (índice e time) montada uma vez,
+    // em vez de cada inimigo percorrer todos os objetos (moedas, blocos, cenário...). Mesma ordem de antes.
+    {
+        std::vector<ContactVictim>& victims = contactVictims_;
+        victims.clear();
+        bool anyDamager = false;
+        for (size_t j = 0; j < instances.size(); ++j) {
+            const Instance& o = instances[j];
+            const TypeRT& ot = types[(size_t)o.type];
+            if (!o.dead && ot.health) victims.push_back({(int)j, ot.hp.team});
+            if (!o.dead && ot.ai && ot.aiP.contactDamage > 0) anyDamager = true;
+        }
+        if (!anyDamager) victims.clear();
+    for (size_t i = 0; i < instances.size() && !victims.empty(); ++i) {
         const Instance& e = instances[i];
         const TypeRT& et = types[(size_t)e.type];
         if (e.dead || !et.ai || et.aiP.contactDamage <= 0 || e.hurtTimer > 0) continue;
         Team myTeam = et.health ? et.hp.team : Team::Enemy;
         Rect eb = e.box(et);
-        for (size_t j = 0; j < instances.size(); ++j) {
+        for (const ContactVictim& vi : victims) {
+            if (vi.team == myTeam) continue;
+            size_t j = (size_t)vi.idx;
             Instance& o = instances[j];
             const TypeRT& ot = types[(size_t)o.type];
-            if (i == j || o.dead || !ot.health || ot.hp.team == myTeam || o.invuln > 0) continue;
+            if (i == j || o.dead || o.invuln > 0) continue;
             if (!eb.overlaps(o.box(ot))) continue;
             damage((int)j, attackDamage((int)i, (int)j, et.aiP.contactDamage, 1.f, false), e.x);
             float dir = o.x >= e.x ? 1.f : -1.f;
             o.vx = dir * et.aiP.knockback;
         }
+    }
     }
 
     detectCollisions();

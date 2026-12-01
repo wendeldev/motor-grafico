@@ -19,6 +19,7 @@ public:
 
     std::string createProject(const std::string& dir, const std::string& name);
     std::string createDemo(const std::string& dir);
+    std::string createTemplate(const std::string& dir, const std::string& kind, const std::string& name);
     std::string openProject(const std::string& dir);
     std::string saveProject();
     std::string getProject();

@@ -3,29 +3,51 @@
 Tudo funciona por toque. O teclado virtual só aparece se você tocar num campo de texto (nomes);
 números têm botões **−** e **+**.
 
+## Onde fica cada coisa (editor novo)
+
+- **Tela inicial**: **＋ Criar novo jogo** abre a escolha de modelo — *Plataforma*, *Aventura vista de cima*,
+  *Mundo 3D*, *Exemplo completo* ou *Em branco*. Os modelos já vêm jogáveis (herói, inimigos, moedas, fases).
+  Cada jogo da lista tem **⋮** (renomear, duplicar, cópia de segurança .zip, excluir). Em **⋯ Mais**: abrir uma cópia
+  de segurança, trocar com o Claude e ligar as opções avançadas.
+- **Barra de cima do editor**: ↶ Desfazer / ↷ Refazer, **🗺 fase atual ▾**, **▶ Jogar** e quatro grupos:
+  - **🎨 Arte**: Imagens (sprites), Animações, Sons e música, Modelos 3D;
+  - **🎮 Jogo**: Personagens e objetos, Regras (os antigos "Eventos"), Fases e camadas, Tela do jogo (HUD), Tela de
+    título e transições, Botões na tela, Itens, Diálogos, Missões — e, com opções avançadas, Cutscenes, RPG, Poderes e
+    Scripts (Lua);
+  - **📦 Publicar**: Testar agora, Exportar APK, Salvar agora;
+  - **❓ Ajuda**: tour guiado, receitas "Como fazer…", explicação das ferramentas e o liga/desliga das opções avançadas.
+- **Ferramentas** (barra da esquerda) com ícone; **segure o dedo** num botão para ver o que ele faz. A faixa no pé do
+  mapa sempre diz o que fazer com a ferramenta atual.
+- **Salvamento automático**: alguns segundos depois de cada mudança (e ao sair). O botão mostra *Salvo ✓*.
+- **Excluiu sem querer?** Aparece "excluído · ↶ Desfazer" no alto do mapa por alguns segundos.
+- **Modo simples** (padrão em instalação nova): esconde Caminho, Relevo, Caixas, Destacar camada, FPS e os menus
+  avançados. Nada é perdido — só fica escondido. Ligue tudo em ❓ Ajuda → *Mostrar opções avançadas*.
+
+Nos passos abaixo, "Sprites", "Eventos", "Fases/Camadas", "HUD" etc. ficam dentro de **🎨 Arte** e **🎮 Jogo**.
+
 ## Criar jogos junto com o Claude
 
 O Claude edita projetos por um servidor MCP ligado ao núcleo da engine (veja `tools/mcp/LEIA-ME.md`) e publica cada
 projeto como `projetos/<nome>.zip` no GitHub.
 
-1. Na tela de projetos, toque em **Baixar do Claude**. Na primeira vez, preencha o repositório
+1. Na tela inicial, ligue as opções avançadas (**⋯ Mais**) e toque em **⋯ Mais → Baixar do Claude**. Na primeira vez, preencha o repositório
    (`wendeldev/motor-grafico`), o ramo onde o Claude publicou (vazio = principal) e um **token do GitHub**
    (o repositório é privado): GitHub → Settings → Developer settings → Fine-grained tokens → só este repositório,
    permissão *Contents* de leitura (ou leitura e escrita, para também enviar).
 2. Toque em **Procurar projetos** e em **Baixar**. Quando o Claude publicar uma versão nova, o mesmo botão vira
    **Atualizar**: o projeto é trocado e a versão anterior fica guardada na pasta `backups` do app.
-3. Mexeu no tablet e quer que o Claude continue dali? Toque em **Enviar ao Claude** ao lado do projeto e avise na conversa.
+3. Mexeu no tablet e quer que o Claude continue dali? Toque em **⋮ → Enviar ao Claude** no projeto e avise na conversa.
 
 ## Primeiro contato: projeto de exemplo
 
-1. Abra o app → **Criar projeto de exemplo**.
+1. Abra o app → **＋ Criar novo jogo** → **Exemplo completo**.
 2. Toque em **▶ Jogar**. Use **◀ ▶** para andar, **A** para pular, **B** para atacar.
    Pegue as moedas (contador no canto), derrote os slimes, chegue à bandeira para ir à Fase 2.
 3. **■ Parar** (ou o botão voltar) volta ao editor sem alterar o projeto.
 
 ## Fluxo da primeira entrega (do zero)
 
-1. **+ Novo projeto** → dê um nome. Ele já vem com a Fase 1 e as camadas *Fundo*, *Chão* e *Objetos*.
+1. **＋ Criar novo jogo** → **Em branco** → dê um nome. Ele já vem com a Fase 1 e as camadas *Fundo*, *Chão* e *Objetos*.
 2. **Sprites → + Importar imagem…** → escolha um PNG. Ajuste a largura/altura do quadro até a grade amarela
    coincidir com os desenhos. Importe a spritesheet do personagem, a do inimigo e um tileset.
 3. **Animações → + Nova animação** → escolha a spritesheet e toque nos quadros na ordem (ex.: "andar").
@@ -600,5 +622,5 @@ Ações **Animar: mover / girar / tamanho / transparência** nas regras (e como 
 
 ## Backup
 
-Na tela inicial, **Backup .zip** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.
+Na tela inicial, **⋮ → Salvar cópia de segurança (.zip)** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.
 **Importar .zip** restaura.

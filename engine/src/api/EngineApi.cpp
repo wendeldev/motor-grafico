@@ -28,6 +28,12 @@ std::string EngineApi::createDemo(const std::string& dir) {
     return editor_.createDemo(dir, err) ? "" : err;
 }
 
+std::string EngineApi::createTemplate(const std::string& dir, const std::string& kind, const std::string& name) {
+    Lock l(m_);
+    std::string err;
+    return editor_.createTemplate(dir, kind, name, err) ? "" : err;
+}
+
 std::string EngineApi::openProject(const std::string& dir) {
     Lock l(m_);
     std::string err;

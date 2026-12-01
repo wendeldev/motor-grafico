@@ -602,6 +602,44 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
     }
 }
 
+// Resumo (FNV-1a de 64 bits) de tudo o que a geometria dos tiles usa. Custa microssegundos (só lê inteiros),
+// bem menos que montar milhares de faces com oclusão a cada quadro.
+struct KeyHash {
+    uint64_t h = 1469598103934665603ull;
+    void bytes(const void* p, size_t n) {
+        const unsigned char* c = (const unsigned char*)p;
+        for (size_t i = 0; i < n; ++i) { h ^= c[i]; h *= 1099511628211ull; }
+    }
+    template <class T> void pod(const T& v) { bytes(&v, sizeof v); }
+    void str(const std::string& s) { pod(s.size()); bytes(s.data(), s.size()); }
+};
+
+uint64_t staticGeometryKey(const World& w, float aoStrength, bool caustics) {
+    KeyHash k;
+    k.pod(w.tileSize); k.pod(w.cols); k.pod(w.rows); k.pod(aoStrength); k.pod(caustics);
+    k.str(w.dir());
+    std::vector<char> sheetUsed(w.sheets.size(), 0);
+    for (const LayerRT& l : w.layers) {
+        k.pod((int)l.kind); k.pod(l.visible);
+        if (l.kind != LayerKind::Tiles || !l.visible) continue;
+        k.pod(l.sheet); k.pod(l.opacity); k.pod(l.height3d); k.pod(l.elevation3d); k.pod(l.water); k.pod(l.terrain);
+        k.pod(l.waterDepth); k.pod(l.waterColor); k.pod(l.caustics);
+        k.pod(l.tiles.size());
+        if (!l.tiles.empty()) k.bytes(l.tiles.data(), l.tiles.size() * sizeof(int));
+        if (l.sheet >= 0 && (size_t)l.sheet < sheetUsed.size()) sheetUsed[(size_t)l.sheet] = 1;
+    }
+    k.pod(w.terrainH.size());
+    if (!w.terrainH.empty()) k.bytes(w.terrainH.data(), w.terrainH.size() * sizeof(float));
+    for (size_t i = 0; i < w.sheets.size(); ++i) {
+        if (!sheetUsed[i]) continue;
+        const SheetRT& s = w.sheets[i];
+        k.str(s.file); k.pod(s.imgW); k.pod(s.imgH); k.pod(s.frameW); k.pod(s.frameH); k.pod(s.cols); k.pod(s.rows);
+        // Tiles animados: o quadro atual de cada animação (a geometria muda só quando o quadro troca).
+        for (const auto& a : s.tileAnims) { k.pod(a.first); k.pod(s.animatedTile(a.first, w.time)); }
+    }
+    return k.h;
+}
+
 } // namespace
 
 void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
@@ -672,13 +710,28 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     const float aoStrength = quality >= 1 ? L.ao : 0.f;
     lt.aoStrength = aoStrength;
     lt.time = w.time;
-    AoGrid aoGrid(w);
-    WaterInfo waterInfo(w, quality >= 1);
+    // Tiles (blocos, chão, água, relevo): geometria estática guardada entre quadros; só é refeita quando algo que
+    // ela usa muda (tiles, camadas, relevo, quadro dos tiles animados, qualidade). Os lotes dos tiles vêm primeiro;
+    // objetos com a mesma textura e material continuam no mesmo lote (opacos: a ordem não muda o resultado).
+    DrawList3D::StaticCache& sc = out.staticCache;
+    const uint64_t key = staticGeometryKey(w, aoStrength, quality >= 1);
+    if (!sc.valid || sc.key != key) {
+        DrawList3D tmp;
+        AoGrid aoGrid(w);
+        WaterInfo waterInfo(w, quality >= 1);
+        for (const LayerRT& l : w.layers)
+            if (l.visible && l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, aoStrength, waterInfo, tmp);
+        sc.textures = std::move(tmp.textures);
+        sc.batches = std::move(tmp.batches);
+        sc.key = key;
+        sc.valid = true;
+        ++sc.rebuilds;
+    }
+    out.textures = sc.textures;
+    for (const Batch3D& b : sc.batches) out.appendCopy(b);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
-        if (!l.visible) continue;
-        if (l.kind == LayerKind::Tiles) buildTiles(w, l, aoGrid, aoStrength, waterInfo, out);
-        else if (l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
+        if (l.visible && l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
     }
     // Partículas: quadrados virados para a câmera (chuva: riscos em pé), translúcidas, sem luz.
     if (!w.particles.empty()) {
@@ -734,76 +787,102 @@ void sortTranslucent(DrawList3D& out, Vec3 eye) {
 
 void assignLights(DrawList3D& out, float chunk) {
     const std::vector<PointLight3D>& L = out.lighting.lights;
-    auto bounds = [](const std::vector<Vertex3D>& vs, Vec3& lo, Vec3& hi) {
-        lo = Vec3(1e30f, 1e30f, 1e30f);
-        hi = Vec3(-1e30f, -1e30f, -1e30f);
-        for (const Vertex3D& v : vs) {
-            lo = Vec3(std::min(lo.x, v.x), std::min(lo.y, v.y), std::min(lo.z, v.z));
-            hi = Vec3(std::max(hi.x, v.x), std::max(hi.y, v.y), std::max(hi.z, v.z));
-        }
+    struct Box { Vec3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f}; };
+    auto grow = [](Box& b, const Vertex3D& v) {
+        b.lo = Vec3(std::min(b.lo.x, v.x), std::min(b.lo.y, v.y), std::min(b.lo.z, v.z));
+        b.hi = Vec3(std::max(b.hi.x, v.x), std::max(b.hi.y, v.y), std::max(b.hi.z, v.z));
     };
-    // Distância de uma luz até a caixa do lote, relativa ao alcance (< 1 = alcança).
-    auto reach = [](Vec3 p, float radius, Vec3 lo, Vec3 hi) {
-        Vec3 q(clampf(p.x, lo.x, hi.x), clampf(p.y, lo.y, hi.y), clampf(p.z, lo.z, hi.z));
-        return (q - p).length() / std::max(1.f, radius);
+    auto bounds = [&](const std::vector<Vertex3D>& vs) {
+        Box b;
+        for (const Vertex3D& v : vs) grow(b, v);
+        return b;
+    };
+    // Distância de uma luz até a caixa do lote, relativa ao alcance (< 1 = alcança). Comparada ao quadrado: sem raiz.
+    auto reach2 = [](const PointLight3D& p, const Box& b) {
+        Vec3 q(clampf(p.pos.x, b.lo.x, b.hi.x), clampf(p.pos.y, b.lo.y, b.hi.y), clampf(p.pos.z, b.lo.z, b.hi.z));
+        Vec3 d = q - p.pos;
+        float r = std::max(1.f, p.radius);
+        return d.dot(d) / (r * r);
     };
     auto needs = [&](const Batch3D& b) { return (!b.translucent || b.mat.blend) && !b.shadowOnly && !b.verts.empty(); };
-    auto count = [&](const Batch3D& b) {
-        Vec3 lo, hi;
-        bounds(b.verts, lo, hi);
-        int nl = 0;
-        for (const PointLight3D& p : L) nl += reach(p.pos, p.radius, lo, hi) < 1.f;
-        return nl;
-    };
+    // Caixa de cada lote: calculada uma só vez (antes eram 3 passadas por todos os vértices).
+    std::vector<Box> box(out.batches.size());
+    for (size_t i = 0; i < out.batches.size(); ++i)
+        if (needs(out.batches[i])) box[i] = bounds(out.batches[i].verts);
     // Mais de 8 luzes alcançando um lote: divide-o em pedaços do mapa (chunk × chunk px), cada um com as suas.
     if (L.size() > kMaxBatchLights) {
         std::vector<Batch3D> res;
+        std::vector<Box> resBox;
         res.reserve(out.batches.size());
-        for (Batch3D& b : out.batches) {
-            if (!needs(b) || b.region >= 0 || count(b) <= (int)kMaxBatchLights) { res.push_back(std::move(b)); continue; }
+        resBox.reserve(out.batches.size());
+        for (size_t bi = 0; bi < out.batches.size(); ++bi) {
+            Batch3D& b = out.batches[bi];
+            int nl = 0;
+            if (needs(b) && b.region < 0)
+                for (const PointLight3D& p : L) nl += reach2(p, box[bi]) < 1.f;
+            if (nl <= (int)kMaxBatchLights) {
+                res.push_back(std::move(b));
+                resBox.push_back(box[bi]);
+                continue;
+            }
             // Os vértices saem do lote antes: cada pedaço novo copia só a configuração (material, textura),
             // não a lista inteira de vértices (era o que deixava cenas com muitas luzes lentas).
             std::vector<Vertex3D> src = std::move(b.verts);
             b.verts.clear();
             // Pedaços numa grade simples sobre a caixa do lote (sem mapa por triângulo).
-            Vec3 lo, hi;
-            bounds(src, lo, hi);
-            int x0 = (int)std::floor(lo.x / chunk), y0 = (int)std::floor(lo.y / chunk);
-            int nx = (int)std::floor(hi.x / chunk) - x0 + 1, ny = (int)std::floor(hi.y / chunk) - y0 + 1;
-            std::vector<int> where((size_t)std::max(1, nx * ny), -1);
-            for (size_t i = 0; i + 2 < src.size(); i += 3) {
-                float cx = (src[i].x + src[i + 1].x + src[i + 2].x) / 3.f;
-                float cy = (src[i].y + src[i + 1].y + src[i + 2].y) / 3.f;
+            const Box& bb = box[bi];
+            int x0 = (int)std::floor(bb.lo.x / chunk), y0 = (int)std::floor(bb.lo.y / chunk);
+            int nx = (int)std::floor(bb.hi.x / chunk) - x0 + 1, ny = (int)std::floor(bb.hi.y / chunk) - y0 + 1;
+            // 1) pedaço de cada triângulo e quantos cabem em cada um; 2) reserva; 3) copia de 3 em 3 vértices.
+            const size_t ntri = src.size() / 3;
+            std::vector<int> cell(ntri);
+            std::vector<size_t> perCell((size_t)std::max(1, nx * ny), 0);
+            for (size_t t = 0; t < ntri; ++t) {
+                const Vertex3D* v = &src[t * 3];
+                float cx = (v[0].x + v[1].x + v[2].x) / 3.f, cy = (v[0].y + v[1].y + v[2].y) / 3.f;
                 int gx = std::min(nx - 1, std::max(0, (int)std::floor(cx / chunk) - x0));
                 int gy = std::min(ny - 1, std::max(0, (int)std::floor(cy / chunk) - y0));
-                int& slot = where[(size_t)(gy * nx + gx)];
+                cell[t] = gy * nx + gx;
+                ++perCell[(size_t)cell[t]];
+            }
+            std::vector<int> where(perCell.size(), -1);
+            for (size_t t = 0; t < ntri; ++t) {
+                int& slot = where[(size_t)cell[t]];
                 if (slot < 0) {
                     res.push_back(b);
                     res.back().verts = out.takeSpare();
+                    res.back().verts.reserve(perCell[(size_t)cell[t]] * 3);
+                    resBox.push_back(Box());
                     slot = (int)res.size() - 1;
                 }
                 std::vector<Vertex3D>& dst = res[(size_t)slot].verts;
-                dst.insert(dst.end(), src.begin() + (long)i, src.begin() + (long)i + 3);
+                Box& db = resBox[(size_t)slot];
+                const Vertex3D* v = &src[t * 3];
+                dst.insert(dst.end(), v, v + 3);
+                grow(db, v[0]);
+                grow(db, v[1]);
+                grow(db, v[2]);
             }
             out.recycle(std::move(src));
         }
         out.batches = std::move(res);
+        box = std::move(resBox);
     }
-    for (Batch3D& b : out.batches) {
+    // Cada pixel soma as luzes do seu lote: na qualidade baixa só as 3 mais perto (média 6, alta 8).
+    const int q = graphicsQuality();
+    const size_t maxL = q <= 0 ? 3 : q == 1 ? 6 : kMaxBatchLights;
+    std::vector<std::pair<float, int>> cand;
+    for (size_t bi = 0; bi < out.batches.size(); ++bi) {
+        Batch3D& b = out.batches[bi];
         b.lights.clear();
         b.lightsAssigned = true;
-        if (!needs(b)) continue;
-        Vec3 lo, hi;
-        bounds(b.verts, lo, hi);
-        std::vector<std::pair<float, int>> cand;
+        if (!needs(b) || L.empty()) continue;
+        cand.clear();
         for (size_t i = 0; i < L.size(); ++i) {
-            float r = reach(L[i].pos, L[i].radius, lo, hi);
+            float r = reach2(L[i], box[bi]);
             if (r < 1.f) cand.push_back({r, (int)i});
         }
         std::sort(cand.begin(), cand.end());
-        // Cada pixel soma as luzes do seu lote: na qualidade baixa só as 3 mais perto (média 6, alta 8).
-        const int q = graphicsQuality();
-        const size_t maxL = q <= 0 ? 3 : q == 1 ? 6 : kMaxBatchLights;
         for (size_t i = 0; i < cand.size() && i < maxL; ++i) b.lights.push_back(cand[i].second);
     }
 }
