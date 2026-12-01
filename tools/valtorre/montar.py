@@ -15,6 +15,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.abspath(os.path.join(AQUI, "..", ".."))
 sys.path.insert(0, AQUI)
 import modelos  # noqa: E402
+import kaykit  # noqa: E402
 import sons  # noqa: E402
 import tileset  # noqa: E402
 
@@ -58,6 +59,7 @@ def main():
     tmp = os.path.join(RAIZ, "build-mcp", "valtorre-assets")
     os.makedirs(tmp, exist_ok=True)
     modelos.main(tmp)
+    kaykit.aplicar(tmp)   # esqueletos da KayKit (com as animações juntadas) no lugar dos gerados
     tileset.tiles(os.path.join(tmp, "chao.png"))
     alturas = json.load(open(os.path.join(tmp, "alturas.json")))
 

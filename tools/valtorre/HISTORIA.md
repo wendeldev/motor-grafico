@@ -49,6 +49,9 @@
   avisa: "ele usa as nossas vozes".
 - **Próxima etapa:** O Coração do Abismo (o chefe **Sussurrante**); final: Nina salva, o Sussurrante foge para o Abismo de
   Morvath (gancho do Ato III).
+- **Modelos da KayKit (feito):** os esqueletos, carniçais, espectros e Cavaleiros Ossudos agora são os personagens do
+  pacote KayKit Skeletons (CC0), com as animações juntadas e a malha simplificada para as hordas
+  (`tools/valtorre/kaykit.py`).
 - **Sons e música (feitos):** efeitos sintetizados (espada, acertos, ossos, gemidos, espectros, gemas, saque, raro, nível,
   poderes, baú, rugido) e três músicas (vila, cemitério, cripta), em `tools/valtorre/sons.py`.
 
