@@ -215,6 +215,26 @@ def main():
     tipo("t_saida_cisternas", "Saída das cisternas (área)", None, 4.0, 1.4, solido=False, sombra=False, minimap="exit",
          extra={"invisible": True})
     morto("t_afogado", "Afogado", "afogado", 0.65, 40, 34, 8, 2, 6)
+    # ---- Catacumbas
+    morto_cripta("t_esqueleto_arm", "Esqueleto da armadilha", "esqueleto", 0.6, 56, 40, 9, 2, 10, loot=1)
+    morto_cripta("t_afogado_c", "Afogado das catacumbas", "afogado", 0.65, 42, 70, 11, 3, 14)
+    tipo("t_grade_arm", "Grade da armadilha", "grade", 4.4, 0.4)
+    tipo("t_armadilha", "Sala dos ossos (área)", None, 2.0, 2.0, solido=False, sombra=False, extra={"invisible": True})
+    tipo("t_santuario", "Santuário de cura", "santuario", 1.6, 1.6, solido=False, minimap="item",
+         comps=[{"type": "light", "color": "#70ffb0", "radius": 3.5, "intensity": 1.2, "flicker": False, "shadows": False}])
+    tipo("t_area_mara", "Câmara de Mara (área)", None, 4.6, 1.2, solido=False, sombra=False, extra={"invisible": True})
+    tipo("t_saida_catacumbas", "Saída das catacumbas (área)", None, 3.0, 1.4, solido=False, sombra=False, minimap="exit",
+         extra={"invisible": True})
+    mara = [{"type": "enemyAI", "mode": "chase", "speed": 46, "chaseSpeed": 52, "chaseRange": 320, "gravity": 0,
+             "contactDamage": 1, "knockback": 180, "turnAtLedges": False},
+            {"type": "health", "max": 3, "team": "enemy", "invulnTime": 0.08, "destroyOnDeath": True},
+            {"type": "rpgEnemy", "hp": 4000, "atk": 18, "def": 8, "exp": 800, "gold": 350, "boss": True, "enrage": True},
+            {"type": "enemyAbility", "kind": "shoot", "cooldown": 3.5, "windup": 0.5, "damageMul": 1.0, "count": 7,
+             "spread": 1.2, "speed": 260, "range": 420, "radius": 13},
+            {"type": "enemyAbility", "kind": "slam", "cooldown": 7, "windup": 1.0, "damageMul": 2.2, "radius": 120},
+            {"type": "enemyAbility", "kind": "summon", "cooldown": 16, "windup": 1.0, "count": 3, "summon": "t_afogado_c"},
+            {"type": "light", "color": "#70d8ff", "radius": 4.5, "intensity": 1.4, "flicker": True, "shadows": False}]
+    tipo("t_mara", "Mara, a Afogada", "mara", 1.0, 0.8, solido=False, comps=mara, extra={"modelBlend": 0.12, "shadowScale": 1.4})
     tipo("t_horda_cisternas", "Gerador de afogados", None, 1, 1, solido=False, sombra=False, minimap="",
          comps=[{"type": "hordeSpawner", "type1": "t_afogado", "type2": "t_esqueleto", "after2": 40, "type3": "t_espectro",
                  "after3": 90, "rateStart": 0.7, "rateEnd": 3.5, "rampSeconds": 180, "maxAlive": 70, "minDistance": 8,
@@ -480,6 +500,7 @@ def main():
     vila_id = mcp("resumo", projeto=P)["fases"][0]["id"]
     ato2_abertura(mcp, vila_id)
     ato2_cisternas(mcp, chao)
+    ato2_catacumbas(mcp, chao)
     ligar_sons(mcp, snd, vila_id=vila_id)
     print(json.dumps(mcp("validar", projeto=P), ensure_ascii=False))
     return mcp
@@ -902,8 +923,7 @@ def ato2_cisternas(mcp, chao):
         {"type": "setGlobal", "name": "saiu_cisternas", "value": 1},
         {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
         {"type": "csText", "text": "Mais abaixo, ossos e pedra antiga. O ar cheira a velas apagadas há séculos.", "seconds": 4},
-        {"type": "csText", "text": "Continua: As Catacumbas de Morvath.", "seconds": 4},
-        {"type": "endGame", "text": "Ato II — as catacumbas vêm a seguir."},
+        {"type": "goToScene", "scene": "catacumbas"},
     ]}
     missao = {"id": "q_cisternas", "name": "As Cisternas Afogadas", "autoComplete": True, "rewards": [],
               "description": "Escoe a água das cisternas e siga a voz de Nina.",
@@ -941,6 +961,197 @@ def ato2_cisternas(mcp, chao):
     mcp("alterar", projeto=P, operacoes=ops)
 
 
+# ====================================================================== Ato II: as Catacumbas de Morvath
+
+def ato2_catacumbas(mcp, chao):
+    cols, rows = 56, 60
+    luz = {"sunYaw": 200, "sunPitch": 60, "sunIntensity": 0.0, "ambient": 0.34, "sunColor": "#ffffff", "ambientColor": "#86789a",
+           "shadows": False, "pointShadows": False, "reflections": False, "ao": 0.8, "sky": False,
+           "skyTop": "#000000", "skyHorizon": "#07050b", "fogStart": 8, "fogEnd": 20}
+    mcp("alterar", projeto=P, operacoes=[{"op": "adicionar", "caminho": "scenes", "valor": {
+        "id": "catacumbas", "name": "Catacumbas de Morvath", "cols": cols, "rows": rows, "tileSize": 32, "projection": "3d",
+        "bgColor": "#040308", "camera3d": {"yaw": 0, "pitch": 58, "distance": 9.5, "fov": 50}, "lighting": luz, "level": 10,
+        "layers": [{"name": "Chão", "kind": "tiles", "tileset": chao, "solid": False},
+                   {"name": "Paredes", "kind": "tiles", "tileset": chao, "solid": True, "height3d": 2.4},
+                   {"name": "Água", "kind": "tiles", "tileset": chao, "solid": False, "water": True, "opacity": 0.6,
+                    "elevation3d": 0.2, "waterDepth": 1.6, "waterColor": "#1d4650", "caustics": True, "waterSlow": 0.75},
+                   {"name": "Objetos", "kind": "objects"}],
+        "instances": []}}])
+    solid = [[True] * cols for _ in range(rows)]
+    agua = [[False] * cols for _ in range(rows)]
+
+    def sala(x0, y0, x1, y1, molhada=False):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                solid[y][x] = False
+                agua[y][x] = molhada
+
+    sala(24, 50, 31, 57)                 # entrada (escada das cisternas)
+    sala(26, 42, 29, 49)                 # corredor
+    sala(18, 32, 37, 41)                 # salão dos nichos
+    sala(4, 30, 15, 43)                  # sala dos ossos (armadilha), oeste
+    sala(16, 35, 17, 37)                 # porta oeste da armadilha
+    sala(40, 30, 51, 40)                 # salão alagado (leste)
+    sala(38, 34, 39, 36)
+    sala(42, 41, 49, 48, molhada=False)  # nicho do santuário
+    sala(26, 22, 29, 31)                 # corredor norte
+    sala(8, 14, 22, 24)                  # galeria oeste (baú)
+    sala(23, 18, 25, 19)
+    sala(34, 12, 47, 24, molhada=True)   # galeria alagada (baú)
+    sala(30, 17, 33, 19)
+    sala(18, 3, 37, 16)                  # câmara de Mara
+    sala(26, 1, 29, 2)                   # saída (para o fundo)
+    for y in range(30, 41):
+        for x in range(40, 52):
+            agua[y][x] = True
+    mcp("pintar", projeto=P, fase="catacumbas", camada="Chão", x=0, y=0,
+        linhas=["".join("3" if not solid[y][x] else " " for x in range(cols)) for y in range(rows)], legenda={"3": 3})
+    mcp("pintar", projeto=P, fase="catacumbas", camada="Paredes", x=0, y=0,
+        linhas=["".join("4" if solid[y][x] else " " for x in range(cols)) for y in range(rows)], legenda={"4": 4})
+    mcp("pintar", projeto=P, fase="catacumbas", camada="Água", x=0, y=0,
+        linhas=["".join("6" if agua[y][x] and not solid[y][x] else " " for x in range(cols)) for y in range(rows)],
+        legenda={"6": 6})
+    objs = []
+
+    def pos(nome, cx, cy, giro=0):
+        objs.append({"tipo": nome, "x": round(cx * TS, 1), "y": round(cy * TS, 1), "giro": giro})
+
+    pos("Andarilho", 27.5, 55, 180)
+    for (x, y) in ((25, 51), (30.5, 51), (19, 33), (36.5, 33), (19, 40.5), (36.5, 40.5), (5, 31), (14.5, 31), (5, 42.5),
+                   (14.5, 42.5), (41, 31), (50.5, 31), (43, 47.5), (9, 15), (21.5, 15), (35, 13), (46.5, 13), (19, 4),
+                   (36.5, 4), (19, 15.5), (36.5, 15.5), (27, 23)):
+        pos("Candelabro", x, y)
+    for (x, y) in ((22, 36.5), (33.5, 36.5), (22.5, 7), (32.5, 7), (22.5, 12.5), (32.5, 12.5)):
+        pos("Coluna", x, y)
+    for (x, y, g) in ((19.5, 37.5, 90), (36, 37.5, -90), (10, 20, 0), (16, 20, 0), (10, 17, 0)):
+        pos("Sarcófago", x, y, g)
+    pos("Baú", 12, 16, 0)
+    pos("Baú", 45, 14, 0)
+    pos("Baú", 27.5, 33, 0)
+    pos("Santuário de cura", 45.5, 45)
+    pos("Sala dos ossos (área)", 9.5, 36.5)
+    pos("Câmara de Mara (área)", 27.5, 16.4)
+    pos("Mara, a Afogada", 27.5, 8, 0)
+    pos("Saída das catacumbas (área)", 27.5, 1.6)
+    rnd = random.Random(44)
+    grupos = [("Esqueleto da cripta", 27.5, 45, 3), ("Zumbi da cripta", 24, 37, 3), ("Carniçal da cripta", 31, 37, 3),
+              ("Afogado das catacumbas", 46, 35, 5), ("Espectro da cripta", 45, 37, 2), ("Cavaleiro Ossudo da cripta", 15, 19, 1),
+              ("Esqueleto da cripta", 13, 21, 3), ("Afogado das catacumbas", 40, 18, 4), ("Cavaleiro Ossudo da cripta", 27.5, 26, 1)]
+    for nome, cx, cy, n in grupos:
+        for k in range(n):
+            pos(nome, cx + rnd.uniform(-1.4, 1.4), cy + rnd.uniform(-1.2, 1.2), rnd.uniform(0, 360))
+    mcp("colocar_objetos", projeto=P, fase="catacumbas", objetos=objs)
+
+    def fala(quem, texto, **k):
+        d = {"speaker": quem, "text": texto}
+        d.update(k)
+        return d
+
+    M_ = "Mara"
+    dlg = {"id": "dlg_mara", "name": "Mara", "choices": [], "lines": [
+        fala(M_, "Você tem o cheiro da minha casa... da Pedra-Selo, do pão da Lyra."),
+        fala(M_, "Eu sou Mara. Mãe da Nina. Fui levada na primeira noite, e a água não me deixa morrer."),
+        fala(M_, "Ele me faz cantar o nome dela, para ela descer até aqui. E ela desceu.", choices=[
+            {"text": "Onde está a Nina?", "goto": "onde"},
+            {"text": "Eu posso te libertar.", "goto": "libertar"}]),
+        fala(M_, "Mais fundo. No coração do abismo, com Ele... o Sussurrante.", id="onde", goto="pedido"),
+        fala(M_, "Então faça isso depressa.", id="libertar", goto="pedido"),
+        fala(M_, "Não consigo parar as minhas mãos. Por favor... me liberte antes que eu machuque a minha filha.", id="pedido",
+             end=True),
+    ]}
+    dlg_fim = {"id": "dlg_mara_fim", "name": "Mara (fim)", "choices": [], "lines": [
+        fala(M_, "A água... ficou quieta. Obrigada."),
+        fala(M_, "Diga à Nina que a mamãe parou de cantar. Que ela pode voltar para casa."),
+        fala(M_, "Ele está esperando lá embaixo. Ele usa as nossas vozes... não acredite em nenhuma delas."),
+    ]}
+    entrada = {"id": "cs_catacumbas", "name": "As Catacumbas de Morvath", "skippable": True, "steps": [
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 0},
+        {"type": "csText", "text": "Paredes de ossos empilhados, mais velhos que Valtorre. Em algum lugar, uma mulher canta.", "seconds": 5},
+        {"type": "csFade", "mode": "in", "color": "#000000", "seconds": 2},
+        {"type": "startQuest", "quest": "q_catacumbas"},
+        {"type": "message", "text": "Siga o canto para o norte. Santuários verdes curam.", "seconds": 5},
+    ]}
+    armadilha = {"id": "cs_armadilha", "name": "A sala dos ossos", "skippable": False, "steps": [
+        {"type": "cameraShake", "intensity": 4, "seconds": 1},
+        {"type": "csText", "text": "As grades descem! Os ossos das paredes se levantam!", "seconds": 2.5},
+    ]}
+    encontro = {"id": "cs_mara", "name": "Encontro com Mara", "skippable": True, "steps": [
+        {"type": "setGlobal", "name": "encontrou_mara", "value": 1},
+        {"type": "csCamera", "target": "object", "object": "t_mara", "zoom": 1.5, "seconds": 2, "wait": True},
+        {"type": "csDialog", "dialog": "dlg_mara"},
+        {"type": "csCamera", "target": "back", "zoom": 1, "seconds": 1, "wait": True},
+        {"type": "message", "text": "Mara, a Afogada", "seconds": 3},
+    ]}
+    libertada = {"id": "cs_mara_fim", "name": "Mara libertada", "skippable": True, "steps": [
+        {"type": "slowMotion", "speed": 0.3, "seconds": 2},
+        {"type": "wait", "seconds": 1.2},
+        {"type": "csDialog", "dialog": "dlg_mara_fim"},
+        {"type": "message", "text": "Ao norte, uma escada desce para a escuridão.", "seconds": 4},
+    ]}
+    saida = {"id": "cs_saida_catacumbas", "name": "Rumo ao abismo", "skippable": True, "steps": [
+        {"type": "setGlobal", "name": "saiu_catacumbas", "value": 1},
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
+        {"type": "csText", "text": "A escada desce em espiral. Lá embaixo, mil vozes sussurram o seu nome, todas ao mesmo tempo.",
+         "seconds": 5},
+        {"type": "csText", "text": "Continua: O Coração do Abismo.", "seconds": 4},
+        {"type": "endGame", "text": "Ato II — o Sussurrante espera."},
+    ]}
+    missao = {"id": "q_catacumbas", "name": "As Catacumbas de Morvath", "autoComplete": True, "rewards": [],
+              "description": "Siga o canto pelas catacumbas e descubra para onde levaram Nina.",
+              "objectives": [{"text": "Sobreviva à sala dos ossos", "var": "armadilha", "target": 2},
+                             {"text": "Encontre quem canta", "var": "encontrou_mara", "target": 1},
+                             {"text": "Liberte Mara", "var": "mara_libertada", "target": 1},
+                             {"text": "Desça mais fundo", "var": "saiu_catacumbas", "target": 1}]}
+
+    def evento(nome, gatilho, acoes, cond=None):
+        return {"op": "adicionar", "caminho": "events", "valor": {"name": nome, "enabled": True, "scene": "catacumbas",
+                                                                   "trigger": gatilho, "conditions": cond or [],
+                                                                   "actions": acoes}}
+
+    g = lambda nome, op, v: {"type": "globalVar", "name": nome, "op": op, "value": v}
+    area = lambda tid: {"type": "enterArea", "area": tid}
+    # Armadilha: grades nas duas saidas da sala (porta leste e saída sul ficam fechadas) e 10 esqueletos em volta.
+    spawn = lambda tipo_, dx, dy: {"type": "spawn", "object": tipo_, "at": "other", "dx": dx * TS, "dy": dy * TS}
+    ataque = [spawn("t_grade_arm", 7.5, 0)]
+    for k in range(10):
+        import math as _m
+        a = 2 * _m.pi * k / 10
+        ataque.append(spawn("t_esqueleto_arm", _m.cos(a) * 4.2, _m.sin(a) * 4.5))
+    ops = [{"op": "adicionar", "caminho": "dialogs", "valor": dlg},
+           {"op": "adicionar", "caminho": "dialogs", "valor": dlg_fim}]
+    ops += [{"op": "adicionar", "caminho": "cutscenes", "valor": c} for c in (entrada, armadilha, encontro, libertada, saida)]
+    ops += [{"op": "adicionar", "caminho": "quests", "valor": missao},
+            evento("Catacumbas: começo", {"type": "start"}, [{"type": "playCutscene", "cutscene": "cs_catacumbas"}]),
+            evento("Catacumbas: baú", area("t_bau"),
+                   [{"type": "dropLoot", "at": "other", "count": 3, "minRarity": 1, "luck": 2},
+                    {"type": "emitParticles", "target": "other", "preset": "sparks", "count": 24},
+                    {"type": "spawn", "object": "t_bau_aberto", "at": "other", "dx": 0, "dy": 0},
+                    {"type": "destroy", "target": "other"}]),
+            evento("Catacumbas: santuário", area("t_santuario"),
+                   [{"type": "heal", "target": "self", "amount": 99999}, {"type": "restoreMp"},
+                    {"type": "emitParticles", "target": "other", "preset": "sparks", "count": 30},
+                    {"type": "setGlobal", "name": "santuario_usado", "value": 1},
+                    {"type": "message", "text": "A água verde fecha as suas feridas. O santuário se apaga.", "seconds": 3},
+                    {"type": "destroy", "target": "other"}],
+                   [g("santuario_usado", "==", 0)]),
+            evento("Catacumbas: armadilha", area("t_armadilha"),
+                   ataque + [{"type": "setGlobal", "name": "armadilha", "value": 1}, {"type": "playCutscene", "cutscene": "cs_armadilha"}],
+                   [g("armadilha", "==", 0)]),
+            evento("Catacumbas: armadilha vencida", {"type": "everyFrame"},
+                   [{"type": "setGlobal", "name": "armadilha", "value": 2},
+                    {"type": "destroyAll", "object": "t_grade_arm", "sparks": True},
+                    {"type": "dropLoot", "at": "player", "count": 2, "minRarity": 2, "luck": 2},
+                    {"type": "message", "text": "As grades sobem. Entre os ossos, algo brilha.", "seconds": 4}],
+                   [g("armadilha", "==", 1), {"type": "count", "object": "t_esqueleto_arm", "op": "==", "value": 0}]),
+            evento("Catacumbas: Mara aparece", area("t_area_mara"), [{"type": "playCutscene", "cutscene": "cs_mara"}],
+                   [g("encontrou_mara", "==", 0)]),
+            evento("Catacumbas: Mara libertada", {"type": "death", "object": "t_mara"},
+                   [{"type": "setGlobal", "name": "mara_libertada", "value": 1}, {"type": "playCutscene", "cutscene": "cs_mara_fim"}]),
+            evento("Catacumbas: saída", area("t_saida_catacumbas"), [{"type": "playCutscene", "cutscene": "cs_saida_catacumbas"}],
+                   [g("mara_libertada", ">=", 1), g("saiu_catacumbas", "==", 0)])]
+    mcp("alterar", projeto=P, operacoes=ops)
+
+
 # ====================================================================== sons e música
 
 def ligar_sons(mcp, snd, vila_id):
@@ -960,6 +1171,9 @@ def ligar_sons(mcp, snd, vila_id):
         "t_gema": {"pickupSound": "gema"},
         "t_saque": {"pickupSound": "saque"},
         "t_afogado": {"hurtSound": "acerto", "deathSound": "gemido"},
+        "t_afogado_c": {"hurtSound": "acerto", "deathSound": "gemido"},
+        "t_esqueleto_arm": {"hurtSound": "acerto", "deathSound": "ossos"},
+        "t_mara": {"hurtSound": "acerto", "deathSound": "espectro", "attackSound": "onda"},
     }
     poderes = {"dardo_luz": "dardo", "laminas": "laminas", "corrente": "raio", "chama": "fogo", "brasas": "fogo",
                "onda_luz": "onda", "passo": "passo", "lanca": "dardo", "bencao": "cura", "escudo": "cura", "furia": "furia"}
@@ -971,7 +1185,7 @@ def ligar_sons(mcp, snd, vila_id):
     ops.append({"op": "definir", "caminho": "rpg/levelUpSound", "valor": snd["nivel"]})
     ops.append({"op": "definir", "caminho": "rpg/loot/rareSound", "valor": snd["raro"]})
     for fase, mus in ((vila_id, "musica_vila"), ("vila_dia", "musica_vila"), ("cemiterio", "musica_cemiterio"),
-                      ("cripta", "musica_cripta"), ("cisternas", "musica_cemiterio")):
+                      ("cripta", "musica_cripta"), ("cisternas", "musica_cemiterio"), ("catacumbas", "musica_cripta")):
         ops.append({"op": "definir", "caminho": "scenes/%s/music" % fase, "valor": snd[mus]})
     # Baú rangendo e o rugido de Aldric ao aparecer.
     ops.append({"op": "adicionar", "caminho": "events/Cripta: baú/actions", "posicao": 0,
@@ -980,6 +1194,14 @@ def ligar_sons(mcp, snd, vila_id):
                 "valor": {"type": "playSound", "sound": snd["bau"], "volume": 1}})
     ops.append({"op": "adicionar", "caminho": "cutscenes/cs_drenar/steps", "posicao": 0,
                 "valor": {"type": "playSound", "sound": snd["rugido"], "volume": 0.8}})
+    ops.append({"op": "adicionar", "caminho": "events/Catacumbas: baú/actions", "posicao": 0,
+                "valor": {"type": "playSound", "sound": snd["bau"], "volume": 1}})
+    ops.append({"op": "adicionar", "caminho": "events/Catacumbas: santuário/actions", "posicao": 0,
+                "valor": {"type": "playSound", "sound": snd["cura"], "volume": 1}})
+    ops.append({"op": "adicionar", "caminho": "cutscenes/cs_armadilha/steps", "posicao": 0,
+                "valor": {"type": "playSound", "sound": snd["pancada"], "volume": 1}})
+    ops.append({"op": "adicionar", "caminho": "cutscenes/cs_mara/steps", "posicao": 2,
+                "valor": {"type": "playSound", "sound": snd["espectro"], "volume": 1}})
     ops.append({"op": "adicionar", "caminho": "cutscenes/cs_aldric/steps", "posicao": 2,
                 "valor": {"type": "playSound", "sound": snd["rugido"], "volume": 1}})
     mcp("alterar", projeto=P, operacoes=ops)

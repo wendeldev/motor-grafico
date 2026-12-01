@@ -4451,6 +4451,11 @@ static void testBossAbilities() {
         b->hp = b->maxHp * 0.4f;
         w.step(1.f / 60);
         CHECK(firstOf(w, "Rei")->enraged);
+        // Chefe quase não é empurrado pelos golpes (senão foge para longe do herói).
+        int bi = w.bossIndex();
+        w.instances[(size_t)bi].invuln = 0;
+        w.runAction(blk("damage", {{"target", "self"}, {"amount", 1}}), bi, w.playerIndex());
+        CHECK(std::fabs(w.instances[(size_t)bi].vx) <= 30.5f);
     }
     // Rajada: 3 tiros vão até o jogador longe e acertam.
     {

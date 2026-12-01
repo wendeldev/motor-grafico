@@ -42,9 +42,13 @@
 - **As Cisternas Afogadas (feita):** túneis alagados sob o poço (a água deixa mais lento), horda de **afogados** (e
   esqueletos, espectros, um Cavaleiro Ossudo de tempos em tempos); **3 alavancas** escoam a água, param a horda e erguem
   a grade do norte; numa sala lateral, a **fita vermelha de Nina**, ainda úmida.
-- **Próximas etapas:** As Catacumbas de Morvath (masmorra e a
-  mini-chefe **Afogada**, a mãe de Nina), O Coração do Abismo (o chefe **Sussurrante**); final: Nina salva, o Sussurrante
-  foge para o Abismo de Morvath (gancho do Ato III).
+- **As Catacumbas de Morvath (feita):** masmorra maior, com 3 baús, galerias alagadas e a **sala dos ossos**
+  (armadilha: a grade desce, 10 esqueletos se levantam; quando todos caem, a grade sobe e sobra saque raro). Um
+  **santuário verde** cura tudo uma vez. No fundo, **Mara, a Afogada**, a mãe de Nina: ela pede para ser libertada
+  (lágrimas em leque, onda de água, chama afogados). Liberta, conta que Nina está mais fundo, com **o Sussurrante**, e
+  avisa: "ele usa as nossas vozes".
+- **Próxima etapa:** O Coração do Abismo (o chefe **Sussurrante**); final: Nina salva, o Sussurrante foge para o Abismo de
+  Morvath (gancho do Ato III).
 - **Sons e música (feitos):** efeitos sintetizados (espada, acertos, ossos, gemidos, espectros, gemas, saque, raro, nível,
   poderes, baú, rugido) e três músicas (vila, cemitério, cripta), em `tools/valtorre/sons.py`.
 

@@ -1127,6 +1127,20 @@ Json toolTestar(const Json& a, Json& content) {
         int alive = 0;
         for (auto& in : w.instances) if (!in.dead && in.type >= 0 && w.types[(size_t)in.type].ai) ++alive;
         r["inimigosVivos"] = alive;
+        Json chefes = Json::array();
+        for (auto& in : w.instances) {
+            if (in.dead || in.type < 0) continue;
+            const auto& ty = w.types[(size_t)in.type];
+            if (!ty.rpgEnemy || !ty.rpgE.boss) continue;
+            Json c = Json::object();
+            c["tipo"] = ty.name;
+            c["x"] = std::round(in.x / w.tileSize * 10) / 10;
+            c["y"] = std::round(in.y / w.tileSize * 10) / 10;
+            c["vida"] = std::round(in.hp);
+            c["vidaMax"] = std::round(in.maxHp);
+            chefes.push(c);
+        }
+        r["chefesVivos"] = chefes;
     }
     {
         int ground = 0;

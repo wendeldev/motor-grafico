@@ -576,6 +576,18 @@ def fita(pasta):
     salvar(m, pasta, "fita", 0.3)
 
 
+def santuario(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    cura = m.material("agua_cura", (0.5, 1.0, 0.7), rugosidade=0.2, emissivo=(0.2, 0.8, 0.45))
+    n = m.no("santuario")
+    n.cilindro(mt["pedra_escura"], (0, 0, 0), 0.9, 0.25, lados=8)
+    n.cilindro(mt["pedra"], (0, 0.25, 0), 0.35, 0.6, lados=8, raio_topo=0.25)
+    n.cilindro(mt["pedra"], (0, 0.85, 0), 0.75, 0.25, lados=10, raio_topo=0.85)
+    n.cilindro(cura, (0, 1.06, 0), 0.72, 0.04, lados=10)
+    salvar(m, pasta, "santuario", 1.15)
+
+
 def main(pasta):
     os.makedirs(pasta, exist_ok=True)
     casa(pasta, "casa_a")
@@ -630,6 +642,9 @@ def main(pasta):
     alavanca(pasta, "alavanca_puxada", puxada=True)
     grade(pasta)
     fita(pasta)
+    morto_vivo(pasta, "mara", corpo=(0.3, 0.45, 0.5), pele=(0.62, 0.76, 0.8), olhos=(0.55, 0.95, 1.0), altura=1.25,
+               flutua=True, capuz=(0.06, 0.08, 0.1))
+    santuario(pasta)
     personagem(pasta, "dalia", roupa=(0.45, 0.2, 0.5), capuz=(0.6, 0.45, 0.2), saia=True, pele=(0.7, 0.52, 0.4),
                largura=0.95, cabelo=(0.1, 0.08, 0.06))
     personagem(pasta, "nina", roupa=(0.62, 0.14, 0.14), cabelo=(0.55, 0.32, 0.12), saia=True, altura=0.62, largura=0.8)
