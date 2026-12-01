@@ -1037,6 +1037,17 @@ void Editor::buildDrawList3D(DrawList3D& out) {
     w.previewClock = true;
     View3D v = editView3D();
     buildScene3D(w, v, out);
+    // Neblina: a da fase é pensada para a câmera do jogo, perto do herói. A do editor fica bem mais longe (enquadra o
+    // mapa inteiro) e, sem isto, o mapa todo ficava dentro da neblina total, pintado com a cor do céu ("Ver em 3D"
+    // mostrava só o fundo). A neblina passa a contar a partir da distância que a câmera do jogo teria.
+    {
+        Lighting3D& lt = out.lighting;
+        float extra = std::max(0.f, (v.eye - v.target).length() - w.cam3d.distance);
+        if (lt.fogEnd > lt.fogStart) {
+            lt.fogStart += extra;
+            lt.fogEnd += extra;
+        }
+    }
     // Caminhos: pontos (quadrados) e trilha pontilhada no chão; o ativo em amarelo.
     for (const PathRT& pa : w.paths) {
         Color pc = pa.id == pathId_ ? Color(1, 0.85f, 0.1f, 0.95f) : Color(0.3f, 0.85f, 1, 0.75f);
