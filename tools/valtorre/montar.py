@@ -261,7 +261,7 @@ def main():
             "enabled": True, "title": "Cinzas de Valtorre", "subtitle": "A Chama do Selo se apagou."}},
         {"op": "definir", "caminho": "settings/transition", "valor": {"type": "fade", "seconds": 1.2, "color": "#000000"}},
         # Jogo 3D com muitas luzes e hordas: começa na qualidade média (o jogador muda no menu de pausa).
-        {"op": "definir", "caminho": "settings/export/graphicsQuality", "valor": "media"},
+        {"op": "definir", "caminho": "settings/export/graphicsQuality", "valor": "auto"},
     ])
 
     # chão: grama (com folhas secas aqui e ali), trilhas de terra, praça calçada, cemitério

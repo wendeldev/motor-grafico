@@ -9687,7 +9687,7 @@
    "subtitle": "A Chama do Selo se apagou."
   },
   "export": {
-   "graphicsQuality": "media"
+   "graphicsQuality": "auto"
   }
  },
  "skills": [
@@ -11736,6 +11736,11 @@
    ]
   }
  ],
+ "prefabs": [],
+ "shaders": [],
+ "fonts": [],
+ "uiScreens": [],
+ "videos": [],
  "rpg": {
   "enabled": true,
   "startClass": "andarilho",
