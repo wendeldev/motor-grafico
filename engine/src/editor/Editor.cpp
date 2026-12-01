@@ -1037,6 +1037,7 @@ void Editor::buildDrawList3D(DrawList3D& out) {
     w.previewClock = true;
     View3D v = editView3D();
     buildScene3D(w, v, out);
+    out.post = PostFx();   // no editor, sem efeitos de tela (a fase aparece clara para editar)
     // Neblina: a da fase é pensada para a câmera do jogo, perto do herói. A do editor fica bem mais longe (enquadra o
     // mapa inteiro) e, sem isto, o mapa todo ficava dentro da neblina total, pintado com a cor do céu ("Ver em 3D"
     // mostrava só o fundo). A neblina passa a contar a partir da distância que a câmera do jogo teria.

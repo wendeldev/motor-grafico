@@ -382,6 +382,7 @@ static GLuint uploadTexture(int w, int h, const unsigned char* rgba) {
 
 bool GLRenderer::init(std::string& err) {
     // Contexto novo: os ids antigos não são válidos, apenas esquecemos.
+    post_.reset();
     entries_.clear();
     pages_.clear();
     standalone_.clear();
@@ -536,6 +537,18 @@ const GLRenderer::Entry& GLRenderer::entryFor(const std::string& path) {
 }
 
 void GLRenderer::render(const DrawList& list, int w, int h) {
+    bool pp = post_.begin(list.post, &list.lighting, w, h);
+    renderList(list, w, h);
+    if (pp) post_.end(list.post, &list.lighting, w, h);
+}
+
+void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
+    bool pp = post_.begin(list.post, nullptr, w, h);
+    renderList3D(list, w, h);
+    if (pp) post_.end(list.post, nullptr, w, h);
+}
+
+void GLRenderer::renderList(const DrawList& list, int w, int h) {
     drawCalls_ = 0;
     quads_ = (int)list.quads.size();
     glViewport(0, 0, w, h);
@@ -717,7 +730,7 @@ void GLRenderer::uploadBatch(const Batch3D& b, const Entry* e) {
     glVertexAttribPointer(6, 1, GL_FLOAT, GL_FALSE, stride, (const void*)(18 * sizeof(float)));
 }
 
-void GLRenderer::render3D(const DrawList3D& list, int w, int h) {
+void GLRenderer::renderList3D(const DrawList3D& list, int w, int h) {
     drawCalls_ = 0;
     quads_ = (int)list.triangles() / 2;
     if (!program3d_) return;

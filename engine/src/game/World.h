@@ -15,6 +15,7 @@
 #include "../core/Json.h"
 #include "../core/Math.h"
 #include "../core/Math3D.h"
+#include "../render/PostFx.h"
 
 namespace mg {
 
@@ -654,6 +655,11 @@ public:
     int layerIndex(const std::string& id) const;
     Instance* findInstance(int uid);
     int playerIndex() const;
+    // Efeitos de tela (pós-processamento) e luzes 2D da fase atual; as regras mudam com transição.
+    PostFx post;
+    Lighting2D lighting2d;   // só "enabled" e "ambient"; as luzes vêm dos objetos com o comportamento Luz
+    void setPostFx(const std::string& field, float value, float seconds);
+    std::string shaderCode(const std::string& id) const;
     // Esquece o jogador guardado por playerIndex() (início de cada passo e troca de fase).
     void forgetPlayerIndex() const { pcSize_ = (size_t)-1; }
     // Linha de visão de a até b: nenhum bloco sólido no caminho (em 3D, só os mais altos que a linha dos olhos);
@@ -827,6 +833,10 @@ private:
     mutable const Instance* pcData_ = nullptr;
     mutable size_t pcSize_ = (size_t)-1;
     mutable int pcIdx_ = -1;
+    struct PostFade { std::string field; float from, to, t, dur; };
+    std::vector<PostFade> postFades_;
+    void loadPostFx(const Json& scene);
+    void updatePostFx(float dt);
     struct ContactVictim { int idx; Team team; };
     std::vector<ContactVictim> contactVictims_;   // reaproveitada a cada passo (dano por contato)
     mutable std::vector<signed char> pathWalls_;  // busca de caminho: parede por célula neste passo (-1 = não testada)

@@ -163,6 +163,9 @@ std::string EngineApi::pollGame() {
     r["sceneName"] = w->sceneName;
     r["music"] = w->music;
     r["error"] = w->lastError;
+    // Shader de tela com erro: mostra para quem está criando o jogo (a cena continua aparecendo sem ele).
+    if (w->lastError.empty() && !gl_.shaderError().empty() && !w->post.shaderCode.empty())
+        r["error"] = "Shader de tela \"" + w->post.shaderId + "\" com erro: " + gl_.shaderError();
     Json hud = Json::object();
     int p = w->playerIndex();
     if (p >= 0) {

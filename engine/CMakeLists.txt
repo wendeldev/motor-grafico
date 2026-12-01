@@ -73,7 +73,7 @@ endif()
 
 if(ANDROID)
     # Biblioteca carregada por System.loadLibrary("motorgrafico").
-    add_library(motorgrafico SHARED src/api/EngineApi.cpp src/api/JniBridge.cpp src/render/GLRenderer.cpp)
+    add_library(motorgrafico SHARED src/api/EngineApi.cpp src/api/JniBridge.cpp src/render/GLRenderer.cpp src/render/GLPost.cpp)
     target_link_libraries(motorgrafico mgcore GLESv2 log android)
     # Páginas de memória de 16 KB (Android 15+ em aparelhos novos): sem isso a biblioteca não
     # carrega nesses aparelhos. Funciona também nos de 4 KB.
@@ -100,7 +100,7 @@ if(MG_BUILD_MCP)
     find_library(MCP_GLES2_LIB GLESv2)
     find_library(MCP_EGL_LIB EGL)
     if(MCP_GLES2_LIB AND MCP_EGL_LIB)
-        target_sources(mg_mcp PRIVATE src/render/GLRenderer.cpp)
+        target_sources(mg_mcp PRIVATE src/render/GLRenderer.cpp src/render/GLPost.cpp)
         target_link_libraries(mg_mcp ${MCP_GLES2_LIB} ${MCP_EGL_LIB})
         target_compile_definitions(mg_mcp PRIVATE MG_MCP_GL=1)
     endif()
@@ -115,7 +115,7 @@ find_library(EGL_LIB EGL)
 if(NOT GLES2_LIB)
     message(FATAL_ERROR "libGLESv2 não encontrada (Ubuntu: apt install libgles-dev libegl-dev)")
 endif()
-add_library(mgapi STATIC src/api/EngineApi.cpp src/render/GLRenderer.cpp)
+add_library(mgapi STATIC src/api/EngineApi.cpp src/render/GLRenderer.cpp src/render/GLPost.cpp)
 target_link_libraries(mgapi PUBLIC mgcore ${GLES2_LIB})
 
 if(MG_BUILD_JNI)

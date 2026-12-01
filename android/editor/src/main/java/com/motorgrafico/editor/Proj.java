@@ -213,6 +213,10 @@ public final class Proj {
             case "model": key = "models"; break;
             case "path": key = "paths"; break;
             case "cutscene": key = "cutscenes"; break;
+            case "shader": key = "shaders"; break;
+            case "uiScreen": key = "uiScreens"; break;
+            case "video": key = "videos"; break;
+            case "prefab": key = "prefabs"; break;
             case "input": {
                 values.clear();
                 labels.clear();

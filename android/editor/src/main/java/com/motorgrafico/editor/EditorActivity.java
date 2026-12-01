@@ -232,7 +232,7 @@ public class EditorActivity extends Activity {
         final Runnable showQuality = new Runnable() {
             @Override
             public void run() {
-                String[] names = {"baixa", "média", "alta"};
+                String[] names = {"baixa", "média", "alta", "automática"};
                 qualityBtn.setText("⚙ Qualidade: " + names[PlaySession.savedQuality(EditorActivity.this, projectCopy())]);
                 Ui.setActive(fpsBtn, PlaySession.showStats);
             }
@@ -389,6 +389,8 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new AnimationsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🔊", "Sons e música", "Importe áudios ou crie efeitos sonoros sem arquivo.",
                 new Runnable() { @Override public void run() { new SoundsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🔤", "Fontes de texto", "Troque a letra do jogo: importe fontes .ttf/.otf para o HUD, "
+                + "diálogos, menus e títulos.", new Runnable() { @Override public void run() { new FontsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🧊", "Modelos 3D", "Importe modelos .glb/.gltf/.obj para usar nas fases 3D.",
                 new Runnable() { @Override public void run() { new ModelsDialog(EditorActivity.this).show(); } }).advanced());
         Ui.menu(this, "🎨 Arte", "Tudo o que aparece e se ouve no jogo.", items);
@@ -402,6 +404,8 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🗺", "Fases e camadas", "Crie fases, mude o tamanho, a música, a câmera e o estilo (2D, isométrico, 3D).",
                 new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🌈", "Efeitos de tela e luzes", "Noite, filme antigo, retrô, TV antiga, brilho mágico, "
+                + "fase escura com tochas (luzes 2D) e shaders.", new Runnable() { @Override public void run() { new PostFxDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("❤️", "Tela do jogo (vida, pontos)", "Corações, barra de vida, contador de moedas e textos na tela.",
                 new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🏁", "Tela de título e transições", "Tela inicial com Jogar/Continuar e efeitos ao trocar de fase.",

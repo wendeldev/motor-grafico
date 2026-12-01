@@ -7,6 +7,7 @@
 
 #include "DrawList.h"
 #include "DrawList3D.h"
+#include "GLPost.h"
 
 namespace mg {
 
@@ -20,6 +21,8 @@ public:
     // Modo 3D: teste de profundidade; opacos/recortados primeiro, translúcidos (sombras) depois.
     void render3D(const DrawList3D& list, int w, int h);
     bool ready() const { return program_ != 0; }
+    // Erro do shader de tela escrito pelo usuário (vazio = ok).
+    const std::string& shaderError() const { return post_.shaderError(); }
 
     // Estatísticas do último quadro (contador de desempenho).
     int drawCalls() const { return drawCalls_; }
@@ -27,6 +30,9 @@ public:
     int atlasPages() const { return (int)pages_.size(); }
 
 private:
+    GLPost post_;
+    void renderList(const DrawList& list, int w, int h);
+    void renderList3D(const DrawList3D& list, int w, int h);
     // Atlas: as imagens são empacotadas em "páginas" grandes (prateleiras), com 2 px de borda
     // repetida para a amostragem nearest nunca pegar o vizinho. Menos trocas de textura =
     // menos chamadas de desenho por quadro.

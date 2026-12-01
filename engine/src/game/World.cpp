@@ -563,6 +563,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
     viewHeight = std::max(32.f, f(*s, "viewHeight", (float)tileSize * 9));
     iso = s->getStr("projection", "ortho") == "iso";
     is3d = s->getStr("projection", "ortho") == "3d";
+    loadPostFx(*s);
     {
         const Json& c3 = s->get("camera3d");
         cam3d.yaw = f(c3, "yaw", 0);
@@ -709,6 +710,76 @@ bool World::loadScene(const std::string& id, std::string& err) {
     snapCamera();
     err.clear();
     return true;
+}
+
+// ------------------------------------------------------------------ efeitos de tela e luzes 2D
+
+namespace {
+// Campos numéricos dos efeitos de tela, pelo nome usado no projeto e nas regras.
+float* postField(PostFx& p, const std::string& n) {
+    if (n == "bloom") return &p.bloom;
+    if (n == "bloomThreshold") return &p.bloomThreshold;
+    if (n == "vignette") return &p.vignette;
+    if (n == "brightness") return &p.brightness;
+    if (n == "contrast") return &p.contrast;
+    if (n == "saturation") return &p.saturation;
+    if (n == "pixelate") return &p.pixelate;
+    if (n == "crt") return &p.crt;
+    if (n == "aberration") return &p.aberration;
+    if (n == "grayscale") return &p.grayscale;
+    if (n == "sepia") return &p.sepia;
+    if (n == "wave") return &p.wave;
+    return nullptr;
+}
+const char* kPostFields[] = {"bloom", "bloomThreshold", "vignette", "brightness", "contrast", "saturation",
+                             "pixelate", "crt", "aberration", "grayscale", "sepia", "wave"};
+} // namespace
+
+std::string World::shaderCode(const std::string& id) const {
+    if (id.empty()) return "";
+    const Json* sh = findById(proj_->get("shaders"), id);
+    return sh ? sh->getStr("code") : std::string();
+}
+
+void World::loadPostFx(const Json& scene) {
+    post = PostFx();
+    postFades_.clear();
+    const Json& j = scene.get("postfx");
+    if (j.isObject()) {
+        for (const char* n : kPostFields)
+            if (j.has(n)) *postField(post, n) = (float)j.getNum(n, *postField(post, n));
+        post.tint = Color::fromHex(j.getStr("tint", "#ffffff").c_str(), Color(1, 1, 1));
+        post.shaderId = j.getStr("shader");
+        post.shaderCode = shaderCode(post.shaderId);
+    }
+    const Json& l = scene.get("lighting2d");
+    lighting2d = Lighting2D();
+    if (l.isObject() && l.getBool("enabled", false) && !is3d) {
+        lighting2d.enabled = true;
+        lighting2d.ambient = Color::fromHex(l.getStr("ambient", "#3a3a55").c_str(), lighting2d.ambient);
+    }
+}
+
+void World::updatePostFx(float dt) {
+    post.time = time;
+    for (size_t i = 0; i < postFades_.size();) {
+        PostFade& f = postFades_[i];
+        float* v = postField(post, f.field);
+        f.t += dt;
+        float k = f.dur > 0 ? clampf(f.t / f.dur, 0.f, 1.f) : 1.f;
+        if (v) *v = f.from + (f.to - f.from) * k;
+        if (k >= 1.f) postFades_.erase(postFades_.begin() + (long)i);
+        else ++i;
+    }
+}
+
+void World::setPostFx(const std::string& field, float value, float seconds) {
+    float* v = postField(post, field);
+    if (!v) return;
+    for (size_t i = 0; i < postFades_.size(); ++i)
+        if (postFades_[i].field == field) { postFades_.erase(postFades_.begin() + (long)i); break; }
+    if (seconds <= 0.001f) { *v = value; return; }
+    postFades_.push_back(PostFade{field, *v, value, 0, seconds});
 }
 
 // ------------------------------------------------------------------ consultas
@@ -2517,6 +2588,16 @@ void World::runAction(const Json& a, int self, int other) {
         zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
         float secs = (float)a.getNum("seconds", 0.5);
         zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
+    } else if (ty == "screenEffect") {
+        setPostFx(a.getStr("effect", "grayscale"), (float)a.getNum("value", 1), (float)a.getNum("seconds", 0.5));
+    } else if (ty == "screenShader") {
+        post.shaderId = a.getStr("shader");
+        post.shaderCode = shaderCode(post.shaderId);
+    } else if (ty == "lights2d") {
+        if (!is3d) {
+            lighting2d.enabled = a.getBool("enabled", true);
+            lighting2d.ambient = Color::fromHex(a.getStr("ambient", "#3a3a55").c_str(), lighting2d.ambient);
+        }
     } else if (ty == "cameraShake") {
         shakeMag = (float)std::max(0.0, a.getNum("intensity", 6));
         shakeTime = shakeDur = (float)std::max(0.0, a.getNum("seconds", 0.4));
@@ -3413,6 +3494,7 @@ void World::step(float dt) {
     }
     forgetPlayerIndex();
     time += dt;
+    updatePostFx(dt);
     if (rpg.enabled) {
         float maxMp = rpgStats().maxMp;
         if (state.mp < 0) state.mp = maxMp;

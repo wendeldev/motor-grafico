@@ -293,6 +293,27 @@ void drawSkillFx(Ctx& c, float ex, float ey) {
 void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, const RenderOptions& opt, DrawList& out) {
     out.clearAll();
     out.clear = w.bgColor;
+    // Efeitos de tela e luzes 2D: só no jogo (no editor, a fase aparece clara para editar).
+    out.post = opt.editor ? PostFx() : w.post;
+    out.lighting = Lighting2D();
+    if (!opt.editor && w.lighting2d.enabled) {
+        out.lighting.enabled = true;
+        out.lighting.ambient = w.lighting2d.ambient;
+        for (const Instance& in : w.instances) {
+            const TypeRT& t = w.types[(size_t)in.type];
+            if (in.dead || !t.light) continue;
+            float k = t.lightIntensity;
+            if (t.lightFlicker) k *= 0.85f + 0.15f * std::sin(w.time * 13.f + in.uid * 1.7f) * std::sin(w.time * 7.3f + in.uid);
+            Vec2 q = w.project(in.x, in.y - t.h * 0.5f);
+            Light2D L;
+            L.x = (q.x - cam.x) * cam.scale;
+            L.y = (q.y - in.z - cam.y) * cam.scale;
+            L.radius = t.lightRadius * cam.scale;
+            if (L.x + L.radius < 0 || L.y + L.radius < 0 || L.x - L.radius > vw || L.y - L.radius > vh) continue;
+            L.color = Color(t.lightColor.r * k, t.lightColor.g * k, t.lightColor.b * k, 1);
+            out.lighting.lights.push_back(L);
+        }
+    }
     Ctx c{w, cam, vw, vh, out};
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];

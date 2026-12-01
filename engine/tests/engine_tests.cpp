@@ -4840,6 +4840,53 @@ static void testEditorView3DFog() {
     CHECK(d.triangles() > 1000);
 }
 
+// Efeitos de tela e luzes 2D: lidos da fase, transição pela regra, luzes dos objetos só no jogo.
+static void testPostFxAndLights2D() {
+    Json p = newProject("efeitos");
+    Json& sc = p["scenes"][0];
+    sc["postfx"] = Json::object();
+    sc["postfx"]["grayscale"] = 0.5; sc["postfx"]["tint"] = "#ff8080"; sc["postfx"]["shader"] = "sh1";
+    sc["lighting2d"] = Json::object();
+    sc["lighting2d"]["enabled"] = true; sc["lighting2d"]["ambient"] = "#202020";
+    p["shaders"] = Json::array();
+    Json sh = Json::object(); sh["id"] = "sh1"; sh["name"] = "x"; sh["code"] = "vec4 efeito(vec2 uv) { return cena(uv); }";
+    p["shaders"].push(sh);
+    normalizeProject(p);
+    Json t = Json::object();
+    t["id"] = "tocha"; t["name"] = "Tocha"; t["w"] = 10; t["h"] = 20;
+    Json lb = Json::object(); lb["type"] = "light"; lb["radius"] = 3;
+    t["behaviors"] = Json::array(); t["behaviors"].push(lb);
+    p["objectTypes"].push(t);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = "tocha"; in["layer"] = layer; in["x"] = 100; in["y"] = 100;
+    sc["instances"].push(in);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(800, 600);
+    CHECK_NEAR(w.post.grayscale, 0.5, 1e-6);
+    CHECK(w.post.tint.g < 0.6f && w.post.shaderCode.find("efeito") != std::string::npos && w.post.active());
+    CHECK(w.lighting2d.enabled && w.lighting2d.ambient.r < 0.2f);
+    w.setPostFx("sepia", 1, 1.0f);
+    stepN(w, 30);
+    CHECK(w.post.sepia > 0.4f && w.post.sepia < 0.6f);   // meio da transição
+    stepN(w, 40);
+    CHECK_NEAR(w.post.sepia, 1, 1e-4);
+    CHECK(w.post.time > 1.f);
+    DrawList game, ed;
+    RenderOptions go, eo;
+    eo.editor = true;
+    buildSceneDrawList(w, w.camera, 800, 600, go, game);
+    buildSceneDrawList(w, w.camera, 800, 600, eo, ed);
+    CHECK(game.lighting.enabled && game.lighting.lights.size() == 1 && game.post.active());
+    CHECK(!ed.lighting.enabled && !ed.post.active());   // no editor a fase aparece clara
+    // Regra "Efeito de tela" e "Luzes 2D" pelo catálogo.
+    CHECK(catalogEntry("actions", "screenEffect") && catalogEntry("actions", "screenShader") && catalogEntry("actions", "lights2d"));
+    std::printf("efeitos: sépia %.2f, %zu luz 2D, raio %.0f px\n", w.post.sepia, game.lighting.lights.size(), game.lighting.lights[0].radius);
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5035,6 +5082,7 @@ int main(int argc, char** argv) {
         {"Cache da geometria 3D e jogador guardado", testStaticCacheAndPlayerIndex},
         {"Modelos de jogo (plataforma, vista de cima, 3D)", testTemplates},
         {"Ver em 3D no editor com neblina mostra o mapa", testEditorView3DFog},
+        {"Efeitos de tela e luzes 2D", testPostFxAndLights2D},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

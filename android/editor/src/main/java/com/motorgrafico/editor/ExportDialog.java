@@ -108,8 +108,9 @@ public class ExportDialog {
         body.addView(Ui.hint(act, "O identificador não deve mudar depois de instalar: é ele que o Android usa para "
                 + "reconhecer atualizações. Ex.: com.meunome.meujogo"));
         body.addView(Ui.textField(act, "Versão (texto)", cfg.optString("versionName"), setter("versionName")));
-        body.addView(Ui.choice(act, "Qualidade gráfica inicial", java.util.Arrays.asList("alta", "media", "baixa"),
-                java.util.Arrays.asList("Alta", "Média", "Baixa"), cfg.optString("graphicsQuality", "alta"), setter("graphicsQuality")));
+        body.addView(Ui.choice(act, "Qualidade gráfica inicial", java.util.Arrays.asList("auto", "alta", "media", "baixa"),
+                java.util.Arrays.asList("Automática (pelo FPS)", "Alta", "Média", "Baixa"), cfg.optString("graphicsQuality", "auto"),
+                setter("graphicsQuality")));
         body.addView(Ui.hint(act, "Quem joga pode mudar no botão \u2699 durante o jogo (fica salvo no aparelho)."));
         body.addView(Ui.stepper(act, "Número da versão", cfg.optInt("versionCode", 1), 1, 2000000000, 1, new Ui.Callback<Double>() {
             @Override

@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../core/Math.h"
+#include "PostFx.h"
 
 namespace mg {
 
@@ -22,6 +23,8 @@ struct DrawList {
     Color clear{0, 0, 0, 1};
     std::vector<std::string> textures;  // caminhos absolutos de imagens
     std::vector<Quad> quads;
+    PostFx post;                         // efeitos de tela (só no jogo)
+    Lighting2D lighting;                 // luzes 2D (só no jogo)
 
     int texture(const std::string& path) {
         for (size_t i = 0; i < textures.size(); ++i) if (textures[i] == path) return (int)i;

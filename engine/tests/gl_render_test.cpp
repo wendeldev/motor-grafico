@@ -1113,6 +1113,85 @@ int main(int argc, char** argv) {
         std::printf("%s Maratona do editor (2D e 3D, desfazer tudo)\n", oke ? "[ok]   " : "[FALHA]");
         ok = ok && oke;
     }
+    // Efeitos de tela, luzes 2D e shader do usuário (pós-processamento).
+    {
+        bool okp = true;
+        auto renderWith = [&](const PostFx& fx, const Lighting2D& L, std::vector<uint8_t>& img) {
+            DrawList d;
+            d.clear = Color(0.2f, 0.4f, 0.8f, 1);
+            d.rect(100, 100, 200, 150, Color(1, 0.2f, 0.2f, 1));      // vermelho
+            d.rect(600, 300, 120, 120, Color(1, 1, 1, 1));            // branco (brilha)
+            d.post = fx;
+            d.lighting = L;
+            gl.render(d, W, H);
+            img.assign((size_t)W * H * 4, 0);
+            glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, img.data());
+        };
+        auto px = [&](const std::vector<uint8_t>& img, int x, int y) { return &img[((size_t)(H - 1 - y) * W + x) * 4]; };
+        std::vector<uint8_t> base, gray, bloom, lit, inv, bad;
+        PostFx none;
+        Lighting2D noL;
+        renderWith(none, noL, base);
+        PostFx g; g.grayscale = 1;
+        renderWith(g, noL, gray);
+        const uint8_t* r0 = px(base, 200, 175), *r1 = px(gray, 200, 175);
+        bool grayOk = r0[0] > 200 && r0[1] < 80 && std::abs(r1[0] - r1[1]) < 6 && std::abs(r1[1] - r1[2]) < 6;
+        std::printf("preto e branco: vermelho %d,%d,%d -> %d,%d,%d\n", r0[0], r0[1], r0[2], r1[0], r1[1], r1[2]);
+        PostFx b; b.bloom = 1.5f;
+        renderWith(b, noL, bloom);
+        // Logo fora do quadrado branco: mais claro com brilho do que sem.
+        const uint8_t* e0 = px(base, 590, 360), *e1 = px(bloom, 590, 360);
+        bool bloomOk = e1[0] + e1[1] + e1[2] > e0[0] + e0[1] + e0[2] + 20;
+        std::printf("brilho: borda %d -> %d\n", e0[0] + e0[1] + e0[2], e1[0] + e1[1] + e1[2]);
+        Lighting2D L; L.enabled = true; L.ambient = Color(0.1f, 0.1f, 0.1f, 1);
+        Light2D one; one.x = 200; one.y = 175; one.radius = 160; one.color = Color(1, 1, 1, 1);
+        L.lights.push_back(one);
+        renderWith(none, L, lit);
+        const uint8_t* c1 = px(lit, 200, 175), *d1 = px(lit, 900, 500);
+        bool lightOk = c1[0] > 150 && d1[0] + d1[1] + d1[2] < 60;
+        std::printf("luz 2D: centro %d,%d,%d, longe %d,%d,%d\n", c1[0], c1[1], c1[2], d1[0], d1[1], d1[2]);
+        PostFx u; u.shaderCode = "vec4 efeito(vec2 uv) { vec4 c = cena(uv); return vec4(1.0 - c.rgb, 1.0); }";
+        renderWith(u, noL, inv);
+        const uint8_t* i1 = px(inv, 200, 175);
+        bool userOk = gl.shaderError().empty() && i1[0] < 60 && i1[1] > 180;
+        std::printf("shader do usuário (inverter): %d,%d,%d %s\n", i1[0], i1[1], i1[2], gl.shaderError().c_str());
+        PostFx bs; bs.shaderCode = "vec4 efeito(vec2 uv) { return isso_nao_existe; }";
+        renderWith(bs, noL, bad);
+        const uint8_t* b1 = px(bad, 200, 175);
+        bool badOk = !gl.shaderError().empty() && b1[0] > 200 && b1[1] < 80;   // erro informado, cena continua
+        std::printf("shader com erro: \"%.60s...\" e a cena continua (%d,%d,%d)\n", gl.shaderError().c_str(), b1[0], b1[1], b1[2]);
+        // 3D com efeitos: a fase continua aparecendo.
+        bool ok3d = true;
+        {
+            Editor ed;
+            ed.setViewport(W, H, 1);
+            std::string e2;
+            ed.openProject(dir, e2);
+            Json c = Json::object();
+            c["cmd"] = "setScene";
+            c["scene"] = ed.project().get("scenes")[3].getStr("id");
+            ed.command(c);
+            ed.startPlay("", e2);
+            ed.play()->post.vignette = 0.8f;
+            ed.play()->post.bloom = 1;
+            ed.play()->setPostFx("sepia", 1, 0.5f);
+            for (int i = 0; i < 40; ++i) ed.play()->update(1.f / 60);
+            DrawList3D d3;
+            ed.buildDrawList3D(d3);
+            gl.render3D(d3, W, H);
+            std::vector<uint8_t> img((size_t)W * H * 4);
+            glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, img.data());
+            writePng(out + "/screenshot_3d_efeitos.png", W, H, img.data());
+            const uint8_t* m = &img[((size_t)(H / 2) * W + W / 2) * 4];
+            const uint8_t* corner = &img[((size_t)5 * W + 5) * 4];
+            ok3d = ed.play()->post.sepia > 0.99f && m[0] + m[1] + m[2] > 60 && corner[0] + corner[1] + corner[2] < m[0] + m[1] + m[2]
+                   && glGetError() == GL_NO_ERROR;
+            std::printf("3D com sépia, vinheta e brilho: centro %d,%d,%d, canto %d,%d,%d\n", m[0], m[1], m[2], corner[0], corner[1], corner[2]);
+        }
+        okp = grayOk && bloomOk && lightOk && userOk && badOk && ok3d && glGetError() == GL_NO_ERROR;
+        std::printf("%s Efeitos de tela, luzes 2D e shader do usuário\n", okp ? "[ok]   " : "[FALHA]");
+        ok = ok && okp;
+    }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);
     return ok ? 0 : 1;

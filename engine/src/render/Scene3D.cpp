@@ -650,6 +650,7 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     out.lighting.shadowLights.clear();
     out.clear = w.bgColor;
     out.viewProj = view.viewProj;
+    out.post = w.post;
     // Iluminação: sol (direção a partir de yaw/pitch), ambiente, sombras e luzes pontuais.
     const World::Light3D& L = w.light3d;
     Lighting3D& lt = out.lighting;
