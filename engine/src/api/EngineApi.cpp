@@ -396,6 +396,13 @@ std::string EngineApi::pollGame() {
     r["stats"] = st;
     r["ended"] = w->ended;
     r["paused"] = w->paused;
+    if (!w->pendingVideo.empty()) {
+        Json v = Json::object();
+        v["file"] = w->pendingVideo;
+        v["skippable"] = w->pendingVideoSkip;
+        r["video"] = v;
+        w->pendingVideo.clear();
+    }
     r["cutscene"] = w->cutscene.active;
     r["cutsceneSkippable"] = w->cutscene.active && w->cutscene.skippable;
     r["fade"] = w->fade;

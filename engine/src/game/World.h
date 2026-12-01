@@ -16,6 +16,7 @@
 #include "../core/Math.h"
 #include "../core/Math3D.h"
 #include "../render/PostFx.h"
+#include "Physics.h"
 
 namespace mg {
 
@@ -252,6 +253,9 @@ struct TypeRT {
     GemP gemP;
     // Sons automáticos do tipo (arquivos já resolvidos): ao levar dano, ao morrer, ao atacar e ao ser pego.
     std::string hurtSound, deathSound, attackSound, pickupSound;
+    // Corpo físico (caixas que giram, bolas): o motor de física move o objeto (Physics.cpp).
+    bool physics = false;
+    struct PhysP { bool circle = false, fixedRotation = false; float density = 1, friction = 0.5f, bounce = 0.1f, gravity = 1, damping = 0.1f; } phy;
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
     float lightRadius = 160, lightIntensity = 1;
@@ -362,6 +366,10 @@ struct Instance {
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     // Aparência animável (ações de animação suave): tamanho, giro (graus) e opacidade. Não mudam a colisão.
     float look = 1, rot = 0, alpha = 1;
+    // Física: giro (graus/s), velocidade que o objeto tentou ter antes de bater (empurrar caixas) e junta.
+    float angVel = 0, wantVx = 0;
+    int jointKind = 0, jointTo = 0;  // 0 nenhuma, 1 dobradiça, 2 haste, 3 corda, 4 mola; to = uid (0 = preso no lugar)
+    float jointAx = 0, jointAy = 0, jointLen = 0, jointStiff = 30, jointWx = 0, jointWy = 0;
     // RPG: inimigo com atributos no nível da fase; combo do golpe.
     float rpgAtk = 0, rpgDef = 0, rpgExp = 0, rpgGold = 0;
     float dashTime = 0, dashVx = 0, dashVy = 0;   // investida de um poder
@@ -380,6 +388,12 @@ struct Instance {
     float smLastHp = -1;
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
+
+// Objetos compostos (prefabs): cada peça de um composto colocado na fase vira um objeto com uid próprio,
+// derivado do uid do composto. Tocar numa peça no editor seleciona o composto inteiro.
+constexpr int kPrefabUidBase = 1 << 24, kPrefabMaxParts = 64;
+inline int prefabPartUid(int parentUid, int part) { return kPrefabUidBase + parentUid * kPrefabMaxParts + part; }
+inline int prefabParent(int uid) { return uid >= kPrefabUidBase ? (uid - kPrefabUidBase) / kPrefabMaxParts : uid; }
 
 struct GameState {
     std::map<std::string, double> globals;
@@ -631,6 +645,9 @@ public:
     // Sons para o app tocar: caminho absoluto, volume (0..1) e lado (-1 esquerda .. 1 direita).
     struct SoundCmd { std::string path; float vol = 1, pan = 0; };
     std::vector<SoundCmd> soundQueue;
+    // Vídeo pedido por uma regra (caminho completo) — o app toca em tela cheia e despausa o jogo no fim.
+    std::string pendingVideo;
+    bool pendingVideoSkip = true;
     // Som posicional: volume e lado de um som no ponto (x, y) ouvido pelo jogador (ou centro da câmera).
     void spatial(float x, float y, float range, float& vol, float& pan) const;
     // Som automático (poder, golpe, dano, morte, item): limitado para muitos iguais juntos não virarem um estouro.
@@ -833,9 +850,17 @@ private:
     mutable const Instance* pcData_ = nullptr;
     mutable size_t pcSize_ = (size_t)-1;
     mutable int pcIdx_ = -1;
+    phys::World phys_;                 // física (só existe se algum tipo da fase tem Corpo físico)
+    bool anyPhysics_ = false;
+    std::map<int, std::pair<phys::V2, float>> jointImpulse_;   // warm starting das juntas (por uid)
+    void updatePhysics(float dt);
+public:
+    int physicsContacts() const { return phys_.contactCount(); }
+private:
     struct PostFade { std::string field; float from, to, t, dur; };
     std::vector<PostFade> postFades_;
     void loadPostFx(const Json& scene);
+    void addPrefabParts(const Json& placed);
     void updatePostFx(float dt);
     struct ContactVictim { int idx; Team team; };
     std::vector<ContactVictim> contactVictims_;   // reaproveitada a cada passo (dano por contato)

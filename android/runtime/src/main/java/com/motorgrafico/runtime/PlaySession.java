@@ -842,6 +842,64 @@ public class PlaySession {
         showInventory();
     }
 
+    // ---------------------------------------------------------------- vídeo em tela cheia
+
+    private FrameLayout videoBox;
+
+    /** Toca um vídeo por cima do jogo (que fica pausado); no fim, ao pular ou se não abrir, o jogo continua. */
+    private void playVideo(String file, boolean skippable) {
+        if (videoBox != null) return;
+        controls.releaseAll();
+        pad.releaseAll();
+        sound.pause();
+        videoBox = new FrameLayout(ctx);
+        videoBox.setBackgroundColor(Color.BLACK);
+        videoBox.setClickable(true);   // toques não vão para o jogo
+        final android.widget.VideoView vv = new android.widget.VideoView(ctx);
+        videoBox.addView(vv, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        final Runnable finish = new Runnable() {
+            @Override
+            public void run() {
+                if (videoBox == null) return;
+                vv.stopPlayback();
+                container.removeView(videoBox);
+                videoBox = null;
+                sound.resume();
+                command("{\"cmd\":\"pause\",\"on\":false}");
+            }
+        };
+        if (skippable) {
+            android.widget.Button skip = new android.widget.Button(ctx);
+            skip.setText("Pular ›");
+            skip.setAllCaps(false);
+            skip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    finish.run();
+                }
+            });
+            FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            sl.setMargins(0, 0, (int) (16 * dp), (int) (16 * dp));
+            videoBox.addView(skip, sl);
+        }
+        vv.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+            @Override
+            public void onCompletion(android.media.MediaPlayer mp) {
+                finish.run();
+            }
+        });
+        vv.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+            @Override
+            public boolean onError(android.media.MediaPlayer mp, int what, int extra) {
+                finish.run();   // formato que o aparelho não toca: segue o jogo
+                return true;
+            }
+        });
+        container.addView(videoBox, new FrameLayout.LayoutParams(-1, -1));
+        vv.setVideoPath(file);
+        vv.start();
+    }
+
     private void command(String json) {
         NativeBridge.gameCommand(json);
         update();
@@ -876,6 +934,8 @@ public class PlaySession {
         JSONArray vib = g.optJSONArray("vibrate");
         if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
         sound.setMusic(g.optString("music", ""));
+        JSONObject video = g.optJSONObject("video");
+        if (video != null) playVideo(video.optString("file"), video.optBoolean("skippable", true));
         String err = g.optString("error", "");
         if (!err.isEmpty() && !err.equals(lastError)) {
             errorText.setText(err);

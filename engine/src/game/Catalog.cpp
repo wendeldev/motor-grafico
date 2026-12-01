@@ -185,6 +185,16 @@ Json buildCatalog() {
                  {pNum("dx", "Deslocamento X", 96, -10000, 10000, 16),
                   pNum("dy", "Deslocamento Y", 0, -10000, 10000, 16),
                   pNum("speed", "Velocidade", 50, 1, 2000, 5)}));
+    b.push(entry("physics", "Corpo físico", "pronto",
+                 "Física de verdade: cai, rola, tomba, quica e empilha. O herói empurra e sobe; caixas pesadas são mais "
+                 "difíceis de empurrar. Juntas (dobradiça, corda, mola) ficam no painel do objeto colocado. Fases 2D.",
+                 {pChoice("shape", "Forma", {{"box", "Caixa"}, {"circle", "Bola"}}, "box"),
+                  pNum("density", "Peso", 1, 0.05, 100, 0.25),
+                  pNum("friction", "Atrito (escorrega menos)", 0.5, 0, 2, 0.1),
+                  pNum("bounce", "Quique", 0.1, 0, 1, 0.1),
+                  pNum("gravity", "Gravidade (1 = normal, 0 = flutua)", 1, -5, 5, 0.25),
+                  pNum("damping", "Resistência do ar", 0.1, 0, 20, 0.1),
+                  pBool("fixedRotation", "Não girar", false)}));
     b.push(entry("light", "Luz", "pronto",
                  "Ilumina em volta do objeto (tocha, lâmpada, cristal). Fases 3D: até 64 luzes, com sombras (as 4 mais "
                  "perto da câmera). Fases 2D e isométricas: aparece quando a fase tem \"Luzes 2D (escuridão)\" ligada.",
@@ -401,6 +411,13 @@ Json buildCatalog() {
                  {pText("text", "Texto", "Fim! Obrigado por jogar.")}));
     a.push(entry("cameraZoom", "Zoom da câmera", "pronto", "1 = normal, 2 = aproxima o dobro, 0,5 = afasta.",
                  {pNum("zoom", "Zoom", 1.5, 0.25, 4, 0.25), pNum("seconds", "Transição (s)", 0.5, 0, 10, 0.1)}));
+    a.push(entry("playVideo", "Tocar vídeo", "pronto",
+                 "Toca um vídeo em tela cheia (abertura, cena, final). O jogo espera o vídeo acabar. Importe em Arte → Vídeos.",
+                 {pRef("video", "Vídeo", "video"), pBool("skippable", "Pode pular", true)}));
+    a.push(entry("physicsPush", "Empurrar / lançar (física)", "pronto",
+                 "Dá um empurrão num corpo físico (tiles por segundo; Y negativo = para cima) e, se quiser, um giro.",
+                 {pTarget(), pNum("dx", "Empurrão X", 0, -100, 100, 1), pNum("dy", "Empurrão Y", -5, -100, 100, 1),
+                  pNum("spin", "Giro (graus/s)", 0, -3600, 3600, 30)}));
     a.push(entry("screenEffect", "Efeito de tela", "pronto",
                  "Muda um efeito de tela com transição. Ex.: preto e branco 1 quando a vida está baixa, brilho 1,5 numa "
                  "magia. Os valores normais ficam em Fases → Efeitos de tela.",

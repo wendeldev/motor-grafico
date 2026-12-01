@@ -22,6 +22,7 @@ set(MG_CORE_SOURCES
     src/game/World.cpp
     src/game/Horde.cpp
     src/game/Loot.cpp
+    src/game/Physics.cpp
     src/render/Image.cpp
     src/render/SceneRenderer.cpp
     src/render/Scene3D.cpp

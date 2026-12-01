@@ -208,8 +208,8 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
                 c.out.quads.back().rot = rad;
             }
         }
-        if (opt.editor && (opt.showHitboxes || in->uid == opt.selectedUid)) {
-            bool sel = in->uid == opt.selectedUid;
+        if (opt.editor && (opt.showHitboxes || prefabParent(in->uid) == opt.selectedUid)) {
+            bool sel = prefabParent(in->uid) == opt.selectedUid;   // composto: todas as peças destacadas
             Color col = sel ? Color(1, 0.85f, 0.1f, 1) : Color(0.2f, 1, 0.4f, 0.7f);
             if (!w.iso) {
                 Rect b = in->box(t);

@@ -14,6 +14,7 @@
 #include "editor/Editor.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
+#include "game/Physics.h"
 #include "game/World.h"
 #include "render/Image.h"
 #include "render/Model3D.h"
@@ -4887,6 +4888,320 @@ static void testPostFxAndLights2D() {
     std::printf("efeitos: sépia %.2f, %zu luz 2D, raio %.0f px\n", w.post.sepia, game.lighting.lights.size(), game.lighting.lights[0].radius);
 }
 
+// Física de corpos rígidos (solucionador isolado).
+static void testPhysicsSolver() {
+    using namespace phys;
+    auto ground = [](phys::World& w) {
+        Body g; g.key = 1; g.pos = {0, 500}; g.half = {1000, 20}; g.setMass(0, 32); g.friction = 0.8f;
+        w.bodies.push_back(g);
+    };
+    auto box = [](uint64_t key, float x, float y, float hw, float hh, float angle = 0) {
+        Body b; b.key = key; b.pos = {x, y}; b.half = {hw, hh}; b.angle = angle; b.friction = 0.6f; b.setMass(1, 32);
+        return b;
+    };
+    // 1) Caixa cai e para em cima do chão (topo do chão em y = 480).
+    {
+        phys::World w; ground(w);
+        w.bodies.push_back(box(10, 0, 100, 16, 16));
+        for (int i = 0; i < 300; ++i) w.step(1.f / 60);
+        const Body& b = w.bodies[1];
+        CHECK_NEAR(b.pos.y, 480 - 16, 1.5);
+        CHECK(std::fabs(b.vel.y) < 2 && std::fabs(b.angVel) < 0.05f);
+    }
+    // 2) Pilha de 5 caixas continua de pé.
+    {
+        phys::World w; ground(w);
+        for (int k = 0; k < 5; ++k) w.bodies.push_back(box(10 + k, 0, 480 - 16 - k * 33.f, 16, 16));
+        for (int i = 0; i < 600; ++i) w.step(1.f / 60);
+        float drift = 0;
+        for (int k = 0; k < 5; ++k) drift = std::max(drift, std::fabs(w.bodies[1 + k].pos.x));
+        const Body& top = w.bodies[5];
+        std::printf("pilha: topo em y=%.1f (esperado ~%.1f), desvio lateral %.2f px\n", top.pos.y, 480 - 16 - 4 * 32.f, drift);
+        CHECK(drift < 2 && std::fabs(top.pos.y - (480 - 16 - 4 * 32.f)) < 4);
+    }
+    // 3) Caixa inclinada (30°) cai, tomba e assenta deitada numa face.
+    {
+        phys::World w; ground(w);
+        w.bodies.push_back(box(10, 0, 300, 30, 12, 0.52f));
+        for (int i = 0; i < 600; ++i) w.step(1.f / 60);
+        const Body& b = w.bodies[1];
+        float a = std::fmod(std::fabs(b.angle), 3.14159265f / 2);
+        float off = std::min(a, 3.14159265f / 2 - a);
+        std::printf("caixa inclinada: ângulo final %.1f° (desvio de uma face %.2f°), y=%.1f\n", b.angle * 57.3f, off * 57.3f, b.pos.y);
+        CHECK(off < 0.03f && std::fabs(b.angVel) < 0.05f);
+    }
+    // 4) Bola com quique 0,8 volta a subir.
+    {
+        phys::World w; ground(w);
+        Body ball; ball.key = 10; ball.shape = Shape::Circle; ball.pos = {0, 80}; ball.half = {12, 12}; ball.bounce = 0.8f;
+        ball.setMass(1, 32);
+        w.bodies.push_back(ball);
+        float minY = 1e9f, lowest = -1e9f;
+        bool hit = false;
+        for (int i = 0; i < 240; ++i) {
+            w.step(1.f / 60);
+            const Body& b = w.bodies[1];
+            if (!hit && b.vel.y < 0 && b.pos.y > 400) hit = true;   // bateu no chão e voltou
+            if (hit) minY = std::min(minY, b.pos.y);
+            lowest = std::max(lowest, b.pos.y);
+        }
+        float drop = 468 - 80, rise = 468 - minY;
+        std::printf("bola: caiu %.0f px, voltou a subir %.0f px (%.0f%%)\n", drop, rise, 100 * rise / drop);
+        CHECK(hit && rise > 0.45f * drop && lowest < 480);
+    }
+    // 5) Bola numa rampa (caixa estática girada) rola ladeira abaixo.
+    {
+        phys::World w;
+        Body ramp; ramp.key = 1; ramp.pos = {0, 300}; ramp.half = {300, 10}; ramp.angle = 0.35f; ramp.setMass(0, 32);
+        w.bodies.push_back(ramp);
+        Body ball; ball.key = 10; ball.shape = Shape::Circle; ball.pos = {-150, 200}; ball.half = {12, 12}; ball.setMass(1, 32);
+        w.bodies.push_back(ball);
+        for (int i = 0; i < 90; ++i) w.step(1.f / 60);
+        CHECK(w.bodies[1].pos.x > -100 && w.bodies[1].angVel > 0.5f);   // desceu para a direita, girando
+    }
+    // 6) Pêndulo (dobradiça presa no mundo): distância ao pino constante, balança.
+    {
+        phys::World w;
+        w.bodies.push_back(box(10, 100, 0, 8, 8));
+        Joint j; j.kind = JointKind::Hinge; j.a = 0; j.b = -1; j.localA = {-100, 0}; j.localB = {0, 0};
+        w.joints.push_back(j);
+        float maxErr = 0, minX = 1e9f;
+        for (int i = 0; i < 240; ++i) {
+            w.step(1.f / 60);
+            const Body& b = w.bodies[0];
+            V2 pin = b.pos + V2(-100 * std::cos(b.angle), -100 * std::sin(b.angle));
+            maxErr = std::max(maxErr, len(pin));
+            minX = std::min(minX, b.pos.x);
+        }
+        std::printf("pêndulo: erro do pino até %.2f px, foi até x=%.0f\n", maxErr, minX);
+        CHECK(maxErr < 3 && minX < -60);
+    }
+    // 7) Corda: nunca passa do comprimento; 8) mola: oscila e assenta perto do comprimento de descanso.
+    {
+        phys::World w;
+        w.bodies.push_back(box(10, 0, 0, 8, 8));
+        Joint rope; rope.kind = JointKind::Rope; rope.a = 0; rope.b = -1; rope.localB = {0, -100}; rope.length = 150;
+        w.joints.push_back(rope);
+        float maxLen = 0;
+        for (int i = 0; i < 180; ++i) { w.step(1.f / 60); maxLen = std::max(maxLen, len(w.bodies[0].pos - V2(0, -100))); }
+        CHECK(maxLen < 154);
+        phys::World s;
+        s.bodies.push_back(box(10, 0, 0, 8, 8));
+        Joint sp; sp.kind = JointKind::Spring; sp.a = 0; sp.b = -1; sp.localB = {0, -100}; sp.length = 100; sp.stiffness = 60; sp.damping = 0.3f;
+        s.joints.push_back(sp);
+        float maxY = -1e9f;
+        for (int i = 0; i < 600; ++i) { s.step(1.f / 60); maxY = std::max(maxY, s.bodies[0].pos.y); }
+        float restY = s.bodies[0].pos.y;   // gravidade estica um pouco a mola
+        std::printf("corda: máx %.1f px (limite 150); mola: foi até %.0f, assentou em %.0f\n", maxLen, maxY, restY);
+        CHECK(maxY > restY + 5 && std::fabs(s.bodies[0].vel.y) < 5 && std::fabs(restY - 15) < 2);   // g/rigidez = 15 px
+    }
+    // 9) Corpo cinemático (herói) empurrando: a caixa anda.
+    {
+        phys::World w; ground(w);
+        w.bodies.push_back(box(10, 0, 480 - 16, 16, 16));
+        Body hero; hero.key = 99; hero.kinematic = true; hero.pos = {-40, 480 - 24}; hero.half = {9, 24}; hero.setMass(1, 32);
+        w.bodies.push_back(hero);
+        for (int i = 0; i < 60; ++i) {
+            w.bodies[2].vel = {80, 0};
+            w.bodies[2].pos.x += 80.f / 60;
+            w.step(1.f / 60);
+        }
+        CHECK(w.bodies[1].pos.x > 40);
+    }
+}
+
+// Física dentro do jogo: caixa cai no chão de tiles, herói empurra, caixa cai da beirada e tomba, bola rola,
+// pêndulo preso no lugar, e o herói fica em pé em cima da caixa.
+static void testPhysicsInGame() {
+    Json p = newProject("fisica");
+    Json& sc = p["scenes"][0];
+    sc["cols"] = 40; sc["rows"] = 14;
+    normalizeProject(p);
+    Json& ground = sc["layers"][1];
+    ground["solid"] = true;
+    for (int c = 0; c < 40; ++c) ground["tiles"][(size_t)(12 * 40 + c)] = 0;
+    for (int c = 0; c < 18; ++c) ground["tiles"][(size_t)(8 * 40 + c)] = 0;   // plataforma alta que acaba na coluna 17
+    for (int r = 6; r < 12; ++r) ground["tiles"][(size_t)(r * 40 + 39)] = 0;   // parede no fim do mapa
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    std::string crate = addPresetType(p, "decoration", "Caixa", "", 0);
+    std::string ball = addPresetType(p, "decoration", "Bola", "", 0);
+    std::string lamp = addPresetType(p, "decoration", "Lampião", "", 0);
+    auto setPhys = [&](const std::string& id, const char* shape, double w, double h) {
+        Json& t = *findById(p["objectTypes"], id);
+        t["w"] = w; t["h"] = h;
+        Json b = Json::object(); b["type"] = "physics"; b["shape"] = shape;
+        t["behaviors"].push(b);
+    };
+    setPhys(crate, "box", 32, 32);
+    setPhys(ball, "circle", 20, 20);
+    setPhys(lamp, "box", 12, 12);
+    normalizeProject(p);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    auto put = [&](int uid, const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+        return (size_t)sc["instances"].size() - 1;
+    };
+    put(1, hero, 10 * 32, 8 * 32);
+    put(2, crate, 14 * 32, 6 * 32);          // cai na plataforma alta
+    put(3, ball, 30 * 32, 9 * 32);
+    size_t li = put(4, lamp, 25 * 32, 4 * 32);
+    sc["instances"][li]["joint"] = Json::parse(R"({"kind":"rope","length":64})");
+    sc["nextUid"] = 10;
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(960, 540);
+    auto inst = [&](int uid) { return w.findInstance(uid); };
+    stepN(w, 90);
+    CHECK_NEAR(inst(2)->y, 8 * 32, 2.0);   // pousou na plataforma alta
+    float lampY0 = inst(4)->y;
+    // Herói anda para a direita: empurra a caixa até ela cair da beirada (coluna 18) e tombar no chão de baixo.
+    w.setInput(In_Right, true);
+    float maxRot = 0;
+    for (int i = 0; i < 360; ++i) {
+        w.step(1.f / 60); maxRot = std::max(maxRot, std::fabs(inst(2)->rot));
+        if (getenv("DBG") && i % 10 == 0) std::printf("  %d herói x=%.0f y=%.0f | bola x=%.1f y=%.1f\n", i, inst(1)->x, inst(1)->y, inst(3)->x, inst(3)->y);
+    }
+    w.setInput(In_Right, false);
+    stepN(w, 120);
+    Instance* c = inst(2);
+    std::printf("caixa: x=%.0f y=%.0f, giro máx %.0f°, final %.0f°; lampião: %.0f -> %.0f (corda 64); %d contatos\n",
+                c->x, c->y, maxRot, c->rot, lampY0, inst(4)->y, w.physicsContacts());
+    CHECK(c->x > 18 * 32 && std::fabs(c->y - 12 * 32) < 3);              // empurrada da plataforma, no chão de baixo
+    float a = std::fmod(std::fabs(c->rot), 90.f);
+    CHECK(maxRot > 10 && std::min(a, 90 - a) < 3);                       // girou ao cair e assentou numa face
+    CHECK(std::fabs(inst(4)->y - lampY0) < 4 && std::fabs(inst(4)->x - 25 * 32) < 4);   // pendurado (corda já esticada)
+    std::printf("bola: x=%.1f y=%.1f vx=%.1f\n", inst(3)->x, inst(3)->y, inst(3)->vx);
+    CHECK(inst(3)->x > 960 + 50 && inst(3)->x <= 39 * 32 - 9 && std::fabs(inst(3)->y - 12 * 32) < 2);   // empurrada, parou na parede
+    // Herói em pé em cima da caixa (pulando nela de lado).
+    Instance* h = inst(1);
+    h->x = c->x; h->y = c->y - 40; h->vy = 0;
+    stepN(w, 60);
+    h = inst(1);
+    std::printf("herói sobre a caixa: pés em %.1f, topo da caixa %.1f\n", h->y, inst(2)->y - 32);
+    CHECK(h->onGround && std::fabs(h->y - (inst(2)->y - 32)) < 3);
+    // Regra "Empurrar / lançar" pelo catálogo.
+    CHECK(catalogEntry("actions", "physicsPush") && catalogEntry("behaviors", "physics"));
+}
+
+// Objetos compostos: juntar objetos próximos, colocar cópias, editar o composto muda todas, tocar numa peça
+// seleciona o composto, junta entre peças, desmontar.
+static void testPrefabs() {
+    Json p = newProject("compostos");
+    Json& sc = p["scenes"][0];
+    normalizeProject(p);
+    std::string post = addPresetType(p, "decoration", "Poste", "", 0);
+    std::string lamp = addPresetType(p, "decoration", "Lâmpada", "", 0);
+    {
+        Json& t = *findById(p["objectTypes"], lamp);
+        Json b = Json::object(); b["type"] = "physics"; t["behaviors"].push(b);
+    }
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    auto put = [&](int uid, const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+    };
+    put(1, post, 200, 300);
+    put(2, post, 232, 300);
+    put(3, lamp, 216, 250);
+    sc["instances"][2]["joint"] = Json::parse(R"({"kind":"rope","to":1,"length":40})");
+    put(4, post, 900, 300);   // longe: fica de fora
+    sc["nextUid"] = 5;
+    normalizeProject(p);
+    std::string dir = g_out + "/compostos", err;
+    makeDirs(dir);
+    CHECK(saveProject(dir, p, err));
+    Editor ed;
+    ed.setViewport(960, 540, 1);
+    CHECK(ed.openProject(dir, err));
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"select"})"));
+    Json selc = Json::parse(R"({"cmd":"selectUid","uid":1})");
+    ed.command(selc);
+    Json r = ed.command(Json::parse(R"({"cmd":"makePrefab","radius":80,"name":"Poste com lâmpada"})"));
+    CHECK(r.getInt("parts") == 3);
+    const Json& ins = ed.project().get("scenes")[0].get("instances");
+    CHECK(ins.size() == 2);   // o composto + o poste de longe
+    std::string pfId = r.getStr("prefab");
+    const Json& pf = *findById(ed.project().get("prefabs"), pfId);
+    CHECK(pf.get("parts").size() == 3 && pf.get("parts")[2].get("joint").getInt("toPart") == 0);
+    // Segunda cópia, espelhada, colocada pelo editor.
+    Json c2 = Json::object(); c2["cmd"] = "setPlaceType"; c2["type"] = "prefab:" + pfId;
+    ed.command(c2);
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"place"})"));
+    ed.command(Json::parse(R"({"cmd":"centerView"})"));
+    auto toScreen = [&](float wx, float wy) {
+        const Camera2D& c = ed.camera();
+        return Vec2((wx - c.x) * c.scale, (wy - c.y) * c.scale);
+    };
+    Vec2 at = toScreen(600, 300);
+    ed.touch(Touch_Down, 0, at.x, at.y);
+    ed.touch(Touch_Up, 0, at.x, at.y);
+    CHECK(ed.project().get("scenes")[0].get("instances").size() == 3);
+    int copyUid = ed.state().get("selected").getInt("uid");
+    Json fl = Json::object(); fl["cmd"] = "updateSelected"; fl["flip"] = true;
+    ed.command(fl);
+    World& pv = ed.preview();
+    int parts = 0;
+    for (auto& in : pv.instances) if (prefabParent(in.uid) == copyUid) ++parts;
+    CHECK(parts == 3 && pv.instances.size() == 7);
+    // Espelhada: o segundo poste (dx = +32) fica à esquerda do ponto da cópia.
+    const Instance* p1 = nullptr;
+    for (auto& in : pv.instances) if (in.uid == prefabPartUid(copyUid, 1)) p1 = &in;
+    CHECK(p1 && p1->x < ed.project().get("scenes")[0].get("instances")[2].getNum("x") - 20);
+    // Editar o composto (lâmpada mais para cima) muda as duas cópias.
+    Json pj = Json::parse(ed.projectLiteJson());
+    (*findById(pj["prefabs"], pfId))["parts"][2]["dy"] = -100.0;
+    CHECK(ed.setProjectJson(pj.dump(), err));
+    int moved = 0;
+    for (auto& in : ed.preview().instances)
+        if (in.uid >= kPrefabUidBase && in.uid % kPrefabMaxParts == (kPrefabUidBase % kPrefabMaxParts + 2) % kPrefabMaxParts) moved += in.y < 210;
+    CHECK(moved == 2);
+    // Tocar numa peça seleciona o composto inteiro.
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"select"})"));
+    Vec2 tap = toScreen(216 - 16, 300 - 8);
+    ed.touch(Touch_Down, 0, tap.x, tap.y);
+    ed.touch(Touch_Up, 0, tap.x, tap.y);
+    Json st = ed.state();
+    CHECK(st.get("selected").isObject() && st.get("selected").getStr("typeName").find("Composto") == 0);
+    // No jogo: a corda entre peças funciona (a lâmpada fica pendurada perto do poste).
+    World w;
+    Json full = ed.project();
+    CHECK(w.init(full, dir, true, err) && w.loadScene(full["scenes"][0].getStr("id"), err));
+    stepN(w, 120);
+    CHECK(w.instances.size() == 7 && w.lastError.empty());
+    // Desmontar: as peças voltam a ser objetos soltos.
+    ed.command(Json::parse(R"({"cmd":"explodePrefab"})"));
+    CHECK(ed.project().get("scenes")[0].get("instances").size() == 5);
+    ed.command(Json::parse(R"({"cmd":"undo"})"));
+    CHECK(ed.project().get("scenes")[0].get("instances").size() == 3);
+    std::printf("compostos: 3 peças, 2 cópias, editar muda as duas, desmontar e desfazer ok\n");
+}
+
+// Vídeo: a regra pausa o jogo e avisa o app (uma vez); o app despausa no fim.
+static void testVideoAction() {
+    Json p = newProject("video");
+    normalizeProject(p);
+    Json v = Json::object(); v["id"] = "vid1"; v["name"] = "Abertura"; v["file"] = "videos/abertura.mp4";
+    p["videos"].push(v);
+    Json r = Json::object();
+    r["id"] = "ev1"; r["name"] = "abertura"; r["enabled"] = true; r["scene"] = "";
+    r["trigger"] = Json::parse(R"({"type":"start"})");
+    r["conditions"] = Json::array();
+    r["actions"] = Json::parse(R"([{"type":"playVideo","video":"vid1","skippable":false}])");
+    p["events"].push(r);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, "/jogo", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+    stepN(w, 2);
+    CHECK(w.paused && w.pendingVideo == "/jogo/videos/abertura.mp4" && !w.pendingVideoSkip);
+    CHECK(catalogEntry("actions", "playVideo") != nullptr);
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5083,6 +5398,10 @@ int main(int argc, char** argv) {
         {"Modelos de jogo (plataforma, vista de cima, 3D)", testTemplates},
         {"Ver em 3D no editor com neblina mostra o mapa", testEditorView3DFog},
         {"Efeitos de tela e luzes 2D", testPostFxAndLights2D},
+        {"Física: queda, pilha, tombar, quique, rampa, juntas, empurrar", testPhysicsSolver},
+        {"Física no jogo: empurrar caixa, tombar, bola, corda, subir na caixa", testPhysicsInGame},
+        {"Objetos compostos (prefabs)", testPrefabs},
+        {"Vídeo: tocar e pausar o jogo", testVideoAction},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

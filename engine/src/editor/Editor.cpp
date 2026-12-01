@@ -259,8 +259,9 @@ void Editor::validateSelection() {
     int nl = s ? (int)s->get("layers").size() : 0;
     if (layer_ >= nl) layer_ = std::max(0, nl - 1);
     if (selected_ >= 0 && !instanceJson(selected_)) selected_ = -1;
-    if (!findById(proj_["objectTypes"], placeType_))
-        placeType_ = proj_["objectTypes"].size() ? proj_["objectTypes"][0].getStr("id") : "";
+    bool placeOk = placeType_.compare(0, 7, "prefab:") == 0 ? findById(proj_["prefabs"], placeType_.substr(7)) != nullptr
+                                                               : findById(proj_["objectTypes"], placeType_) != nullptr;
+    if (!placeOk) placeType_ = proj_["objectTypes"].size() ? proj_["objectTypes"][0].getStr("id") : "";
 }
 
 World& Editor::preview() {
@@ -338,7 +339,7 @@ int Editor::hitInstance(float wx, float wy) {
             Vec2 feet = w.project(in.x, in.y), pt = w.project(wx, wy);
             Rect spr(feet.x - sw * 0.5f, feet.y - in.z - sh, sw, sh);
             Rect hb(b.x - tol, b.y - tol, b.w + 2 * tol, b.h + 2 * tol);
-            if (hb.contains(wx, wy) || spr.contains(pt.x, pt.y)) return in.uid;
+            if (hb.contains(wx, wy) || spr.contains(pt.x, pt.y)) return prefabParent(in.uid);   // peça → composto
         }
     }
     return -1;
@@ -523,12 +524,15 @@ bool Editor::eraseAt(float wx, float wy) {
 int Editor::placeAt(float wx, float wy) {
     Json* s = sceneJson();
     int li = objectLayerIndex();
-    if (!s || li < 0 || !findById(proj_["objectTypes"], placeType_)) return -1;
+    const bool prefab = placeType_.compare(0, 7, "prefab:") == 0;
+    if (!s || li < 0) return -1;
+    if (prefab ? !findById(proj_["prefabs"], placeType_.substr(7)) : !findById(proj_["objectTypes"], placeType_)) return -1;
     int uid = s->getInt("nextUid", 1);
     (*s)["nextUid"] = uid + 1;
     Json in = Json::object();
     in["uid"] = uid;
-    in["type"] = placeType_;
+    if (prefab) in["prefab"] = placeType_.substr(7);
+    else in["type"] = placeType_;
     in["layer"] = (*s)["layers"][(size_t)li].getStr("id");
     in["x"] = 0.0;
     in["y"] = 0.0;
@@ -1012,7 +1016,7 @@ int Editor::hitInstance3D(float sx, float sy) {
         float x0 = std::min(bx, tx) - half, x1 = std::max(bx, tx) + half;
         if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1 && bd < bestDepth) {
             bestDepth = bd;
-            best = in.uid;
+            best = prefabParent(in.uid);
         }
     }
     return best;
@@ -1069,7 +1073,7 @@ void Editor::buildDrawList3D(DrawList3D& out) {
     }
     // Objeto selecionado: moldura amarela no chão, embaixo dele.
     for (const Instance& in : w.instances) {
-        if (in.uid != selected_) continue;
+        if (prefabParent(in.uid) != selected_) continue;
         const TypeRT& t = w.types[(size_t)in.type];
         Rect b = in.box(t);
         float z = (t.moves() ? in.z : w.cellTopAt(in.x, in.y) + in.z) + 1.5f, e = 3;
@@ -1144,6 +1148,10 @@ Json Editor::state() const {
         Json sel = *in;
         const Json* t = findById(proj_.get("objectTypes"), in->getStr("type"));
         sel["typeName"] = t ? t->getStr("name") : "?";
+        if (in->has("prefab")) {
+            const Json* pf = findById(proj_.get("prefabs"), in->getStr("prefab"));
+            sel["typeName"] = "Composto: " + (pf ? pf->getStr("name") : std::string("?"));
+        }
         s["selected"] = sel;
     } else {
         s["selected"] = Json();
@@ -1291,10 +1299,91 @@ Json Editor::command(const Json& c) {
         Json* in = instanceJson(selected_);
         if (in) {
             pushUndo(snapshot());
-            const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type"};
-            for (auto k : keys) if (c.has(k)) (*in)[k] = c.get(k);
+            const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type", "rot", "joint"};
+            for (auto k : keys) {
+                if (!c.has(k)) continue;
+                if (c.get(k).isNull()) in->remove(k);   // null = tira (ex.: junta)
+                else (*in)[k] = c.get(k);
+            }
             markChanged();
         } else r["ok"] = false;
+    } else if (cmd == "makePrefab") {
+        // Junta o objeto selecionado e os que estão perto dele (raio em px) num composto novo, que fica no lugar deles.
+        Json* s = sceneJson();
+        Json* sel = instanceJson(selected_);
+        if (!s || !sel || sel->has("prefab")) { r["ok"] = false; r["error"] = "Selecione um objeto (que não seja composto)."; return r; }
+        pushUndo(snapshot());
+        float cx = (float)sel->getNum("x"), cy = (float)sel->getNum("y"), rad = (float)c.getNum("radius", 96);
+        Json& list = (*s)["instances"];
+        std::vector<int> uids;
+        for (auto& in : list.items()) {
+            if (in.has("prefab")) continue;
+            float dx = (float)in.getNum("x") - cx, dy = (float)in.getNum("y") - cy;
+            if (dx * dx + dy * dy <= rad * rad && (int)uids.size() < kPrefabMaxParts) uids.push_back(in.getInt("uid"));
+        }
+        Json pf = Json::object();
+        pf["id"] = makeId(proj_, "prefab");
+        pf["name"] = c.getStr("name", "Composto");
+        pf["parts"] = Json::array();
+        for (int u : uids) {
+            Json part = *instanceJson(u);
+            part.remove("uid");
+            part.remove("layer");
+            part["dx"] = part.getNum("x") - cx;
+            part["dy"] = part.getNum("y") - cy;
+            part.remove("x");
+            part.remove("y");
+            if (part.get("joint").isObject()) {
+                int to = part["joint"].getInt("to", 0);
+                auto it = std::find(uids.begin(), uids.end(), to);
+                part["joint"].remove("to");
+                if (it != uids.end()) part["joint"]["toPart"] = (int)(it - uids.begin());
+            }
+            pf["parts"].push(part);
+        }
+        std::string layer = sel->getStr("layer");
+        for (size_t i = list.size(); i-- > 0;)
+            if (std::find(uids.begin(), uids.end(), list[i].getInt("uid")) != uids.end()) list.erase(i);
+        proj_["prefabs"].push(pf);
+        int uid = s->getInt("nextUid", 1);
+        (*s)["nextUid"] = uid + 1;
+        Json in = Json::object();
+        in["uid"] = uid; in["prefab"] = pf.getStr("id"); in["layer"] = layer;
+        in["x"] = cx; in["y"] = cy; in["z"] = 0.0; in["flip"] = false; in["vars"] = Json::object();
+        list.push(in);
+        selected_ = uid;
+        r["prefab"] = pf.getStr("id");
+        r["parts"] = (int)uids.size();
+        markChanged();
+    } else if (cmd == "explodePrefab") {
+        // Desmonta o composto selecionado: as peças voltam a ser objetos soltos (só nesta cópia).
+        Json* s = sceneJson();
+        Json* sel = instanceJson(selected_);
+        const Json* pf = sel ? findById(proj_.get("prefabs"), sel->getStr("prefab")) : nullptr;
+        if (!s || !pf) { r["ok"] = false; return r; }
+        pushUndo(snapshot());
+        Json placed = *sel;
+        const Json& parts = pf->get("parts");
+        Json& list = (*s)["instances"];
+        for (size_t i = list.size(); i-- > 0;) if (list[i].getInt("uid") == selected_) list.erase(i);
+        int base = s->getInt("nextUid", 1);
+        for (size_t k = 0; k < parts.size(); ++k) {
+            Json in = parts[k];
+            float dx = (float)in.getNum("dx"), dy = (float)in.getNum("dy");
+            in.remove("dx"); in.remove("dy");
+            in["uid"] = base + (int)k;
+            in["layer"] = placed.getStr("layer");
+            in["x"] = placed.getNum("x") + (placed.getBool("flip", false) ? -dx : dx);
+            in["y"] = placed.getNum("y") + dy;
+            if (in.get("joint").isObject() && in.get("joint").has("toPart")) {
+                in["joint"]["to"] = base + in.get("joint").getInt("toPart");
+                in["joint"].remove("toPart");
+            }
+            list.push(in);
+        }
+        (*s)["nextUid"] = base + (int)parts.size();
+        selected_ = -1;
+        markChanged();
     } else if (cmd == "copySelected") {
         Json* in = instanceJson(selected_);
         if (in) clipboard_ = *in;
