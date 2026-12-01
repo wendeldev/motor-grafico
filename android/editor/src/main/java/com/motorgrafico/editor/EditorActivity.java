@@ -60,7 +60,7 @@ public class EditorActivity extends Activity {
     private TextView hintBar, undoText;
     private LinearLayout undoBar;
     private final Map<String, Button> toolButtons = new LinkedHashMap<>();
-    private Button gridBtn, snapBtn, boxBtn, dimBtn, view3dBtn;
+    private Button gridBtn, snapBtn, boxBtn, dimBtn, view3dBtn, navBtn;
     private JSONObject state = new JSONObject();
     private String lastPanelKey = "";
     private Ui.Callback<Uri> pickCallback;
@@ -215,6 +215,7 @@ public class EditorActivity extends Activity {
         boxBtn = option("⬚ Caixas", "hitboxes");
         dimBtn = option("◐ Destacar camada", "dim");
         view3dBtn = option("🧊 Ver em 3D", "view3d");
+        navBtn = option("🧭 Onde os inimigos andam", "navmesh");
         fpsBtn = Ui.toolButton(this, "FPS ao jogar", null);
         fpsBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -319,6 +320,7 @@ public class EditorActivity extends Activity {
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         play = new PlaySession(gameView, center);
+        play.setDebugTools(true);   // 🐞 ao testar pelo editor
         applySimpleMode();
     }
 
@@ -410,6 +412,8 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🌈", "Efeitos de tela e luzes", "Noite, filme antigo, retrô, TV antiga, brilho mágico, "
                 + "fase escura com tochas (luzes 2D) e shaders.", new Runnable() { @Override public void run() { new PostFxDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🪟", "Telas de interface", "Menus, lojas, placares e telas de vitória com botões que fazem "
+                + "coisas (comprar, salvar, voltar).", new Runnable() { @Override public void run() { new UiScreensDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("❤️", "Tela do jogo (vida, pontos)", "Corações, barra de vida, contador de moedas e textos na tela.",
                 new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🏁", "Tela de título e transições", "Tela inicial com Jogar/Continuar e efeitos ao trocar de fase.",
@@ -645,6 +649,8 @@ public class EditorActivity extends Activity {
         Ui.setActive(dimBtn, state.optBoolean("dim"));
         Ui.setActive(view3dBtn, state.optBoolean("view3d"));
         view3dBtn.setVisibility(state.optBoolean("is3dScene") ? View.VISIBLE : View.GONE);
+        Ui.setActive(navBtn, state.optBoolean("navmesh"));
+        navBtn.setVisibility(state.optBoolean("view3d") && state.optBoolean("is3dScene") && !Ui.simpleMode(this) ? View.VISIBLE : View.GONE);
         undoBtn.setEnabled(state.optBoolean("canUndo"));
         redoBtn.setEnabled(state.optBoolean("canRedo"));
         undoBtn.setAlpha(state.optBoolean("canUndo") ? 1f : 0.4f);

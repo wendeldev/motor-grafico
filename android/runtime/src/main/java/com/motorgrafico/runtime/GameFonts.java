@@ -55,7 +55,7 @@ public final class GameFonts {
      * "titulo" usam a fonte de título. Só mexe em quem ainda não está com a fonte certa (barato chamar sempre).
      */
     public static void apply(View root, Typeface body, Typeface title) {
-        if (root == null || (body == null && title == null)) return;
+        if (root == null || (body == null && title == null) || root instanceof DebugPanel) return;
         if (root instanceof TextView) {
             TextView t = (TextView) root;
             Typeface want = "titulo".equals(t.getTag()) && title != null ? title : body;

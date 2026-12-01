@@ -5202,6 +5202,197 @@ static void testVideoAction() {
     CHECK(catalogEntry("actions", "playVideo") != nullptr);
 }
 
+// Depurador: registro das regras disparadas, câmera lenta e caixas de colisão durante o jogo.
+static void testDebugger() {
+    std::string dir = prepareDemoDir("depurador"), err;
+    CHECK(createDemoProject(dir, err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    World w;
+    CHECK(w.init(p, dir, true, err) && w.loadScene(p["settings"].getStr("startScene"), err));
+    w.setViewport(960, 540);
+    // Herói em cima de uma moeda: a regra "pegar moeda" dispara e aparece no registro.
+    Instance* hero = firstOf(w, "Herói");
+    Instance* coin = firstOf(w, "Moeda");
+    CHECK(hero && coin);
+    hero->x = coin->x; hero->y = coin->y;
+    stepN(w, 3);
+    bool logged = false;
+    for (auto& l : w.ruleLog) logged = logged || l.find("Herói") != std::string::npos || l.find("moeda") != std::string::npos;
+    CHECK(!w.ruleLog.empty() && logged);
+    // Câmera lenta: meio segundo real a 0,25x anda ~0,125 s de jogo.
+    float t0 = w.time;
+    w.debugSpeed = 0.25f;
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);
+    CHECK_NEAR(w.time - t0, 0.125, 0.02);
+    // Caixas de colisão no jogo só com o depurador.
+    DrawList a, b;
+    RenderOptions o;
+    buildSceneDrawList(w, w.camera, 960, 540, o, a);
+    o.debugBoxes = true;
+    buildSceneDrawList(w, w.camera, 960, 540, o, b);
+    CHECK(b.quads.size() > a.quads.size() + 8);
+    std::printf("depurador: %zu regras no registro (última: %s)\n", w.ruleLog.size(), w.ruleLog.back().c_str());
+}
+
+// Telas de interface: abrir por regra, textos com variáveis, barra, botão que executa ações, tela que pausa.
+static void testUiScreens() {
+    Json p = newProject("interface");
+    normalizeProject(p);
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    Json& sc = p["scenes"][0];
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = hero; in["layer"] = layer; in["x"] = 100; in["y"] = 100;
+    sc["instances"].push(in);
+    p["uiScreens"].push(Json::parse(R"({"id":"loja","name":"Loja","modal":true,"widgets":[
+        {"kind":"text","text":"Moedas: {moedas} · Vida {vida}/{vidaMax}","x":0.1,"y":0.1,"w":0.8,"h":0.1},
+        {"kind":"bar","var":"moedas","max":10,"x":0.1,"y":0.25,"w":0.8,"h":0.05},
+        {"kind":"button","text":"Comprar","x":0.1,"y":0.4,"w":0.3,"h":0.1,"requireVar":"moedas","requireMin":3,"requireText":"Faltam moedas",
+         "actions":[{"type":"addGlobal","name":"moedas","amount":-3},{"type":"addItem","item":"espada","amount":1}]},
+        {"kind":"button","text":"Sair","x":0.6,"y":0.4,"w":0.3,"h":0.1,"actions":[{"type":"hideScreen","screen":"loja"}]}]})"));
+    Json r = Json::object();
+    r["id"] = "ev1"; r["name"] = "abrir loja"; r["enabled"] = true; r["scene"] = "";
+    r["trigger"] = Json::parse(R"({"type":"start"})");
+    r["conditions"] = Json::array();
+    r["actions"] = Json::parse(R"([{"type":"setGlobal","name":"moedas","value":7},{"type":"showScreen","screen":"loja"}])");
+    p["events"].push(r);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    stepN(w, 2);
+    CHECK(w.openScreens.size() == 1 && w.paused);   // tela que pausa
+    const Json& widgets = (*findById(p["uiScreens"], "loja"))["widgets"];
+    std::string txt = w.uiText(widgets[0].getStr("text"));
+    std::printf("interface: \"%s\", barra %.2f\n", txt.c_str(), w.uiBar(widgets[1]));
+    CHECK(txt.find("Moedas: 7") == 0 && txt.find("/") != std::string::npos);
+    CHECK_NEAR(w.uiBar(widgets[1]), 0.7, 1e-4);
+    CHECK(w.runUiButton("loja", 2));
+    CHECK_NEAR(w.varValue("moedas"), 4, 1e-9);
+    CHECK_NEAR(w.varValue("item:espada"), 1, 1e-9);
+    CHECK(w.runUiButton("loja", 2));   // 4 moedas: compra de novo -> 1
+    CHECK(w.runUiButton("loja", 2));   // 1 moeda: não deu
+    CHECK_NEAR(w.varValue("moedas"), 1, 1e-9);
+    CHECK_NEAR(w.varValue("item:espada"), 2, 1e-9);
+    CHECK(!w.messages.empty() && w.messages.back().text == "Faltam moedas");
+    CHECK(!w.runUiButton("loja", 9) && !w.runUiButton("outra", 0));
+    CHECK(w.runUiButton("loja", 3));
+    CHECK(w.openScreens.empty() && !w.paused);   // fechou e o jogo continua
+}
+
+// Malha de navegação 3D: escada até a plataforma, sem escada não dá, passar por baixo da ponte e por cima dela.
+static void testNavMesh3D() {
+    auto build = [](bool stairs, bool bridge) {
+        Json p = newProject("nav");
+        Json& sc = p["scenes"][0];
+        sc["cols"] = 20; sc["rows"] = 10; sc["projection"] = "3d";
+        normalizeProject(p);
+        Json& ls = sc["layers"];
+        for (auto& c : ls[1]["tiles"].items()) c = 0;   // chão
+        ls[1]["height3d"] = 0.0;                         // chão plano (alturas no projeto são em tiles)
+        auto layer = [&](double height, double elev) {
+            Json l = newLayer(p, "tiles", "bloco");
+            l["tiles"] = Json::array();
+            for (int i = 0; i < 200; ++i) l["tiles"].push(-1);
+            l["solid"] = true; l["height3d"] = height; l["elevation3d"] = elev;
+            ls.insert(2, l);
+            return 2;
+        };
+        if (!bridge) {
+            int pl = layer(2, 0);    // plataforma alta (2 tiles) nas colunas 12..19
+            for (int r = 0; r < 10; ++r) for (int c = 12; c < 20; ++c) ls[(size_t)pl]["tiles"][(size_t)(r * 20 + c)] = 0;
+            if (stairs)
+                for (int k = 1; k <= 6; ++k) {   // degraus de 1/3 de tile nas colunas 6..11 da linha 5
+                    int li = layer(2.0 * k / 7, 0);
+                    ls[(size_t)li]["tiles"][(size_t)(5 * 20 + 5 + k)] = 0;
+                }
+        } else {
+            int b = layer(0.25, 2);  // ponte a 2 tiles de altura nas colunas 5..14 da linha 2
+            for (int c = 5; c < 15; ++c) ls[(size_t)b]["tiles"][(size_t)(2 * 20 + c)] = 0;
+        }
+        std::string hero = addPresetType(p, "topdownPlayer", "Herói", "", 0);
+        std::string obj;
+        for (auto& l : ls.items()) if (l.getStr("kind") == "objects") obj = l.getStr("id");
+        Json in = Json::object(); in["uid"] = 1; in["type"] = hero; in["layer"] = obj; in["x"] = 2.5 * 32; in["y"] = 5.9 * 32;
+        sc["instances"].push(in);
+        normalizeProject(p);
+        return p;
+    };
+    std::string err;
+    // 1) Com escada: chega no topo da plataforma passando pelos degraus.
+    {
+        Json p = build(true, false);
+        World w;
+        CHECK(w.init(p, ".", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+        stepN(w, 1);
+        std::vector<int> path;
+        if (getenv("DBG")) {
+            for (int c = 0; c < 20; ++c) {
+                std::printf("c%d:", c);
+                for (float z : w.navLevels(5 * 20 + c)) std::printf(" %.0f", z);
+                std::printf(" |");
+            }
+            std::printf("\n tile=%d layers=%zu step=%.1f\n", w.tileSize, w.layers.size(), w.stepUp3d);
+        }
+        bool ok = w.findPath3D(w.instances[0], 16.5f * 32, 2.5f * 32, 64, path);
+        bool viaStairs = false;
+        for (auto& n : w.lastNavPath) viaStairs = viaStairs || (n.first == 5 * 20 + 8 && n.second > 10 && n.second < 60);
+        float endZ = w.lastNavPath.empty() ? -1 : w.lastNavPath.back().second;
+        std::printf("malha 3D: escada %s, %zu células, termina a %.0f px de altura\n", ok ? "achou" : "NÃO achou", path.size(), endZ);
+        CHECK(ok && viaStairs && std::fabs(endZ - 64) < 1);
+        // Inimigo de verdade: persegue o herói que está no alto e sobe pela escada.
+        {
+            Json q = p;
+            std::string ghost = addPresetType(q, "enemy", "Fantasma", "", 0);
+            Json& ai = (*findById(q["objectTypes"], ghost))["behaviors"][0];
+            ai["gravity"] = 0; ai["mode"] = "chase"; ai["chaseRange"] = 5000; ai["pathfinding"] = true; ai["contactDamage"] = 0;
+            Json& sc = q["scenes"][0];
+            sc["instances"][0]["x"] = 16.5 * 32; sc["instances"][0]["y"] = 2.9 * 32;   // herói em cima
+            Json e = Json::object(); e["uid"] = 2; e["type"] = ghost; e["layer"] = sc["instances"][0]["layer"];
+            e["x"] = 2.5 * 32; e["y"] = 5.9 * 32;
+            sc["instances"].push(e);
+            normalizeProject(q);
+            World w2;
+            CHECK(w2.init(q, ".", true, err) && w2.loadScene(sc.getStr("id"), err));
+            float maxZ = 0;
+            for (int i = 0; i < 900; ++i) { w2.step(1.f / 60); if (Instance* g = w2.findInstance(2)) maxZ = std::max(maxZ, g->z); }
+            Instance* g = w2.findInstance(2);
+            std::printf("inimigo: foi de (2,5) até (%.1f, %.1f) tiles, subiu até %.0f px\n", g->x / 32, g->y / 32, maxZ);
+            CHECK(maxZ > 60 && g->x > 12 * 32);
+        }
+        // O A* plano (2D) não sabe subir: para ele a plataforma é parede.
+        std::vector<int> flat;
+        CHECK(!w.findPath(w.instances[0], w.types[(size_t)w.instances[0].type], 16.5f * 32, 2.5f * 32, flat));
+    }
+    // 2) Sem escada: não há caminho (a beirada é alta demais para subir).
+    {
+        Json p = build(false, false);
+        World w;
+        CHECK(w.init(p, ".", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+        stepN(w, 1);
+        std::vector<int> path;
+        CHECK(!w.findPath3D(w.instances[0], 16.5f * 32, 2.5f * 32, 64, path));
+        // Mas do alto dá para descer pulando (queda de 2 tiles).
+        w.instances[0].x = 16.5f * 32; w.instances[0].y = 2.9f * 32; w.instances[0].z = 64;
+        CHECK(w.findPath3D(w.instances[0], 2.5f * 32, 5.5f * 32, 0, path));
+    }
+    // 3) Ponte: as células embaixo têm duas superfícies; andando no chão, o caminho passa por baixo.
+    {
+        Json p = build(false, true);
+        World w;
+        CHECK(w.init(p, ".", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+        stepN(w, 1);
+        CHECK(w.navLevels(2 * 20 + 8).size() == 2);
+        w.instances[0].x = 1.5f * 32; w.instances[0].y = 2.9f * 32;
+        std::vector<int> path;
+        CHECK(w.findPath3D(w.instances[0], 18.5f * 32, 2.5f * 32, 0, path));
+        bool under = true;
+        for (auto& n : w.lastNavPath) if (n.first / 20 == 2 && n.first % 20 >= 5 && n.first % 20 < 15 && n.second > 1) under = false;
+        CHECK(under && path.size() >= 16 && path.size() <= 18);
+    }
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5402,6 +5593,9 @@ int main(int argc, char** argv) {
         {"Física no jogo: empurrar caixa, tombar, bola, corda, subir na caixa", testPhysicsInGame},
         {"Objetos compostos (prefabs)", testPrefabs},
         {"Vídeo: tocar e pausar o jogo", testVideoAction},
+        {"Depurador: regras, câmera lenta, caixas", testDebugger},
+        {"Telas de interface (botões, textos, barras)", testUiScreens},
+        {"Malha de navegação 3D (escada, beirada, ponte)", testNavMesh3D},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

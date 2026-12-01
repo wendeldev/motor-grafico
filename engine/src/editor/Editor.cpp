@@ -1042,6 +1042,18 @@ void Editor::buildDrawList3D(DrawList3D& out) {
     View3D v = editView3D();
     buildScene3D(w, v, out);
     out.post = PostFx();   // no editor, sem efeitos de tela (a fase aparece clara para editar)
+    if (navmesh_) {
+        // Malha de navegação: um quadradinho em cada superfície onde dá para andar (verde no chão, azul no alto).
+        float ts = (float)w.tileSize, e = ts * 0.12f;
+        for (int r = 0; r < w.rows; ++r)
+            for (int c = 0; c < w.cols; ++c)
+                for (float z : w.navLevels(r * w.cols + c)) {
+                    Color col = z < 1 ? Color(0.3f, 1, 0.5f, 0.75f) : Color(0.35f, 0.8f, 1, 0.8f);
+                    float x0 = c * ts + e, x1 = (c + 1) * ts - e, y0 = r * ts + e, y1 = (r + 1) * ts - e, zz = z + 1.5f;
+                    out.quad(-1, true, World::to3D(x0, y1, zz), World::to3D(x1, y1, zz), World::to3D(x1, y0, zz),
+                             World::to3D(x0, y0, zz), 0, 0, 1, 1, col, Vec3(0, 0, 1), false);
+                }
+    }
     // Neblina: a da fase é pensada para a câmera do jogo, perto do herói. A do editor fica bem mais longe (enquadra o
     // mapa inteiro) e, sem isto, o mapa todo ficava dentro da neblina total, pintado com a cor do céu ("Ver em 3D"
     // mostrava só o fundo). A neblina passa a contar a partir da distância que a câmera do jogo teria.
@@ -1139,6 +1151,7 @@ Json Editor::state() const {
     s["sculptRadius"] = sculptRadius_;
     s["sculptStrength"] = sculptStrength_;
     s["view3d"] = view3d_;
+    s["navmesh"] = navmesh_;
     Json* sj = self->sceneJson();
     s["is3dScene"] = sj && sj->getStr("projection") == "3d";
     s["hasClipboard"] = clipboard_.isObject();
@@ -1455,6 +1468,7 @@ Json Editor::command(const Json& c) {
         if (c.has("hitboxes")) hitboxes_ = c.getBool("hitboxes");
         if (c.has("dim")) dim_ = c.getBool("dim");
         if (c.has("brush")) brush_ = std::max(1, std::min(5, c.getInt("brush")));
+        if (c.has("navmesh")) navmesh_ = c.getBool("navmesh");
         if (c.has("view3d")) {
             view3d_ = c.getBool("view3d");
             orbitDist_ = 0;   // reenquadra a fase inteira
@@ -1484,6 +1498,8 @@ Json Editor::command(const Json& c) {
 void Editor::buildDrawList(DrawList& out) {
     if (play_) {
         RenderOptions opt;
+        opt.debugBoxes = play_->debugBoxes;
+        opt.pixel = density_;
         buildSceneDrawList(*play_, play_->camera, vw_, vh_, opt, out);
         return;
     }

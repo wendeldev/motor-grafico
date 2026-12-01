@@ -646,6 +646,16 @@ public:
     struct SoundCmd { std::string path; float vol = 1, pan = 0; };
     std::vector<SoundCmd> soundQueue;
     // Vídeo pedido por uma regra (caminho completo) — o app toca em tela cheia e despausa o jogo no fim.
+    // Telas de interface abertas (ids de uiScreens), na ordem em que abriram.
+    std::vector<std::string> openScreens;
+    bool runUiButton(const std::string& screen, int widget);
+    std::string uiText(const std::string& text) const;     // troca {variavel} pelo valor
+    float uiBar(const Json& widget) const;                  // 0..1
+    void showScreen(const std::string& id, bool on);
+    // Depurador (só no editor): regras que dispararam (as últimas 40), velocidade do jogo e caixas de colisão.
+    std::vector<std::string> ruleLog;
+    float debugSpeed = 1;
+    bool debugBoxes = false;
     std::string pendingVideo;
     bool pendingVideoSkip = true;
     // Som posicional: volume e lado de um som no ponto (x, y) ouvido pelo jogador (ou centro da câmera).
@@ -795,7 +805,19 @@ private:
     void updateProjectile(int idx, float dt);
     void updateShooter(Instance& in, const TypeRT& t, float dt);
     int findTarget(const Instance& in, int targetType) const;
+public:
     bool findPath(const Instance& in, const TypeRT& t, float tx, float ty, std::vector<int>& out) const;
+    // Malha de navegação 3D: em cada célula, as alturas onde dá para ficar em pé (chão, topo de blocos, pontes), com
+    // espaço para a cabeça. Caminhos sobem até um degrau, descem até 3 tiles e seguem o relevo até ~55°.
+    static constexpr int kNavLevels = 4;
+    const std::vector<float>& navLevels(int cell) const;   // alturas (px) das superfícies da célula
+    bool findPath3D(const Instance& in, float tx, float ty, float tz, std::vector<int>& out) const;
+    // Caminho em (célula, altura) do último findPath3D (testes e editor).
+    mutable std::vector<std::pair<int, float>> lastNavPath;
+private:
+    mutable std::vector<std::vector<float>> navLevels_;
+    mutable uint64_t navKey_ = 0;
+    void ensureNav() const;
     bool cellBlocked(int c, int r) const;
     void spawnProjectile(const Instance& shooter, const TypeRT& st);
     Team teamOf(const Instance& in) const;

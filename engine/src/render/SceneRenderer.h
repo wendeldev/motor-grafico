@@ -20,6 +20,7 @@ struct RenderOptions {
     float pixel = 1;              // espessura de linha (densidade da tela)
     bool showPaths = false;       // caminhos de patrulha (editor)
     std::string activePath;       // caminho em edição (destacado)
+    bool debugBoxes = false;      // jogo com o depurador: caixas de colisão por cima
 };
 
 void buildSceneDrawList(const World& w, const Camera2D& cam, int viewW, int viewH, const RenderOptions& opt,

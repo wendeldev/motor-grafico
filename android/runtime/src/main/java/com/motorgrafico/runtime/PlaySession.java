@@ -92,6 +92,17 @@ public class PlaySession {
     public static final int QUALITY_AUTO = 3;
     /** Qualidade automática da partida atual (null = nível fixo escolhido). */
     private AutoQuality auto;
+    /** Telas de interface do criador (menus, lojas, placares). */
+    private UiScreensView uiScreens;
+    /** Depurador visual: ligado pelo editor (nunca no jogo exportado). */
+    private boolean debugTools;
+    private DebugPanel debugPanel;
+    private android.widget.Button debugBtn;
+
+    public void setDebugTools(boolean on) {
+        debugTools = on;
+    }
+
     /** Fontes do jogo (settings.font / settings.titleFont); null = a do Android. */
     private android.graphics.Typeface fontBody, fontTitle;
     /** Partida em andamento (a janela de opções liga/desliga a automática dela). */
@@ -374,6 +385,9 @@ public class PlaySession {
         hud.setProject(project, dir);
         container.addView(controls, new FrameLayout.LayoutParams(-1, -1));
         container.addView(hud, new FrameLayout.LayoutParams(-1, -1));
+        uiScreens = new UiScreensView(ctx);
+        uiScreens.setProject(this.project, dir);
+        container.addView(uiScreens, new FrameLayout.LayoutParams(-1, -1));
         container.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         int m = (int) (24 * dp);
@@ -393,6 +407,26 @@ public class PlaySession {
         narration.setVisibility(View.GONE);
         container.addView(transitionView, new FrameLayout.LayoutParams(-1, -1));
         container.addView(errorText, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        if (debugTools) {
+            // Depurador (só ao testar pelo editor): botão 🐞 no alto, painel à esquerda.
+            debugPanel = new DebugPanel(ctx);
+            debugPanel.setVisibility(View.GONE);
+            container.addView(debugPanel, DebugPanel.layout(dp));
+            debugBtn = new android.widget.Button(ctx);
+            debugBtn.setText("🐞");
+            debugBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean show = debugPanel.getVisibility() != View.VISIBLE;
+                    debugPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+                    if (show) debugPanel.update();
+                    else debugPanel.resetGame();
+                }
+            });
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams((int) (48 * dp), (int) (48 * dp), Gravity.TOP | Gravity.START);
+            bl.setMargins((int) (8 * dp), (int) (8 * dp), 0, 0);
+            container.addView(debugBtn, bl);
+        }
         errorText.setVisibility(View.GONE);
         lastError = "";
         fadeView.setAlpha(0);
@@ -435,6 +469,16 @@ public class PlaySession {
         if (!running) return;
         running = false;
         if (activeSession == this) activeSession = null;
+        if (uiScreens != null) {
+            container.removeView(uiScreens);
+            uiScreens = null;
+        }
+        if (debugPanel != null) {
+            container.removeView(debugPanel);
+            container.removeView(debugBtn);
+            debugPanel = null;
+            debugBtn = null;
+        }
         handler.removeCallbacks(poll);
         controls.releaseAll();
         container.removeView(controls);
@@ -978,6 +1022,8 @@ public class PlaySession {
         message.setText(m.toString().trim());
         message.setVisibility(m.length() > 0 && !narrate ? View.VISIBLE : View.GONE);
 
+        if (uiScreens != null) uiScreens.update(g.optJSONArray("screens"));
+        if (debugPanel != null && debugPanel.getVisibility() == View.VISIBLE) debugPanel.update();
         GameFonts.apply(container, fontBody, fontTitle);   // diálogos, menus, mensagens (só muda o que ainda não tem)
         JSONObject st = g.optJSONObject("stats");
         // Qualidade automática: mede o FPS e troca o nível quando precisa (fora de pausas, menus e diálogos).

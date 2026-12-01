@@ -411,6 +411,11 @@ Json buildCatalog() {
                  {pText("text", "Texto", "Fim! Obrigado por jogar.")}));
     a.push(entry("cameraZoom", "Zoom da câmera", "pronto", "1 = normal, 2 = aproxima o dobro, 0,5 = afasta.",
                  {pNum("zoom", "Zoom", 1.5, 0.25, 4, 0.25), pNum("seconds", "Transição (s)", 0.5, 0, 10, 0.1)}));
+    a.push(entry("showScreen", "Mostrar tela de interface", "pronto",
+                 "Abre uma tela feita em Jogo → Telas de interface (menu, loja, mapa, placar). Telas que pausam param o jogo.",
+                 {pRef("screen", "Tela", "uiScreen")}));
+    a.push(entry("hideScreen", "Fechar tela de interface", "pronto", "Fecha a tela (nenhuma = fecha todas).",
+                 {pRef("screen", "Tela", "uiScreen")}));
     a.push(entry("playVideo", "Tocar vídeo", "pronto",
                  "Toca um vídeo em tela cheia (abertura, cena, final). O jogo espera o vídeo acabar. Importe em Arte → Vídeos.",
                  {pRef("video", "Vídeo", "video"), pBool("skippable", "Pode pular", true)}));

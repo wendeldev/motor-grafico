@@ -143,6 +143,7 @@ private:
     int selected_ = -1;
     bool grid_ = true, snap_ = true, hitboxes_ = true, dim_ = false;
     int brush_ = 1;                       // tamanho do pincel (1..5 tiles)
+    bool navmesh_ = false;                // "Ver em 3D": mostra a malha de navegação (onde os inimigos andam)
     bool view3d_ = false;                 // "Ver em 3D" (só fases 3D): edição com raios; órbita com 2 dedos ou Mover
     bool edit3d_ = false;                 // toque atual está na vista 3D
     float tapSX_ = 0, tapSY_ = 0, lastSX_ = 0, lastSY_ = 0, pinchMidX_ = 0, pinchMidY_ = 0;

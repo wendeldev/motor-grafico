@@ -396,6 +396,23 @@ std::string EngineApi::pollGame() {
     r["stats"] = st;
     r["ended"] = w->ended;
     r["paused"] = w->paused;
+    // Telas de interface abertas: textos já com as variáveis e o valor das barras.
+    Json screens = Json::array();
+    for (auto& id : w->openScreens) {
+        const Json* sc = findById(w->project().get("uiScreens"), id);
+        if (!sc) continue;
+        Json o = Json::object();
+        o["id"] = id;
+        Json texts = Json::array(), bars = Json::array();
+        for (auto& wd : sc->get("widgets").items()) {
+            texts.push(w->uiText(wd.getStr("text")));
+            bars.push(wd.getStr("kind") == "bar" ? std::round(w->uiBar(wd) * 1000) / 1000 : 0.0);
+        }
+        o["texts"] = texts;
+        o["bars"] = bars;
+        screens.push(o);
+    }
+    r["screens"] = screens;
     if (!w->pendingVideo.empty()) {
         Json v = Json::object();
         v["file"] = w->pendingVideo;
@@ -498,6 +515,42 @@ std::string EngineApi::gameCommand(const std::string& json) {
     World* w = editor_.play();
     if (!w) { r["ok"] = false; return r.dump(); }
     if (cmd == "pause") w->paused = c.getBool("on", true);
+    else if (cmd == "uiAction") r["ok"] = w->runUiButton(c.getStr("screen"), c.getInt("widget", -1));
+    else if (cmd == "debugStep") { if (w->paused) w->step(1.f / 60); }   // pausado: avança um quadro
+    else if (cmd == "debugSpeed") w->debugSpeed = clampf((float)c.getNum("speed", 1), 0.05f, 4.f);
+    else if (cmd == "debugBoxes") w->debugBoxes = c.getBool("on", true);
+    else if (cmd == "debug") {
+        // Depurador: o que o jogo está "pensando" agora.
+        Json vars = Json::object();
+        for (auto& kv : w->state.globals) vars[kv.first] = kv.second;
+        Json items = Json::object();
+        for (auto& kv : w->state.items) items[kv.first] = kv.second;
+        Json quests = Json::object();
+        for (auto& kv : w->state.quests) quests[kv.first] = kv.second;
+        Json log = Json::array();
+        for (auto& l : w->ruleLog) log.push(l);
+        r["vars"] = vars; r["items"] = items; r["quests"] = quests; r["log"] = log;
+        r["time"] = w->time;
+        r["objects"] = (int)w->instances.size();
+        r["paused"] = w->paused;
+        r["speed"] = w->debugSpeed;
+        r["boxes"] = w->debugBoxes;
+        int pi = w->playerIndex();
+        if (pi >= 0) {
+            const Instance& p = w->instances[(size_t)pi];
+            Json pj = Json::object();
+            float ts = (float)w->tileSize;
+            pj["x"] = std::round(p.x / ts * 10) / 10; pj["y"] = std::round(p.y / ts * 10) / 10;
+            pj["vx"] = std::round(p.vx); pj["vy"] = std::round(p.vy);
+            pj["hp"] = p.hp; pj["onGround"] = p.onGround;
+            pj["state"] = animStateName(p.state);
+            Json iv = Json::object();
+            for (auto& kv : p.vars) iv[kv.first] = kv.second;
+            pj["vars"] = iv;
+            r["player"] = pj;
+        }
+        return r.dump();
+    }
     else if (cmd == "skipCutscene") w->skipCutscene();
     else if (cmd == "useItem") r["ok"] = w->useItem(c.getStr("item"));
     else if (cmd == "equip") r["ok"] = w->equipItem(c.getStr("item"), c.getBool("on", true));

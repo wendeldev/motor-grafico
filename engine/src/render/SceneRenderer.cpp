@@ -208,6 +208,12 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
                 c.out.quads.back().rot = rad;
             }
         }
+        if (opt.debugBoxes && !opt.editor) {   // depurador: caixa de colisão (verde = parado, amarelo = se move)
+            Rect b = in->box(t);
+            Vec2 tl = w.project(b.x, b.y);
+            c.out.outline((tl.x - ex) * s, (tl.y - in->z - ey) * s, b.w * s, b.h * s, std::max(1.f, opt.pixel),
+                          t.moves() || t.physics ? Color(1, 0.85f, 0.1f, 0.9f) : Color(0.2f, 1, 0.4f, 0.9f));
+        }
         if (opt.editor && (opt.showHitboxes || prefabParent(in->uid) == opt.selectedUid)) {
             bool sel = prefabParent(in->uid) == opt.selectedUid;   // composto: todas as peças destacadas
             Color col = sel ? Color(1, 0.85f, 0.1f, 1) : Color(0.2f, 1, 0.4f, 0.7f);

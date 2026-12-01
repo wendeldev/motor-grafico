@@ -3,6 +3,7 @@
 #include "../render/Scene3D.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -736,6 +737,79 @@ bool World::loadScene(const std::string& id, std::string& err) {
     snapCamera();
     err.clear();
     return true;
+}
+
+// ------------------------------------------------------------------ telas de interface
+
+void World::showScreen(const std::string& id, bool on) {
+    const Json* sc = findById(proj_->get("uiScreens"), id);
+    if (!sc) return;
+    auto it = std::find(openScreens.begin(), openScreens.end(), id);
+    if (on && it == openScreens.end()) openScreens.push_back(id);
+    if (!on && it != openScreens.end()) openScreens.erase(it);
+    // Tela que pausa (menu, loja, mapa): o jogo para enquanto alguma delas estiver aberta.
+    if (sc->getBool("modal", false)) {
+        bool anyModal = false;
+        for (auto& o : openScreens)
+            if (const Json* s2 = findById(proj_->get("uiScreens"), o)) anyModal = anyModal || s2->getBool("modal", false);
+        paused = anyModal;
+    }
+}
+
+bool World::runUiButton(const std::string& screen, int widget) {
+    if (std::find(openScreens.begin(), openScreens.end(), screen) == openScreens.end()) return false;
+    const Json* sc = findById(proj_->get("uiScreens"), screen);
+    if (!sc || widget < 0 || (size_t)widget >= sc->get("widgets").size()) return false;
+    const Json& w = sc->get("widgets")[(size_t)widget];
+    // Condição do botão (ex.: comprar só com 5 moedas): não deu, avisa e não faz nada.
+    std::string need = w.getStr("requireVar");
+    if (!need.empty() && varValue(need) < w.getNum("requireMin", 1)) {
+        std::string msg = w.getStr("requireText");
+        messages.push_back({msg.empty() ? "Ainda não dá." : uiText(msg), 2.f});
+        return true;
+    }
+    int self = playerIndex();
+    for (auto& a : w.get("actions").items()) runAction(a, self, -1);
+    if (!w.get("actions").items().empty()) {
+        if (ruleLog.size() >= 40) ruleLog.erase(ruleLog.begin());
+        ruleLog.push_back("botão \"" + w.getStr("text") + "\" da tela " + sc->getStr("name"));
+    }
+    return true;
+}
+
+std::string World::uiText(const std::string& text) const {
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        size_t close = text[i] == '{' ? text.find('}', i) : std::string::npos;
+        if (close == std::string::npos) { out += text[i]; continue; }
+        std::string name = text.substr(i + 1, close - i - 1);
+        double v;
+        int p = playerIndex();
+        if (name == "vida") v = p >= 0 ? instances[(size_t)p].hp : 0;
+        else if (name == "vidaMax") v = p >= 0 ? effectiveMaxHp(instances[(size_t)p]) : 0;
+        else if (name == "fase") { out += sceneName; i = close; continue; }
+        else v = varValue(name);
+        char buf[32];
+        if (v == std::floor(v) && std::fabs(v) < 1e12) std::snprintf(buf, sizeof buf, "%lld", (long long)v);
+        else std::snprintf(buf, sizeof buf, "%.1f", v);
+        out += buf;
+        i = close;
+    }
+    return out;
+}
+
+float World::uiBar(const Json& w) const {
+    std::string var = w.getStr("var", "vida");
+    double v, mx = w.getNum("max", 0);
+    int p = playerIndex();
+    if (var == "vida") {
+        v = p >= 0 ? instances[(size_t)p].hp : 0;
+        if (mx <= 0) mx = p >= 0 ? effectiveMaxHp(instances[(size_t)p]) : 1;
+    } else {
+        v = varValue(var);
+    }
+    if (mx <= 0) mx = 1;
+    return clampf((float)(v / mx), 0.f, 1.f);
 }
 
 // ------------------------------------------------------------------ objetos compostos
@@ -1828,7 +1902,8 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
         if (in.pathTimer <= 0) {
             in.pathTimer = 0.4f;
             in.path.clear();
-            findPath(in, t, tg.x, tg.y - types[(size_t)tg.type].h * 0.5f, in.path);
+            if (is3d) findPath3D(in, tg.x, tg.y - types[(size_t)tg.type].h * 0.5f, tg.z, in.path);   // malha 3D
+            else findPath(in, t, tg.x, tg.y - types[(size_t)tg.type].h * 0.5f, in.path);
         }
         if (!in.path.empty()) {
             int cell = in.path.front();
@@ -2821,6 +2896,15 @@ void World::runAction(const Json& a, int self, int other) {
         zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
         float secs = (float)a.getNum("seconds", 0.5);
         zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
+    } else if (ty == "showScreen") {
+        showScreen(a.getStr("screen"), true);
+    } else if (ty == "hideScreen") {
+        if (a.getStr("screen").empty()) {
+            std::vector<std::string> all = openScreens;
+            for (auto& id : all) showScreen(id, false);
+        } else {
+            showScreen(a.getStr("screen"), false);
+        }
     } else if (ty == "playVideo") {
         if (const Json* v = findById(proj_->get("videos"), a.getStr("video"))) {
             pendingVideo = joinPath(dir_, v->getStr("file"));
@@ -2926,6 +3010,15 @@ void World::runAction(const Json& a, int self, int other) {
 void World::runRule(RuleRT& r, int self, int other) {
     for (auto& c : r.json->get("conditions").items())   // (a condição pode definir self/other)
         if (!evalCondition(c, self, other)) return;
+    {   // Depurador: "aos 3,25 s: Pegar moeda (Moeda #12)"
+        char buf[48];
+        std::snprintf(buf, sizeof buf, "%.2fs  ", time);
+        std::string line = buf + r.json->getStr("name", "regra");
+        if (self >= 0 && self < (int)instances.size())
+            line += " (" + types[(size_t)instances[(size_t)self].type].name + " #" + std::to_string(instances[(size_t)self].uid) + ")";
+        if (ruleLog.size() >= 40) ruleLog.erase(ruleLog.begin());
+        ruleLog.push_back(line);
+    }
     for (auto& a : r.json->get("actions").items()) runAction(a, self, other);
 }
 
@@ -3395,6 +3488,154 @@ bool World::findPath(const Instance& in, const TypeRT& t, float tx, float ty, st
     return true;
 }
 
+// ------------------------------------------------------------------ malha de navegação 3D
+
+void World::ensureNav() const {
+    // Chave: tiles e alturas das camadas e o relevo (a malha só é refeita quando o mapa muda).
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](const void* p, size_t n) {
+        const unsigned char* c = (const unsigned char*)p;
+        for (size_t i = 0; i < n; ++i) { h ^= c[i]; h *= 1099511628211ull; }
+    };
+    mix(&cols, sizeof cols); mix(&rows, sizeof rows); mix(&tileSize, sizeof tileSize);
+    for (const LayerRT& l : layers) {
+        if (l.kind != LayerKind::Tiles) continue;
+        mix(&l.height3d, sizeof(float)); mix(&l.elevation3d, sizeof(float)); mix(&l.solid, 1); mix(&l.water, 1); mix(&l.terrain, 1);
+        if (!l.tiles.empty()) mix(l.tiles.data(), l.tiles.size() * sizeof(int));
+    }
+    if (!terrainH.empty()) mix(terrainH.data(), terrainH.size() * sizeof(float));
+    if (h == navKey_ && navLevels_.size() == (size_t)(cols * rows)) return;
+    navKey_ = h;
+    navLevels_.assign((size_t)(cols * rows), {});
+    const float ts = (float)tileSize, head = ts * 0.9f;
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c) {
+            size_t i = (size_t)(r * cols + c);
+            // Blocos sólidos da célula: intervalos [base, topo).
+            std::vector<std::pair<float, float>> blocks;
+            for (const LayerRT& l : layers)
+                if (l.kind == LayerKind::Tiles && l.solid && !l.water && !l.terrain && l.height3d > 0 && l.tiles[i] >= 0)
+                    blocks.push_back({l.elevation3d, l.elevation3d + l.height3d});
+            float ground = 0, th;
+            if (terrainAt((c + 0.5f) * ts, (r + 0.5f) * ts, th)) ground = th;
+            std::vector<float> cand{ground};
+            for (auto& b : blocks) cand.push_back(b.second);
+            std::sort(cand.begin(), cand.end());
+            std::vector<float>& out = navLevels_[i];
+            for (float z : cand) {
+                bool free = true;
+                for (auto& b : blocks) if (b.first < z + head && b.second > z + 0.5f) { free = false; break; }
+                if (!free) continue;
+                if (!out.empty() && z - out.back() < 1) continue;   // mesma superfície
+                if ((int)out.size() < kNavLevels) out.push_back(z);
+            }
+        }
+}
+
+const std::vector<float>& World::navLevels(int cell) const {
+    ensureNav();
+    static const std::vector<float> none;
+    return cell >= 0 && (size_t)cell < navLevels_.size() ? navLevels_[(size_t)cell] : none;
+}
+
+bool World::findPath3D(const Instance& in, float tx, float ty, float tz, std::vector<int>& out) const {
+    ensureNav();
+    lastNavPath.clear();
+    const float ts = (float)tileSize;
+    int sc = (int)std::floor(in.x / ts), sr = (int)std::floor((in.y - 1) / ts);
+    int gc = (int)std::floor(tx / ts), gr = (int)std::floor(ty / ts);
+    if (sc < 0 || sr < 0 || sc >= cols || sr >= rows || gc < 0 || gr < 0 || gc >= cols || gr >= rows) return false;
+    const int L = kNavLevels;
+    auto nearest = [&](int cell, float z) {
+        const std::vector<float>& lv = navLevels_[(size_t)cell];
+        int best = -1;
+        float bd = 1e30f;
+        for (size_t k = 0; k < lv.size(); ++k) {
+            float d = std::fabs(lv[k] - z) + (lv[k] > z + stepUp3d ? ts : 0.f);   // prefere a superfície embaixo dos pés
+            if (d < bd) { bd = d; best = (int)k; }
+        }
+        return best;
+    };
+    int sl = nearest(sr * cols + sc, in.z), gl = nearest(gr * cols + gc, tz);
+    if (sl < 0 || gl < 0) return false;
+    // Objetos sólidos (paredes, portas, árvores com a forma do modelo) bloqueiam a superfície onde estão.
+    auto objectBlocks = [&](int c, int r, float z) {
+        Rect cell((float)(c * ts) + 2, (float)(r * ts) + 2, ts - 4, ts - 4);
+        for (auto& s : solidRects_) if (s.overlaps(cell) && z < ts) return true;
+        for (auto& s : solidShapes_)
+            if (cell.right() > s.minX && cell.x < s.maxX && cell.bottom() > s.minY && cell.y < s.maxY && s.top > z + stepUp3d &&
+                s.bottom < z + ts * 0.9f)
+                return true;
+        return false;
+    };
+    const int n = cols * rows * L;
+    std::vector<float> g((size_t)n, 1e30f);
+    std::vector<int> from((size_t)n, -1);
+    std::vector<char> closed((size_t)n, 0);
+    auto H = [&](int c, int r) { float dx = (float)std::abs(c - gc), dy = (float)std::abs(r - gr); return std::max(dx, dy) + 0.414f * std::min(dx, dy); };
+    auto canStep = [&](int c0, int r0, float z0, int c1, int r1, float z1) {
+        float dz = z1 - z0;
+        if (dz < -3 * ts) return false;                      // queda alta demais
+        bool slope = terrainCell.size() == (size_t)(cols * rows) && terrainCell[(size_t)(r0 * cols + c0)] &&
+                     terrainCell[(size_t)(r1 * cols + c1)];
+        float up = slope ? ts * 1.3f : stepUp3d;             // relevo: ladeiras até ~55°
+        return dz <= up + 0.5f;
+    };
+    std::vector<std::pair<float, int>> open;
+    auto cmp = [](const std::pair<float, int>& a, const std::pair<float, int>& b) { return a.first > b.first; };
+    int start = (sr * cols + sc) * L + sl, goal = (gr * cols + gc) * L + gl;
+    g[(size_t)start] = 0;
+    open.push_back({H(sc, sr), start});
+    int expanded = 0;
+    while (!open.empty() && expanded < 40000) {
+        std::pop_heap(open.begin(), open.end(), cmp);
+        int cur = open.back().second;
+        open.pop_back();
+        if (closed[(size_t)cur]) continue;
+        closed[(size_t)cur] = 1;
+        ++expanded;
+        if (cur == goal) break;
+        int cell = cur / L, lv = cur % L, c = cell % cols, r = cell / cols;
+        float z = navLevels_[(size_t)cell][(size_t)lv];
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (!dx && !dy) continue;
+                int nc = c + dx, nr = r + dy;
+                if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+                const std::vector<float>& nl = navLevels_[(size_t)(nr * cols + nc)];
+                for (size_t k = 0; k < nl.size(); ++k) {
+                    float z2 = nl[k];
+                    if (!canStep(c, r, z, nc, nr, z2) || objectBlocks(nc, nr, z2)) continue;
+                    if (dx && dy) {   // diagonal: sem cortar quina (as duas vizinhas retas precisam deixar passar)
+                        auto okVia = [&](int vc, int vr) {
+                            for (float zv : navLevels_[(size_t)(vr * cols + vc)])
+                                if (canStep(c, r, z, vc, vr, zv) && !objectBlocks(vc, vr, zv)) return true;
+                            return false;
+                        };
+                        if (!okVia(c + dx, r) || !okVia(c, r + dy)) continue;
+                    }
+                    int ni = (nr * cols + nc) * L + (int)k;
+                    float ng = g[(size_t)cur] + (dx && dy ? 1.414f : 1.f) + std::fabs(z2 - z) / ts * 0.5f;
+                    if (ng < g[(size_t)ni]) {
+                        g[(size_t)ni] = ng;
+                        from[(size_t)ni] = cur;
+                        open.push_back({ng + H(nc, nr), ni});
+                        std::push_heap(open.begin(), open.end(), cmp);
+                    }
+                }
+            }
+    }
+    if (from[(size_t)goal] < 0 && goal != start) return false;
+    out.clear();
+    for (int k = goal; k != start && k >= 0; k = from[(size_t)k]) {
+        out.push_back(k / L);
+        lastNavPath.push_back({k / L, navLevels_[(size_t)(k / L)][(size_t)(k % L)]});
+    }
+    std::reverse(out.begin(), out.end());
+    std::reverse(lastNavPath.begin(), lastNavPath.end());
+    return true;
+}
+
 void World::runAnimationEnd(int idx, AnimState s) {
     for (auto& r : rules_) {
         if (r.kind != TriggerKind::AnimationEnd) continue;
@@ -3713,7 +3954,7 @@ void World::update(float dt) {
         return;
     }
     // Câmera lenta / congelar: contam em tempo real; o jogo anda a timeScale().
-    float gameDt = dt * timeScale();
+    float gameDt = dt * timeScale() * debugSpeed;
     if (freezeTime > 0) freezeTime = std::max(0.f, freezeTime - dt);
     else if (slowTime > 0) slowTime = std::max(0.f, slowTime - dt);
     accumulator_ += gameDt;
