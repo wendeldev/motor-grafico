@@ -423,6 +423,18 @@ Para jogos no estilo "sobreviva à horda" (como *Cinzas de Valtorre*):
   botões sem poder ficam escondidos). Toque na carta, ou use ◀ ▶ e A no controle.
 - Em 3D, os poderes aparecem como anéis e discos de luz no chão, bolas de luz e raios, na **cor do poder**.
 
+## Saque estilo Diablo (itens gerados)
+
+- **RPG → Saque → Ligar o saque**: inimigos soltam armas, armaduras, elmos, amuletos e anéis **gerados na hora**, com
+  raridade (**comum**, **mágico** azul, **raro** dourado, **lendário** laranja) e atributos sorteados que crescem com o
+  nível (ataque, defesa, vida, MP, crítico). Chance por inimigo e, em **Atributos de RPG (inimigo)**, *Chance de saque*
+  (× a do RPG): ponha 25 num elite para ele sempre soltar algo. Chefes soltam sempre 2 itens, no mínimo raros.
+- **Objeto do saque no chão**: um tipo (ex.: uma bolsa) que aparece com um **feixe de luz na cor da raridade**. Ao
+  encostar, o item vai para o inventário e, com *Equipar sozinho*, é equipado se for melhor que o atual.
+- **Baús e recompensas**: ação **Soltar saque** (quantos itens, raridade mínima, sorte, nível a mais).
+- No **inventário** (pausa): nome na cor da raridade, nível, atributos, "▲ melhor / ▼ pior que o equipado" e
+  **Vender** (vira ouro). Os itens gerados ficam no progresso salvo.
+
 ## Subir degrau (rampas em escadinha)
 
 No comportamento **Personagem de plataforma**, a opção **Subir degrau andando (px)** faz o personagem subir

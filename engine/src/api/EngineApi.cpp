@@ -291,7 +291,7 @@ std::string EngineApi::pollGame() {
     for (auto& kv : w->state.items) {
         if (kv.second <= 0) continue;
         Json it = Json::object();
-        const Json* def = findById(proj.get("items"), kv.first);
+        const Json* def = w->itemDef(kv.first);
         it["id"] = kv.first;
         it["name"] = def ? def->getStr("name") : kv.first;
         it["count"] = kv.second;
@@ -317,6 +317,18 @@ std::string EngineApi::pollGame() {
             add("CRIT", def->getNum("crit"), true);
         }
         it["stats"] = st;
+        if (def && def->getBool("loot")) {   // item gerado: raridade, cor, nível, preço e comparação com o equipado
+            it["loot"] = true;
+            it["rarity"] = def->getInt("rarity");
+            it["rarityName"] = def->getStr("rarityName");
+            it["color"] = def->getStr("color");
+            it["level"] = def->getInt("level");
+            it["icon"] = def->getStr("icon");
+            it["price"] = def->getInt("price");
+            auto e = w->state.equipped.find(def->getStr("slot"));
+            const Json* cur = e == w->state.equipped.end() ? nullptr : w->itemDef(e->second);
+            if (!eq) it["better"] = cur ? World::itemScore(*def) - World::itemScore(*cur) : World::itemScore(*def);
+        }
         items.push(it);
     }
     hud["items"] = items;
@@ -475,6 +487,7 @@ std::string EngineApi::gameCommand(const std::string& json) {
     else if (cmd == "equip") r["ok"] = w->equipItem(c.getStr("item"), c.getBool("on", true));
     else if (cmd == "dialog") w->dialogAdvance(c.getInt("choice", -1));
     else if (cmd == "levelUp") r["ok"] = w->chooseLevelUp(c.getInt("choice", 0));
+    else if (cmd == "sell") r["ok"] = w->sellItem(c.getStr("item"));
     else if (cmd == "load") r["ok"] = w->loadGame();
     else if (cmd == "save") r["ok"] = w->saveGame();
     else if (cmd == "hasSave") r["ok"] = w->hasSave();

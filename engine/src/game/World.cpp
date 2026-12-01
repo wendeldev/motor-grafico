@@ -178,7 +178,7 @@ void World::compileType(const Json& t, TypeRT& o) {
         } else if (ty == "rpgEnemy") {
             o.rpgEnemy = true;
             o.rpgE = {std::max(1.f, f(bb, "hp", 30)), f(bb, "atk", 6), f(bb, "def", 1), f(bb, "exp", 8), f(bb, "gold", 4),
-                      bb.getBool("boss", false), bb.getBool("enrage", false)};
+                      bb.getBool("boss", false), bb.getBool("enrage", false), std::max(0.f, f(bb, "loot", 1))};
         } else if (ty == "enemyAbility") {
             AbilityP a;
             std::string k = bb.getStr("kind", "slam");
@@ -363,6 +363,13 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         rpg.choices = rj.getBool("levelChoices", false);
         rpg.choiceCount = std::max(1, std::min(4, rj.getInt("choiceCount", 3)));
         rpg.gemType = rj.getStr("gemType");
+        {
+            const Json& lj = rj.get("loot");
+            rpg.loot.enabled = lj.getBool("enabled", false);
+            rpg.loot.chance = clampf(f(lj, "chance", 0.03f), 0, 1);
+            rpg.loot.dropType = lj.getStr("dropType");
+            rpg.loot.autoEquip = lj.getBool("autoEquip", true);
+        }
         rpg.startSkills.clear();
         for (auto& s : rj.get("startSkills").items()) rpg.startSkills.push_back(s.str(""));
         rpg.passives.clear();
@@ -730,7 +737,7 @@ RpgStats World::rpgStats() const {
     s.crit = c->crit;
     // Equipamento: ataque ("damage" ou "atk"), defesa, vida, MP e crítico.
     for (auto& e : state.equipped) {
-        const Json* it = findById(proj_->get("items"), e.second);
+        const Json* it = itemDef(e.second);
         if (!it) continue;
         s.atk += (float)(it->getNum("damage") + it->getNum("atk"));
         s.def += (float)it->getNum("def");
@@ -1058,7 +1065,7 @@ float World::effectiveMaxHp(const Instance& in) const {
     float m = in.maxHp;
     if (types[(size_t)in.type].isPlayer()) {
         for (auto& e : state.equipped) {
-            const Json* it = findById(proj_->get("items"), e.second);
+            const Json* it = itemDef(e.second);
             if (it) m += (float)it->getNum("maxHp");
         }
     }
@@ -1636,7 +1643,7 @@ void World::updateMelee(Instance& in, const TypeRT& t, float dt) {
     float dmg = t.mel.damage;
     if (t.isPlayer() && !rpg.enabled) {
         for (auto& e : state.equipped) {
-            const Json* it = findById(proj_->get("items"), e.second);
+            const Json* it = itemDef(e.second);
             if (it) dmg += (float)it->getNum("damage");
         }
     }
@@ -2285,7 +2292,7 @@ void World::runAction(const Json& a, int self, int other) {
         }
     } else if (ty == "equip") {
         const std::string id = a.getStr("item");
-        const Json* it = findById(proj_->get("items"), id);
+        const Json* it = itemDef(id);
         if (it && state.items[id] > 0) {
             std::string slot = it->getStr("slot");
             if (slot.empty()) slot = id;
@@ -2344,6 +2351,19 @@ void World::runAction(const Json& a, int self, int other) {
             Instance in = makeInstance(j);
             in.layer = at >= 0 ? instances[(size_t)at].layer : in.layer;
             pending_.push_back(in);
+        }
+    } else if (ty == "dropLoot") {
+        // Solta equipamentos gerados (baú, recompensa): no lugar do alvo (o próprio por padrão).
+        int at = resolveTarget(a.getStr("at", "self"), self, other);
+        int pi = playerIndex();
+        int src = at >= 0 ? at : pi;
+        if (src >= 0) {
+            const Instance& o = instances[(size_t)src];
+            int n = std::max(1, std::min(10, a.getInt("count", 1)));
+            for (int k = 0; k < n; ++k)   // espalhados em círculo em volta
+                dropLoot(o.x + (n > 1 ? std::cos(6.2832f * k / n) * 36.f : 0.f), o.y + 6 + (n > 1 ? std::sin(6.2832f * k / n) * 36.f : 0.f), o.layer,
+                         makeLoot(std::max(state.level, sceneLevel) + a.getInt("levelBonus", 0), a.getInt("minRarity", 0),
+                                  (float)a.getNum("luck", 1)));
         }
     } else if (ty == "goToScene") {
         if (findById(proj_->get("scenes"), a.getStr("scene"))) {
@@ -3216,6 +3236,9 @@ bool World::saveGame() {
     for (auto& kv : state.passiveLv) pl[kv.first] = kv.second;
     for (auto& id : state.slots) slots.push(id);
     j["skillLevels"] = sl; j["passiveLevels"] = pl; j["slots"] = slots;
+    Json loot = Json::object();
+    for (auto& kv : state.loot) loot[kv.first] = kv.second;
+    j["loot"] = loot; j["lootSeq"] = state.lootSeq;
     return writeTextFile(savePath, j.dump(1));
 }
 
@@ -3236,6 +3259,8 @@ bool World::loadGame() {
     for (auto& m : j.get("skillLevels").members()) state.skillLv[m.first] = m.second.integer();
     for (auto& m : j.get("passiveLevels").members()) state.passiveLv[m.first] = m.second.integer();
     for (auto& s : j.get("slots").items()) state.slots.push_back(s.str(""));
+    for (auto& m : j.get("loot").members()) state.loot[m.first] = m.second;
+    state.lootSeq = j.getInt("lootSeq", (int)state.loot.size());
     std::string scene = j.getStr("scene");
     if (!findById(proj_->get("scenes"), scene)) scene = proj_->get("settings").getStr("startScene");
     dialog = DialogState();
@@ -3350,6 +3375,7 @@ void World::step(float dt) {
     // Bullet heaven: hordas, gemas de EXP e a grade de vizinhos da multidão.
     updateHorde(dt);
     updateGems(dt);
+    updateLootPickup();
     buildCrowdGrid();
 
     for (size_t i = 0; i < instances.size(); ++i) {
@@ -3622,7 +3648,7 @@ void World::updateCutscene(float dt) {
 bool World::useItem(const std::string& id) {
     auto it = state.items.find(id);
     if (it == state.items.end() || it->second <= 0) return false;
-    const Json* def = findById(proj_->get("items"), id);
+    const Json* def = itemDef(id);
     if (!def || !def->getBool("usable", false)) return false;
     int p = playerIndex();
     double heal = def->getNum("heal", 0);
@@ -3644,7 +3670,7 @@ bool World::useItem(const std::string& id) {
 }
 
 bool World::equipItem(const std::string& id, bool on) {
-    const Json* def = findById(proj_->get("items"), id);
+    const Json* def = itemDef(id);
     if (!def || state.items[id] <= 0) return false;
     std::string slot = def->getStr("slot");
     if (slot.empty()) return false;   // só itens com encaixe (arma, armadura...)

@@ -121,7 +121,8 @@ Json buildCatalog() {
                  {pNum("hp", "Vida (nível 1)", 30, 1, 1e6, 5), pNum("atk", "Ataque", 6, 0, 1e5, 1),
                   pNum("def", "Defesa", 1, 0, 1e5, 1), pNum("exp", "EXP", 8, 0, 1e6, 1), pNum("gold", "Ouro", 4, 0, 1e6, 1),
                   pBool("boss", "Chefe (barra de vida no alto da tela)", false),
-                  pBool("enrage", "Fúria abaixo de 50% de vida (mais rápido)", false)}));
+                  pBool("enrage", "Fúria abaixo de 50% de vida (mais rápido)", false),
+                  pNum("loot", "Chance de saque (× a do RPG; 0 = nunca)", 1, 0, 100, 0.5)}));
     b.push(entry("hordeSpawner", "Gerador de hordas (bullet heaven)", "pronto",
                  "Ponha um objeto com este comportamento na fase (pode ser invisível): inimigos nascem em volta do jogador, "
                  "fora da tela, cada vez mais rápido. O 2º e o 3º tipo entram depois de alguns segundos; um elite de tempos em "
@@ -373,6 +374,12 @@ Json buildCatalog() {
                  "Chama uma função dos Scripts com (próprio, outro). Para quem quer ir além das regras prontas.",
                  {pText("function", "Função", "minha_funcao")}));
     a.push(entry("stopTweens", "Parar animações suaves", "pronto", "O alvo fica onde está.", {pTarget()}));
+    a.push(entry("dropLoot", "Soltar saque (itens gerados)", "pronto",
+                 "Solta equipamentos com raridade e atributos sorteados (como num Diablo), no lugar do objeto. Use em baús e "
+                 "recompensas. Precisa do saque ligado em RPG.",
+                 {pTarget("at", "Onde"), pNum("count", "Quantos itens", 1, 1, 10, 1),
+                  pNum("minRarity", "Raridade mínima (0 comum, 1 mágico, 2 raro, 3 lendário)", 0, 0, 3, 1),
+                  pNum("luck", "Sorte (raridade maior)", 1, 0.2, 10, 0.1), pNum("levelBonus", "Nível do item a mais", 0, -50, 50, 1)}));
     a.push(entry("slowMotion", "Câmera lenta", "pronto", "O jogo todo fica mais lento por um tempo (ex.: último golpe no chefe).",
                  {pNum("speed", "Velocidade (1 = normal)", 0.3, 0.05, 1, 0.05), pNum("seconds", "Duração (s, tempo real)", 1, 0, 30, 0.1)}));
     a.push(entry("freezeFrame", "Congelar por um instante", "pronto",

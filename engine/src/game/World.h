@@ -182,8 +182,15 @@ struct RpgConfig {
     std::vector<std::string> startSkills;    // poderes que o jogador já começa sabendo
     std::vector<PassiveDef> passives;
     std::string gemType;                     // inimigo derrotado solta esta gema (com a EXP dele) em vez de dar EXP direto
+    // Saque estilo Diablo: inimigos soltam equipamentos gerados (raridade e atributos sorteados).
+    struct Loot {
+        bool enabled = false;
+        float chance = 0.03f;                // por inimigo comum (× "loot" do inimigo); chefe: sempre, e melhor
+        std::string dropType;                // tipo do objeto no chão (o saque, com feixe de luz na cor da raridade)
+        bool autoEquip = true;               // ao pegar, equipa se for melhor que o atual
+    } loot;
 };
-struct RpgEnemyP { float hp = 30, atk = 6, def = 1, exp = 8, gold = 4; bool boss = false; bool enrage = false; };
+struct RpgEnemyP { float hp = 30, atk = 6, def = 1, exp = 8, gold = 4; bool boss = false; bool enrage = false; float loot = 1; };
 // Habilidade especial de inimigo (chefes): aviso (windup) e depois o golpe. Pode haver várias no mesmo tipo.
 enum class AbilityKind { Slam, Charge, Shoot, Summon };
 struct AbilityP {
@@ -380,6 +387,9 @@ struct GameState {
     // Menu de escolhas ao subir de nível: nível de cada poder aprendido e de cada passiva, e os botões Poder 1..6.
     std::map<std::string, int> skillLv, passiveLv;
     std::vector<std::string> slots;
+    // Itens gerados (saque): id -> definição (como os itens do projeto, mais raridade/cor/nível).
+    std::map<std::string, Json> loot;
+    int lootSeq = 0;
 };
 
 struct Message { std::string text; float timeLeft; };
@@ -670,7 +680,13 @@ public:
         int pending = 0;
         std::vector<LevelChoice> options;
     } levelUp;
-    bool chooseLevelUp(int option);                // aplica a opção e fecha (ou abre o próximo, se subiu vários)
+    bool chooseLevelUp(int option);
+    // ---- Saque (Loot.cpp)
+    const Json* itemDef(const std::string& id) const;   // item do projeto ou gerado
+    std::string makeLoot(int itemLevel, int rarityMin, float rarityBoost);   // cria um item e devolve o id
+    void dropLoot(float x, float y, int layer, const std::string& itemId);
+    bool sellItem(const std::string& id);              // vende (ouro) um item que não está equipado
+    static float itemScore(const Json& def);           // "quanto vale" para comparar equipamentos                // aplica a opção e fecha (ou abre o próximo, se subiu vários)
     float passive(const std::string& stat) const;  // soma das passivas escolhidas neste atributo
     int kills = 0;                                 // inimigos derrotados nesta fase
     float hordeTime = 0;                           // segundos de horda (gerador ativo)
@@ -689,6 +705,7 @@ private:
     void buildLevelChoices();
     void updateHorde(float dt);
     void updateGems(float dt);
+    void updateLootPickup();
     void buildCrowdGrid();
     void crowdPush(const Instance& in, const TypeRT& t, float& vx, float& vy) const;
     void onEnemyKilled(Instance& e, const TypeRT& t);

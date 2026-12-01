@@ -1125,6 +1125,11 @@ Json toolTestar(const Json& a, Json& content) {
         for (auto& in : w.instances) if (!in.dead && in.type >= 0 && w.types[(size_t)in.type].ai) ++alive;
         r["inimigosVivos"] = alive;
     }
+    {
+        int ground = 0;
+        for (auto& in : w.instances) if (!in.dead && in.vars.count("saque")) ++ground;
+        if (ground > 0) r["saqueNoChao"] = ground;
+    }
     if (w.rpg.enabled) {
         Json sk = Json::object();
         for (auto& kv : w.state.skillLv) sk[kv.first] = kv.second;

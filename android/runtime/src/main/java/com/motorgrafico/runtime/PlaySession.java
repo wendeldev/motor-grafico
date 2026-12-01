@@ -680,7 +680,7 @@ public class PlaySession {
         }
         LinearLayout list = new LinearLayout(ctx);
         list.setOrientation(LinearLayout.VERTICAL);
-        JSONArray items = lastHud.optJSONArray("items");
+        JSONArray items = sortedItems(lastHud.optJSONArray("items"));
         if (items == null || items.length() == 0) {
             TextView t = new TextView(ctx);
             t.setText("Nenhum item ainda.");
@@ -702,8 +702,39 @@ public class PlaySession {
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             row.addView(icon, new LinearLayout.LayoutParams((int) (40 * dp), (int) (40 * dp)));
             TextView name = new TextView(ctx);
-            name.setText(it.optString("name") + "  ×" + it.optInt("count") + (it.optBoolean("equipped") ? "  (equipado)" : "")
-                    + (it.optString("stats").isEmpty() ? "" : "\n" + it.optString("stats")));
+            if (it.optBoolean("loot")) {
+                // Item gerado: nome na cor da raridade, nível/raridade, atributos e comparação com o equipado.
+                if (bmp == null) {
+                    icon.setImageDrawable(null);
+                }
+                String cmp = "";
+                if (it.has("better")) {
+                    double b = it.optDouble("better");
+                    cmp = b > 0.5 ? "   ▲ melhor que o equipado" : b < -0.5 ? "   ▼ pior que o equipado" : "   = parecido";
+                }
+                android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+                int c = parse(it.optString("color", "#ffffff"), Color.WHITE);
+                sb.append(it.optString("icon")).append(" ").append(it.optString("name"));
+                sb.setSpan(new android.text.style.ForegroundColorSpan(c), 0, sb.length(), 0);
+                sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, sb.length(), 0);
+                if (it.optBoolean("equipped")) sb.append("  (equipado)");
+                int s0 = sb.length();
+                sb.append("\n").append(it.optString("rarityName")).append(" · nível ").append(String.valueOf(it.optInt("level")))
+                        .append("   ").append(it.optString("stats"));
+                sb.setSpan(new android.text.style.RelativeSizeSpan(0.75f), s0, sb.length(), 0);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(0xFFCFC6B4), s0, sb.length(), 0);
+                if (!cmp.isEmpty()) {
+                    int c0 = sb.length();
+                    sb.append(cmp);
+                    sb.setSpan(new android.text.style.RelativeSizeSpan(0.75f), c0, sb.length(), 0);
+                    sb.setSpan(new android.text.style.ForegroundColorSpan(cmp.contains("▲") ? 0xFF7DFF9A
+                            : cmp.contains("▼") ? 0xFFFF7A7A : 0xFFCCCCCC), c0, sb.length(), 0);
+                }
+                name.setText(sb);
+            } else {
+                name.setText(it.optString("name") + "  ×" + it.optInt("count") + (it.optBoolean("equipped") ? "  (equipado)" : "")
+                        + (it.optString("stats").isEmpty() ? "" : "\n" + it.optString("stats")));
+            }
             name.setTextColor(Color.WHITE);
             name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
             name.setPadding(pad, 0, pad, 0);
@@ -725,6 +756,14 @@ public class PlaySession {
                     }
                 }));
             }
+            if (it.optBoolean("loot") && !it.optBoolean("equipped")) {
+                row.addView(smallButton("Vender " + it.optInt("price") + "◉", new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        itemCommand("sell", it.optString("id"), true);
+                    }
+                }));
+            }
             list.addView(row);
         }
         ScrollView sv = new ScrollView(ctx);
@@ -738,6 +777,26 @@ public class PlaySession {
                 showPause();   // continua pausado: volta ao menu
             }
         }));
+    }
+
+    /** Inventário: equipados primeiro, depois do mais raro ao comum (itens comuns do projeto no fim). */
+    private static JSONArray sortedItems(JSONArray in) {
+        if (in == null) return null;
+        java.util.List<JSONObject> l = new java.util.ArrayList<>();
+        for (int i = 0; i < in.length(); i++) if (in.optJSONObject(i) != null) l.add(in.optJSONObject(i));
+        java.util.Collections.sort(l, new java.util.Comparator<JSONObject>() {
+            @Override
+            public int compare(JSONObject a, JSONObject b) {
+                int ea = a.optBoolean("equipped") ? 1 : 0, eb = b.optBoolean("equipped") ? 1 : 0;
+                if (ea != eb) return eb - ea;
+                int ra = a.optBoolean("loot") ? a.optInt("rarity") : -1, rb = b.optBoolean("loot") ? b.optInt("rarity") : -1;
+                if (ra != rb) return rb - ra;
+                return Integer.compare(b.optInt("level"), a.optInt("level"));
+            }
+        });
+        JSONArray out = new JSONArray();
+        for (JSONObject o : l) out.put(o);
+        return out;
     }
 
     private Button smallButton(String text, View.OnClickListener l) {

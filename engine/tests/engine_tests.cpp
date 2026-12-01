@@ -4589,6 +4589,102 @@ static void testYawAndInvisible() {
     CHECK(de.quads.size() > game);   // no editor a área aparece (apagada); no jogo, não
 }
 
+// Saque estilo Diablo: raridades, atributos pelo nível, pegar (equipa se melhor), vender, baú e save.
+static void testLoot() {
+    Json p = newProject("saque");
+    Json& sc = p["scenes"][0];
+    sc["projection"] = "3d"; sc["cols"] = 30; sc["rows"] = 30;
+    normalizeProject(p);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    auto mk = [&](const char* id, std::vector<Json> bs) {
+        Json t = Json::object();
+        t["id"] = id; t["name"] = id; t["w"] = 16; t["h"] = 12; t["behaviors"] = Json::array();
+        for (auto& b : bs) t["behaviors"].push(b);
+        p["objectTypes"].push(t);
+    };
+    Json td = Json::object(); td["type"] = "topdown";
+    Json hp = Json::object(); hp["type"] = "health"; hp["max"] = 50; hp["team"] = "player";
+    mk("heroi", {td, hp});
+    mk("saque", {});
+    mk("bau", {});
+    Json in = Json::object();
+    in["uid"] = 1; in["type"] = "heroi"; in["layer"] = layer; in["x"] = 300.0; in["y"] = 300.0;
+    sc["instances"].push(in);
+    Json bi = Json::object();
+    bi["uid"] = 2; bi["type"] = "bau"; bi["layer"] = layer; bi["x"] = 600.0; bi["y"] = 600.0;
+    sc["instances"].push(bi);
+    Json& r = p["rpg"];
+    r["enabled"] = true; r["goldItem"] = "ouro";
+    r["loot"]["enabled"] = true; r["loot"]["dropType"] = "saque";
+    Json ev = Json::object();
+    ev["id"] = "ev_bau"; ev["name"] = "bau"; ev["enabled"] = true; ev["scene"] = "";
+    ev["trigger"]["type"] = "button"; ev["trigger"]["input"] = "action1"; ev["conditions"] = Json::array();
+    Json act = Json::object();
+    act["type"] = "dropLoot"; act["at"] = "self"; act["count"] = 3; act["minRarity"] = 2;
+    ev["actions"] = Json::array(); ev["actions"].push(act);
+    p["events"].push(ev);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    int byRarity[4] = {0, 0, 0, 0};
+    double atk1 = 0, atk30 = 0;
+    int n1 = 0, n30 = 0;
+    for (int k = 0; k < 2000; ++k) {
+        int lv = k % 2 ? 30 : 1;
+        std::string id = w.makeLoot(lv, 0, 1.f);
+        const Json* d = w.itemDef(id);
+        CHECK(d && !d->getStr("name").empty() && d->getInt("price") >= 1);
+        ++byRarity[d->getInt("rarity")];
+        if (d->getStr("slot") == "arma" && d->getInt("rarity") == 0) {
+            if (lv == 1) { atk1 += d->getNum("damage"); ++n1; } else { atk30 += d->getNum("damage"); ++n30; }
+        }
+    }
+    std::printf("saque: comum %d, mágico %d, raro %d, lendário %d; arma comum ATQ média nv1 %.1f, nv30 %.1f\n", byRarity[0],
+                byRarity[1], byRarity[2], byRarity[3], atk1 / std::max(1, n1), atk30 / std::max(1, n30));
+    CHECK(byRarity[0] > byRarity[1] && byRarity[1] > byRarity[2] && byRarity[2] > byRarity[3] && byRarity[3] > 10);
+    CHECK(atk30 / std::max(1, n30) > 5 * atk1 / std::max(1, n1));
+    w.state.loot.clear();
+    // No chão perto do herói: pega e equipa (encaixe vazio).
+    std::string a = w.makeLoot(5, 0, 1.f);
+    w.dropLoot(300, 300, 0, a);
+    for (int f = 0; f < 3; ++f) w.update(1.f / 60);
+    const Json* da = w.itemDef(a);
+    CHECK(w.state.items[a] == 1 && w.state.equipped[da->getStr("slot")] == a);
+    // Um pior do mesmo encaixe não troca; um melhor troca.
+    Json worse = *da;
+    std::string wid = "saque_9001", bid = "saque_9002";
+    for (const char* k : {"damage", "def", "maxHp", "mp", "crit"}) worse[k] = 0;
+    worse["id"] = wid; w.state.loot[wid] = worse;
+    Json better = *da;
+    better["damage"] = da->getNum("damage") + 50; better["id"] = bid; w.state.loot[bid] = better;
+    w.dropLoot(300, 300, 0, wid);
+    for (int f = 0; f < 3; ++f) w.update(1.f / 60);
+    CHECK(w.state.equipped[da->getStr("slot")] == a && w.state.items[wid] == 1);
+    w.dropLoot(300, 300, 0, bid);
+    for (int f = 0; f < 3; ++f) w.update(1.f / 60);
+    CHECK(w.state.equipped[da->getStr("slot")] == bid);
+    // Vender: o equipado não; o outro dá ouro e some.
+    CHECK(!w.sellItem(bid));
+    int gold = w.state.items["ouro"];
+    CHECK(w.sellItem(wid) && w.state.items["ouro"] > gold && !w.itemDef(wid));
+    // Baú (ação Soltar saque): 3 itens raros ou melhores no chão.
+    w.setInput(In_Action1, true);
+    for (int f = 0; f < 3; ++f) w.update(1.f / 60);
+    int drops = 0, rareOk = 0;   // no chão ou já pegos (o botão não tem "o próprio": cai perto do herói)
+    for (auto& kv : w.state.loot)
+        if (kv.first != a && kv.first != bid && kv.first != wid) { ++drops; rareOk += kv.second.getInt("rarity") >= 2; }
+    CHECK(drops == 3 && rareOk == 3);
+    // Save: os itens gerados e o equipado voltam.
+    w.savePath = g_out + "/saque_save.json";
+    CHECK(w.saveGame());
+    size_t nloot = w.state.loot.size();
+    w.state.loot.clear();
+    CHECK(w.loadGame());
+    CHECK(w.state.loot.size() == nloot && w.itemDef(bid) && w.itemDef(bid)->getNum("damage") == better.getNum("damage"));
+}
+
 // A lista 3D é reaproveitada entre quadros (como no app): as luzes não podem se acumular, e com mais de 8 luzes a cena
 // é dividida em pedaços grandes (poucas chamadas de desenho).
 static void testScene3DReuse() {
@@ -4821,6 +4917,7 @@ int main(int argc, char** argv) {
         {"Giro por objeto e tipos invisíveis", testYawAndInvisible},
         {"Bullet heaven: hordas, poderes, gemas e menu de nível", testBulletHeaven},
         {"Cena 3D reaproveitada: luzes não se acumulam", testScene3DReuse},
+        {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
         {"Etapa 2: pincel, retângulo, balde, conta-gotas", testTileTools},

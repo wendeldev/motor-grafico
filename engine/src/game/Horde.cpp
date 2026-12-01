@@ -411,6 +411,17 @@ void World::onEnemyKilled(Instance& e, const TypeRT& t) {
     ++kills;
     state.globals["abates"] = state.globals["abates"] + 1;
     if (!rpg.enabled || !t.rpgEnemy) return;
+    // Saque: chance por inimigo (× "loot" dele); chefe solta 2 itens, no mínimo raros.
+    if (rpg.loot.enabled) {
+        int ilvl = std::max(state.level, sceneLevel);
+        rng_ ^= rng_ << 13; rng_ ^= rng_ >> 17; rng_ ^= rng_ << 5;
+        float roll = (rng_ % 100000) / 100000.f;
+        if (t.rpgE.boss) {
+            for (int k = 0; k < 2; ++k) dropLoot(e.x + (k ? 20.f : -20.f), e.y, e.layer, makeLoot(ilvl + 2, 2, 3.f));
+        } else if (roll < rpg.loot.chance * t.rpgE.loot) {
+            dropLoot(e.x, e.y, e.layer, makeLoot(ilvl, t.rpgE.loot >= 10 ? 1 : 0, 1.f + std::min(3.f, t.rpgE.loot / 10.f)));
+        }
+    }
     if (e.rpgGold > 0 && !rpg.goldItem.empty()) state.items[rpg.goldItem] += (int)std::lround(e.rpgGold);
     int gem = rpg.gemType.empty() ? -1 : typeIndex(rpg.gemType);
     if (gem < 0) { gainExp(std::round(e.rpgExp * (1.0 + passive("exp")))); return; }

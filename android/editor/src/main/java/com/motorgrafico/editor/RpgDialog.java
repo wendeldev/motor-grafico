@@ -139,6 +139,7 @@ public class RpgDialog {
                         Proj.put(r, "goldItem", v);
                     }
                 }));
+                buildLoot(act, project, r, box, rebuild[0]);
                 buildChoices(act, project, r, box, rebuild[0]);
             }
         };
@@ -162,6 +163,43 @@ public class RpgDialog {
     static final String[] STAT_LABELS = {"Dano (+fração)", "Recarga (−fração)", "Área (+fração)", "Velocidade (+fração)",
             "Vida máxima (+fração)", "Ímã das gemas (+fração)", "Regeneração (vida/s)", "Armadura (+defesa)", "EXP (+fração)",
             "Projéteis/golpes (+N)"};
+
+    /** Saque estilo Diablo: equipamentos gerados (raridade e atributos sorteados) soltos pelos inimigos. */
+    private static void buildLoot(final EditorActivity act, final JSONObject project, final JSONObject r, LinearLayout box,
+                                  final Runnable rebuild) {
+        JSONObject l = r.optJSONObject("loot");
+        if (l == null) {
+            l = new JSONObject();
+            Proj.put(r, "loot", l);
+        }
+        final JSONObject loot = l;
+        box.addView(Ui.header(act, "Saque (itens gerados, estilo Diablo)"));
+        box.addView(Ui.hint(act, "Inimigos soltam armas, armaduras, elmos, amuletos e anéis com raridade (comum, mágico, raro, "
+                + "lendário) e atributos sorteados pelo nível. Chefes sempre soltam 2, no mínimo raros. Baús: ação \"Soltar saque\"."));
+        box.addView(Ui.check(act, "Ligar o saque", loot.optBoolean("enabled"), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(loot, "enabled", v);
+                rebuild.run();
+            }
+        }));
+        if (!loot.optBoolean("enabled")) return;
+        box.addView(Ui.stepper(act, "Chance por inimigo (0 a 1)", loot.optDouble("chance", 0.03), 0, 1, 0.01,
+                ObjectTypesDialog.setter(loot, "chance")));
+        box.addView(Proj.refChoice(act, project, "Objeto do saque no chão (vazio = direto no inventário)", "type",
+                loot.optString("dropType"), new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(loot, "dropType", v);
+                    }
+                }));
+        box.addView(Ui.check(act, "Equipar sozinho ao pegar, se for melhor", loot.optBoolean("autoEquip", true), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(loot, "autoEquip", v);
+            }
+        }));
+    }
 
     /** Bullet heaven: menu de escolhas ao subir de nível, poderes iniciais, gema de EXP e passivas. */
     private static void buildChoices(final EditorActivity act, final JSONObject project, final JSONObject r, LinearLayout box,

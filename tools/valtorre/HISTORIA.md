@@ -25,6 +25,15 @@
 - Poderes nos botões: Onda de Luz ✺, Passo Sombrio ➶, Lança Celeste ➹, Bênção de Lyra ✚, Escudo de Fé ⛨, Fúria do Vigilante ♛.
 - Passivas: Força, Agilidade, Vigor, Foco, Alcance, Ímã, Regeneração, Armadura, Sabedoria, Multiplicar.
 
+## Etapa 3: a cripta e Aldric (feita) — fim do Ato I
+- No amanhecer, a porta da cripta se abre. **Cripta dos Vigilantes**: salão de entrada, salão das colunas, ossário e
+  sala dos sarcófagos (cada um com um baú de saque) e a arena do altar. Os mortos da cripta só atacam quando veem você.
+- **Aldric, o Vigilante Caído**: conversa antes da luta, pancada no chão (aviso vermelho), investida, rajada de sombras
+  e invoca esqueletos; furioso abaixo da metade da vida. Ao ser derrotado agradece, entrega a tocha benta e avisa:
+  "a voz vem de mais fundo... do poço".
+- Levar a tocha ao altar reacende a Chama do Selo (azul). Final: "no fundo do poço, alguém ainda chama o nome de Nina...".
+- Saque estilo Diablo em todo o jogo: itens comuns, mágicos, raros e lendários com feixes de luz coloridos.
+
 ## Rumo do jogo
 - Etapa 2: o núcleo bullet heaven (ataque automático, hordas, energia, subir de nível escolhendo poderes).
 - Etapa 3: itens no estilo Diablo, a cripta e o chefe — o Vigilante Caído (Aldric, corrompido pelo Abismo).

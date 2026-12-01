@@ -154,6 +154,50 @@ def main():
                  "growthPerMinute": 0.45}],
          extra={"invisible": True})
     tipo("t_mausoleu", "Mausoléu", "mausoleu", 3.2, 3.6)
+    # ---- Etapa 3: a cripta e o chefe
+    tipo("t_saque", "Saque (no chão)", "bolsa", 0.5, 0.5, solido=False, sombra=False, minimap="item")
+    tipo("t_bau", "Baú", "bau", 1.4, 1.0, solido=False, minimap="item")
+    tipo("t_bau_aberto", "Baú aberto", "bau_aberto", 1.1, 0.7)
+    tipo("t_sarcofago", "Sarcófago", "sarcofago", 1.0, 2.2)
+    tipo("t_coluna", "Coluna", "coluna", 0.9, 0.9)
+    tipo("t_candelabro", "Candelabro", "candelabro", 0.6, 0.6,
+         comps=[{"type": "light", "color": "#ffb060", "radius": 5, "intensity": 1.4, "flicker": True, "shadows": False}])
+    tipo("t_altar", "Altar dos Vigilantes", "altar", 3.4, 2.2)
+    tipo("t_altar_area", "Altar (área)", None, 3.6, 2.6, solido=False, sombra=False, minimap="exit", extra={"invisible": True})
+    tipo("t_area_chefe", "Entrada da arena (área)", None, 4.6, 1.2, solido=False, sombra=False, extra={"invisible": True})
+    tipo("t_chama", "Chama do Selo", None, 0.6, 0.6, solido=False, sombra=False,
+         comps=[{"type": "light", "color": "#9fd0ff", "radius": 9, "intensity": 2.2, "flicker": True, "shadows": False},
+                {"type": "particles", "preset": "fire", "mode": "continuous", "rate": 40, "speed": 55, "lifetime": 1.1,
+                 "sizeStart": 9, "sizeEnd": 2, "color": "#a8d8ff", "colorEnd": "#ffffff"}],
+         extra={"invisible": True})
+
+    def morto_cripta(tid, nome, modelo, larg, vel, hp, atk, defesa, exp, loot=2, extra_b=None):
+        comps = [{"type": "enemyAI", "mode": "chase", "speed": vel, "chaseSpeed": vel, "chaseRange": 260, "gravity": 0,
+                  "contactDamage": 1, "knockback": 120, "turnAtLedges": False, "needSight": True},
+                 {"type": "health", "max": 3, "team": "enemy", "invulnTime": 0.12, "destroyOnDeath": True},
+                 {"type": "rpgEnemy", "hp": hp, "atk": atk, "def": defesa, "exp": exp, "gold": 2, "loot": loot}]
+        comps += extra_b or []
+        tipo(tid, nome, modelo, larg, larg * 0.8, solido=False, comps=comps, extra={"modelBlend": 0.12})
+    morto_cripta("t_esqueleto_c", "Esqueleto da cripta", "esqueleto", 0.6, 52, 30, 7, 2, 8)
+    morto_cripta("t_zumbi_c", "Zumbi da cripta", "zumbi", 0.65, 36, 55, 9, 3, 10)
+    morto_cripta("t_carnical_c", "Carniçal da cripta", "carnical", 0.7, 78, 34, 10, 2, 12)
+    morto_cripta("t_espectro_c", "Espectro da cripta", "espectro", 0.6, 60, 26, 8, 1, 10)
+    morto_cripta("t_cavaleiro_c", "Cavaleiro Ossudo da cripta", "cavaleiro_ossudo", 0.9, 40, 320, 15, 6, 70, loot=25,
+                 extra_b=[{"type": "light", "color": "#ff4030", "radius": 2.5, "intensity": 0.9, "flicker": True, "shadows": False}])
+    aldric = [{"type": "enemyAI", "mode": "chase", "speed": 52, "chaseSpeed": 58, "chaseRange": 340, "gravity": 0,
+               "contactDamage": 1, "knockback": 220, "turnAtLedges": False},
+              {"type": "health", "max": 3, "team": "enemy", "invulnTime": 0.08, "destroyOnDeath": True},
+              {"type": "rpgEnemy", "hp": 12500, "atk": 16, "def": 8, "exp": 600, "gold": 300, "boss": True, "enrage": True},
+              {"type": "meleeAttack", "damage": 3, "range": 40, "duration": 0.3, "cooldown": 1.2},
+              {"type": "enemyAbility", "kind": "slam", "cooldown": 6, "windup": 0.9, "damageMul": 2.0, "radius": 95},
+              {"type": "enemyAbility", "kind": "charge", "cooldown": 9, "windup": 0.7, "damageMul": 1.8, "speed": 540,
+               "range": 280},
+              {"type": "enemyAbility", "kind": "shoot", "cooldown": 5, "windup": 0.6, "damageMul": 1.1, "count": 5, "radius": 14,
+               "spread": 0.6, "speed": 300, "range": 430},
+              {"type": "enemyAbility", "kind": "summon", "cooldown": 15, "windup": 1.0, "count": 3, "summon": "t_esqueleto_c"},
+              {"type": "light", "color": "#a060ff", "radius": 4, "intensity": 1.3, "flicker": True, "shadows": False}]
+    tipo("t_aldric", "Aldric, o Vigilante Caído", "aldric", 1.1, 0.9, solido=False, comps=aldric,
+         extra={"modelBlend": 0.12, "shadowScale": 1.6})
     mcp("alterar", projeto=P, operacoes=ops)
 
     # ------------------------------------------------------------------ fase: a vila à noite
@@ -407,6 +451,7 @@ def main():
                     {"type": "globalVar", "name": "chegou_capela", "op": "==", "value": 0}])]
     mcp("alterar", projeto=P, operacoes=ops)
     etapa2(mcp, chao, luz)
+    etapa3(mcp, chao)
     print(json.dumps(mcp("validar", projeto=P), ensure_ascii=False))
     return mcp
 
@@ -475,7 +520,8 @@ def etapa2(mcp, chao, luz_vila):
         "classes": [{"id": "andarilho", "name": "Andarilho", "hp": 100, "hpLv": 6, "mp": 50, "mpLv": 3, "atk": 10,
                      "atkLv": 1.2, "def": 2, "defLv": 0.3, "crit": 0.06, "slots": []}],
         "levelChoices": True, "choiceCount": 3, "gemType": "t_gema", "startSkills": ["dardo_luz", "onda_luz"],
-        "passives": passivas, "enemyPerLevel": 0.08}})
+        "passives": passivas, "enemyPerLevel": 0.08,
+        "loot": {"enabled": True, "chance": 0.025, "dropType": "t_saque", "autoEquip": True}}})
     # Controles: joystick à esquerda; ataque grande à direita e os 6 poderes em arco em volta dele.
     controles = [{"label": "◎", "action": "left", "kind": "stick", "x": 0.13, "y": 0.74, "r": 0.13},
                  {"label": "⚔", "action": "attack", "x": 0.88, "y": 0.78, "r": 0.095},
@@ -570,7 +616,8 @@ def etapa2(mcp, chao, luz_vila):
         {"type": "csText", "text": "Os mortos voltam para a terra. Por enquanto.", "seconds": 4},
         {"type": "csText", "text": "Você sobreviveu à primeira noite de Valtorre.\n\nNível {nivel} · {abates} mortos derrotados",
          "seconds": 5},
-        {"type": "endGame", "text": "Fim da Etapa 2 — a descida à cripta vem a seguir."},
+        {"type": "csText", "text": "Com a luz do dia, a porta da cripta range... e se abre.", "seconds": 4},
+        {"type": "goToScene", "scene": "cripta"},
     ]}
     ops = [{"op": "adicionar", "caminho": "cutscenes", "valor": chegada},
            {"op": "adicionar", "caminho": "cutscenes", "valor": amanhecer},
@@ -580,6 +627,167 @@ def etapa2(mcp, chao, luz_vila):
                    {"type": "playCutscene", "cutscene": "cs_amanhecer"}],
                   [{"type": "globalVar", "name": "tempo", "op": ">=", "value": 300},
                    {"type": "globalVar", "name": "amanheceu", "op": "==", "value": 0}])]
+    mcp("alterar", projeto=P, operacoes=ops)
+
+
+
+
+# ====================================================================== Etapa 3: a cripta e Aldric
+
+def etapa3(mcp, chao):
+    cols, rows = 40, 64
+    luz = {"sunYaw": 200, "sunPitch": 60, "sunIntensity": 0.0, "ambient": 0.3, "sunColor": "#ffffff", "ambientColor": "#7a7090",
+           "shadows": False, "pointShadows": False, "reflections": False, "ao": 0.8, "sky": False,
+           "skyTop": "#000000", "skyHorizon": "#06040a", "fogStart": 8, "fogEnd": 20}
+    mcp("alterar", projeto=P, operacoes=[{"op": "adicionar", "caminho": "scenes", "valor": {
+        "id": "cripta", "name": "Cripta dos Vigilantes", "cols": cols, "rows": rows, "tileSize": 32, "projection": "3d",
+        "bgColor": "#05040a", "camera3d": {"yaw": 0, "pitch": 58, "distance": 9.5, "fov": 50}, "lighting": luz, "level": 6,
+        "layers": [{"name": "Chão", "kind": "tiles", "tileset": chao, "solid": False},
+                   {"name": "Paredes", "kind": "tiles", "tileset": chao, "solid": True, "height3d": 2.2},
+                   {"name": "Objetos", "kind": "objects"}],
+        "instances": []}}])
+    # Salas cavadas na rocha: tudo parede, e as salas/corredores viram chão.
+    solid = [[True] * cols for _ in range(rows)]
+
+    def sala(x0, y0, x1, y1):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                solid[y][x] = False
+
+    sala(15, 54, 24, 61)   # entrada
+    sala(18, 44, 21, 53)   # corredor
+    sala(12, 34, 27, 43)   # salão central
+    sala(2, 30, 10, 42)    # ossário (oeste)
+    sala(10, 37, 12, 39)
+    sala(29, 30, 37, 42)   # sarcófagos (leste)
+    sala(27, 37, 29, 39)
+    sala(18, 24, 21, 33)   # corredor norte
+    sala(6, 3, 33, 23)     # arena do altar
+    chao_l = ["".join("3" if not solid[y][x] else " " for x in range(cols)) for y in range(rows)]
+    parede = ["".join("4" if solid[y][x] else " " for x in range(cols)) for y in range(rows)]
+    mcp("pintar", projeto=P, fase="cripta", camada="Chão", x=0, y=0, linhas=chao_l, legenda={"3": 3})
+    mcp("pintar", projeto=P, fase="cripta", camada="Paredes", x=0, y=0, linhas=parede, legenda={"4": 4})
+    objs = []
+
+    def pos(nome, cx, cy, giro=0):
+        objs.append({"tipo": nome, "x": round(cx * TS, 1), "y": round(cy * TS, 1), "giro": giro})
+
+    pos("Andarilho", 20, 59, 180)
+    for (x, y) in ((16, 55), (23.5, 55), (13, 35), (26.5, 35), (13, 42.5), (26.5, 42.5), (3, 31), (3, 41.5), (36.5, 31),
+                   (36.5, 41.5), (7, 4), (32.5, 4), (7, 22.5), (32.5, 22.5), (19, 26), (7, 13), (32.5, 13), (13, 4),
+                   (26, 4)):
+        pos("Candelabro", x, y)
+    for (x, y) in ((15, 37), (24, 37), (15, 41), (24, 41)):
+        pos("Coluna", x, y)
+    for (x, y) in ((10, 8), (29.5, 8), (10, 16), (29.5, 16), (14, 12), (25.5, 12)):
+        pos("Coluna", x, y)
+    for (x, y, g) in ((31, 32, 0), (33.5, 32, 0), (36, 32, 0), (31, 40.5, 0), (36, 40.5, 0)):
+        pos("Sarcófago", x, y, g)
+    pos("Baú", 6, 31.5, 0)
+    pos("Baú", 33.5, 40.5, 0)
+    pos("Altar dos Vigilantes", 19.5, 5.2, 0)
+    pos("Altar (área)", 19.5, 7.0)
+    pos("Entrada da arena (área)", 19.5, 22.5)
+    pos("Aldric, o Vigilante Caído", 19.5, 10, 0)
+    rnd = random.Random(33)
+    grupos = [("Esqueleto da cripta", 18, 56, 3), ("Zumbi da cripta", 19, 39, 4), ("Esqueleto da cripta", 20, 36, 3),
+              ("Esqueleto da cripta", 6, 36, 6), ("Cavaleiro Ossudo da cripta", 6, 39, 1), ("Carniçal da cripta", 33, 36, 4),
+              ("Espectro da cripta", 33, 34, 2), ("Cavaleiro Ossudo da cripta", 19.5, 28, 1),
+              ("Zumbi da cripta", 19.5, 47, 2)]
+    for nome, cx, cy, n in grupos:
+        for k in range(n):
+            pos(nome, cx + rnd.uniform(-1.6, 1.6), cy + rnd.uniform(-1.4, 1.4), rnd.uniform(0, 360))
+    mcp("colocar_objetos", projeto=P, fase="cripta", objetos=objs)
+
+    def fala(quem, texto, **k):
+        d = {"speaker": quem, "text": texto}
+        d.update(k)
+        return d
+
+    A = "Aldric"
+    dlg = {"id": "dlg_aldric", "name": "Aldric", "choices": [], "lines": [
+        fala(A, "Andarilho... então você também ouviu o sino."),
+        fala(A, "Eu desci para reacender a Chama. Mas aqui no escuro uma voz me fez uma promessa: nunca mais perder ninguém."),
+        fala(A, "Os mortos não morrem de novo, sabe? Eles só obedecem. É tão... silencioso.", choices=[
+            {"text": "Aldric, essa voz está mentindo!", "goto": "mente"},
+            {"text": "Os moradores precisam de você.", "goto": "vila"}]),
+        fala(A, "Mentindo? Então prove. Mostre que a luz ainda queima.", id="mente", end=True),
+        fala(A, "Valtorre precisa de silêncio. E você está fazendo barulho demais.", id="vila", end=True),
+    ]}
+    dlg_fim = {"id": "dlg_aldric_fim", "name": "Aldric (fim)", "choices": [], "lines": [
+        fala(A, "A voz... se calou. Obrigado, andarilho."),
+        fala(A, "A tocha benta ainda queima comigo. Leve-a ao altar... e reacenda a Chama."),
+        fala(A, "E tome cuidado. A voz não era minha. Ela vem de mais fundo... do poço."),
+    ]}
+    entrada = {"id": "cs_cripta", "name": "Descida à cripta", "skippable": True, "steps": [
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 0},
+        {"type": "csText", "text": "Os degraus descem para o frio. Cheiro de cera velha e terra revirada.", "seconds": 4},
+        {"type": "csFade", "mode": "in", "color": "#000000", "seconds": 2},
+        {"type": "startQuest", "quest": "q_cripta"},
+        {"type": "message", "text": "Encontre Aldric no altar dos Vigilantes. Baús guardam equipamentos.", "seconds": 5},
+    ]}
+    encontro = {"id": "cs_aldric", "name": "Encontro com Aldric", "skippable": True, "steps": [
+        {"type": "setGlobal", "name": "encontrou_aldric", "value": 1},
+        {"type": "csCamera", "target": "object", "object": "t_aldric", "zoom": 1.5, "seconds": 2, "wait": True},
+        {"type": "cameraShake", "intensity": 3, "seconds": 1},
+        {"type": "csDialog", "dialog": "dlg_aldric"},
+        {"type": "csCamera", "target": "back", "zoom": 1, "seconds": 1, "wait": True},
+        {"type": "message", "text": "Aldric, o Vigilante Caído", "seconds": 3},
+    ]}
+    vitoria = {"id": "cs_vitoria", "name": "Aldric libertado", "skippable": True, "steps": [
+        {"type": "slowMotion", "speed": 0.25, "seconds": 2},
+        {"type": "cameraShake", "intensity": 6, "seconds": 1.2},
+        {"type": "wait", "seconds": 1.5},
+        {"type": "csDialog", "dialog": "dlg_aldric_fim"},
+        {"type": "message", "text": "Leve a tocha benta ao altar.", "seconds": 4},
+    ]}
+    final = {"id": "cs_final", "name": "A Chama reacesa", "skippable": True, "steps": [
+        {"type": "setGlobal", "name": "chama_acesa", "value": 1},
+        {"type": "csCamera", "target": "object", "object": "t_altar", "zoom": 1.6, "seconds": 2, "wait": True},
+        {"type": "cameraShake", "intensity": 2, "seconds": 1},
+        {"type": "csText", "text": "A Chama do Selo volta a arder, azul e fria como o luar.", "seconds": 4},
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
+        {"type": "csText", "text": "Em Valtorre, pela primeira vez em sete noites, os sinos ficam em silêncio.", "seconds": 5},
+        {"type": "csText", "text": "Mas no fundo do poço, alguém ainda chama o nome de Nina...", "seconds": 5},
+        {"type": "endGame", "text": "Fim do Ato I — Cinzas de Valtorre"},
+    ]}
+    missao = {"id": "q_cripta", "name": "A Cripta dos Vigilantes", "autoComplete": True, "rewards": [],
+              "description": "Desça à cripta, encontre Aldric e reacenda a Chama do Selo.",
+              "objectives": [{"text": "Encontre Aldric", "var": "encontrou_aldric", "target": 1},
+                             {"text": "Liberte Aldric", "var": "aldric_derrotado", "target": 1},
+                             {"text": "Reacenda a Chama no altar", "var": "chama_acesa", "target": 1}]}
+
+    def evento(nome, gatilho, acoes, cond=None):
+        return {"op": "adicionar", "caminho": "events", "valor": {"name": nome, "enabled": True, "scene": "cripta",
+                                                                   "trigger": gatilho, "conditions": cond or [],
+                                                                   "actions": acoes}}
+
+    g = lambda nome, op, v: {"type": "globalVar", "name": nome, "op": op, "value": v}
+    ops = [{"op": "adicionar", "caminho": "dialogs", "valor": dlg},
+           {"op": "adicionar", "caminho": "dialogs", "valor": dlg_fim},
+           {"op": "adicionar", "caminho": "cutscenes", "valor": entrada},
+           {"op": "adicionar", "caminho": "cutscenes", "valor": encontro},
+           {"op": "adicionar", "caminho": "cutscenes", "valor": vitoria},
+           {"op": "adicionar", "caminho": "cutscenes", "valor": final},
+           {"op": "adicionar", "caminho": "quests", "valor": missao},
+           evento("Cripta: começo", {"type": "start"}, [{"type": "playCutscene", "cutscene": "cs_cripta"}]),
+           evento("Cripta: baú", {"type": "enterArea", "area": "t_bau"},
+                  [{"type": "dropLoot", "at": "other", "count": 3, "minRarity": 1, "luck": 1.6},
+                   {"type": "emitParticles", "target": "other", "preset": "sparks", "count": 24},
+                   {"type": "spawn", "object": "t_bau_aberto", "at": "other", "dx": 0, "dy": 0},
+                   {"type": "destroy", "target": "other"}]),
+           evento("Cripta: Aldric aparece", {"type": "enterArea", "area": "t_area_chefe"},
+                  [{"type": "playCutscene", "cutscene": "cs_aldric"}], [g("encontrou_aldric", "==", 0)]),
+           evento("Cripta: Aldric derrotado", {"type": "death", "object": "t_aldric"},
+                  [{"type": "setGlobal", "name": "aldric_derrotado", "value": 1},
+                   {"type": "playCutscene", "cutscene": "cs_vitoria"}]),
+           evento("Cripta: reacender a Chama", {"type": "enterArea", "area": "t_altar_area"},
+                  [{"type": "spawn", "object": "t_chama", "at": "other", "dx": 0, "dy": -58},
+                   {"type": "playCutscene", "cutscene": "cs_final"}],
+                  [g("aldric_derrotado", ">=", 1), g("chama_acesa", "==", 0)]),
+           evento("Cripta: altar antes da hora", {"type": "enterArea", "area": "t_altar_area"},
+                  [{"type": "message", "text": "O braseiro está frio. A tocha benta está com Aldric.", "seconds": 3}],
+                  [g("aldric_derrotado", "==", 0)])]
     mcp("alterar", projeto=P, operacoes=ops)
 
 

@@ -1,7 +1,7 @@
 {
  "format": 1,
  "name": "Cinzas de Valtorre",
- "nextId": 50,
+ "nextId": 67,
  "sheets": [
   {
    "id": "sheet_5",
@@ -650,7 +650,7 @@
    "behaviors": [],
    "shadow": true,
    "minimap": "npc",
-   "model": "model_35",
+   "model": "model_43",
    "modelScale": 0.6144,
    "scale": 1,
    "invisible": false,
@@ -719,7 +719,8 @@
      "exp": 3,
      "gold": 0,
      "boss": false,
-     "enrage": false
+     "enrage": false,
+     "loot": 1
     }
    ],
    "shadow": true,
@@ -772,7 +773,8 @@
      "exp": 4,
      "gold": 0,
      "boss": false,
-     "enrage": false
+     "enrage": false,
+     "loot": 1
     }
    ],
    "shadow": true,
@@ -825,7 +827,8 @@
      "exp": 5,
      "gold": 0,
      "boss": false,
-     "enrage": false
+     "enrage": false,
+     "loot": 1
     }
    ],
    "shadow": true,
@@ -878,7 +881,8 @@
      "exp": 4,
      "gold": 0,
      "boss": false,
-     "enrage": false
+     "enrage": false,
+     "loot": 1
     }
    ],
    "shadow": true,
@@ -931,7 +935,8 @@
      "exp": 45,
      "gold": 0,
      "boss": false,
-     "enrage": false
+     "enrage": false,
+     "loot": 1
     },
     {
      "type": "light",
@@ -1087,6 +1092,682 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {}
+  },
+  {
+   "id": "t_saque",
+   "name": "Saque (no chão)",
+   "sheet": "",
+   "frame": 0,
+   "w": 14,
+   "h": 14,
+   "behaviors": [],
+   "shadow": false,
+   "minimap": "item",
+   "model": "model_42",
+   "modelScale": 0.8333,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_bau",
+   "name": "Baú",
+   "sheet": "",
+   "frame": 0,
+   "w": 39,
+   "h": 28,
+   "behaviors": [],
+   "shadow": true,
+   "minimap": "item",
+   "model": "model_36",
+   "modelScale": 0.6833,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_bau_aberto",
+   "name": "Baú aberto",
+   "sheet": "",
+   "frame": 0,
+   "w": 31,
+   "h": 20,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_37",
+   "modelScale": 1.2833,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_sarcofago",
+   "name": "Sarcófago",
+   "sheet": "",
+   "frame": 0,
+   "w": 28,
+   "h": 62,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_38",
+   "modelScale": 0.414,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_coluna",
+   "name": "Coluna",
+   "sheet": "",
+   "frame": 0,
+   "w": 25,
+   "h": 25,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_40",
+   "modelScale": 3.36,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_candelabro",
+   "name": "Candelabro",
+   "sheet": "",
+   "frame": 0,
+   "w": 17,
+   "h": 17,
+   "behaviors": [
+    {
+     "type": "light",
+     "color": "#ffb060",
+     "radius": 5,
+     "intensity": 1.4,
+     "flicker": true,
+     "shadows": false
+    },
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_39",
+   "modelScale": 2.5392,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_altar",
+   "name": "Altar dos Vigilantes",
+   "sheet": "",
+   "frame": 0,
+   "w": 95,
+   "h": 62,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_41",
+   "modelScale": 1.0161,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_altar_area",
+   "name": "Altar (área)",
+   "sheet": "",
+   "frame": 0,
+   "w": 101,
+   "h": 73,
+   "behaviors": [],
+   "shadow": false,
+   "minimap": "exit",
+   "invisible": true,
+   "scale": 1,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_area_chefe",
+   "name": "Entrada da arena (área)",
+   "sheet": "",
+   "frame": 0,
+   "w": 129,
+   "h": 34,
+   "behaviors": [],
+   "shadow": false,
+   "minimap": "auto",
+   "invisible": true,
+   "scale": 1,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_chama",
+   "name": "Chama do Selo",
+   "sheet": "",
+   "frame": 0,
+   "w": 17,
+   "h": 17,
+   "behaviors": [
+    {
+     "type": "light",
+     "color": "#9fd0ff",
+     "radius": 9,
+     "intensity": 2.2,
+     "flicker": true,
+     "shadows": false
+    },
+    {
+     "type": "particles",
+     "preset": "fire",
+     "mode": "continuous",
+     "rate": 40,
+     "speed": 55,
+     "lifetime": 1.1,
+     "sizeStart": 9,
+     "sizeEnd": 2,
+     "color": "#a8d8ff",
+     "colorEnd": "#ffffff",
+     "amount": 1,
+     "size": 1,
+     "alpha": 1,
+     "alphaEnd": 0,
+     "spread": 30,
+     "gravity": 0,
+     "glow": false
+    }
+   ],
+   "shadow": false,
+   "minimap": "auto",
+   "invisible": true,
+   "scale": 1,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_esqueleto_c",
+   "name": "Esqueleto da cripta",
+   "sheet": "",
+   "frame": 0,
+   "w": 17,
+   "h": 13,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "chase",
+     "speed": 52,
+     "chaseSpeed": 52,
+     "chaseRange": 260,
+     "gravity": 0,
+     "contactDamage": 1,
+     "knockback": 120,
+     "turnAtLedges": false,
+     "needSight": true,
+     "targetType": "",
+     "pathfinding": false
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "enemy",
+     "invulnTime": 0.12,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "rpgEnemy",
+     "hp": 30,
+     "atk": 7,
+     "def": 2,
+     "exp": 8,
+     "gold": 2,
+     "loot": 2,
+     "boss": false,
+     "enrage": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_28",
+   "modelScale": 3.1231,
+   "modelBlend": 0.12,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_zumbi_c",
+   "name": "Zumbi da cripta",
+   "sheet": "",
+   "frame": 0,
+   "w": 18,
+   "h": 15,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "chase",
+     "speed": 36,
+     "chaseSpeed": 36,
+     "chaseRange": 260,
+     "gravity": 0,
+     "contactDamage": 1,
+     "knockback": 120,
+     "turnAtLedges": false,
+     "needSight": true,
+     "targetType": "",
+     "pathfinding": false
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "enemy",
+     "invulnTime": 0.12,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "rpgEnemy",
+     "hp": 55,
+     "atk": 9,
+     "def": 3,
+     "exp": 10,
+     "gold": 2,
+     "loot": 2,
+     "boss": false,
+     "enrage": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_29",
+   "modelScale": 2.7067,
+   "modelBlend": 0.12,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_carnical_c",
+   "name": "Carniçal da cripta",
+   "sheet": "",
+   "frame": 0,
+   "w": 20,
+   "h": 16,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "chase",
+     "speed": 78,
+     "chaseSpeed": 78,
+     "chaseRange": 260,
+     "gravity": 0,
+     "contactDamage": 1,
+     "knockback": 120,
+     "turnAtLedges": false,
+     "needSight": true,
+     "targetType": "",
+     "pathfinding": false
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "enemy",
+     "invulnTime": 0.12,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "rpgEnemy",
+     "hp": 34,
+     "atk": 10,
+     "def": 2,
+     "exp": 12,
+     "gold": 2,
+     "loot": 2,
+     "boss": false,
+     "enrage": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_30",
+   "modelScale": 2.1569,
+   "modelBlend": 0.12,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_espectro_c",
+   "name": "Espectro da cripta",
+   "sheet": "",
+   "frame": 0,
+   "w": 17,
+   "h": 13,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "chase",
+     "speed": 60,
+     "chaseSpeed": 60,
+     "chaseRange": 260,
+     "gravity": 0,
+     "contactDamage": 1,
+     "knockback": 120,
+     "turnAtLedges": false,
+     "needSight": true,
+     "targetType": "",
+     "pathfinding": false
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "enemy",
+     "invulnTime": 0.12,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "rpgEnemy",
+     "hp": 26,
+     "atk": 8,
+     "def": 1,
+     "exp": 10,
+     "gold": 2,
+     "loot": 2,
+     "boss": false,
+     "enrage": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_31",
+   "modelScale": 2.2256,
+   "modelBlend": 0.12,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_cavaleiro_c",
+   "name": "Cavaleiro Ossudo da cripta",
+   "sheet": "",
+   "frame": 0,
+   "w": 25,
+   "h": 20,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "chase",
+     "speed": 40,
+     "chaseSpeed": 40,
+     "chaseRange": 260,
+     "gravity": 0,
+     "contactDamage": 1,
+     "knockback": 120,
+     "turnAtLedges": false,
+     "needSight": true,
+     "targetType": "",
+     "pathfinding": false
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "enemy",
+     "invulnTime": 0.12,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "rpgEnemy",
+     "hp": 320,
+     "atk": 15,
+     "def": 6,
+     "exp": 70,
+     "gold": 2,
+     "loot": 25,
+     "boss": false,
+     "enrage": false
+    },
+    {
+     "type": "light",
+     "color": "#ff4030",
+     "radius": 2.5,
+     "intensity": 0.9,
+     "flicker": true,
+     "shadows": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_32",
+   "modelScale": 2.7405,
+   "modelBlend": 0.12,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "anims": {},
+   "vars": {}
+  },
+  {
+   "id": "t_aldric",
+   "name": "Aldric, o Vigilante Caído",
+   "sheet": "",
+   "frame": 0,
+   "w": 31,
+   "h": 25,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "chase",
+     "speed": 52,
+     "chaseSpeed": 58,
+     "chaseRange": 340,
+     "gravity": 0,
+     "contactDamage": 1,
+     "knockback": 220,
+     "turnAtLedges": false,
+     "targetType": "",
+     "pathfinding": false,
+     "needSight": false
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "enemy",
+     "invulnTime": 0.08,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "rpgEnemy",
+     "hp": 12500,
+     "atk": 16,
+     "def": 8,
+     "exp": 600,
+     "gold": 300,
+     "boss": true,
+     "enrage": true,
+     "loot": 1
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 3,
+     "range": 40,
+     "duration": 0.3,
+     "cooldown": 1.2,
+     "combo": 1,
+     "comboWindow": 0.6,
+     "finisherMul": 1.6
+    },
+    {
+     "type": "enemyAbility",
+     "kind": "slam",
+     "cooldown": 6,
+     "windup": 0.9,
+     "damageMul": 2,
+     "radius": 95,
+     "speed": 400,
+     "range": 300,
+     "count": 3,
+     "spread": 0.3,
+     "summon": "",
+     "fx": "",
+     "fxScale": 1
+    },
+    {
+     "type": "enemyAbility",
+     "kind": "charge",
+     "cooldown": 9,
+     "windup": 0.7,
+     "damageMul": 1.8,
+     "speed": 540,
+     "range": 280,
+     "radius": 80,
+     "count": 3,
+     "spread": 0.3,
+     "summon": "",
+     "fx": "",
+     "fxScale": 1
+    },
+    {
+     "type": "enemyAbility",
+     "kind": "shoot",
+     "cooldown": 5,
+     "windup": 0.6,
+     "damageMul": 1.1,
+     "count": 5,
+     "radius": 14,
+     "spread": 0.6,
+     "speed": 300,
+     "range": 430,
+     "summon": "",
+     "fx": "",
+     "fxScale": 1
+    },
+    {
+     "type": "enemyAbility",
+     "kind": "summon",
+     "cooldown": 15,
+     "windup": 1,
+     "count": 3,
+     "summon": "t_esqueleto_c",
+     "damageMul": 1.5,
+     "radius": 80,
+     "speed": 400,
+     "range": 300,
+     "spread": 0.3,
+     "fx": "",
+     "fxScale": 1
+    },
+    {
+     "type": "light",
+     "color": "#a060ff",
+     "radius": 4,
+     "intensity": 1.3,
+     "flicker": true,
+     "shadows": false
+    }
+   ],
+   "shadow": true,
+   "minimap": "auto",
+   "model": "model_35",
+   "modelScale": 2.5172,
+   "modelBlend": 0.12,
+   "shadowScale": 1.6,
+   "scale": 1,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelAnims": {},
+   "anims": {},
+   "vars": {}
   }
  ],
  "items": [
@@ -1140,6 +1821,30 @@
      "target": 1
     }
    ]
+  },
+  {
+   "id": "q_cripta",
+   "name": "A Cripta dos Vigilantes",
+   "autoComplete": true,
+   "rewards": [],
+   "description": "Desça à cripta, encontre Aldric e reacenda a Chama do Selo.",
+   "objectives": [
+    {
+     "text": "Encontre Aldric",
+     "var": "encontrou_aldric",
+     "target": 1
+    },
+    {
+     "text": "Liberte Aldric",
+     "var": "aldric_derrotado",
+     "target": 1
+    },
+    {
+     "text": "Reacenda a Chama no altar",
+     "var": "chama_acesa",
+     "target": 1
+    }
+   ]
   }
  ],
  "events": [
@@ -1165,7 +1870,7 @@
      "cutscene": "cs_abertura"
     }
    ],
-   "id": "event_37"
+   "id": "event_45"
   },
   {
    "name": "Marca a abertura como vista",
@@ -1182,7 +1887,7 @@
      "value": 1
     }
    ],
-   "id": "event_38"
+   "id": "event_46"
   },
   {
    "name": "Conversar com Bertram",
@@ -1199,7 +1904,7 @@
      "dialog": "dlg_bertram"
     }
    ],
-   "id": "event_39"
+   "id": "event_47"
   },
   {
    "name": "Conversar com Lyra",
@@ -1216,7 +1921,7 @@
      "dialog": "dlg_lyra"
     }
    ],
-   "id": "event_40"
+   "id": "event_48"
   },
   {
    "name": "Conversar com Gorm",
@@ -1233,7 +1938,7 @@
      "dialog": "dlg_gorm"
     }
    ],
-   "id": "event_41"
+   "id": "event_49"
   },
   {
    "name": "Conversar com Nina",
@@ -1250,7 +1955,7 @@
      "dialog": "dlg_nina"
     }
    ],
-   "id": "event_42"
+   "id": "event_50"
   },
   {
    "name": "Capela: ainda não",
@@ -1276,7 +1981,7 @@
      "seconds": 3
     }
    ],
-   "id": "event_43"
+   "id": "event_51"
   },
   {
    "name": "Capela: a porta da cripta",
@@ -1308,7 +2013,7 @@
      "cutscene": "cs_capela"
     }
    ],
-   "id": "event_44"
+   "id": "event_52"
   },
   {
    "name": "Cemitério: começo",
@@ -1324,7 +2029,7 @@
      "cutscene": "cs_cemiterio"
     }
    ],
-   "id": "event_48"
+   "id": "event_56"
   },
   {
    "name": "Cemitério: amanhecer",
@@ -1360,7 +2065,173 @@
      "cutscene": "cs_amanhecer"
     }
    ],
-   "id": "event_49"
+   "id": "event_57"
+  },
+  {
+   "name": "Cripta: começo",
+   "enabled": true,
+   "scene": "cripta",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_cripta"
+    }
+   ],
+   "id": "event_61"
+  },
+  {
+   "name": "Cripta: baú",
+   "enabled": true,
+   "scene": "cripta",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_bau"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "dropLoot",
+     "at": "other",
+     "count": 3,
+     "minRarity": 1,
+     "luck": 1.6,
+     "levelBonus": 0
+    },
+    {
+     "type": "emitParticles",
+     "target": "other",
+     "preset": "sparks",
+     "count": 24
+    },
+    {
+     "type": "spawn",
+     "object": "t_bau_aberto",
+     "at": "other",
+     "dx": 0,
+     "dy": 0
+    },
+    {
+     "type": "destroy",
+     "target": "other"
+    }
+   ],
+   "id": "event_62"
+  },
+  {
+   "name": "Cripta: Aldric aparece",
+   "enabled": true,
+   "scene": "cripta",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_area_chefe"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "encontrou_aldric",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_aldric"
+    }
+   ],
+   "id": "event_63"
+  },
+  {
+   "name": "Cripta: Aldric derrotado",
+   "enabled": true,
+   "scene": "cripta",
+   "trigger": {
+    "type": "death",
+    "object": "t_aldric"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "setGlobal",
+     "name": "aldric_derrotado",
+     "value": 1
+    },
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_vitoria"
+    }
+   ],
+   "id": "event_64"
+  },
+  {
+   "name": "Cripta: reacender a Chama",
+   "enabled": true,
+   "scene": "cripta",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_altar_area"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "aldric_derrotado",
+     "op": ">=",
+     "value": 1,
+     "negate": false
+    },
+    {
+     "type": "globalVar",
+     "name": "chama_acesa",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "spawn",
+     "object": "t_chama",
+     "at": "other",
+     "dx": 0,
+     "dy": -58
+    },
+    {
+     "type": "playCutscene",
+     "cutscene": "cs_final"
+    }
+   ],
+   "id": "event_65"
+  },
+  {
+   "name": "Cripta: altar antes da hora",
+   "enabled": true,
+   "scene": "cripta",
+   "trigger": {
+    "type": "enterArea",
+    "area": "t_altar_area"
+   },
+   "conditions": [
+    {
+     "type": "globalVar",
+     "name": "aldric_derrotado",
+     "op": "==",
+     "value": 0,
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "message",
+     "text": "O braseiro está frio. A tocha benta está com Aldric.",
+     "seconds": 3
+    }
+   ],
+   "id": "event_66"
   }
  ],
  "touchControls": [
@@ -1475,7 +2346,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 1.3,
-     "id": "layer_36",
+     "id": "layer_44",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -2600,7 +3471,7 @@
      "kind": "tiles",
      "tileset": "sheet_5",
      "solid": false,
-     "id": "layer_45",
+     "id": "layer_53",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -2621,7 +3492,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 1.4,
-     "id": "layer_46",
+     "id": "layer_54",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -2638,7 +3509,7 @@
     {
      "name": "Objetos",
      "kind": "objects",
-     "id": "layer_47",
+     "id": "layer_55",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -2650,7 +3521,7 @@
     {
      "uid": 1,
      "type": "t_heroi",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 896,
      "y": 960,
      "z": 0,
@@ -2661,7 +3532,7 @@
     {
      "uid": 2,
      "type": "t_horda",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 64,
      "y": 64,
      "z": 0,
@@ -2672,7 +3543,7 @@
     {
      "uid": 3,
      "type": "t_horda2",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 96,
      "y": 64,
      "z": 0,
@@ -2683,7 +3554,7 @@
     {
      "uid": 4,
      "type": "t_mausoleu",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 448,
      "y": 448,
      "z": 0,
@@ -2694,7 +3565,7 @@
     {
      "uid": 5,
      "type": "t_mausoleu",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1344,
      "y": 448,
      "z": 0,
@@ -2705,7 +3576,7 @@
     {
      "uid": 6,
      "type": "t_mausoleu",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 448,
      "y": 1344,
      "z": 0,
@@ -2716,7 +3587,7 @@
     {
      "uid": 7,
      "type": "t_mausoleu",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1344,
      "y": 1344,
      "z": 0,
@@ -2727,7 +3598,7 @@
     {
      "uid": 8,
      "type": "t_mausoleu",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 896,
      "y": 288,
      "z": 0,
@@ -2738,7 +3609,7 @@
     {
      "uid": 9,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 640,
      "y": 640,
      "z": 0,
@@ -2749,7 +3620,7 @@
     {
      "uid": 10,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1152,
      "y": 640,
      "z": 0,
@@ -2760,7 +3631,7 @@
     {
      "uid": 11,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 640,
      "y": 1152,
      "z": 0,
@@ -2771,7 +3642,7 @@
     {
      "uid": 12,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1152,
      "y": 1152,
      "z": 0,
@@ -2782,7 +3653,7 @@
     {
      "uid": 13,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 896,
      "y": 576,
      "z": 0,
@@ -2793,7 +3664,7 @@
     {
      "uid": 14,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 896,
      "y": 1216,
      "z": 0,
@@ -2804,7 +3675,7 @@
     {
      "uid": 15,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 576,
      "y": 896,
      "z": 0,
@@ -2815,7 +3686,7 @@
     {
      "uid": 16,
      "type": "t_lampiao",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1216,
      "y": 896,
      "z": 0,
@@ -2826,7 +3697,7 @@
     {
      "uid": 17,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 535.5,
      "y": 178.5,
      "z": 0,
@@ -2837,7 +3708,7 @@
     {
      "uid": 18,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1150.1,
      "y": 392.9,
      "z": 0,
@@ -2848,7 +3719,7 @@
     {
      "uid": 19,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1284.2,
      "y": 1123.7,
      "z": 0,
@@ -2859,7 +3730,7 @@
     {
      "uid": 20,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 794.5,
      "y": 1393.8,
      "z": 0,
@@ -2870,7 +3741,7 @@
     {
      "uid": 21,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 491.9,
      "y": 327.2,
      "z": 0,
@@ -2881,7 +3752,7 @@
     {
      "uid": 22,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1070.9,
      "y": 1608.8,
      "z": 0,
@@ -2892,7 +3763,7 @@
     {
      "uid": 23,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1333.1,
      "y": 458.5,
      "z": 0,
@@ -2903,7 +3774,7 @@
     {
      "uid": 24,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1476.9,
      "y": 1107.4,
      "z": 0,
@@ -2914,7 +3785,7 @@
     {
      "uid": 25,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 417.6,
      "y": 1167.2,
      "z": 0,
@@ -2925,7 +3796,7 @@
     {
      "uid": 26,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1677.5,
      "y": 1452.6,
      "z": 0,
@@ -2936,7 +3807,7 @@
     {
      "uid": 27,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 225.8,
      "y": 194.3,
      "z": 0,
@@ -2947,7 +3818,7 @@
     {
      "uid": 28,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1631.9,
      "y": 1541.3,
      "z": 0,
@@ -2958,7 +3829,7 @@
     {
      "uid": 29,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 294.4,
      "y": 476.9,
      "z": 0,
@@ -2969,7 +3840,7 @@
     {
      "uid": 30,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 610.4,
      "y": 1658.6,
      "z": 0,
@@ -2980,7 +3851,7 @@
     {
      "uid": 31,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1337,
      "y": 456.4,
      "z": 0,
@@ -2991,7 +3862,7 @@
     {
      "uid": 32,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 243.2,
      "y": 599.1,
      "z": 0,
@@ -3002,7 +3873,7 @@
     {
      "uid": 33,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1350.6,
      "y": 1488.8,
      "z": 0,
@@ -3013,7 +3884,7 @@
     {
      "uid": 34,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1127.4,
      "y": 1253.1,
      "z": 0,
@@ -3024,7 +3895,7 @@
     {
      "uid": 35,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1035.9,
      "y": 1377,
      "z": 0,
@@ -3035,7 +3906,7 @@
     {
      "uid": 36,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 540.1,
      "y": 665.1,
      "z": 0,
@@ -3046,7 +3917,7 @@
     {
      "uid": 37,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1674.3,
      "y": 1684.5,
      "z": 0,
@@ -3057,7 +3928,7 @@
     {
      "uid": 38,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1006.9,
      "y": 639.7,
      "z": 0,
@@ -3068,7 +3939,7 @@
     {
      "uid": 39,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 174.8,
      "y": 1048.9,
      "z": 0,
@@ -3079,7 +3950,7 @@
     {
      "uid": 40,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1265.2,
      "y": 137.5,
      "z": 0,
@@ -3090,7 +3961,7 @@
     {
      "uid": 41,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 567.5,
      "y": 1377.8,
      "z": 0,
@@ -3101,7 +3972,7 @@
     {
      "uid": 42,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1013.2,
      "y": 526.8,
      "z": 0,
@@ -3112,7 +3983,7 @@
     {
      "uid": 43,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1593.8,
      "y": 432.5,
      "z": 0,
@@ -3123,7 +3994,7 @@
     {
      "uid": 44,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 173.8,
      "y": 1357.4,
      "z": 0,
@@ -3134,7 +4005,7 @@
     {
      "uid": 45,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1695,
      "y": 1470.9,
      "z": 0,
@@ -3145,7 +4016,7 @@
     {
      "uid": 46,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1502.8,
      "y": 163.2,
      "z": 0,
@@ -3156,7 +4027,7 @@
     {
      "uid": 47,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1361.6,
      "y": 1557.1,
      "z": 0,
@@ -3167,7 +4038,7 @@
     {
      "uid": 48,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 785.6,
      "y": 736.8,
      "z": 0,
@@ -3178,7 +4049,7 @@
     {
      "uid": 49,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1311.8,
      "y": 132.1,
      "z": 0,
@@ -3189,7 +4060,7 @@
     {
      "uid": 50,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 586.9,
      "y": 1263.8,
      "z": 0,
@@ -3200,7 +4071,7 @@
     {
      "uid": 51,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 243.1,
      "y": 1238.3,
      "z": 0,
@@ -3211,7 +4082,7 @@
     {
      "uid": 52,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1648.1,
      "y": 1104.6,
      "z": 0,
@@ -3222,7 +4093,7 @@
     {
      "uid": 53,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 550.4,
      "y": 387.8,
      "z": 0,
@@ -3233,7 +4104,7 @@
     {
      "uid": 54,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 706.3,
      "y": 606.9,
      "z": 0,
@@ -3244,7 +4115,7 @@
     {
      "uid": 55,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1528.5,
      "y": 1215.7,
      "z": 0,
@@ -3255,7 +4126,7 @@
     {
      "uid": 56,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 279.8,
      "y": 555.6,
      "z": 0,
@@ -3266,7 +4137,7 @@
     {
      "uid": 57,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1306.2,
      "y": 1467.4,
      "z": 0,
@@ -3277,7 +4148,7 @@
     {
      "uid": 58,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1117.5,
      "y": 1062.7,
      "z": 0,
@@ -3288,7 +4159,7 @@
     {
      "uid": 59,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1450.4,
      "y": 809.9,
      "z": 0,
@@ -3299,7 +4170,7 @@
     {
      "uid": 60,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1612.9,
      "y": 184.1,
      "z": 0,
@@ -3310,7 +4181,7 @@
     {
      "uid": 61,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 252.2,
      "y": 570.6,
      "z": 0,
@@ -3321,7 +4192,7 @@
     {
      "uid": 62,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 464.4,
      "y": 367.8,
      "z": 0,
@@ -3332,7 +4203,7 @@
     {
      "uid": 63,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 644.5,
      "y": 193.9,
      "z": 0,
@@ -3343,7 +4214,7 @@
     {
      "uid": 64,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1659.2,
      "y": 1213.6,
      "z": 0,
@@ -3354,7 +4225,7 @@
     {
      "uid": 65,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 117.6,
      "y": 1613.9,
      "z": 0,
@@ -3365,7 +4236,7 @@
     {
      "uid": 66,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 207.7,
      "y": 1330.7,
      "z": 0,
@@ -3376,7 +4247,7 @@
     {
      "uid": 67,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 697.1,
      "y": 1030.8,
      "z": 0,
@@ -3387,7 +4258,7 @@
     {
      "uid": 68,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 310,
      "y": 196.3,
      "z": 0,
@@ -3398,7 +4269,7 @@
     {
      "uid": 69,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 492.1,
      "y": 1559.1,
      "z": 0,
@@ -3409,7 +4280,7 @@
     {
      "uid": 70,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 771.2,
      "y": 1525.2,
      "z": 0,
@@ -3420,7 +4291,7 @@
     {
      "uid": 71,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1228.3,
      "y": 562.1,
      "z": 0,
@@ -3431,7 +4302,7 @@
     {
      "uid": 72,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 695.6,
      "y": 1636.1,
      "z": 0,
@@ -3442,7 +4313,7 @@
     {
      "uid": 73,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1562.4,
      "y": 762.8,
      "z": 0,
@@ -3453,7 +4324,7 @@
     {
      "uid": 74,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 109.8,
      "y": 778.6,
      "z": 0,
@@ -3464,7 +4335,7 @@
     {
      "uid": 75,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1306.4,
      "y": 1355.5,
      "z": 0,
@@ -3475,7 +4346,7 @@
     {
      "uid": 76,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 152.8,
      "y": 525.7,
      "z": 0,
@@ -3486,7 +4357,7 @@
     {
      "uid": 77,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 130.6,
      "y": 1324.7,
      "z": 0,
@@ -3497,7 +4368,7 @@
     {
      "uid": 78,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 702.7,
      "y": 257.9,
      "z": 0,
@@ -3508,7 +4379,7 @@
     {
      "uid": 79,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1242.7,
      "y": 1422.2,
      "z": 0,
@@ -3519,7 +4390,7 @@
     {
      "uid": 80,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 815.9,
      "y": 1642.2,
      "z": 0,
@@ -3530,7 +4401,7 @@
     {
      "uid": 81,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 995.2,
      "y": 1534.5,
      "z": 0,
@@ -3541,7 +4412,7 @@
     {
      "uid": 82,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 675.6,
      "y": 1353.3,
      "z": 0,
@@ -3552,7 +4423,7 @@
     {
      "uid": 83,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1133.2,
      "y": 257.9,
      "z": 0,
@@ -3563,7 +4434,7 @@
     {
      "uid": 84,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 517.8,
      "y": 579.1,
      "z": 0,
@@ -3574,7 +4445,7 @@
     {
      "uid": 85,
      "type": "t_lapide",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1548.6,
      "y": 1268.3,
      "z": 0,
@@ -3585,7 +4456,7 @@
     {
      "uid": 86,
      "type": "t_lapide_cruz",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 612.8,
      "y": 1395.5,
      "z": 0,
@@ -3596,7 +4467,7 @@
     {
      "uid": 87,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 105.1,
      "y": 153.8,
      "z": 0,
@@ -3607,7 +4478,7 @@
     {
      "uid": 88,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 103.9,
      "y": 225.2,
      "z": 0,
@@ -3618,7 +4489,7 @@
     {
      "uid": 89,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1482.6,
      "y": 270.4,
      "z": 0,
@@ -3629,7 +4500,7 @@
     {
      "uid": 90,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1160.7,
      "y": 1392.5,
      "z": 0,
@@ -3640,7 +4511,7 @@
     {
      "uid": 91,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1668,
      "y": 1306.2,
      "z": 0,
@@ -3651,7 +4522,7 @@
     {
      "uid": 92,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 450.6,
      "y": 1603.7,
      "z": 0,
@@ -3662,7 +4533,7 @@
     {
      "uid": 93,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1650.2,
      "y": 1583.1,
      "z": 0,
@@ -3673,7 +4544,7 @@
     {
      "uid": 94,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 430.4,
      "y": 178.8,
      "z": 0,
@@ -3684,7 +4555,7 @@
     {
      "uid": 95,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 124.2,
      "y": 1340.8,
      "z": 0,
@@ -3695,7 +4566,7 @@
     {
      "uid": 96,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1559.6,
      "y": 518.7,
      "z": 0,
@@ -3706,7 +4577,7 @@
     {
      "uid": 97,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 290.3,
      "y": 1078.8,
      "z": 0,
@@ -3717,7 +4588,7 @@
     {
      "uid": 98,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1233.1,
      "y": 1253,
      "z": 0,
@@ -3728,7 +4599,7 @@
     {
      "uid": 99,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 406.2,
      "y": 156.8,
      "z": 0,
@@ -3739,7 +4610,7 @@
     {
      "uid": 100,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 100.7,
      "y": 1079.3,
      "z": 0,
@@ -3750,7 +4621,7 @@
     {
      "uid": 101,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1602,
      "y": 1142.9,
      "z": 0,
@@ -3761,7 +4632,7 @@
     {
      "uid": 102,
      "type": "t_arvore_morta",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1645,
      "y": 1117.5,
      "z": 0,
@@ -3772,7 +4643,7 @@
     {
      "uid": 103,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 128,
      "y": 128,
      "z": 0,
@@ -3783,7 +4654,7 @@
     {
      "uid": 104,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 192,
      "y": 96,
      "z": 0,
@@ -3794,7 +4665,7 @@
     {
      "uid": 105,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 96,
      "y": 224,
      "z": 0,
@@ -3805,7 +4676,7 @@
     {
      "uid": 106,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1664,
      "y": 128,
      "z": 0,
@@ -3816,7 +4687,7 @@
     {
      "uid": 107,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1600,
      "y": 96,
      "z": 0,
@@ -3827,7 +4698,7 @@
     {
      "uid": 108,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1664,
      "y": 1664,
      "z": 0,
@@ -3838,7 +4709,7 @@
     {
      "uid": 109,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 128,
      "y": 1664,
      "z": 0,
@@ -3849,7 +4720,7 @@
     {
      "uid": 110,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 192,
      "y": 1696,
      "z": 0,
@@ -3860,7 +4731,7 @@
     {
      "uid": 111,
      "type": "t_pinheiro",
-     "layer": "layer_47",
+     "layer": "layer_55",
      "x": 1600,
      "y": 1696,
      "z": 0,
@@ -3872,6 +4743,833 @@
    "viewHeight": 288,
    "music": "",
    "nextUid": 112
+  },
+  {
+   "id": "cripta",
+   "name": "Cripta dos Vigilantes",
+   "cols": 40,
+   "rows": 64,
+   "tileSize": 32,
+   "projection": "3d",
+   "bgColor": "#05040a",
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 58,
+    "distance": 9.5,
+    "fov": 50
+   },
+   "lighting": {
+    "sunYaw": 200,
+    "sunPitch": 60,
+    "sunIntensity": 0,
+    "ambient": 0.3,
+    "sunColor": "#ffffff",
+    "ambientColor": "#7a7090",
+    "shadows": false,
+    "pointShadows": false,
+    "reflections": false,
+    "ao": 0.8,
+    "sky": false,
+    "skyTop": "#000000",
+    "skyHorizon": "#06040a",
+    "fogStart": 8,
+    "fogEnd": 20
+   },
+   "level": 6,
+   "layers": [
+    {
+     "name": "Chão",
+     "kind": "tiles",
+     "tileset": "sheet_5",
+     "solid": false,
+     "id": "layer_58",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,3,3,3,3,3,3,3,3,3,3,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    },
+    {
+     "name": "Paredes",
+     "kind": "tiles",
+     "tileset": "sheet_5",
+     "solid": true,
+     "height3d": 2.2,
+     "id": "layer_59",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "oneWay": false,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4]
+    },
+    {
+     "name": "Objetos",
+     "kind": "objects",
+     "id": "layer_60",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "t_heroi",
+     "layer": "layer_60",
+     "x": 640,
+     "y": 1888,
+     "z": 0,
+     "flip": false,
+     "yaw": 180,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 512,
+     "y": 1760,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 752,
+     "y": 1760,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 416,
+     "y": 1120,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 848,
+     "y": 1120,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 416,
+     "y": 1360,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 848,
+     "y": 1360,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 8,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 96,
+     "y": 992,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 9,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 96,
+     "y": 1328,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 10,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 1168,
+     "y": 992,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 11,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 1168,
+     "y": 1328,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 12,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 224,
+     "y": 128,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 13,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 1040,
+     "y": 128,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 14,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 224,
+     "y": 720,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 15,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 1040,
+     "y": 720,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 16,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 608,
+     "y": 832,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 17,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 224,
+     "y": 416,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 18,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 1040,
+     "y": 416,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 19,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 416,
+     "y": 128,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 20,
+     "type": "t_candelabro",
+     "layer": "layer_60",
+     "x": 832,
+     "y": 128,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 21,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 480,
+     "y": 1184,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 22,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 768,
+     "y": 1184,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 23,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 480,
+     "y": 1312,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 24,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 768,
+     "y": 1312,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 25,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 320,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 26,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 944,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 27,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 320,
+     "y": 512,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 28,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 944,
+     "y": 512,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 29,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 448,
+     "y": 384,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 30,
+     "type": "t_coluna",
+     "layer": "layer_60",
+     "x": 816,
+     "y": 384,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 31,
+     "type": "t_sarcofago",
+     "layer": "layer_60",
+     "x": 992,
+     "y": 1024,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 32,
+     "type": "t_sarcofago",
+     "layer": "layer_60",
+     "x": 1072,
+     "y": 1024,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 33,
+     "type": "t_sarcofago",
+     "layer": "layer_60",
+     "x": 1152,
+     "y": 1024,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 34,
+     "type": "t_sarcofago",
+     "layer": "layer_60",
+     "x": 992,
+     "y": 1296,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 35,
+     "type": "t_sarcofago",
+     "layer": "layer_60",
+     "x": 1152,
+     "y": 1296,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 36,
+     "type": "t_bau",
+     "layer": "layer_60",
+     "x": 192,
+     "y": 1008,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 37,
+     "type": "t_bau",
+     "layer": "layer_60",
+     "x": 1072,
+     "y": 1296,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 38,
+     "type": "t_altar",
+     "layer": "layer_60",
+     "x": 624,
+     "y": 166.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 39,
+     "type": "t_altar_area",
+     "layer": "layer_60",
+     "x": 624,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 40,
+     "type": "t_area_chefe",
+     "layer": "layer_60",
+     "x": 624,
+     "y": 720,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 41,
+     "type": "t_aldric",
+     "layer": "layer_60",
+     "x": 624,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "yaw": 0,
+     "vars": {}
+    },
+    {
+     "uid": 42,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 583.2,
+     "y": 1803.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 294.12139,
+     "vars": {}
+    },
+    {
+     "uid": 43,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 553.2,
+     "y": 1805.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 320.691944,
+     "vars": {}
+    },
+    {
+     "uid": 44,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 617.9,
+     "y": 1763.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 234.621759,
+     "vars": {}
+    },
+    {
+     "uid": 45,
+     "type": "t_zumbi_c",
+     "layer": "layer_60",
+     "x": 620,
+     "y": 1248.3,
+     "z": 0,
+     "flip": false,
+     "yaw": 347.831267,
+     "vars": {}
+    },
+    {
+     "uid": 46,
+     "type": "t_zumbi_c",
+     "layer": "layer_60",
+     "x": 610.9,
+     "y": 1243.1,
+     "z": 0,
+     "flip": false,
+     "yaw": 339.682016,
+     "vars": {}
+    },
+    {
+     "uid": 47,
+     "type": "t_zumbi_c",
+     "layer": "layer_60",
+     "x": 621.9,
+     "y": 1230.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 111.333391,
+     "vars": {}
+    },
+    {
+     "uid": 48,
+     "type": "t_zumbi_c",
+     "layer": "layer_60",
+     "x": 607.6,
+     "y": 1207.9,
+     "z": 0,
+     "flip": false,
+     "yaw": 218.729411,
+     "vars": {}
+    },
+    {
+     "uid": 49,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 664.2,
+     "y": 1145.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 304.771633,
+     "vars": {}
+    },
+    {
+     "uid": 50,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 683.8,
+     "y": 1157,
+     "z": 0,
+     "flip": false,
+     "yaw": 245.286937,
+     "vars": {}
+    },
+    {
+     "uid": 51,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 600.8,
+     "y": 1112.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 352.808072,
+     "vars": {}
+    },
+    {
+     "uid": 52,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 169.9,
+     "y": 1126.3,
+     "z": 0,
+     "flip": false,
+     "yaw": 322.79808,
+     "vars": {}
+    },
+    {
+     "uid": 53,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 217.6,
+     "y": 1118.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 115.801611,
+     "vars": {}
+    },
+    {
+     "uid": 54,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 165.7,
+     "y": 1131.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 2.29423916,
+     "vars": {}
+    },
+    {
+     "uid": 55,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 194.5,
+     "y": 1134.5,
+     "z": 0,
+     "flip": false,
+     "yaw": 141.91539,
+     "vars": {}
+    },
+    {
+     "uid": 56,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 159.8,
+     "y": 1117.1,
+     "z": 0,
+     "flip": false,
+     "yaw": 11.8492682,
+     "vars": {}
+    },
+    {
+     "uid": 57,
+     "type": "t_esqueleto_c",
+     "layer": "layer_60",
+     "x": 230.2,
+     "y": 1174.2,
+     "z": 0,
+     "flip": false,
+     "yaw": 201.474698,
+     "vars": {}
+    },
+    {
+     "uid": 58,
+     "type": "t_cavaleiro_c",
+     "layer": "layer_60",
+     "x": 153.5,
+     "y": 1216.5,
+     "z": 0,
+     "flip": false,
+     "yaw": 43.0749942,
+     "vars": {}
+    },
+    {
+     "uid": 59,
+     "type": "t_carnical_c",
+     "layer": "layer_60",
+     "x": 1037.2,
+     "y": 1112.4,
+     "z": 0,
+     "flip": false,
+     "yaw": 99.1455424,
+     "vars": {}
+    },
+    {
+     "uid": 60,
+     "type": "t_carnical_c",
+     "layer": "layer_60",
+     "x": 1025.6,
+     "y": 1124.5,
+     "z": 0,
+     "flip": false,
+     "yaw": 235.34239,
+     "vars": {}
+    },
+    {
+     "uid": 61,
+     "type": "t_carnical_c",
+     "layer": "layer_60",
+     "x": 1051.7,
+     "y": 1149.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 128.902024,
+     "vars": {}
+    },
+    {
+     "uid": 62,
+     "type": "t_carnical_c",
+     "layer": "layer_60",
+     "x": 1060,
+     "y": 1177.6,
+     "z": 0,
+     "flip": false,
+     "yaw": 110.882366,
+     "vars": {}
+    },
+    {
+     "uid": 63,
+     "type": "t_espectro_c",
+     "layer": "layer_60",
+     "x": 1012,
+     "y": 1086.3,
+     "z": 0,
+     "flip": false,
+     "yaw": 136.500824,
+     "vars": {}
+    },
+    {
+     "uid": 64,
+     "type": "t_espectro_c",
+     "layer": "layer_60",
+     "x": 1084.7,
+     "y": 1053.1,
+     "z": 0,
+     "flip": false,
+     "yaw": 314.182072,
+     "vars": {}
+    },
+    {
+     "uid": 65,
+     "type": "t_cavaleiro_c",
+     "layer": "layer_60",
+     "x": 574.3,
+     "y": 899.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 159.695065,
+     "vars": {}
+    },
+    {
+     "uid": 66,
+     "type": "t_zumbi_c",
+     "layer": "layer_60",
+     "x": 605.1,
+     "y": 1538.8,
+     "z": 0,
+     "flip": false,
+     "yaw": 252.756319,
+     "vars": {}
+    },
+    {
+     "uid": 67,
+     "type": "t_zumbi_c",
+     "layer": "layer_60",
+     "x": 589.5,
+     "y": 1503.5,
+     "z": 0,
+     "flip": false,
+     "yaw": 220.414575,
+     "vars": {}
+    }
+   ],
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 68
   }
  ],
  "settings": {
@@ -4497,6 +6195,66 @@
     }
    ],
    "choices": []
+  },
+  {
+   "id": "dlg_aldric",
+   "name": "Aldric",
+   "choices": [],
+   "lines": [
+    {
+     "speaker": "Aldric",
+     "text": "Andarilho... então você também ouviu o sino."
+    },
+    {
+     "speaker": "Aldric",
+     "text": "Eu desci para reacender a Chama. Mas aqui no escuro uma voz me fez uma promessa: nunca mais perder ninguém."
+    },
+    {
+     "speaker": "Aldric",
+     "text": "Os mortos não morrem de novo, sabe? Eles só obedecem. É tão... silencioso.",
+     "choices": [
+      {
+       "text": "Aldric, essa voz está mentindo!",
+       "goto": "mente"
+      },
+      {
+       "text": "Os moradores precisam de você.",
+       "goto": "vila"
+      }
+     ]
+    },
+    {
+     "speaker": "Aldric",
+     "text": "Mentindo? Então prove. Mostre que a luz ainda queima.",
+     "id": "mente",
+     "end": true
+    },
+    {
+     "speaker": "Aldric",
+     "text": "Valtorre precisa de silêncio. E você está fazendo barulho demais.",
+     "id": "vila",
+     "end": true
+    }
+   ]
+  },
+  {
+   "id": "dlg_aldric_fim",
+   "name": "Aldric (fim)",
+   "choices": [],
+   "lines": [
+    {
+     "speaker": "Aldric",
+     "text": "A voz... se calou. Obrigado, andarilho."
+    },
+    {
+     "speaker": "Aldric",
+     "text": "A tocha benta ainda queima comigo. Leve-a ao altar... e reacenda a Chama."
+    },
+    {
+     "speaker": "Aldric",
+     "text": "E tome cuidado. A voz não era minha. Ela vem de mais fundo... do poço."
+    }
+   ]
   }
  ],
  "models": [
@@ -4647,6 +6405,46 @@
   },
   {
    "id": "model_35",
+   "file": "models/aldric.glb",
+   "name": "aldric"
+  },
+  {
+   "id": "model_36",
+   "file": "models/bau.glb",
+   "name": "bau"
+  },
+  {
+   "id": "model_37",
+   "file": "models/bau_aberto.glb",
+   "name": "bau_aberto"
+  },
+  {
+   "id": "model_38",
+   "file": "models/sarcofago.glb",
+   "name": "sarcofago"
+  },
+  {
+   "id": "model_39",
+   "file": "models/candelabro.glb",
+   "name": "candelabro"
+  },
+  {
+   "id": "model_40",
+   "file": "models/coluna.glb",
+   "name": "coluna"
+  },
+  {
+   "id": "model_41",
+   "file": "models/altar.glb",
+   "name": "altar"
+  },
+  {
+   "id": "model_42",
+   "file": "models/bolsa.glb",
+   "name": "bolsa"
+  },
+  {
+   "id": "model_43",
    "file": "models/nina.glb",
    "name": "nina"
   }
@@ -4901,8 +6699,167 @@
      "seconds": 5
     },
     {
+     "type": "csText",
+     "text": "Com a luz do dia, a porta da cripta range... e se abre.",
+     "seconds": 4
+    },
+    {
+     "type": "goToScene",
+     "scene": "cripta"
+    }
+   ]
+  },
+  {
+   "id": "cs_cripta",
+   "name": "Descida à cripta",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "csFade",
+     "mode": "out",
+     "color": "#000000",
+     "seconds": 0
+    },
+    {
+     "type": "csText",
+     "text": "Os degraus descem para o frio. Cheiro de cera velha e terra revirada.",
+     "seconds": 4
+    },
+    {
+     "type": "csFade",
+     "mode": "in",
+     "color": "#000000",
+     "seconds": 2
+    },
+    {
+     "type": "startQuest",
+     "quest": "q_cripta"
+    },
+    {
+     "type": "message",
+     "text": "Encontre Aldric no altar dos Vigilantes. Baús guardam equipamentos.",
+     "seconds": 5
+    }
+   ]
+  },
+  {
+   "id": "cs_aldric",
+   "name": "Encontro com Aldric",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "setGlobal",
+     "name": "encontrou_aldric",
+     "value": 1
+    },
+    {
+     "type": "csCamera",
+     "target": "object",
+     "object": "t_aldric",
+     "zoom": 1.5,
+     "seconds": 2,
+     "wait": true
+    },
+    {
+     "type": "cameraShake",
+     "intensity": 3,
+     "seconds": 1
+    },
+    {
+     "type": "csDialog",
+     "dialog": "dlg_aldric"
+    },
+    {
+     "type": "csCamera",
+     "target": "back",
+     "zoom": 1,
+     "seconds": 1,
+     "wait": true
+    },
+    {
+     "type": "message",
+     "text": "Aldric, o Vigilante Caído",
+     "seconds": 3
+    }
+   ]
+  },
+  {
+   "id": "cs_vitoria",
+   "name": "Aldric libertado",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "slowMotion",
+     "speed": 0.25,
+     "seconds": 2
+    },
+    {
+     "type": "cameraShake",
+     "intensity": 6,
+     "seconds": 1.2
+    },
+    {
+     "type": "wait",
+     "seconds": 1.5
+    },
+    {
+     "type": "csDialog",
+     "dialog": "dlg_aldric_fim"
+    },
+    {
+     "type": "message",
+     "text": "Leve a tocha benta ao altar.",
+     "seconds": 4
+    }
+   ]
+  },
+  {
+   "id": "cs_final",
+   "name": "A Chama reacesa",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "setGlobal",
+     "name": "chama_acesa",
+     "value": 1
+    },
+    {
+     "type": "csCamera",
+     "target": "object",
+     "object": "t_altar",
+     "zoom": 1.6,
+     "seconds": 2,
+     "wait": true
+    },
+    {
+     "type": "cameraShake",
+     "intensity": 2,
+     "seconds": 1
+    },
+    {
+     "type": "csText",
+     "text": "A Chama do Selo volta a arder, azul e fria como o luar.",
+     "seconds": 4
+    },
+    {
+     "type": "csFade",
+     "mode": "out",
+     "color": "#000000",
+     "seconds": 2
+    },
+    {
+     "type": "csText",
+     "text": "Em Valtorre, pela primeira vez em sete noites, os sinos ficam em silêncio.",
+     "seconds": 5
+    },
+    {
+     "type": "csText",
+     "text": "Mas no fundo do poço, alguém ainda chama o nome de Nina...",
+     "seconds": 5
+    },
+    {
      "type": "endGame",
-     "text": "Fim da Etapa 2 — a descida à cripta vem a seguir."
+     "text": "Fim do Ato I — Cinzas de Valtorre"
     }
    ]
   }
@@ -5039,6 +6996,12 @@
    }
   ],
   "enemyPerLevel": 0.08,
+  "loot": {
+   "enabled": true,
+   "chance": 0.025,
+   "dropType": "t_saque",
+   "autoEquip": true
+  },
   "enemyHpPow": 1.42,
   "enemyAtkPow": 1.32,
   "enemyExpPow": 1.15,

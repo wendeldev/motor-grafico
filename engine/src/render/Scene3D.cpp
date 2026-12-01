@@ -443,9 +443,12 @@ void buildSkillFx3D(const World& w, const View3D& view, DrawList3D& out) {
             continue;
         }
         if (f.projectile) {
-            billboard(f.x, f.y, hgt + 20, std::max(14.f, f.radius * 2.2f), Color(c.r, c.g, c.b, 0.95f));
-            billboard(f.x - f.vx * 0.03f, f.y - f.vy * 0.03f, hgt + 20, std::max(10.f, f.radius * 1.5f), Color(c.r, c.g, c.b, 0.5f));
-            billboard(f.x - f.vx * 0.06f, f.y - f.vy * 0.06f, hgt + 20, std::max(7.f, f.radius), Color(c.r, c.g, c.b, 0.25f));
+            // Tiro: bola de luz com rastro (tamanho limitado: o raio de acerto de tiros de chefe é bem maior que o desenho).
+            float sz = clampf(f.radius * 2.2f, 14.f, 34.f);
+            if (f.hostile) c = Color(0.75f, 0.3f, 1.f, 1);   // sombra roxa
+            billboard(f.x, f.y, hgt + 20, sz, Color(c.r, c.g, c.b, 0.95f));
+            billboard(f.x - f.vx * 0.03f, f.y - f.vy * 0.03f, hgt + 20, sz * 0.7f, Color(c.r, c.g, c.b, 0.5f));
+            billboard(f.x - f.vx * 0.06f, f.y - f.vy * 0.06f, hgt + 20, sz * 0.45f, Color(c.r, c.g, c.b, 0.25f));
             continue;
         }
         if (f.orbit) {
@@ -502,6 +505,26 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
                 vis = sx > -mx && sx < view.vw + mx && sy > -my && sy < view.vh + my;
             }
             if (!vis && !w.previewClock) continue;
+        }
+        // Saque no chão: feixe de luz em pé + anel no chão, na cor da raridade (mais alto nos raros).
+        if (auto sv = in.vars.find("saque"); sv != in.vars.end()) {
+            auto var = [&](const char* k, double d) { auto it = in.vars.find(k); return it == in.vars.end() ? d : it->second; };
+            Color c((float)var("corR", 1), (float)var("corG", 1), (float)var("corB", 1), 1);
+            float rar = (float)var("raridade", 0);
+            float pulse = 0.75f + 0.25f * std::sin(w.time * 4.f + in.uid);
+            int glowT = out.texture(kBuiltinParticle), ringT = out.texture(kBuiltinRing);
+            Material3D add;
+            add.additive = true;
+            float hgt = 70.f + 45.f * rar, wid = 9.f + 3.f * rar;
+            Vec3 b0 = World::to3D(in.x, in.y, gz + 2), side = right * (wid * 0.5f);
+            Vec3 up(0, 0, hgt);
+            out.quad(glowT, true, b0 - side, b0 + side, b0 + side + up, b0 - side + up, 0.f, 0.5f, 1.f, 0.5f,
+                     Color(c.r, c.g, c.b, 0.55f * pulse), Vec3(0, 0, 1), false, false, nullptr, &add);
+            float rr = 14.f + 4.f * rar;
+            float z = gz + 1.2f;
+            out.quad(ringT, true, World::to3D(in.x - rr, in.y + rr, z), World::to3D(in.x + rr, in.y + rr, z),
+                     World::to3D(in.x + rr, in.y - rr, z), World::to3D(in.x - rr, in.y - rr, z), 0, 0, 1, 1,
+                     Color(c.r, c.g, c.b, 0.8f * pulse), Vec3(0, 0, 1), false, false, nullptr, &add);
         }
         // Com sombras reais, modelos e sprites projetam a própria sombra: sem a sombra redonda.
         bool realShadow = out.lighting.shadows || !out.lighting.shadowLights.empty();

@@ -459,6 +459,84 @@ def mausoleu(pasta):
     salvar(m, pasta, "mausoleu", 3.6)
 
 
+# ------------------------------------------------------------------ cripta e chefe (Etapa 3)
+
+def bau(pasta, nome, aberto=False):
+    m = Modelo()
+    mt = mat_padrao(m)
+    ouro = m.material("ouro", (0.85, 0.65, 0.2), rugosidade=0.35, metal=0.9)
+    n = m.no(nome)
+    n.caixa(mt["madeira"], (0, 0.32, 0), (1.1, 0.64, 0.7))
+    for x in (-0.5, 0.5):
+        n.caixa(ouro, (x, 0.32, 0), (0.08, 0.66, 0.74))
+    if aberto:
+        n.caixa(mt["madeira"], (0, 0.85, -0.42), (1.1, 0.5, 0.1))
+        n.caixa(mt["janela"], (0, 0.6, 0), (0.95, 0.06, 0.55))   # brilho dentro
+    else:
+        n.caixa(mt["madeira_escura"], (0, 0.72, 0), (1.14, 0.18, 0.74))
+        n.caixa(ouro, (0, 0.5, 0.36), (0.18, 0.22, 0.04))
+    salvar(m, pasta, nome, 1.1 if aberto else 0.82)
+
+
+def sarcofago(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("sarcofago")
+    n.caixa(mt["pedra_escura"], (0, 0.35, 0), (1.0, 0.7, 2.2))
+    n.caixa(mt["pedra"], (0, 0.78, 0), (0.9, 0.16, 2.1))
+    n.caixa(mt["pedra_clara"], (0, 0.9, 0.2), (0.35, 0.1, 1.2))   # a figura deitada na tampa
+    n.esfera(mt["pedra_clara"], (0, 0.95, -0.55), 0.16, detalhe=0)
+    salvar(m, pasta, "sarcofago", 1.1)
+
+
+def candelabro(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("candelabro")
+    n.cilindro(mt["ferro"], (0, 0, 0), 0.25, 0.08, lados=6)
+    n.cilindro(mt["ferro"], (0, 0.08, 0), 0.05, 1.5, lados=6)
+    for x in (-0.25, 0, 0.25):
+        n.cilindro(mt["reboco"], (x, 1.55, 0), 0.04, 0.22, lados=5)
+        n.cilindro(mt["janela"], (x, 1.77, 0), 0.03, 0.08, lados=4, raio_topo=0.0)
+    n.caixa(mt["ferro"], (0, 1.55, 0), (0.6, 0.04, 0.06))
+    salvar(m, pasta, "candelabro", 1.85)
+
+
+def coluna(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("coluna")
+    n.caixa(mt["pedra_escura"], (0, 0.15, 0), (0.9, 0.3, 0.9))
+    n.cilindro(mt["pedra"], (0, 0.3, 0), 0.32, 3.0, lados=8)
+    n.caixa(mt["pedra_escura"], (0, 3.45, 0), (0.9, 0.3, 0.9))
+    salvar(m, pasta, "coluna", 3.6)
+
+
+def altar(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("altar")
+    n.caixa(mt["pedra_escura"], (0, 0.15, 0), (3.4, 0.3, 2.2))
+    n.caixa(mt["pedra"], (0, 0.6, 0), (2.2, 0.6, 1.2))
+    n.cilindro(mt["ferro"], (0, 0.9, 0), 0.45, 0.4, lados=8, raio_topo=0.6)   # o braseiro da Chama
+    n.cilindro(mt["pedra_escura"], (0, 1.28, 0), 0.55, 0.03, lados=8)
+    for x in (-1.3, 1.3):
+        n.cilindro(mt["pedra_clara"], (x, 0.3, -0.7), 0.18, 2.4, lados=6)
+        n.caixa(mt["runa"], (x, 2.0, -0.52), (0.12, 0.35, 0.04))
+    salvar(m, pasta, "altar", 2.7)
+
+
+def bolsa(pasta):
+    m = Modelo()
+    couro = m.material("couro", (0.45, 0.3, 0.16))
+    brilho = m.material("brilho", (1.0, 0.9, 0.5), rugosidade=0.3, emissivo=(0.9, 0.7, 0.2))
+    n = m.no("bolsa")
+    n.esfera(couro, (0, 0.22, 0), 0.24, detalhe=0, achatar=0.9)
+    n.cilindro(couro, (0, 0.38, 0), 0.08, 0.12, lados=5)
+    n.caixa(brilho, (0.1, 0.42, 0.1), (0.06, 0.06, 0.06))
+    salvar(m, pasta, "bolsa", 0.5)
+
+
 def main(pasta):
     os.makedirs(pasta, exist_ok=True)
     casa(pasta, "casa_a")
@@ -498,6 +576,15 @@ def main(pasta):
                altura=1.35, largura=1.2, armadura=(0.3, 0.3, 0.34), arma=True)
     gema(pasta)
     mausoleu(pasta)
+    morto_vivo(pasta, "aldric", corpo=(0.12, 0.11, 0.15), pele=(0.42, 0.38, 0.48), olhos=(0.75, 0.3, 1.0), altura=1.55,
+               largura=1.35, armadura=(0.16, 0.14, 0.2), arma=True, capuz=(0.1, 0.08, 0.12))
+    bau(pasta, "bau")
+    bau(pasta, "bau_aberto", aberto=True)
+    sarcofago(pasta)
+    candelabro(pasta)
+    coluna(pasta)
+    altar(pasta)
+    bolsa(pasta)
     personagem(pasta, "nina", roupa=(0.62, 0.14, 0.14), cabelo=(0.55, 0.32, 0.12), saia=True, altura=0.62, largura=0.8)
     with open(os.path.join(pasta, "alturas.json"), "w") as f:
         import json
