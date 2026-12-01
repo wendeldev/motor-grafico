@@ -385,10 +385,14 @@ public class EditorActivity extends Activity {
 
     private void artMenu() {
         List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("📚", "Biblioteca grátis", "Personagens, inimigos, itens, blocos, fundos, sons e músicas "
+                + "prontos: um toque e já estão no jogo.", new Runnable() { @Override public void run() { new LibraryDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🖼", "Imagens (sprites)", "Traga desenhos de personagens, blocos e cenários (PNG/JPG) "
                 + "ou desenhe em pixel art.", new Runnable() { @Override public void run() { new SpritesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🎞", "Animações", "Junte quadros para o personagem andar, pular e atacar.",
                 new Runnable() { @Override public void run() { new AnimationsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🦴", "Animação por ossos", "Personagem de peças que giram (braços, pernas): anima sem "
+                + "desenhar cada quadro. Tem boneco pronto.", new Runnable() { @Override public void run() { new SkeletonsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🔊", "Sons e música", "Importe áudios ou crie efeitos sonoros sem arquivo.",
                 new Runnable() { @Override public void run() { new SoundsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🎬", "Vídeos", "Abertura, cenas e final em vídeo (MP4), tocados por uma regra.",
@@ -997,7 +1001,7 @@ public class EditorActivity extends Activity {
         JSONArray types = Proj.list(project, "objectTypes");
         if (types.length() == 0)
             rightPanel.addView(Ui.hint(this, "Ainda não há personagens nem objetos neste jogo. Crie o primeiro em "
-                    + "\"+ Novo objeto…\" (herói, inimigo, moeda...)."));
+                    + "\"+ Novo objeto…\" (herói, inimigo, moeda...) ou pegue prontos em 🎨 Arte → 📚 Biblioteca grátis."));
         String current = state.optString("placeType");
         for (int i = 0; i < types.length(); i++) {
             final JSONObject t = types.optJSONObject(i);

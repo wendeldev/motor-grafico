@@ -45,6 +45,32 @@ struct SheetRT {
     Rect frameRect(int frame) const;
 };
 
+// Animação 2D por ossos: peças recortadas de uma imagem (um quadro da folha cada), presas em ossos que giram em
+// volta do pino. Animações por quadros-chave (giro e deslocamento por osso), ligadas aos estados do personagem.
+struct BoneRT {
+    std::string name;
+    int parent = -1;
+    float x = 0, y = 0, rot = 0;      // posição do pino em relação ao pino do pai (px) e giro de descanso (graus)
+    int frame = 0;                    // peça: quadro da folha
+    float px = 0, py = 0;             // ponto da peça que fica no pino (px dentro do quadro)
+    int z = 0;                        // ordem de desenho (maior = na frente)
+};
+struct BoneKey { float t = 0, rot = 0, x = 0, y = 0; };
+struct SkelAnimRT {
+    std::string id, name;
+    float length = 1;
+    bool loop = true;
+    std::vector<std::vector<BoneKey>> tracks;   // por osso (vazio = parado)
+};
+struct SkeletonRT {
+    std::string id;
+    int sheet = -1;
+    std::vector<BoneRT> bones;        // pai sempre antes do filho
+    std::vector<SkelAnimRT> anims;
+};
+// Pose de um osso: pino no mundo (relativo aos pés do objeto, px) e giro (radianos).
+struct BonePose { float x = 0, y = 0, rot = 0; };
+
 struct AnimRT {
     std::string id;
     int sheet = -1;
@@ -254,6 +280,9 @@ struct TypeRT {
     // Sons automáticos do tipo (arquivos já resolvidos): ao levar dano, ao morrer, ao atacar e ao ser pego.
     std::string hurtSound, deathSound, attackSound, pickupSound;
     // Corpo físico (caixas que giram, bolas): o motor de física move o objeto (Physics.cpp).
+    int skeleton = -1;               // animação por ossos (índice em World::skeletons); -1 = sprite normal
+    int skelAnims[16];               // animação do esqueleto por estado (-1 = a de "parado")
+    float skelScale = 1;
     bool physics = false;
     struct PhysP { bool circle = false, fixedRotation = false; float density = 1, friction = 0.5f, bounce = 0.1f, gravity = 1, damping = 0.1f; } phy;
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
@@ -609,6 +638,9 @@ public:
     const std::string& dir() const { return dir_; }
     std::vector<SheetRT> sheets;
     std::vector<AnimRT> anims;
+    std::vector<SkeletonRT> skeletons;
+    // Pose do esqueleto de um objeto no instante dele (ossos na mesma ordem do esqueleto).
+    void skeletonPose(const Instance& in, std::vector<BonePose>& out) const;
     std::vector<TypeRT> types;
     std::vector<LayerRT> layers;
     std::vector<Instance> instances;

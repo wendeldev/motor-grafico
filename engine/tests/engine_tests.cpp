@@ -5393,6 +5393,182 @@ static void testNavMesh3D() {
     }
 }
 
+// Animação 2D por ossos: pose ligada ao pai, quadros-chave suaves, estados, espelhar, uma peça desenhada por osso.
+static void testSkeleton2D() {
+    std::string dir = g_out + "/ossos", err;
+    makeDirs(dir + "/images");
+    {   // folha de peças 4 x 32x32: tronco, cabeça, braço, perna
+        std::vector<uint8_t> px(128 * 32 * 4, 0);
+        for (int y = 4; y < 28; ++y) for (int x = 0; x < 128; ++x) if (x % 32 > 8 && x % 32 < 24) { size_t i = (size_t)(y * 128 + x) * 4; px[i] = 200; px[i + 3] = 255; }
+        writePng(dir + "/images/pecas.png", 128, 32, px.data());
+    }
+    Json p = newProject("ossos");
+    normalizeProject(p);
+    Json sh = Json::object();
+    sh["id"] = "pecas"; sh["name"] = "peças"; sh["file"] = "images/pecas.png"; sh["frameW"] = 32; sh["frameH"] = 32;
+    p["sheets"].push(sh);
+    p["skeletons"] = Json::parse(R"([{"id":"boneco","name":"Boneco","sheet":"pecas","bones":[
+        {"name":"tronco","parent":-1,"x":0,"y":-40,"frame":0,"px":16,"py":16,"z":1},
+        {"name":"cabeça","parent":0,"x":0,"y":-22,"frame":1,"px":16,"py":24,"z":2},
+        {"name":"braço","parent":0,"x":6,"y":-10,"frame":2,"px":16,"py":4,"z":3},
+        {"name":"perna","parent":0,"x":0,"y":14,"frame":3,"px":16,"py":4,"z":0}],
+      "anims":[{"id":"parado","name":"Parado","length":2,"loop":true,"tracks":[{"bone":1,"keys":[{"t":0,"rot":0},{"t":1,"rot":5}]}]},
+               {"id":"andar","name":"Andar","length":1,"loop":true,"tracks":[{"bone":2,"keys":[{"t":0,"rot":-40},{"t":0.5,"rot":40}]},
+                                                                           {"bone":3,"keys":[{"t":0,"rot":30},{"t":0.5,"rot":-30}]}]}]}])");
+    std::string hero = addPresetType(p, "platformPlayer", "Boneco", "", 0);
+    Json& ht = *findById(p["objectTypes"], hero);
+    ht["skeleton"] = "boneco";
+    ht["skelAnims"] = Json::parse(R"({"idle":"parado","walk":"andar"})");
+    Json& sc = p["scenes"][0];
+    for (int c = 0; c < 40; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+    sc["layers"][1]["solid"] = true;
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = hero; in["layer"] = layer; in["x"] = 200; in["y"] = 320;
+    sc["instances"].push(in);
+    normalizeProject(p);
+    World w;
+    CHECK(w.init(p, dir, true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(800, 450);
+    CHECK(w.types[0].skeleton == 0 && w.skeletons[0].bones.size() == 4 && w.skeletons[0].anims.size() == 2);
+    stepN(w, 30);
+    std::vector<BonePose> pose;
+    w.skeletonPose(w.instances[0], pose);
+    CHECK(pose.size() == 4);
+    // Cabeça presa ao tronco: a 22 px do pino do tronco, seja qual for o giro.
+    float d = std::hypot(pose[1].x - pose[0].x, pose[1].y - pose[0].y);
+    CHECK_NEAR(d, 22, 0.01);
+    // Andando: o braço balança (no começo e no meio do passo o giro é bem diferente).
+    w.setInput(In_Right, true);
+    stepN(w, 3);
+    Instance& h = w.instances[0];
+    CHECK(h.state == AnimState::Walk);
+    h.stateTime = 0;
+    w.skeletonPose(h, pose);
+    float a0 = pose[2].rot;
+    h.stateTime = 0.5f;
+    w.skeletonPose(h, pose);
+    float a1 = pose[2].rot;
+    std::printf("ossos: braço de %.0f° a %.0f° no passo\n", a0 * 57.3f, a1 * 57.3f);
+    CHECK_NEAR(a1 - a0, 80 * 3.14159265 / 180, 0.02);
+    // Virado para a esquerda: tudo espelhado.
+    h.stateTime = 0.25f;
+    w.skeletonPose(h, pose);
+    float rx = pose[2].x;
+    h.facingLeft = true;
+    w.skeletonPose(h, pose);
+    CHECK_NEAR(pose[2].x, -rx, 0.01);
+    // Desenho: uma peça por osso, giradas.
+    DrawList dl;
+    RenderOptions o;
+    buildSceneDrawList(w, w.camera, 800, 450, o, dl);
+    int parts = 0;
+    for (auto& q : dl.quads) parts += q.tex >= 0 && dl.textures[(size_t)q.tex].find("pecas.png") != std::string::npos;
+    CHECK(parts == 4);
+}
+
+// Biblioteca grátis: um jogo montado só com ela (como o botão "Adicionar" do editor) carrega, anima e funciona.
+static void testLibraryGame() {
+    std::string lib = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets/biblioteca/", data, err;
+    CHECK(readTextFile(lib + "indice.json", data));
+    Json idx = Json::parse(data);
+    std::string dir = g_out + "/biblioteca_jogo";
+    makeDirs(dir + "/images");
+    makeDirs(dir + "/sounds");
+    Json p = newProject("Jogo da biblioteca");
+    normalizeProject(p);
+    Json& sc = p["scenes"][0];
+    std::string hero, coin;
+    auto find = [&](const std::string& id) -> const Json* {
+        for (auto& it : idx["itens"].items()) if (it.getStr("id") == id) return &it;
+        return nullptr;
+    };
+    for (const char* id : {"heroi_azul", "slime_verde", "morcego", "moeda", "blocos_floresta", "fundo_dia", "som_pulo"}) {
+        const Json* it = find(id);
+        CHECK(it != nullptr);
+        if (!it) return;
+        std::string file = it->getStr("arquivo"), name = file.substr(file.rfind('/') + 1), bytes;
+        readTextFile(lib + file, bytes);
+        bool som = it->getBool("som", false);
+        writeTextFile(dir + (som ? "/sounds/" : "/images/") + name, bytes);
+        if (som) {
+            Json snd = Json::object(); snd["id"] = "snd_pulo"; snd["name"] = it->getStr("nome"); snd["file"] = "sounds/" + name;
+            p["sounds"].push(snd);
+            continue;
+        }
+        Json sh = Json::object();
+        std::string sid = std::string("sheet_") + id;
+        sh["id"] = sid; sh["name"] = it->getStr("nome"); sh["file"] = "images/" + name;
+        sh["frameW"] = it->getInt("frameW"); sh["frameH"] = it->getInt("frameH");
+        if (it->getBool("tileset", false)) {
+            sh["tileCollision"] = it->get("colisao");
+            Json t = it->get("terreno"); t["id"] = "terreno_" + sid;
+            sh["autotiles"] = Json::array(); sh["autotiles"].push(t);
+        }
+        p["sheets"].push(sh);
+        if (it->getBool("tileset", false)) { sc["layers"][1]["tileset"] = sid; continue; }
+        if (it->getBool("fundo", false)) {   // como o LibraryDialog: cobre a altura da tela, com paralaxe
+            sc["layers"][0]["sheet"] = sid;
+            sc["layers"][0]["scale"] = sc.getNum("viewHeight", 288) / it->getInt("frameH");
+            sc["layers"][0]["parallaxX"] = 0.3; sc["layers"][0]["parallaxY"] = 0.0;
+            continue;
+        }
+        std::string tid = addPresetType(p, it->getStr("preset"), it->getStr("nome"), sid, 0);
+        Json& t = *findById(p["objectTypes"], tid);
+        t["w"] = it->getInt("w", 16); t["h"] = it->getInt("h", 16);
+        for (auto& m : it->get("anims").members()) {
+            Json an = Json::object();
+            std::string aid = tid + "_" + m.first;
+            an["id"] = aid; an["name"] = aid; an["sheet"] = sid; an["frames"] = m.second.get("frames");
+            an["fps"] = m.second.getNum("fps", 8); an["loop"] = m.second.getBool("loop", true);
+            p["animations"].push(an);
+            t["anims"][m.first] = aid;
+        }
+        if (it->getBool("voa", false)) t["behaviors"][0]["gravity"] = 0;
+        if (std::string(id) == "heroi_azul") hero = tid;
+        if (std::string(id) == "moeda") coin = tid;
+    }
+    Json r = Json::object();
+    r["id"] = "ev_moeda"; r["name"] = "Pegar moeda"; r["enabled"] = true; r["scene"] = "";
+    r["trigger"] = Json::object(); r["trigger"]["type"] = "collision"; r["trigger"]["a"] = hero; r["trigger"]["b"] = coin;
+    r["conditions"] = Json::array();
+    r["actions"] = Json::parse(R"([{"type":"addItem","item":"moeda","amount":1},{"type":"destroy","target":"other"}])");
+    p["events"].push(r);
+    for (int c = 0; c < 40; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+    sc["layers"][1]["solid"] = true;
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    int uid = 1;
+    auto put = [&](const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid++; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+    };
+    put(hero, 100, 320);
+    for (int k = 0; k < 3; ++k) put(coin, 160 + k * 40, 320);
+    for (auto& t : p["objectTypes"].items()) if (t.getStr("name") == "Slime verde") put(t.getStr("id"), 600, 320);
+    normalizeProject(p);
+    CHECK(saveProject(dir, p, err));
+    World w;
+    CHECK(w.init(p, dir, true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(960, 540);
+    stepN(w, 30);
+    Instance* h = firstOf(w, "Herói azul");
+    CHECK(h && h->onGround);
+    // Herói anda e pega as moedas.
+    w.setInput(In_Right, true);
+    stepN(w, 90);
+    CHECK(w.varValue("item:moeda") == 3);
+    // Tudo desenhado com as imagens da biblioteca (herói animado, blocos, fundo).
+    DrawList dl;
+    RenderOptions o;
+    buildSceneDrawList(w, w.camera, 960, 540, o, dl);
+    int fromLib = 0;
+    for (auto& t : dl.textures) fromLib += t.find("/images/") != std::string::npos;
+    std::printf("biblioteca: jogo com %zu tipos, %d moedas pegas, %d imagens da biblioteca na tela\n", w.types.size(),
+                (int)w.varValue("item:moeda"), fromLib);
+    CHECK(fromLib >= 3 && h->state == AnimState::Walk);
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5596,6 +5772,8 @@ int main(int argc, char** argv) {
         {"Depurador: regras, câmera lenta, caixas", testDebugger},
         {"Telas de interface (botões, textos, barras)", testUiScreens},
         {"Malha de navegação 3D (escada, beirada, ponte)", testNavMesh3D},
+        {"Animação 2D por ossos", testSkeleton2D},
+        {"Biblioteca grátis: jogo montado com ela", testLibraryGame},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

@@ -40,6 +40,9 @@ javac -encoding UTF-8 -d build-jni/autoq \
   android/runtime/src/main/java/com/motorgrafico/runtime/AutoQuality.java engine/tests/input/AutoQualityTest.java
 java -cp build-jni/autoq AutoQualityTest
 
+echo "== Biblioteca grátis (arte e sons do editor)"
+python3 tools/biblioteca/verificar.py
+
 echo "== Baixar do Claude / Enviar ao Claude (GitHub falso)"
 javac -encoding UTF-8 -nowarn -d build-jni/cloud \
   android/editor/src/main/java/com/motorgrafico/editor/CloudSync.java engine/tests/cloud/CloudSyncTest.java

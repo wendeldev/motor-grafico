@@ -99,6 +99,18 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));
+    o.skeleton = -1;
+    for (int k = 0; k < 16; ++k) o.skelAnims[k] = -1;
+    for (size_t k = 0; k < skeletons.size(); ++k)
+        if (!t.getStr("skeleton").empty() && skeletons[k].id == t.getStr("skeleton")) o.skeleton = (int)k;
+    o.skelScale = std::max(0.05f, f(t, "skeletonScale", 1));
+    if (o.skeleton >= 0) {
+        const SkeletonRT& sk = skeletons[(size_t)o.skeleton];
+        for (int st = 0; st < 16 && st <= (int)AnimState::Climb; ++st) {
+            std::string id = t.get("skelAnims").getStr(animStateName((AnimState)st));
+            for (size_t k = 0; k < sk.anims.size(); ++k) if (!id.empty() && sk.anims[k].id == id) o.skelAnims[st] = (int)k;
+        }
+    }
     o.comboAnims[0] = animIndex(t.get("anims").getStr("attack2"));
     o.comboAnims[1] = animIndex(t.get("anims").getStr("attack3"));
     for (auto& m : t.get("vars").members()) o.vars[m.first] = m.second.num();
@@ -330,6 +342,43 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         r.fps = std::max(0.1f, f(a, "fps", 8));
         r.loop = a.getBool("loop", true);
         anims.push_back(r);
+    }
+    skeletons.clear();
+    for (auto& sk : p.get("skeletons").items()) {
+        SkeletonRT r;
+        r.id = sk.getStr("id");
+        r.sheet = sheetIndex(sk.getStr("sheet"));
+        const Json& bs = sk.get("bones");
+        for (size_t i = 0; i < bs.size(); ++i) {
+            const Json& b = bs[i];
+            BoneRT o;
+            o.name = b.getStr("name");
+            o.parent = b.getInt("parent", -1);
+            if (o.parent >= (int)i) o.parent = -1;   // pai precisa vir antes
+            o.x = f(b, "x", 0); o.y = f(b, "y", 0); o.rot = f(b, "rot", 0);
+            o.frame = b.getInt("frame", 0);
+            o.px = f(b, "px", 0); o.py = f(b, "py", 0);
+            o.z = b.getInt("z", (int)i);
+            r.bones.push_back(o);
+        }
+        for (auto& a : sk.get("anims").items()) {
+            SkelAnimRT an;
+            an.id = a.getStr("id");
+            an.name = a.getStr("name");
+            an.length = std::max(0.05f, f(a, "length", 1));
+            an.loop = a.getBool("loop", true);
+            an.tracks.assign(r.bones.size(), {});
+            for (auto& tr : a.get("tracks").items()) {
+                int bi = tr.getInt("bone", -1);
+                if (bi < 0 || bi >= (int)r.bones.size()) continue;
+                for (auto& k : tr.get("keys").items())
+                    an.tracks[(size_t)bi].push_back(BoneKey{f(k, "t", 0), f(k, "rot", 0), f(k, "x", 0), f(k, "y", 0)});
+                std::sort(an.tracks[(size_t)bi].begin(), an.tracks[(size_t)bi].end(),
+                          [](const BoneKey& x, const BoneKey& y) { return x.t < y.t; });
+            }
+            r.anims.push_back(an);
+        }
+        skeletons.push_back(r);
     }
     const Json& tl = p.get("objectTypes");
     types.resize(tl.size());
@@ -737,6 +786,67 @@ bool World::loadScene(const std::string& id, std::string& err) {
     snapCamera();
     err.clear();
     return true;
+}
+
+// ------------------------------------------------------------------ animação por ossos
+
+void World::skeletonPose(const Instance& in, std::vector<BonePose>& out) const {
+    out.clear();
+    const TypeRT& t = types[(size_t)in.type];
+    if (t.skeleton < 0) return;
+    const SkeletonRT& sk = skeletons[(size_t)t.skeleton];
+    int ai = t.skelAnims[(int)in.state];
+    if (ai < 0 && in.state == AnimState::Fall) ai = t.skelAnims[(int)AnimState::Jump];
+    if (ai < 0) ai = t.skelAnims[(int)AnimState::Idle];
+    if (ai < 0 && !sk.anims.empty()) ai = 0;   // sem escolha: a primeira animação
+    const SkelAnimRT* an = ai >= 0 ? &sk.anims[(size_t)ai] : nullptr;
+    float time = previewClock ? this->time : in.stateTime;
+    float tt = 0;
+    if (an) tt = an->loop ? std::fmod(time, an->length) : std::min(time, an->length);
+    const float d2r = 3.14159265f / 180.f;
+    const float sc = t.skelScale;
+    const float dir = in.facingLeft ? -1.f : 1.f;
+    out.resize(sk.bones.size());
+    for (size_t i = 0; i < sk.bones.size(); ++i) {
+        const BoneRT& b = sk.bones[i];
+        float rot = b.rot, bx = b.x, by = b.y;
+        if (an && !an->tracks[i].empty()) {
+            const std::vector<BoneKey>& ks = an->tracks[i];
+            BoneKey k;
+            if (tt <= ks.front().t) k = ks.front();
+            else if (tt >= ks.back().t) {
+                // Repetindo: do último quadro-chave volta suave para o primeiro.
+                if (an->loop && ks.size() > 1) {
+                    float span = an->length - ks.back().t + ks.front().t, u = span > 1e-4f ? (tt - ks.back().t) / span : 0;
+                    k = BoneKey{0, ks.back().rot + (ks.front().rot - ks.back().rot) * u, ks.back().x + (ks.front().x - ks.back().x) * u,
+                                ks.back().y + (ks.front().y - ks.back().y) * u};
+                } else k = ks.back();
+            } else {
+                size_t j = 1;
+                while (j < ks.size() && ks[j].t < tt) ++j;
+                const BoneKey& a = ks[j - 1];
+                const BoneKey& c = ks[j];
+                float u = (tt - a.t) / std::max(1e-4f, c.t - a.t);
+                u = u * u * (3 - 2 * u);   // suave (entra e sai devagar)
+                k = BoneKey{0, a.rot + (c.rot - a.rot) * u, a.x + (c.x - a.x) * u, a.y + (c.y - a.y) * u};
+            }
+            rot += k.rot; bx += k.x; by += k.y;
+        }
+        float r = rot * d2r * dir;
+        BonePose p;
+        if (b.parent < 0) {
+            p.x = bx * sc * dir;
+            p.y = by * sc;
+            p.rot = r;
+        } else {
+            const BonePose& pp = out[(size_t)b.parent];
+            float c = std::cos(pp.rot), s = std::sin(pp.rot), lx = bx * sc * dir, ly = by * sc;
+            p.x = pp.x + c * lx - s * ly;
+            p.y = pp.y + s * lx + c * ly;
+            p.rot = pp.rot + r;
+        }
+        out[i] = p;
+    }
 }
 
 // ------------------------------------------------------------------ telas de interface

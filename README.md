@@ -8,6 +8,10 @@ Bibliotecas usadas: OpenGL ES 2.0, SoundPool/MediaPlayer do Android e `stb_image
 
 *Captura gerada pelo próprio renderer OpenGL ES 2.0 da engine num teste automático (sem tablet).*
 
+![Jogo montado só com a biblioteca grátis do editor](docs/img/biblioteca-jogo.png)
+
+*Jogo montado em segundos só com a biblioteca grátis (herói, moeda com regra de pegar, blocos e fundo).*
+
 ![Fase isométrica de exemplo com sombras e blocos altos](docs/img/fase3-isometrica.png)
 
 *Fase isométrica do exemplo (etapa 5): mesma lógica de grade, desenho projetado, sombras projetadas.*
@@ -95,7 +99,19 @@ com textura embutida).*
 | Editor para iniciantes: novo jogo por modelo jogável, menus agrupados e explicados, tour guiado, receitas, modo simples | pronto (etapa 7) |
 | Salvamento automático, "Desfazer" depois de excluir, dica da ferramenta no mapa, ícone do app | pronto (etapa 7) |
 | Desempenho: geometria 3D estática em cache, luzes, A*, dano por contato e jogador sem buscas repetidas; `-O2` no Android | pronto (etapa 7) |
-| Qualidade automática pelo FPS | planejado |
+| Qualidade automática pelo FPS (padrão dos jogos exportados) | pronto (etapa 8) |
+| Fontes de texto próprias (.ttf/.otf) no HUD, diálogos, menus e títulos | pronto (etapa 8) |
+| Efeitos de tela (brilho, cor, vinheta, pixelado, TV antiga, sépia...) com predefinições e regra com transição | pronto (etapa 8) |
+| Shaders de tela escritos pelo usuário (com 7 exemplos prontos) | pronto (etapa 8) |
+| Luzes 2D: fases escuras iluminadas por tochas e lampiões | pronto (etapa 8) |
+| Física de verdade: caixas que tombam, bolas, atrito, quique, pilhas, juntas (dobradiça, haste, corda, mola) | pronto (etapa 8) |
+| Objetos compostos reutilizáveis (editar um muda todas as cópias) | pronto (etapa 8) |
+| Vídeos (abertura, cenas) em tela cheia por regra | pronto (etapa 8) |
+| Depurador visual ao testar (pausar, quadro a quadro, câmera lenta, variáveis, regras disparadas) | pronto (etapa 8) |
+| Telas de interface próprias (menus, lojas, placares) com botões que executam ações | pronto (etapa 8) |
+| Navegação 3D por malha (escadas, plataformas, pontes, relevo) | pronto (etapa 8) |
+| Animação 2D por ossos (boneco pronto e animações automáticas) | pronto (etapa 8) |
+| Biblioteca grátis de arte e sons (40 itens originais, CC0) | pronto (etapa 8) |
 
 A lista completa do que está **pronto** e do que está **planejado** (comportamentos, gatilhos, condições e ações)
 fica no catálogo `engine/src/game/Catalog.cpp`; o editor mostra os planejados como "(em breve)" e não deixa usá-los.

@@ -186,6 +186,41 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
             if (!offscreen(c, x0, y0, x0 + sw * s, y0 + sh * s))
                 c.out.quads.push_back(Quad{shadowTex, x0, y0, x0 + sw * s, y0 + sh * s, 0, 0, 1, 1, Color(0, 0, 0, 0.4f * a)});
         }
+        // Animação por ossos: cada peça vira um quadro girado em volta do próprio pino.
+        if (t.skeleton >= 0 && w.skeletons[(size_t)t.skeleton].sheet >= 0 &&
+            sheetTex(c, w.skeletons[(size_t)t.skeleton].sheet) >= 0) {
+            const SkeletonRT& sk = w.skeletons[(size_t)t.skeleton];
+            const SheetRT& sh = w.sheets[(size_t)sk.sheet];
+            int tex = sheetTex(c, sk.sheet);
+            static thread_local std::vector<BonePose> pose;
+            w.skeletonPose(*in, pose);
+            std::vector<size_t> order(sk.bones.size());
+            for (size_t k = 0; k < order.size(); ++k) order[k] = k;
+            std::stable_sort(order.begin(), order.end(), [&](size_t x, size_t y) { return sk.bones[x].z < sk.bones[y].z; });
+            const float sc = t.skelScale * ls, dir = in->facingLeft ? -1.f : 1.f;
+            const float bx = (feet.x - ex) * s, by = (feet.y - in->z - ey) * s;
+            for (size_t k : order) {
+                const BoneRT& b = sk.bones[k];
+                const BonePose& p = pose[k];
+                float fw = (float)sh.frameW, fh = (float)sh.frameH;
+                // Do pino até o centro da peça (no espaço da peça), girado pelo osso.
+                float ox = (fw * 0.5f - b.px) * sc * dir, oy = (fh * 0.5f - b.py) * sc;
+                float cr = std::cos(p.rot), sr = std::sin(p.rot);
+                float cx = bx + (p.x * ls + cr * ox - sr * oy) * s, cy = by + (p.y * ls + sr * ox + cr * oy) * s;
+                float hw = fw * sc * s * 0.5f, hh = fh * sc * s * 0.5f;
+                if (offscreen(c, cx - hw - hh, cy - hw - hh, cx + hw + hh, cy + hw + hh)) continue;
+                addSprite(c, tex, sh, b.frame, cx - hw, cy - hh, cx + hw, cy + hh, in->facingLeft, Color(1, 1, 1, a));
+                c.out.quads.back().rot = p.rot + rad;
+            }
+            if (opt.editor && (opt.showHitboxes || prefabParent(in->uid) == opt.selectedUid)) {
+                Rect hb = in->box(t);
+                Vec2 tl = w.project(hb.x, hb.y);
+                bool sel = prefabParent(in->uid) == opt.selectedUid;
+                c.out.outline((tl.x - ex) * s, (tl.y - in->z - ey) * s, hb.w * s, hb.h * s, std::max(1.f, opt.pixel),
+                              sel ? Color(1, 0.85f, 0.1f, 1) : Color(0.2f, 1, 0.4f, 0.8f));
+            }
+            continue;
+        }
         int sheet = -1;
         int frame = w.currentFrame(*in, &sheet);
         int tex = sheetTex(c, sheet);
