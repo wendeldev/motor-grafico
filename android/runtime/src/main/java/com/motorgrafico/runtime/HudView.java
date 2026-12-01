@@ -67,6 +67,10 @@ public class HudView extends View {
         this.dir = dir;
         this.elements = elementsOf(project);
         bitmaps.clear();
+        android.graphics.Typeface tf = GameFonts.body(project, dir);
+        text.setTypeface(tf);
+        popPaint.setTypeface(tf);
+        text.setFakeBoldText(tf == null);   // fonte própria: desenho original (sem negrito falso)
         invalidate();
     }
 

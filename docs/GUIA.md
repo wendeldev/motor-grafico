@@ -25,6 +25,29 @@ números têm botões **−** e **+**.
 
 Nos passos abaixo, "Sprites", "Eventos", "Fases/Camadas", "HUD" etc. ficam dentro de **🎨 Arte** e **🎮 Jogo**.
 
+## Recursos da etapa 8 (resumo rápido)
+
+- **📚 Biblioteca grátis** (🎨 Arte): personagens, inimigos, itens, blocos, fundos, sons e músicas. "Adicionar" já
+  cria o objeto com animações; itens vêm com a regra de pegar; blocos viram o tileset da fase; fundo e música vão
+  para a fase atual.
+- **🦴 Animação por ossos** (🎨 Arte): "+ Boneco pronto" cria um personagem de peças com parado/andar/pular/atacar/
+  dano. Troque a imagem das peças pelos seus desenhos (cada peça num quadro) e ajuste os pinos.
+- **🔤 Fontes** e **🎬 Vídeos** (🎨 Arte). Vídeo toca pela regra "Tocar vídeo".
+- **🌈 Efeitos de tela e luzes** (🎮 Jogo): estilos com um toque (Noite, Filme antigo, Retrô, TV antiga, Sonho,
+  Terror...), ajuste fino, fase escura com luzes 2D e **shaders** (exemplos prontos ou escreva `efeito(uv)`).
+  Regras: "Efeito de tela", "Shader de tela", "Luzes 2D".
+- **Física**: dê o comportamento **Corpo físico** (ou use os modelos "Caixa/Bola com física"). No objeto colocado,
+  painel ⚙ Física: giro inicial e junta (dobradiça, haste, corda, mola). Regra "Empurrar / lançar".
+- **📦 Objetos compostos** (🎮 Jogo): selecione um objeto → "Juntar com os objetos perto num composto"; coloque
+  mais cópias com ➕ Colocar; mudar o composto muda todas.
+- **🪟 Telas de interface** (🎮 Jogo): lojas, menus, placares; textos com `{moedas}`, `{vida}`, `{item:chave}`;
+  botões executam ações (ex.: comprar só com 5 moedas).
+- **🐞 Depurador**: ao testar pelo editor, botão 🐞 no canto: pausar, avançar um quadro, câmera lenta, caixas de
+  colisão, variáveis e as regras que dispararam.
+- **🧭 Onde os inimigos andam** (Ver em 3D, opções avançadas): mostra a malha de navegação; inimigos com busca de
+  caminho sobem escadas e passam sob pontes.
+- **Qualidade automática**: opção "Automática" em ⚙ Qualidade (padrão dos jogos exportados).
+
 ## Criar jogos junto com o Claude
 
 O Claude edita projetos por um servidor MCP ligado ao núcleo da engine (veja `tools/mcp/LEIA-ME.md`) e publica cada

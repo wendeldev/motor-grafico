@@ -380,3 +380,27 @@ condições ou ações implementados no `World` e registrados no catálogo; até
 
 Falta medir no tablet (contador de FPS) e preparar o AAB com chave de upload para a Play Store.
 
+## Etapa 8 — recursos das engines grandes ✅
+
+- **Qualidade automática pelo FPS** (`AutoQuality`): desce abaixo de ~45 FPS, sobe com folga, não oscila.
+- **Fontes próprias** (Arte → Fontes): texto do jogo e dos títulos; vão dentro do APK.
+- **Efeitos de tela** (`GLPost`): cena desenhada fora da tela e uma passada final com brilho (bloom em 1/4 da
+  resolução), cor, vinheta, pixelado, TV antiga, aberração, cinza, sépia e ondas; sem efeitos, custo zero.
+  Predefinições por fase e regra "Efeito de tela" com transição. **Shaders do usuário** (`efeito(uv)`), com erro
+  mostrado no jogo sem derrubar a cena.
+- **Luzes 2D**: mapa de luz em meia resolução multiplicado sobre a cena; usa o mesmo comportamento Luz do 3D.
+- **Física** (`Physics.cpp`, no estilo do Box2D-Lite): caixas com giro, bolas, atrito, quique, pilhas estáveis,
+  juntas; tiles em faixas (sem tropeços nas emendas); herói empurra (caixas pesadas mais devagar) e sobe nelas.
+- **Objetos compostos**: peças montadas ao carregar a fase (uids derivados); editar muda todas as cópias.
+- **Vídeo**: regra "Tocar vídeo" (pausa o jogo; Pular opcional).
+- **Depurador** (🐞 só ao testar pelo editor): pausa, quadro a quadro, câmera lenta, caixas, variáveis, regras.
+- **Telas de interface**: textos com variáveis, botões com ações e condição, imagens, painéis, barras; modelos.
+- **Navegação 3D por malha**: superfícies por célula (chão, topo de blocos, pontes) com espaço para a cabeça;
+  inimigos sobem escadas e passam sob pontes; visualização "Onde os inimigos andam".
+- **Animação 2D por ossos**: peças de uma folha presas em ossos, quadros-chave suaves por estado; boneco pronto e
+  animações automáticas pelo nome dos ossos.
+- **Biblioteca grátis** (`tools/biblioteca`): 40 itens originais gerados por código (CC0), 547 KB; "Adicionar" já
+  cria objeto com animações, comportamento e, nos itens, a regra de pegar.
+
+Falta testar no tablet: aparência das telas novas, desempenho dos efeitos de tela em GPUs fracas e o tocador de vídeo.
+

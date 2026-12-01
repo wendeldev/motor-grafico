@@ -185,9 +185,19 @@ Json buildCatalog() {
                  {pNum("dx", "Deslocamento X", 96, -10000, 10000, 16),
                   pNum("dy", "Deslocamento Y", 0, -10000, 10000, 16),
                   pNum("speed", "Velocidade", 50, 1, 2000, 5)}));
-    b.push(entry("light", "Luz (fases 3D)", "pronto",
-                 "Ilumina em volta do objeto em fases 3D (tocha, lâmpada, cristal). Até 64 luzes; 8 por pedaço do mapa. "
-                 "Sombras: as 4 luzes com sombra mais perto da câmera.",
+    b.push(entry("physics", "Corpo físico", "pronto",
+                 "Física de verdade: cai, rola, tomba, quica e empilha. O herói empurra e sobe; caixas pesadas são mais "
+                 "difíceis de empurrar. Juntas (dobradiça, corda, mola) ficam no painel do objeto colocado. Fases 2D.",
+                 {pChoice("shape", "Forma", {{"box", "Caixa"}, {"circle", "Bola"}}, "box"),
+                  pNum("density", "Peso", 1, 0.05, 100, 0.25),
+                  pNum("friction", "Atrito (escorrega menos)", 0.5, 0, 2, 0.1),
+                  pNum("bounce", "Quique", 0.1, 0, 1, 0.1),
+                  pNum("gravity", "Gravidade (1 = normal, 0 = flutua)", 1, -5, 5, 0.25),
+                  pNum("damping", "Resistência do ar", 0.1, 0, 20, 0.1),
+                  pBool("fixedRotation", "Não girar", false)}));
+    b.push(entry("light", "Luz", "pronto",
+                 "Ilumina em volta do objeto (tocha, lâmpada, cristal). Fases 3D: até 64 luzes, com sombras (as 4 mais "
+                 "perto da câmera). Fases 2D e isométricas: aparece quando a fase tem \"Luzes 2D (escuridão)\" ligada.",
                  {pChoice("color", "Cor", {{"#ffc070", "Tocha (laranja)"}, {"#fff4d6", "Lâmpada (branca)"},
                                            {"#80b0ff", "Azul"}, {"#90ff90", "Verde"}, {"#ff6060", "Vermelha"},
                                            {"#d090ff", "Roxa"}}, "#ffc070"),
@@ -401,6 +411,34 @@ Json buildCatalog() {
                  {pText("text", "Texto", "Fim! Obrigado por jogar.")}));
     a.push(entry("cameraZoom", "Zoom da câmera", "pronto", "1 = normal, 2 = aproxima o dobro, 0,5 = afasta.",
                  {pNum("zoom", "Zoom", 1.5, 0.25, 4, 0.25), pNum("seconds", "Transição (s)", 0.5, 0, 10, 0.1)}));
+    a.push(entry("showScreen", "Mostrar tela de interface", "pronto",
+                 "Abre uma tela feita em Jogo → Telas de interface (menu, loja, mapa, placar). Telas que pausam param o jogo.",
+                 {pRef("screen", "Tela", "uiScreen")}));
+    a.push(entry("hideScreen", "Fechar tela de interface", "pronto", "Fecha a tela (nenhuma = fecha todas).",
+                 {pRef("screen", "Tela", "uiScreen")}));
+    a.push(entry("playVideo", "Tocar vídeo", "pronto",
+                 "Toca um vídeo em tela cheia (abertura, cena, final). O jogo espera o vídeo acabar. Importe em Arte → Vídeos.",
+                 {pRef("video", "Vídeo", "video"), pBool("skippable", "Pode pular", true)}));
+    a.push(entry("physicsPush", "Empurrar / lançar (física)", "pronto",
+                 "Dá um empurrão num corpo físico (tiles por segundo; Y negativo = para cima) e, se quiser, um giro.",
+                 {pTarget(), pNum("dx", "Empurrão X", 0, -100, 100, 1), pNum("dy", "Empurrão Y", -5, -100, 100, 1),
+                  pNum("spin", "Giro (graus/s)", 0, -3600, 3600, 30)}));
+    a.push(entry("screenEffect", "Efeito de tela", "pronto",
+                 "Muda um efeito de tela com transição. Ex.: preto e branco 1 quando a vida está baixa, brilho 1,5 numa "
+                 "magia. Os valores normais ficam em Fases → Efeitos de tela.",
+                 {pChoice("effect", "Efeito", {{"grayscale", "Preto e branco (0 a 1)"}, {"sepia", "Sépia (0 a 1)"},
+                                               {"bloom", "Brilho em volta das luzes (0 a 2)"}, {"vignette", "Bordas escuras (0 a 1)"},
+                                               {"brightness", "Claridade (-0,5 a 0,5)"}, {"contrast", "Contraste (1 = normal)"},
+                                               {"saturation", "Cores (1 = normal, 0 = cinza)"}, {"pixelate", "Pixelado (tamanho)"},
+                                               {"crt", "TV antiga (0 a 1)"}, {"aberration", "Cores separadas (0 a 1)"},
+                                               {"wave", "Ondulação (0 a 1)"}}, "grayscale"),
+                  pNum("value", "Valor", 1, -1, 32, 0.1), pNum("seconds", "Transição (s)", 0.5, 0, 30, 0.1)}));
+    a.push(entry("screenShader", "Shader de tela", "pronto",
+                 "Liga um shader de tela (Fases → Efeitos de tela → Shaders) ou desliga (nenhum).",
+                 {pRef("shader", "Shader", "shader")}));
+    a.push(entry("lights2d", "Luzes 2D (escuridão)", "pronto",
+                 "Fases 2D e isométricas: liga a escuridão (só os objetos com o comportamento Luz iluminam) ou desliga.",
+                 {pBool("enabled", "Ligado", true), pText("ambient", "Cor do escuro (#rrggbb)", "#3a3a55")}));
     a.push(entry("camera3d", "Câmera 3D", "pronto", "Só em fases 3D. Girar soma graus; altura e distância 0 = não mudar.",
                  {pNum("turn", "Girar (graus)", 90, -360, 360, 15), pNum("pitch", "Inclinação (graus)", 0, 0, 89, 5),
                   pNum("distance", "Distância (tiles)", 0, 0, 100, 1)}));

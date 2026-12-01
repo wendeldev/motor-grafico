@@ -60,7 +60,7 @@ public class EditorActivity extends Activity {
     private TextView hintBar, undoText;
     private LinearLayout undoBar;
     private final Map<String, Button> toolButtons = new LinkedHashMap<>();
-    private Button gridBtn, snapBtn, boxBtn, dimBtn, view3dBtn;
+    private Button gridBtn, snapBtn, boxBtn, dimBtn, view3dBtn, navBtn;
     private JSONObject state = new JSONObject();
     private String lastPanelKey = "";
     private Ui.Callback<Uri> pickCallback;
@@ -215,6 +215,7 @@ public class EditorActivity extends Activity {
         boxBtn = option("⬚ Caixas", "hitboxes");
         dimBtn = option("◐ Destacar camada", "dim");
         view3dBtn = option("🧊 Ver em 3D", "view3d");
+        navBtn = option("🧭 Onde os inimigos andam", "navmesh");
         fpsBtn = Ui.toolButton(this, "FPS ao jogar", null);
         fpsBtn.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -232,7 +233,7 @@ public class EditorActivity extends Activity {
         final Runnable showQuality = new Runnable() {
             @Override
             public void run() {
-                String[] names = {"baixa", "média", "alta"};
+                String[] names = {"baixa", "média", "alta", "automática"};
                 qualityBtn.setText("⚙ Qualidade: " + names[PlaySession.savedQuality(EditorActivity.this, projectCopy())]);
                 Ui.setActive(fpsBtn, PlaySession.showStats);
             }
@@ -319,6 +320,7 @@ public class EditorActivity extends Activity {
         root.addView(body, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         play = new PlaySession(gameView, center);
+        play.setDebugTools(true);   // 🐞 ao testar pelo editor
         applySimpleMode();
     }
 
@@ -383,12 +385,20 @@ public class EditorActivity extends Activity {
 
     private void artMenu() {
         List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("📚", "Biblioteca grátis", "Personagens, inimigos, itens, blocos, fundos, sons e músicas "
+                + "prontos: um toque e já estão no jogo.", new Runnable() { @Override public void run() { new LibraryDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🖼", "Imagens (sprites)", "Traga desenhos de personagens, blocos e cenários (PNG/JPG) "
                 + "ou desenhe em pixel art.", new Runnable() { @Override public void run() { new SpritesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🎞", "Animações", "Junte quadros para o personagem andar, pular e atacar.",
                 new Runnable() { @Override public void run() { new AnimationsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🦴", "Animação por ossos", "Personagem de peças que giram (braços, pernas): anima sem "
+                + "desenhar cada quadro. Tem boneco pronto.", new Runnable() { @Override public void run() { new SkeletonsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🔊", "Sons e música", "Importe áudios ou crie efeitos sonoros sem arquivo.",
                 new Runnable() { @Override public void run() { new SoundsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎬", "Vídeos", "Abertura, cenas e final em vídeo (MP4), tocados por uma regra.",
+                new Runnable() { @Override public void run() { new VideosDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🔤", "Fontes de texto", "Troque a letra do jogo: importe fontes .ttf/.otf para o HUD, "
+                + "diálogos, menus e títulos.", new Runnable() { @Override public void run() { new FontsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🧊", "Modelos 3D", "Importe modelos .glb/.gltf/.obj para usar nas fases 3D.",
                 new Runnable() { @Override public void run() { new ModelsDialog(EditorActivity.this).show(); } }).advanced());
         Ui.menu(this, "🎨 Arte", "Tudo o que aparece e se ouve no jogo.", items);
@@ -400,8 +410,14 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new ObjectTypesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📜", "Regras", "O que acontece quando: \"QUANDO o herói tocar na moeda → ENTÃO somar 1\".",
                 new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("📦", "Objetos compostos", "Grupos de objetos reutilizáveis (casa com porta e luz...): "
+                + "mude um, mudam todas as cópias.", new Runnable() { @Override public void run() { new PrefabsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🗺", "Fases e camadas", "Crie fases, mude o tamanho, a música, a câmera e o estilo (2D, isométrico, 3D).",
                 new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🌈", "Efeitos de tela e luzes", "Noite, filme antigo, retrô, TV antiga, brilho mágico, "
+                + "fase escura com tochas (luzes 2D) e shaders.", new Runnable() { @Override public void run() { new PostFxDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🪟", "Telas de interface", "Menus, lojas, placares e telas de vitória com botões que fazem "
+                + "coisas (comprar, salvar, voltar).", new Runnable() { @Override public void run() { new UiScreensDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("❤️", "Tela do jogo (vida, pontos)", "Corações, barra de vida, contador de moedas e textos na tela.",
                 new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🏁", "Tela de título e transições", "Tela inicial com Jogar/Continuar e efeitos ao trocar de fase.",
@@ -637,6 +653,8 @@ public class EditorActivity extends Activity {
         Ui.setActive(dimBtn, state.optBoolean("dim"));
         Ui.setActive(view3dBtn, state.optBoolean("view3d"));
         view3dBtn.setVisibility(state.optBoolean("is3dScene") ? View.VISIBLE : View.GONE);
+        Ui.setActive(navBtn, state.optBoolean("navmesh"));
+        navBtn.setVisibility(state.optBoolean("view3d") && state.optBoolean("is3dScene") && !Ui.simpleMode(this) ? View.VISIBLE : View.GONE);
         undoBtn.setEnabled(state.optBoolean("canUndo"));
         redoBtn.setEnabled(state.optBoolean("canRedo"));
         undoBtn.setAlpha(state.optBoolean("canUndo") ? 1f : 0.4f);
@@ -983,7 +1001,7 @@ public class EditorActivity extends Activity {
         JSONArray types = Proj.list(project, "objectTypes");
         if (types.length() == 0)
             rightPanel.addView(Ui.hint(this, "Ainda não há personagens nem objetos neste jogo. Crie o primeiro em "
-                    + "\"+ Novo objeto…\" (herói, inimigo, moeda...)."));
+                    + "\"+ Novo objeto…\" (herói, inimigo, moeda...) ou pegue prontos em 🎨 Arte → 📚 Biblioteca grátis."));
         String current = state.optString("placeType");
         for (int i = 0; i < types.length(); i++) {
             final JSONObject t = types.optJSONObject(i);
@@ -1014,6 +1032,24 @@ public class EditorActivity extends Activity {
             Ui.setActive(b, t.optString("id").equals(current));
             row.addView(b, Ui.weight(1));
             rightPanel.addView(row);
+        }
+        JSONArray prefabs = Proj.list(project, "prefabs");
+        if (prefabs.length() > 0) rightPanel.addView(Ui.header(this, "Compostos"));
+        for (int i = 0; i < prefabs.length(); i++) {
+            final JSONObject pf = prefabs.optJSONObject(i);
+            final String key = "prefab:" + pf.optString("id");
+            Button b = Ui.button(this, "📦 " + pf.optString("name"), new Runnable() {
+                @Override
+                public void run() {
+                    JSONObject c = new JSONObject();
+                    Proj.put(c, "cmd", "setPlaceType");
+                    Proj.put(c, "type", key);
+                    cmd(c);
+                    refreshState(true);
+                }
+            });
+            Ui.setActive(b, key.equals(current));
+            rightPanel.addView(b);
         }
         rightPanel.addView(Ui.hint(this, "Toque no mapa para colocar; continue arrastando para ajustar a posição."));
         rightPanel.addView(Ui.button(this, "+ Novo objeto…", new Runnable() {
@@ -1094,13 +1130,166 @@ public class EditorActivity extends Activity {
         }), Ui.weight(1));
         if (state.optBoolean("hasClipboard")) clip.addView(pasteButton(), Ui.weight(1));
         rightPanel.addView(clip);
+        buildPhysicsPanel(project, scene, sel);
+        buildPrefabPanel(sel);
         buildInstanceVars(project, sel);
-        rightPanel.addView(Ui.button(this, "Editar o tipo \"" + sel.optString("typeName") + "\"…", new Runnable() {
+        if (!sel.has("prefab"))
+            rightPanel.addView(Ui.button(this, "Editar o tipo \"" + sel.optString("typeName") + "\"…", new Runnable() {
+                @Override
+                public void run() {
+                    new ObjectTypesDialog(EditorActivity.this).show();
+                }
+            }));
+    }
+
+    private double prefabRadius = 3;
+
+    /** Composto selecionado: editar ou desmontar. Objeto solto: juntar com os de perto num composto. */
+    private void buildPrefabPanel(JSONObject sel) {
+        rightPanel.addView(Ui.header(this, "📦 Objeto composto"));
+        if (sel.has("prefab")) {
+            rightPanel.addView(Ui.hint(this, "Este é uma cópia de um composto: mudar o composto muda todas as cópias."));
+            rightPanel.addView(Ui.button(this, "Editar o composto…", new Runnable() {
+                @Override
+                public void run() {
+                    new PrefabsDialog(EditorActivity.this).show();
+                }
+            }));
+            rightPanel.addView(Ui.button(this, "Desmontar (só esta cópia vira objetos soltos)", new Runnable() {
+                @Override
+                public void run() {
+                    cmd("{\"cmd\":\"explodePrefab\"}");
+                    refreshState(true);
+                    showUndoBar("Composto desmontado");
+                }
+            }));
+            return;
+        }
+        rightPanel.addView(Ui.stepper(this, "Juntar objetos até (tiles daqui)", prefabRadius, 0.5, 30, 0.5, new Ui.Callback<Double>() {
             @Override
-            public void run() {
-                new ObjectTypesDialog(EditorActivity.this).show();
+            public void on(Double v) {
+                prefabRadius = v;
             }
         }));
+        rightPanel.addView(Ui.button(this, "📦 Juntar com os objetos perto num composto", new Runnable() {
+            @Override
+            public void run() {
+                Ui.prompt(EditorActivity.this, "Nome do composto", "Casa", new Ui.Callback<String>() {
+                    @Override
+                    public void on(String name) {
+                        JSONObject c = new JSONObject();
+                        Proj.put(c, "cmd", "makePrefab");
+                        Proj.put(c, "radius", prefabRadius * 32);
+                        Proj.put(c, "name", name.isEmpty() ? "Composto" : name);
+                        JSONObject r = cmd(c);
+                        refreshState(true);
+                        if (r.optBoolean("ok", true))
+                            Ui.toast(EditorActivity.this, "Composto com " + r.optInt("parts") + " peças. Coloque mais cópias com ➕ Colocar.");
+                        else Ui.error(EditorActivity.this, r.optString("error", "Não foi possível."));
+                    }
+                });
+            }
+        }));
+    }
+
+    private static boolean hasBehavior(JSONObject type, String b) {
+        JSONArray bs = type == null ? null : type.optJSONArray("behaviors");
+        for (int i = 0; bs != null && i < bs.length(); i++) if (b.equals(bs.optJSONObject(i).optString("type"))) return true;
+        return false;
+    }
+
+    private void sendSelected(String key, Object value) {
+        JSONObject c = new JSONObject();
+        Proj.put(c, "cmd", "updateSelected");
+        Proj.put(c, key, value == null ? JSONObject.NULL : value);
+        cmd(c);
+    }
+
+    /** Corpo físico: giro inicial e junta (dobradiça, haste, corda, mola) presa no lugar ou em outro objeto. */
+    private void buildPhysicsPanel(JSONObject project, JSONObject scene, final JSONObject sel) {
+        JSONObject type = Proj.findById(project.optJSONArray("objectTypes"), sel.optString("type"));
+        if (!hasBehavior(type, "physics")) return;
+        final float h = (float) (type == null ? 32 : type.optDouble("h", 32));
+        rightPanel.addView(Ui.header(this, "⚙ Física"));
+        rightPanel.addView(Ui.stepper(this, "Giro inicial (graus)", sel.optDouble("rot", 0), -360, 360, 15, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                sendSelected("rot", v);
+                refreshStateKeepPanel();
+            }
+        }));
+        final JSONObject joint = sel.optJSONObject("joint") == null ? new JSONObject() : Proj.copy(sel.optJSONObject("joint"));
+        final String kind = joint.optString("kind", "");
+        rightPanel.addView(Ui.choice(this, "Junta", java.util.Arrays.asList("", "hinge", "rod", "rope", "spring"),
+                java.util.Arrays.asList("Nenhuma (solto)", "Dobradiça (gira em volta de um ponto)", "Haste (distância fixa)",
+                        "Corda (até um comprimento)", "Mola (estica e volta)"), kind, new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        if (v.isEmpty()) sendSelected("joint", null);
+                        else {
+                            Proj.put(joint, "kind", v);
+                            if (!joint.has("ay")) Proj.put(joint, "ay", v.equals("hinge") ? -h * 0.5 : 0);
+                            sendSelected("joint", joint);
+                        }
+                        refreshState(true);
+                    }
+                }));
+        if (kind.isEmpty()) {
+            rightPanel.addView(Ui.hint(this, "Exemplos: placa pendurada = dobradiça no topo; lampião = corda; trampolim = "
+                    + "mola; ponte = várias tábuas com dobradiças umas nas outras."));
+            return;
+        }
+        // Ligar a: preso no lugar ou outro objeto com corpo físico desta fase.
+        List<String> vals = new ArrayList<>(), labels = new ArrayList<>();
+        vals.add("0");
+        labels.add("Preso no lugar (no cenário)");
+        JSONArray ins = Proj.list(scene, "instances");
+        for (int i = 0; i < ins.length(); i++) {
+            JSONObject o = ins.optJSONObject(i);
+            if (o.optInt("uid") == sel.optInt("uid")) continue;
+            JSONObject ot = Proj.findById(project.optJSONArray("objectTypes"), o.optString("type"));
+            if (!hasBehavior(ot, "physics")) continue;
+            vals.add(String.valueOf(o.optInt("uid")));
+            labels.add((ot == null ? "?" : ot.optString("name")) + " #" + o.optInt("uid"));
+        }
+        rightPanel.addView(Ui.choice(this, "Ligar a", vals, labels, String.valueOf(joint.optInt("to", 0)), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(joint, "to", Integer.parseInt(v));
+                sendSelected("joint", joint);
+            }
+        }));
+        rightPanel.addView(Ui.choice(this, "Ponto do objeto", java.util.Arrays.asList("top", "center", "bottom"),
+                java.util.Arrays.asList("Topo", "Centro", "Base"),
+                joint.optDouble("ay", 0) < -1 ? "top" : joint.optDouble("ay", 0) > 1 ? "bottom" : "center", new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(joint, "ay", v.equals("top") ? -h * 0.5 : v.equals("bottom") ? h * 0.5 : 0);
+                        sendSelected("joint", joint);
+                    }
+                }));
+        if (!kind.equals("hinge")) {
+            final double ts = scene.optInt("tileSize", 32);
+            rightPanel.addView(Ui.stepper(this, "Comprimento (tiles; 0 = a distância de agora)", joint.optDouble("length", 0) / ts,
+                    0, 50, 0.5, new Ui.Callback<Double>() {
+                        @Override
+                        public void on(Double v) {
+                            Proj.put(joint, "length", v * ts);
+                            sendSelected("joint", joint);
+                        }
+                    }));
+        }
+        if (kind.equals("spring")) {
+            rightPanel.addView(Ui.stepper(this, "Rigidez da mola", joint.optDouble("stiffness", 30), 1, 400, 5, new Ui.Callback<Double>() {
+                @Override
+                public void on(Double v) {
+                    Proj.put(joint, "stiffness", v);
+                    sendSelected("joint", joint);
+                }
+            }));
+        }
+        rightPanel.addView(Ui.hint(this, "Preso no lugar: o ponto fixo fica onde o objeto está agora (corda/mola: o "
+                + "comprimento acima dele). Teste com ▶ Jogar."));
     }
 
     private View brushStepper() {

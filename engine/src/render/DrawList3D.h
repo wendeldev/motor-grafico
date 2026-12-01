@@ -8,6 +8,7 @@
 
 #include "../core/Math.h"
 #include "../core/Math3D.h"
+#include "PostFx.h"
 
 namespace mg {
 
@@ -94,6 +95,7 @@ struct DrawList3D {
     Lighting3D lighting;
     std::vector<std::string> textures;
     std::vector<Batch3D> batches;
+    PostFx post;                         // efeitos de tela (só no jogo)
 
     int texture(const std::string& path) {
         for (size_t i = 0; i < textures.size(); ++i) if (textures[i] == path) return (int)i;

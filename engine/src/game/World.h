@@ -15,6 +15,8 @@
 #include "../core/Json.h"
 #include "../core/Math.h"
 #include "../core/Math3D.h"
+#include "../render/PostFx.h"
+#include "Physics.h"
 
 namespace mg {
 
@@ -42,6 +44,32 @@ struct SheetRT {
     // Retângulo do quadro em pixels da imagem.
     Rect frameRect(int frame) const;
 };
+
+// Animação 2D por ossos: peças recortadas de uma imagem (um quadro da folha cada), presas em ossos que giram em
+// volta do pino. Animações por quadros-chave (giro e deslocamento por osso), ligadas aos estados do personagem.
+struct BoneRT {
+    std::string name;
+    int parent = -1;
+    float x = 0, y = 0, rot = 0;      // posição do pino em relação ao pino do pai (px) e giro de descanso (graus)
+    int frame = 0;                    // peça: quadro da folha
+    float px = 0, py = 0;             // ponto da peça que fica no pino (px dentro do quadro)
+    int z = 0;                        // ordem de desenho (maior = na frente)
+};
+struct BoneKey { float t = 0, rot = 0, x = 0, y = 0; };
+struct SkelAnimRT {
+    std::string id, name;
+    float length = 1;
+    bool loop = true;
+    std::vector<std::vector<BoneKey>> tracks;   // por osso (vazio = parado)
+};
+struct SkeletonRT {
+    std::string id;
+    int sheet = -1;
+    std::vector<BoneRT> bones;        // pai sempre antes do filho
+    std::vector<SkelAnimRT> anims;
+};
+// Pose de um osso: pino no mundo (relativo aos pés do objeto, px) e giro (radianos).
+struct BonePose { float x = 0, y = 0, rot = 0; };
 
 struct AnimRT {
     std::string id;
@@ -251,6 +279,12 @@ struct TypeRT {
     GemP gemP;
     // Sons automáticos do tipo (arquivos já resolvidos): ao levar dano, ao morrer, ao atacar e ao ser pego.
     std::string hurtSound, deathSound, attackSound, pickupSound;
+    // Corpo físico (caixas que giram, bolas): o motor de física move o objeto (Physics.cpp).
+    int skeleton = -1;               // animação por ossos (índice em World::skeletons); -1 = sprite normal
+    int skelAnims[16];               // animação do esqueleto por estado (-1 = a de "parado")
+    float skelScale = 1;
+    bool physics = false;
+    struct PhysP { bool circle = false, fixedRotation = false; float density = 1, friction = 0.5f, bounce = 0.1f, gravity = 1, damping = 0.1f; } phy;
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
     Color lightColor{1, 0.75f, 0.45f, 1};
     float lightRadius = 160, lightIntensity = 1;
@@ -361,6 +395,10 @@ struct Instance {
     bool airborne = false;          // fases 3D: no ar (pulando ou caindo)
     // Aparência animável (ações de animação suave): tamanho, giro (graus) e opacidade. Não mudam a colisão.
     float look = 1, rot = 0, alpha = 1;
+    // Física: giro (graus/s), velocidade que o objeto tentou ter antes de bater (empurrar caixas) e junta.
+    float angVel = 0, wantVx = 0;
+    int jointKind = 0, jointTo = 0;  // 0 nenhuma, 1 dobradiça, 2 haste, 3 corda, 4 mola; to = uid (0 = preso no lugar)
+    float jointAx = 0, jointAy = 0, jointLen = 0, jointStiff = 30, jointWx = 0, jointWy = 0;
     // RPG: inimigo com atributos no nível da fase; combo do golpe.
     float rpgAtk = 0, rpgDef = 0, rpgExp = 0, rpgGold = 0;
     float dashTime = 0, dashVx = 0, dashVy = 0;   // investida de um poder
@@ -379,6 +417,12 @@ struct Instance {
     float smLastHp = -1;
     Rect box(const TypeRT& t) const { return Rect(x - t.w * 0.5f, y - t.h, t.w, t.h); }
 };
+
+// Objetos compostos (prefabs): cada peça de um composto colocado na fase vira um objeto com uid próprio,
+// derivado do uid do composto. Tocar numa peça no editor seleciona o composto inteiro.
+constexpr int kPrefabUidBase = 1 << 24, kPrefabMaxParts = 64;
+inline int prefabPartUid(int parentUid, int part) { return kPrefabUidBase + parentUid * kPrefabMaxParts + part; }
+inline int prefabParent(int uid) { return uid >= kPrefabUidBase ? (uid - kPrefabUidBase) / kPrefabMaxParts : uid; }
 
 struct GameState {
     std::map<std::string, double> globals;
@@ -594,6 +638,9 @@ public:
     const std::string& dir() const { return dir_; }
     std::vector<SheetRT> sheets;
     std::vector<AnimRT> anims;
+    std::vector<SkeletonRT> skeletons;
+    // Pose do esqueleto de um objeto no instante dele (ossos na mesma ordem do esqueleto).
+    void skeletonPose(const Instance& in, std::vector<BonePose>& out) const;
     std::vector<TypeRT> types;
     std::vector<LayerRT> layers;
     std::vector<Instance> instances;
@@ -630,6 +677,19 @@ public:
     // Sons para o app tocar: caminho absoluto, volume (0..1) e lado (-1 esquerda .. 1 direita).
     struct SoundCmd { std::string path; float vol = 1, pan = 0; };
     std::vector<SoundCmd> soundQueue;
+    // Vídeo pedido por uma regra (caminho completo) — o app toca em tela cheia e despausa o jogo no fim.
+    // Telas de interface abertas (ids de uiScreens), na ordem em que abriram.
+    std::vector<std::string> openScreens;
+    bool runUiButton(const std::string& screen, int widget);
+    std::string uiText(const std::string& text) const;     // troca {variavel} pelo valor
+    float uiBar(const Json& widget) const;                  // 0..1
+    void showScreen(const std::string& id, bool on);
+    // Depurador (só no editor): regras que dispararam (as últimas 40), velocidade do jogo e caixas de colisão.
+    std::vector<std::string> ruleLog;
+    float debugSpeed = 1;
+    bool debugBoxes = false;
+    std::string pendingVideo;
+    bool pendingVideoSkip = true;
     // Som posicional: volume e lado de um som no ponto (x, y) ouvido pelo jogador (ou centro da câmera).
     void spatial(float x, float y, float range, float& vol, float& pan) const;
     // Som automático (poder, golpe, dano, morte, item): limitado para muitos iguais juntos não virarem um estouro.
@@ -654,6 +714,11 @@ public:
     int layerIndex(const std::string& id) const;
     Instance* findInstance(int uid);
     int playerIndex() const;
+    // Efeitos de tela (pós-processamento) e luzes 2D da fase atual; as regras mudam com transição.
+    PostFx post;
+    Lighting2D lighting2d;   // só "enabled" e "ambient"; as luzes vêm dos objetos com o comportamento Luz
+    void setPostFx(const std::string& field, float value, float seconds);
+    std::string shaderCode(const std::string& id) const;
     // Esquece o jogador guardado por playerIndex() (início de cada passo e troca de fase).
     void forgetPlayerIndex() const { pcSize_ = (size_t)-1; }
     // Linha de visão de a até b: nenhum bloco sólido no caminho (em 3D, só os mais altos que a linha dos olhos);
@@ -772,7 +837,19 @@ private:
     void updateProjectile(int idx, float dt);
     void updateShooter(Instance& in, const TypeRT& t, float dt);
     int findTarget(const Instance& in, int targetType) const;
+public:
     bool findPath(const Instance& in, const TypeRT& t, float tx, float ty, std::vector<int>& out) const;
+    // Malha de navegação 3D: em cada célula, as alturas onde dá para ficar em pé (chão, topo de blocos, pontes), com
+    // espaço para a cabeça. Caminhos sobem até um degrau, descem até 3 tiles e seguem o relevo até ~55°.
+    static constexpr int kNavLevels = 4;
+    const std::vector<float>& navLevels(int cell) const;   // alturas (px) das superfícies da célula
+    bool findPath3D(const Instance& in, float tx, float ty, float tz, std::vector<int>& out) const;
+    // Caminho em (célula, altura) do último findPath3D (testes e editor).
+    mutable std::vector<std::pair<int, float>> lastNavPath;
+private:
+    mutable std::vector<std::vector<float>> navLevels_;
+    mutable uint64_t navKey_ = 0;
+    void ensureNav() const;
     bool cellBlocked(int c, int r) const;
     void spawnProjectile(const Instance& shooter, const TypeRT& st);
     Team teamOf(const Instance& in) const;
@@ -827,6 +904,18 @@ private:
     mutable const Instance* pcData_ = nullptr;
     mutable size_t pcSize_ = (size_t)-1;
     mutable int pcIdx_ = -1;
+    phys::World phys_;                 // física (só existe se algum tipo da fase tem Corpo físico)
+    bool anyPhysics_ = false;
+    std::map<int, std::pair<phys::V2, float>> jointImpulse_;   // warm starting das juntas (por uid)
+    void updatePhysics(float dt);
+public:
+    int physicsContacts() const { return phys_.contactCount(); }
+private:
+    struct PostFade { std::string field; float from, to, t, dur; };
+    std::vector<PostFade> postFades_;
+    void loadPostFx(const Json& scene);
+    void addPrefabParts(const Json& placed);
+    void updatePostFx(float dt);
     struct ContactVictim { int idx; Team team; };
     std::vector<ContactVictim> contactVictims_;   // reaproveitada a cada passo (dano por contato)
     mutable std::vector<signed char> pathWalls_;  // busca de caminho: parede por célula neste passo (-1 = não testada)

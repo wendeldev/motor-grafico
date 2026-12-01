@@ -1,0 +1,763 @@
+{
+ "versao": 1,
+ "licenca": "CC0 — arte e sons originais gerados por tools/biblioteca/gerar.py",
+ "itens": [
+  {
+   "id": "heroi_azul",
+   "cat": "personagens",
+   "nome": "Herói azul",
+   "arquivo": "imagens/heroi_azul.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 3
+    },
+    "walk": {
+     "frames": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "fps": 10
+    },
+    "jump": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "fall": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "attack": {
+     "frames": [
+      7
+     ],
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "preset": "platformPlayer",
+   "w": 14,
+   "h": 28
+  },
+  {
+   "id": "heroina_vermelha",
+   "cat": "personagens",
+   "nome": "Heroína vermelha",
+   "arquivo": "imagens/heroina_vermelha.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 3
+    },
+    "walk": {
+     "frames": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "fps": 10
+    },
+    "jump": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "fall": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "attack": {
+     "frames": [
+      7
+     ],
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "preset": "platformPlayer",
+   "w": 14,
+   "h": 28
+  },
+  {
+   "id": "cavaleiro",
+   "cat": "personagens",
+   "nome": "Cavaleiro",
+   "arquivo": "imagens/cavaleiro.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 3
+    },
+    "walk": {
+     "frames": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "fps": 10
+    },
+    "jump": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "fall": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "attack": {
+     "frames": [
+      7
+     ],
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "preset": "platformPlayer",
+   "w": 14,
+   "h": 28
+  },
+  {
+   "id": "mago",
+   "cat": "personagens",
+   "nome": "Mago",
+   "arquivo": "imagens/mago.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 3
+    },
+    "walk": {
+     "frames": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "fps": 10
+    },
+    "jump": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "fall": {
+     "frames": [
+      6
+     ],
+     "fps": 1,
+     "loop": false
+    },
+    "attack": {
+     "frames": [
+      7
+     ],
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "preset": "platformPlayer",
+   "w": 14,
+   "h": 28
+  },
+  {
+   "id": "slime_verde",
+   "cat": "inimigos",
+   "nome": "Slime verde",
+   "arquivo": "imagens/slime_verde.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 5
+    },
+    "walk": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 7
+    }
+   },
+   "preset": "enemy",
+   "w": 22,
+   "h": 14
+  },
+  {
+   "id": "slime_lava",
+   "cat": "inimigos",
+   "nome": "Slime de lava",
+   "arquivo": "imagens/slime_lava.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 5
+    },
+    "walk": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 7
+    }
+   },
+   "preset": "enemy",
+   "w": 22,
+   "h": 14
+  },
+  {
+   "id": "morcego",
+   "cat": "inimigos",
+   "nome": "Morcego",
+   "arquivo": "imagens/morcego.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 10
+    },
+    "walk": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 12
+    }
+   },
+   "preset": "enemy",
+   "w": 18,
+   "h": 12,
+   "voa": true
+  },
+  {
+   "id": "fantasma",
+   "cat": "inimigos",
+   "nome": "Fantasma",
+   "arquivo": "imagens/fantasma.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 5
+    },
+    "walk": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 6
+    }
+   },
+   "preset": "enemy",
+   "w": 16,
+   "h": 22,
+   "voa": true
+  },
+  {
+   "id": "esqueleto",
+   "cat": "inimigos",
+   "nome": "Esqueleto",
+   "arquivo": "imagens/esqueleto.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      1
+     ],
+     "fps": 1
+    },
+    "walk": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 8
+    }
+   },
+   "preset": "enemy",
+   "w": 14,
+   "h": 28
+  },
+  {
+   "id": "moeda",
+   "cat": "itens",
+   "nome": "Moeda",
+   "arquivo": "imagens/moeda.png",
+   "frameW": 16,
+   "frameH": 16,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fps": 8
+    }
+   },
+   "preset": "collectible",
+   "w": 12,
+   "h": 12,
+   "coleta": "moeda"
+  },
+  {
+   "id": "coracao",
+   "cat": "itens",
+   "nome": "Coração",
+   "arquivo": "imagens/coracao.png",
+   "frameW": 16,
+   "frameH": 16,
+   "anims": {},
+   "preset": "collectible",
+   "w": 12,
+   "h": 12,
+   "coleta": "coracao"
+  },
+  {
+   "id": "gema",
+   "cat": "itens",
+   "nome": "Gema",
+   "arquivo": "imagens/gema.png",
+   "frameW": 16,
+   "frameH": 16,
+   "anims": {},
+   "preset": "collectible",
+   "w": 12,
+   "h": 12,
+   "coleta": "gema"
+  },
+  {
+   "id": "chave",
+   "cat": "itens",
+   "nome": "Chave",
+   "arquivo": "imagens/chave.png",
+   "frameW": 16,
+   "frameH": 16,
+   "anims": {},
+   "preset": "collectible",
+   "w": 12,
+   "h": 12,
+   "coleta": "chave"
+  },
+  {
+   "id": "pocao",
+   "cat": "itens",
+   "nome": "Poção",
+   "arquivo": "imagens/pocao.png",
+   "frameW": 16,
+   "frameH": 16,
+   "anims": {},
+   "preset": "collectible",
+   "w": 12,
+   "h": 12,
+   "coleta": "pocao"
+  },
+  {
+   "id": "estrela",
+   "cat": "itens",
+   "nome": "Estrela",
+   "arquivo": "imagens/estrela.png",
+   "frameW": 16,
+   "frameH": 16,
+   "anims": {},
+   "preset": "collectible",
+   "w": 12,
+   "h": 12,
+   "coleta": "estrela"
+  },
+  {
+   "id": "bau",
+   "cat": "itens",
+   "nome": "Baú",
+   "arquivo": "imagens/bau.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "preset": "decoration",
+   "w": 24,
+   "h": 16
+  },
+  {
+   "id": "blocos_floresta",
+   "cat": "blocos",
+   "nome": "Floresta",
+   "arquivo": "imagens/blocos_floresta.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "colisao": {
+    "4": "oneWay",
+    "5": "none",
+    "6": "none"
+   },
+   "terreno": {
+    "name": "Floresta (chão)",
+    "kind": "3x3",
+    "tiles": [
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "edgesConnect": true
+   }
+  },
+  {
+   "id": "blocos_caverna",
+   "cat": "blocos",
+   "nome": "Caverna",
+   "arquivo": "imagens/blocos_caverna.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "colisao": {
+    "4": "oneWay",
+    "5": "none",
+    "6": "none"
+   },
+   "terreno": {
+    "name": "Caverna (chão)",
+    "kind": "3x3",
+    "tiles": [
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "edgesConnect": true
+   }
+  },
+  {
+   "id": "blocos_castelo",
+   "cat": "blocos",
+   "nome": "Castelo",
+   "arquivo": "imagens/blocos_castelo.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "colisao": {
+    "4": "oneWay",
+    "5": "none",
+    "6": "none"
+   },
+   "terreno": {
+    "name": "Castelo (chão)",
+    "kind": "3x3",
+    "tiles": [
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "edgesConnect": true
+   }
+  },
+  {
+   "id": "blocos_neve",
+   "cat": "blocos",
+   "nome": "Neve",
+   "arquivo": "imagens/blocos_neve.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "colisao": {
+    "4": "oneWay",
+    "5": "none",
+    "6": "none"
+   },
+   "terreno": {
+    "name": "Neve (chão)",
+    "kind": "3x3",
+    "tiles": [
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "edgesConnect": true
+   }
+  },
+  {
+   "id": "blocos_deserto",
+   "cat": "blocos",
+   "nome": "Deserto",
+   "arquivo": "imagens/blocos_deserto.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "colisao": {
+    "4": "oneWay",
+    "5": "none",
+    "6": "none"
+   },
+   "terreno": {
+    "name": "Deserto (chão)",
+    "kind": "3x3",
+    "tiles": [
+     0,
+     0,
+     0,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "edgesConnect": true
+   }
+  },
+  {
+   "id": "fundo_dia",
+   "cat": "fundos",
+   "nome": "Céu de dia",
+   "arquivo": "imagens/fundo_dia.png",
+   "frameW": 384,
+   "frameH": 216,
+   "anims": {},
+   "fundo": true
+  },
+  {
+   "id": "fundo_noite",
+   "cat": "fundos",
+   "nome": "Noite estrelada",
+   "arquivo": "imagens/fundo_noite.png",
+   "frameW": 384,
+   "frameH": 216,
+   "anims": {},
+   "fundo": true
+  },
+  {
+   "id": "fundo_por_do_sol",
+   "cat": "fundos",
+   "nome": "Pôr do sol",
+   "arquivo": "imagens/fundo_por_do_sol.png",
+   "frameW": 384,
+   "frameH": 216,
+   "anims": {},
+   "fundo": true
+  },
+  {
+   "id": "fundo_caverna",
+   "cat": "fundos",
+   "nome": "Caverna escura",
+   "arquivo": "imagens/fundo_caverna.png",
+   "frameW": 384,
+   "frameH": 216,
+   "anims": {},
+   "fundo": true
+  },
+  {
+   "id": "som_pulo",
+   "cat": "sons",
+   "nome": "Pulo",
+   "arquivo": "sons/pulo.wav",
+   "som": true
+  },
+  {
+   "id": "som_moeda",
+   "cat": "sons",
+   "nome": "Moeda",
+   "arquivo": "sons/moeda.wav",
+   "som": true
+  },
+  {
+   "id": "som_dano",
+   "cat": "sons",
+   "nome": "Dano",
+   "arquivo": "sons/dano.wav",
+   "som": true
+  },
+  {
+   "id": "som_explosao",
+   "cat": "sons",
+   "nome": "Explosão",
+   "arquivo": "sons/explosao.wav",
+   "som": true
+  },
+  {
+   "id": "som_tiro",
+   "cat": "sons",
+   "nome": "Tiro / magia",
+   "arquivo": "sons/tiro.wav",
+   "som": true
+  },
+  {
+   "id": "som_powerup",
+   "cat": "sons",
+   "nome": "Power-up",
+   "arquivo": "sons/powerup.wav",
+   "som": true
+  },
+  {
+   "id": "som_passo",
+   "cat": "sons",
+   "nome": "Passo",
+   "arquivo": "sons/passo.wav",
+   "som": true
+  },
+  {
+   "id": "som_porta",
+   "cat": "sons",
+   "nome": "Porta",
+   "arquivo": "sons/porta.wav",
+   "som": true
+  },
+  {
+   "id": "som_vitoria",
+   "cat": "sons",
+   "nome": "Vitória",
+   "arquivo": "sons/vitoria.wav",
+   "som": true
+  },
+  {
+   "id": "som_derrota",
+   "cat": "sons",
+   "nome": "Derrota",
+   "arquivo": "sons/derrota.wav",
+   "som": true
+  },
+  {
+   "id": "som_clique",
+   "cat": "sons",
+   "nome": "Clique de botão",
+   "arquivo": "sons/clique.wav",
+   "som": true
+  },
+  {
+   "id": "som_ataque",
+   "cat": "sons",
+   "nome": "Golpe de espada",
+   "arquivo": "sons/ataque.wav",
+   "som": true
+  },
+  {
+   "id": "musica_aventura",
+   "cat": "musicas",
+   "nome": "Aventura (alegre)",
+   "arquivo": "sons/aventura.ogg",
+   "som": true,
+   "musica": true
+  },
+  {
+   "id": "musica_caverna",
+   "cat": "musicas",
+   "nome": "Caverna (mistério)",
+   "arquivo": "sons/caverna.ogg",
+   "som": true,
+   "musica": true
+  },
+  {
+   "id": "musica_batalha",
+   "cat": "musicas",
+   "nome": "Batalha (rápida)",
+   "arquivo": "sons/batalha.ogg",
+   "som": true,
+   "musica": true
+  }
+ ]
+}

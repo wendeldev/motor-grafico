@@ -10,14 +10,16 @@ import org.json.JSONObject;
 public final class Presets {
     private Presets() {}
 
-    public static final String[] IDS = {"platformPlayer", "topdownPlayer", "enemy", "collectible", "solidBlock", "decoration"};
+    public static final String[] IDS = {"platformPlayer", "topdownPlayer", "enemy", "collectible", "solidBlock", "decoration", "physicsBox", "physicsBall"};
     public static final String[] LABELS = {
             "Personagem de plataforma (anda, pula, ataca, câmera)",
             "Personagem visto de cima (8 direções, 2.5D)",
             "Inimigo (patrulha, persegue, causa dano)",
             "Coletável (moeda, item — use uma regra de evento)",
             "Bloco sólido",
-            "Decoração / gatilho (sem comportamento)"};
+            "Decoração / gatilho (sem comportamento)",
+            "Caixa com física (cai, tomba, o herói empurra)",
+            "Bola com física (rola e quica)"};
 
     public static JSONObject create(JSONObject project, String preset, String name) {
         JSONObject t = new JSONObject();
@@ -62,6 +64,19 @@ public final class Presets {
                 w = 32; h = 32;
                 bs.put(Proj.newBlock("behaviors", "solid"));
                 break;
+            case "physicsBox": {
+                w = 32; h = 32;
+                bs.put(Proj.newBlock("behaviors", "physics"));
+                break;
+            }
+            case "physicsBall": {
+                w = 24; h = 24;
+                JSONObject b = Proj.newBlock("behaviors", "physics");
+                Proj.put(b, "shape", "circle");
+                Proj.put(b, "bounce", 0.6);
+                bs.put(b);
+                break;
+            }
             default:
                 break;
         }

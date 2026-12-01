@@ -36,6 +36,12 @@ echo "== Controle (gamepad) e teclado: mapeamento"
 javac -encoding UTF-8 -d build-jni/input \
   android/runtime/src/main/java/com/motorgrafico/runtime/InputMapper.java engine/tests/input/InputMapperTest.java
 java -cp build-jni/input InputMapperTest
+javac -encoding UTF-8 -d build-jni/autoq \
+  android/runtime/src/main/java/com/motorgrafico/runtime/AutoQuality.java engine/tests/input/AutoQualityTest.java
+java -cp build-jni/autoq AutoQualityTest
+
+echo "== Biblioteca grátis (arte e sons do editor)"
+python3 tools/biblioteca/verificar.py
 
 echo "== Baixar do Claude / Enviar ao Claude (GitHub falso)"
 javac -encoding UTF-8 -nowarn -d build-jni/cloud \

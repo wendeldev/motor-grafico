@@ -14,6 +14,7 @@
 #include "editor/Editor.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
+#include "game/Physics.h"
 #include "game/World.h"
 #include "render/Image.h"
 #include "render/Model3D.h"
@@ -4845,6 +4846,734 @@ static void testEditorView3DFog() {
     CHECK(d.triangles() > 1000);
 }
 
+// Efeitos de tela e luzes 2D: lidos da fase, transição pela regra, luzes dos objetos só no jogo.
+static void testPostFxAndLights2D() {
+    Json p = newProject("efeitos");
+    Json& sc = p["scenes"][0];
+    sc["postfx"] = Json::object();
+    sc["postfx"]["grayscale"] = 0.5; sc["postfx"]["tint"] = "#ff8080"; sc["postfx"]["shader"] = "sh1";
+    sc["lighting2d"] = Json::object();
+    sc["lighting2d"]["enabled"] = true; sc["lighting2d"]["ambient"] = "#202020";
+    p["shaders"] = Json::array();
+    Json sh = Json::object(); sh["id"] = "sh1"; sh["name"] = "x"; sh["code"] = "vec4 efeito(vec2 uv) { return cena(uv); }";
+    p["shaders"].push(sh);
+    normalizeProject(p);
+    Json t = Json::object();
+    t["id"] = "tocha"; t["name"] = "Tocha"; t["w"] = 10; t["h"] = 20;
+    Json lb = Json::object(); lb["type"] = "light"; lb["radius"] = 3;
+    t["behaviors"] = Json::array(); t["behaviors"].push(lb);
+    p["objectTypes"].push(t);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = "tocha"; in["layer"] = layer; in["x"] = 100; in["y"] = 100;
+    sc["instances"].push(in);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(800, 600);
+    CHECK_NEAR(w.post.grayscale, 0.5, 1e-6);
+    CHECK(w.post.tint.g < 0.6f && w.post.shaderCode.find("efeito") != std::string::npos && w.post.active());
+    CHECK(w.lighting2d.enabled && w.lighting2d.ambient.r < 0.2f);
+    w.setPostFx("sepia", 1, 1.0f);
+    stepN(w, 30);
+    CHECK(w.post.sepia > 0.4f && w.post.sepia < 0.6f);   // meio da transição
+    stepN(w, 40);
+    CHECK_NEAR(w.post.sepia, 1, 1e-4);
+    CHECK(w.post.time > 1.f);
+    DrawList game, ed;
+    RenderOptions go, eo;
+    eo.editor = true;
+    buildSceneDrawList(w, w.camera, 800, 600, go, game);
+    buildSceneDrawList(w, w.camera, 800, 600, eo, ed);
+    CHECK(game.lighting.enabled && game.lighting.lights.size() == 1 && game.post.active());
+    CHECK(!ed.lighting.enabled && !ed.post.active());   // no editor a fase aparece clara
+    // Regra "Efeito de tela" e "Luzes 2D" pelo catálogo.
+    CHECK(catalogEntry("actions", "screenEffect") && catalogEntry("actions", "screenShader") && catalogEntry("actions", "lights2d"));
+    std::printf("efeitos: sépia %.2f, %zu luz 2D, raio %.0f px\n", w.post.sepia, game.lighting.lights.size(), game.lighting.lights[0].radius);
+}
+
+// Física de corpos rígidos (solucionador isolado).
+static void testPhysicsSolver() {
+    using namespace phys;
+    auto ground = [](phys::World& w) {
+        Body g; g.key = 1; g.pos = {0, 500}; g.half = {1000, 20}; g.setMass(0, 32); g.friction = 0.8f;
+        w.bodies.push_back(g);
+    };
+    auto box = [](uint64_t key, float x, float y, float hw, float hh, float angle = 0) {
+        Body b; b.key = key; b.pos = {x, y}; b.half = {hw, hh}; b.angle = angle; b.friction = 0.6f; b.setMass(1, 32);
+        return b;
+    };
+    // 1) Caixa cai e para em cima do chão (topo do chão em y = 480).
+    {
+        phys::World w; ground(w);
+        w.bodies.push_back(box(10, 0, 100, 16, 16));
+        for (int i = 0; i < 300; ++i) w.step(1.f / 60);
+        const Body& b = w.bodies[1];
+        CHECK_NEAR(b.pos.y, 480 - 16, 1.5);
+        CHECK(std::fabs(b.vel.y) < 2 && std::fabs(b.angVel) < 0.05f);
+    }
+    // 2) Pilha de 5 caixas continua de pé.
+    {
+        phys::World w; ground(w);
+        for (int k = 0; k < 5; ++k) w.bodies.push_back(box(10 + k, 0, 480 - 16 - k * 33.f, 16, 16));
+        for (int i = 0; i < 600; ++i) w.step(1.f / 60);
+        float drift = 0;
+        for (int k = 0; k < 5; ++k) drift = std::max(drift, std::fabs(w.bodies[1 + k].pos.x));
+        const Body& top = w.bodies[5];
+        std::printf("pilha: topo em y=%.1f (esperado ~%.1f), desvio lateral %.2f px\n", top.pos.y, 480 - 16 - 4 * 32.f, drift);
+        CHECK(drift < 2 && std::fabs(top.pos.y - (480 - 16 - 4 * 32.f)) < 4);
+    }
+    // 3) Caixa inclinada (30°) cai, tomba e assenta deitada numa face.
+    {
+        phys::World w; ground(w);
+        w.bodies.push_back(box(10, 0, 300, 30, 12, 0.52f));
+        for (int i = 0; i < 600; ++i) w.step(1.f / 60);
+        const Body& b = w.bodies[1];
+        float a = std::fmod(std::fabs(b.angle), 3.14159265f / 2);
+        float off = std::min(a, 3.14159265f / 2 - a);
+        std::printf("caixa inclinada: ângulo final %.1f° (desvio de uma face %.2f°), y=%.1f\n", b.angle * 57.3f, off * 57.3f, b.pos.y);
+        CHECK(off < 0.03f && std::fabs(b.angVel) < 0.05f);
+    }
+    // 4) Bola com quique 0,8 volta a subir.
+    {
+        phys::World w; ground(w);
+        Body ball; ball.key = 10; ball.shape = Shape::Circle; ball.pos = {0, 80}; ball.half = {12, 12}; ball.bounce = 0.8f;
+        ball.setMass(1, 32);
+        w.bodies.push_back(ball);
+        float minY = 1e9f, lowest = -1e9f;
+        bool hit = false;
+        for (int i = 0; i < 240; ++i) {
+            w.step(1.f / 60);
+            const Body& b = w.bodies[1];
+            if (!hit && b.vel.y < 0 && b.pos.y > 400) hit = true;   // bateu no chão e voltou
+            if (hit) minY = std::min(minY, b.pos.y);
+            lowest = std::max(lowest, b.pos.y);
+        }
+        float drop = 468 - 80, rise = 468 - minY;
+        std::printf("bola: caiu %.0f px, voltou a subir %.0f px (%.0f%%)\n", drop, rise, 100 * rise / drop);
+        CHECK(hit && rise > 0.45f * drop && lowest < 480);
+    }
+    // 5) Bola numa rampa (caixa estática girada) rola ladeira abaixo.
+    {
+        phys::World w;
+        Body ramp; ramp.key = 1; ramp.pos = {0, 300}; ramp.half = {300, 10}; ramp.angle = 0.35f; ramp.setMass(0, 32);
+        w.bodies.push_back(ramp);
+        Body ball; ball.key = 10; ball.shape = Shape::Circle; ball.pos = {-150, 200}; ball.half = {12, 12}; ball.setMass(1, 32);
+        w.bodies.push_back(ball);
+        for (int i = 0; i < 90; ++i) w.step(1.f / 60);
+        CHECK(w.bodies[1].pos.x > -100 && w.bodies[1].angVel > 0.5f);   // desceu para a direita, girando
+    }
+    // 6) Pêndulo (dobradiça presa no mundo): distância ao pino constante, balança.
+    {
+        phys::World w;
+        w.bodies.push_back(box(10, 100, 0, 8, 8));
+        Joint j; j.kind = JointKind::Hinge; j.a = 0; j.b = -1; j.localA = {-100, 0}; j.localB = {0, 0};
+        w.joints.push_back(j);
+        float maxErr = 0, minX = 1e9f;
+        for (int i = 0; i < 240; ++i) {
+            w.step(1.f / 60);
+            const Body& b = w.bodies[0];
+            V2 pin = b.pos + V2(-100 * std::cos(b.angle), -100 * std::sin(b.angle));
+            maxErr = std::max(maxErr, len(pin));
+            minX = std::min(minX, b.pos.x);
+        }
+        std::printf("pêndulo: erro do pino até %.2f px, foi até x=%.0f\n", maxErr, minX);
+        CHECK(maxErr < 3 && minX < -60);
+    }
+    // 7) Corda: nunca passa do comprimento; 8) mola: oscila e assenta perto do comprimento de descanso.
+    {
+        phys::World w;
+        w.bodies.push_back(box(10, 0, 0, 8, 8));
+        Joint rope; rope.kind = JointKind::Rope; rope.a = 0; rope.b = -1; rope.localB = {0, -100}; rope.length = 150;
+        w.joints.push_back(rope);
+        float maxLen = 0;
+        for (int i = 0; i < 180; ++i) { w.step(1.f / 60); maxLen = std::max(maxLen, len(w.bodies[0].pos - V2(0, -100))); }
+        CHECK(maxLen < 154);
+        phys::World s;
+        s.bodies.push_back(box(10, 0, 0, 8, 8));
+        Joint sp; sp.kind = JointKind::Spring; sp.a = 0; sp.b = -1; sp.localB = {0, -100}; sp.length = 100; sp.stiffness = 60; sp.damping = 0.3f;
+        s.joints.push_back(sp);
+        float maxY = -1e9f;
+        for (int i = 0; i < 600; ++i) { s.step(1.f / 60); maxY = std::max(maxY, s.bodies[0].pos.y); }
+        float restY = s.bodies[0].pos.y;   // gravidade estica um pouco a mola
+        std::printf("corda: máx %.1f px (limite 150); mola: foi até %.0f, assentou em %.0f\n", maxLen, maxY, restY);
+        CHECK(maxY > restY + 5 && std::fabs(s.bodies[0].vel.y) < 5 && std::fabs(restY - 15) < 2);   // g/rigidez = 15 px
+    }
+    // 9) Corpo cinemático (herói) empurrando: a caixa anda.
+    {
+        phys::World w; ground(w);
+        w.bodies.push_back(box(10, 0, 480 - 16, 16, 16));
+        Body hero; hero.key = 99; hero.kinematic = true; hero.pos = {-40, 480 - 24}; hero.half = {9, 24}; hero.setMass(1, 32);
+        w.bodies.push_back(hero);
+        for (int i = 0; i < 60; ++i) {
+            w.bodies[2].vel = {80, 0};
+            w.bodies[2].pos.x += 80.f / 60;
+            w.step(1.f / 60);
+        }
+        CHECK(w.bodies[1].pos.x > 40);
+    }
+}
+
+// Física dentro do jogo: caixa cai no chão de tiles, herói empurra, caixa cai da beirada e tomba, bola rola,
+// pêndulo preso no lugar, e o herói fica em pé em cima da caixa.
+static void testPhysicsInGame() {
+    Json p = newProject("fisica");
+    Json& sc = p["scenes"][0];
+    sc["cols"] = 40; sc["rows"] = 14;
+    normalizeProject(p);
+    Json& ground = sc["layers"][1];
+    ground["solid"] = true;
+    for (int c = 0; c < 40; ++c) ground["tiles"][(size_t)(12 * 40 + c)] = 0;
+    for (int c = 0; c < 18; ++c) ground["tiles"][(size_t)(8 * 40 + c)] = 0;   // plataforma alta que acaba na coluna 17
+    for (int r = 6; r < 12; ++r) ground["tiles"][(size_t)(r * 40 + 39)] = 0;   // parede no fim do mapa
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    std::string crate = addPresetType(p, "decoration", "Caixa", "", 0);
+    std::string ball = addPresetType(p, "decoration", "Bola", "", 0);
+    std::string lamp = addPresetType(p, "decoration", "Lampião", "", 0);
+    auto setPhys = [&](const std::string& id, const char* shape, double w, double h) {
+        Json& t = *findById(p["objectTypes"], id);
+        t["w"] = w; t["h"] = h;
+        Json b = Json::object(); b["type"] = "physics"; b["shape"] = shape;
+        t["behaviors"].push(b);
+    };
+    setPhys(crate, "box", 32, 32);
+    setPhys(ball, "circle", 20, 20);
+    setPhys(lamp, "box", 12, 12);
+    normalizeProject(p);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    auto put = [&](int uid, const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+        return (size_t)sc["instances"].size() - 1;
+    };
+    put(1, hero, 10 * 32, 8 * 32);
+    put(2, crate, 14 * 32, 6 * 32);          // cai na plataforma alta
+    put(3, ball, 30 * 32, 9 * 32);
+    size_t li = put(4, lamp, 25 * 32, 4 * 32);
+    sc["instances"][li]["joint"] = Json::parse(R"({"kind":"rope","length":64})");
+    sc["nextUid"] = 10;
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(960, 540);
+    auto inst = [&](int uid) { return w.findInstance(uid); };
+    stepN(w, 90);
+    CHECK_NEAR(inst(2)->y, 8 * 32, 2.0);   // pousou na plataforma alta
+    float lampY0 = inst(4)->y;
+    // Herói anda para a direita: empurra a caixa até ela cair da beirada (coluna 18) e tombar no chão de baixo.
+    w.setInput(In_Right, true);
+    float maxRot = 0;
+    for (int i = 0; i < 360; ++i) {
+        w.step(1.f / 60); maxRot = std::max(maxRot, std::fabs(inst(2)->rot));
+        if (getenv("DBG") && i % 10 == 0) std::printf("  %d herói x=%.0f y=%.0f | bola x=%.1f y=%.1f\n", i, inst(1)->x, inst(1)->y, inst(3)->x, inst(3)->y);
+    }
+    w.setInput(In_Right, false);
+    stepN(w, 120);
+    Instance* c = inst(2);
+    std::printf("caixa: x=%.0f y=%.0f, giro máx %.0f°, final %.0f°; lampião: %.0f -> %.0f (corda 64); %d contatos\n",
+                c->x, c->y, maxRot, c->rot, lampY0, inst(4)->y, w.physicsContacts());
+    CHECK(c->x > 18 * 32 && std::fabs(c->y - 12 * 32) < 3);              // empurrada da plataforma, no chão de baixo
+    float a = std::fmod(std::fabs(c->rot), 90.f);
+    CHECK(maxRot > 10 && std::min(a, 90 - a) < 3);                       // girou ao cair e assentou numa face
+    CHECK(std::fabs(inst(4)->y - lampY0) < 4 && std::fabs(inst(4)->x - 25 * 32) < 4);   // pendurado (corda já esticada)
+    std::printf("bola: x=%.1f y=%.1f vx=%.1f\n", inst(3)->x, inst(3)->y, inst(3)->vx);
+    CHECK(inst(3)->x > 960 + 50 && inst(3)->x <= 39 * 32 - 9 && std::fabs(inst(3)->y - 12 * 32) < 2);   // empurrada, parou na parede
+    // Herói em pé em cima da caixa (pulando nela de lado).
+    Instance* h = inst(1);
+    h->x = c->x; h->y = c->y - 40; h->vy = 0;
+    stepN(w, 60);
+    h = inst(1);
+    std::printf("herói sobre a caixa: pés em %.1f, topo da caixa %.1f\n", h->y, inst(2)->y - 32);
+    CHECK(h->onGround && std::fabs(h->y - (inst(2)->y - 32)) < 3);
+    // Regra "Empurrar / lançar" pelo catálogo.
+    CHECK(catalogEntry("actions", "physicsPush") && catalogEntry("behaviors", "physics"));
+}
+
+// Objetos compostos: juntar objetos próximos, colocar cópias, editar o composto muda todas, tocar numa peça
+// seleciona o composto, junta entre peças, desmontar.
+static void testPrefabs() {
+    Json p = newProject("compostos");
+    Json& sc = p["scenes"][0];
+    normalizeProject(p);
+    std::string post = addPresetType(p, "decoration", "Poste", "", 0);
+    std::string lamp = addPresetType(p, "decoration", "Lâmpada", "", 0);
+    {
+        Json& t = *findById(p["objectTypes"], lamp);
+        Json b = Json::object(); b["type"] = "physics"; t["behaviors"].push(b);
+    }
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    auto put = [&](int uid, const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+    };
+    put(1, post, 200, 300);
+    put(2, post, 232, 300);
+    put(3, lamp, 216, 250);
+    sc["instances"][2]["joint"] = Json::parse(R"({"kind":"rope","to":1,"length":40})");
+    put(4, post, 900, 300);   // longe: fica de fora
+    sc["nextUid"] = 5;
+    normalizeProject(p);
+    std::string dir = g_out + "/compostos", err;
+    makeDirs(dir);
+    CHECK(saveProject(dir, p, err));
+    Editor ed;
+    ed.setViewport(960, 540, 1);
+    CHECK(ed.openProject(dir, err));
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"select"})"));
+    Json selc = Json::parse(R"({"cmd":"selectUid","uid":1})");
+    ed.command(selc);
+    Json r = ed.command(Json::parse(R"({"cmd":"makePrefab","radius":80,"name":"Poste com lâmpada"})"));
+    CHECK(r.getInt("parts") == 3);
+    const Json& ins = ed.project().get("scenes")[0].get("instances");
+    CHECK(ins.size() == 2);   // o composto + o poste de longe
+    std::string pfId = r.getStr("prefab");
+    const Json& pf = *findById(ed.project().get("prefabs"), pfId);
+    CHECK(pf.get("parts").size() == 3 && pf.get("parts")[2].get("joint").getInt("toPart") == 0);
+    // Segunda cópia, espelhada, colocada pelo editor.
+    Json c2 = Json::object(); c2["cmd"] = "setPlaceType"; c2["type"] = "prefab:" + pfId;
+    ed.command(c2);
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"place"})"));
+    ed.command(Json::parse(R"({"cmd":"centerView"})"));
+    auto toScreen = [&](float wx, float wy) {
+        const Camera2D& c = ed.camera();
+        return Vec2((wx - c.x) * c.scale, (wy - c.y) * c.scale);
+    };
+    Vec2 at = toScreen(600, 300);
+    ed.touch(Touch_Down, 0, at.x, at.y);
+    ed.touch(Touch_Up, 0, at.x, at.y);
+    CHECK(ed.project().get("scenes")[0].get("instances").size() == 3);
+    int copyUid = ed.state().get("selected").getInt("uid");
+    Json fl = Json::object(); fl["cmd"] = "updateSelected"; fl["flip"] = true;
+    ed.command(fl);
+    World& pv = ed.preview();
+    int parts = 0;
+    for (auto& in : pv.instances) if (prefabParent(in.uid) == copyUid) ++parts;
+    CHECK(parts == 3 && pv.instances.size() == 7);
+    // Espelhada: o segundo poste (dx = +32) fica à esquerda do ponto da cópia.
+    const Instance* p1 = nullptr;
+    for (auto& in : pv.instances) if (in.uid == prefabPartUid(copyUid, 1)) p1 = &in;
+    CHECK(p1 && p1->x < ed.project().get("scenes")[0].get("instances")[2].getNum("x") - 20);
+    // Editar o composto (lâmpada mais para cima) muda as duas cópias.
+    Json pj = Json::parse(ed.projectLiteJson());
+    (*findById(pj["prefabs"], pfId))["parts"][2]["dy"] = -100.0;
+    CHECK(ed.setProjectJson(pj.dump(), err));
+    int moved = 0;
+    for (auto& in : ed.preview().instances)
+        if (in.uid >= kPrefabUidBase && in.uid % kPrefabMaxParts == (kPrefabUidBase % kPrefabMaxParts + 2) % kPrefabMaxParts) moved += in.y < 210;
+    CHECK(moved == 2);
+    // Tocar numa peça seleciona o composto inteiro.
+    ed.command(Json::parse(R"({"cmd":"setTool","tool":"select"})"));
+    Vec2 tap = toScreen(216 - 16, 300 - 8);
+    ed.touch(Touch_Down, 0, tap.x, tap.y);
+    ed.touch(Touch_Up, 0, tap.x, tap.y);
+    Json st = ed.state();
+    CHECK(st.get("selected").isObject() && st.get("selected").getStr("typeName").find("Composto") == 0);
+    // No jogo: a corda entre peças funciona (a lâmpada fica pendurada perto do poste).
+    World w;
+    Json full = ed.project();
+    CHECK(w.init(full, dir, true, err) && w.loadScene(full["scenes"][0].getStr("id"), err));
+    stepN(w, 120);
+    CHECK(w.instances.size() == 7 && w.lastError.empty());
+    // Desmontar: as peças voltam a ser objetos soltos.
+    ed.command(Json::parse(R"({"cmd":"explodePrefab"})"));
+    CHECK(ed.project().get("scenes")[0].get("instances").size() == 5);
+    ed.command(Json::parse(R"({"cmd":"undo"})"));
+    CHECK(ed.project().get("scenes")[0].get("instances").size() == 3);
+    std::printf("compostos: 3 peças, 2 cópias, editar muda as duas, desmontar e desfazer ok\n");
+}
+
+// Vídeo: a regra pausa o jogo e avisa o app (uma vez); o app despausa no fim.
+static void testVideoAction() {
+    Json p = newProject("video");
+    normalizeProject(p);
+    Json v = Json::object(); v["id"] = "vid1"; v["name"] = "Abertura"; v["file"] = "videos/abertura.mp4";
+    p["videos"].push(v);
+    Json r = Json::object();
+    r["id"] = "ev1"; r["name"] = "abertura"; r["enabled"] = true; r["scene"] = "";
+    r["trigger"] = Json::parse(R"({"type":"start"})");
+    r["conditions"] = Json::array();
+    r["actions"] = Json::parse(R"([{"type":"playVideo","video":"vid1","skippable":false}])");
+    p["events"].push(r);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, "/jogo", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+    stepN(w, 2);
+    CHECK(w.paused && w.pendingVideo == "/jogo/videos/abertura.mp4" && !w.pendingVideoSkip);
+    CHECK(catalogEntry("actions", "playVideo") != nullptr);
+}
+
+// Depurador: registro das regras disparadas, câmera lenta e caixas de colisão durante o jogo.
+static void testDebugger() {
+    std::string dir = prepareDemoDir("depurador"), err;
+    CHECK(createDemoProject(dir, err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    World w;
+    CHECK(w.init(p, dir, true, err) && w.loadScene(p["settings"].getStr("startScene"), err));
+    w.setViewport(960, 540);
+    // Herói em cima de uma moeda: a regra "pegar moeda" dispara e aparece no registro.
+    Instance* hero = firstOf(w, "Herói");
+    Instance* coin = firstOf(w, "Moeda");
+    CHECK(hero && coin);
+    hero->x = coin->x; hero->y = coin->y;
+    stepN(w, 3);
+    bool logged = false;
+    for (auto& l : w.ruleLog) logged = logged || l.find("Herói") != std::string::npos || l.find("moeda") != std::string::npos;
+    CHECK(!w.ruleLog.empty() && logged);
+    // Câmera lenta: meio segundo real a 0,25x anda ~0,125 s de jogo.
+    float t0 = w.time;
+    w.debugSpeed = 0.25f;
+    for (int i = 0; i < 30; ++i) w.update(1.f / 60);
+    CHECK_NEAR(w.time - t0, 0.125, 0.02);
+    // Caixas de colisão no jogo só com o depurador.
+    DrawList a, b;
+    RenderOptions o;
+    buildSceneDrawList(w, w.camera, 960, 540, o, a);
+    o.debugBoxes = true;
+    buildSceneDrawList(w, w.camera, 960, 540, o, b);
+    CHECK(b.quads.size() > a.quads.size() + 8);
+    std::printf("depurador: %zu regras no registro (última: %s)\n", w.ruleLog.size(), w.ruleLog.back().c_str());
+}
+
+// Telas de interface: abrir por regra, textos com variáveis, barra, botão que executa ações, tela que pausa.
+static void testUiScreens() {
+    Json p = newProject("interface");
+    normalizeProject(p);
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    Json& sc = p["scenes"][0];
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = hero; in["layer"] = layer; in["x"] = 100; in["y"] = 100;
+    sc["instances"].push(in);
+    p["uiScreens"].push(Json::parse(R"({"id":"loja","name":"Loja","modal":true,"widgets":[
+        {"kind":"text","text":"Moedas: {moedas} · Vida {vida}/{vidaMax}","x":0.1,"y":0.1,"w":0.8,"h":0.1},
+        {"kind":"bar","var":"moedas","max":10,"x":0.1,"y":0.25,"w":0.8,"h":0.05},
+        {"kind":"button","text":"Comprar","x":0.1,"y":0.4,"w":0.3,"h":0.1,"requireVar":"moedas","requireMin":3,"requireText":"Faltam moedas",
+         "actions":[{"type":"addGlobal","name":"moedas","amount":-3},{"type":"addItem","item":"espada","amount":1}]},
+        {"kind":"button","text":"Sair","x":0.6,"y":0.4,"w":0.3,"h":0.1,"actions":[{"type":"hideScreen","screen":"loja"}]}]})"));
+    Json r = Json::object();
+    r["id"] = "ev1"; r["name"] = "abrir loja"; r["enabled"] = true; r["scene"] = "";
+    r["trigger"] = Json::parse(R"({"type":"start"})");
+    r["conditions"] = Json::array();
+    r["actions"] = Json::parse(R"([{"type":"setGlobal","name":"moedas","value":7},{"type":"showScreen","screen":"loja"}])");
+    p["events"].push(r);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    stepN(w, 2);
+    CHECK(w.openScreens.size() == 1 && w.paused);   // tela que pausa
+    const Json& widgets = (*findById(p["uiScreens"], "loja"))["widgets"];
+    std::string txt = w.uiText(widgets[0].getStr("text"));
+    std::printf("interface: \"%s\", barra %.2f\n", txt.c_str(), w.uiBar(widgets[1]));
+    CHECK(txt.find("Moedas: 7") == 0 && txt.find("/") != std::string::npos);
+    CHECK_NEAR(w.uiBar(widgets[1]), 0.7, 1e-4);
+    CHECK(w.runUiButton("loja", 2));
+    CHECK_NEAR(w.varValue("moedas"), 4, 1e-9);
+    CHECK_NEAR(w.varValue("item:espada"), 1, 1e-9);
+    CHECK(w.runUiButton("loja", 2));   // 4 moedas: compra de novo -> 1
+    CHECK(w.runUiButton("loja", 2));   // 1 moeda: não deu
+    CHECK_NEAR(w.varValue("moedas"), 1, 1e-9);
+    CHECK_NEAR(w.varValue("item:espada"), 2, 1e-9);
+    CHECK(!w.messages.empty() && w.messages.back().text == "Faltam moedas");
+    CHECK(!w.runUiButton("loja", 9) && !w.runUiButton("outra", 0));
+    CHECK(w.runUiButton("loja", 3));
+    CHECK(w.openScreens.empty() && !w.paused);   // fechou e o jogo continua
+}
+
+// Malha de navegação 3D: escada até a plataforma, sem escada não dá, passar por baixo da ponte e por cima dela.
+static void testNavMesh3D() {
+    auto build = [](bool stairs, bool bridge) {
+        Json p = newProject("nav");
+        Json& sc = p["scenes"][0];
+        sc["cols"] = 20; sc["rows"] = 10; sc["projection"] = "3d";
+        normalizeProject(p);
+        Json& ls = sc["layers"];
+        for (auto& c : ls[1]["tiles"].items()) c = 0;   // chão
+        ls[1]["height3d"] = 0.0;                         // chão plano (alturas no projeto são em tiles)
+        auto layer = [&](double height, double elev) {
+            Json l = newLayer(p, "tiles", "bloco");
+            l["tiles"] = Json::array();
+            for (int i = 0; i < 200; ++i) l["tiles"].push(-1);
+            l["solid"] = true; l["height3d"] = height; l["elevation3d"] = elev;
+            ls.insert(2, l);
+            return 2;
+        };
+        if (!bridge) {
+            int pl = layer(2, 0);    // plataforma alta (2 tiles) nas colunas 12..19
+            for (int r = 0; r < 10; ++r) for (int c = 12; c < 20; ++c) ls[(size_t)pl]["tiles"][(size_t)(r * 20 + c)] = 0;
+            if (stairs)
+                for (int k = 1; k <= 6; ++k) {   // degraus de 1/3 de tile nas colunas 6..11 da linha 5
+                    int li = layer(2.0 * k / 7, 0);
+                    ls[(size_t)li]["tiles"][(size_t)(5 * 20 + 5 + k)] = 0;
+                }
+        } else {
+            int b = layer(0.25, 2);  // ponte a 2 tiles de altura nas colunas 5..14 da linha 2
+            for (int c = 5; c < 15; ++c) ls[(size_t)b]["tiles"][(size_t)(2 * 20 + c)] = 0;
+        }
+        std::string hero = addPresetType(p, "topdownPlayer", "Herói", "", 0);
+        std::string obj;
+        for (auto& l : ls.items()) if (l.getStr("kind") == "objects") obj = l.getStr("id");
+        Json in = Json::object(); in["uid"] = 1; in["type"] = hero; in["layer"] = obj; in["x"] = 2.5 * 32; in["y"] = 5.9 * 32;
+        sc["instances"].push(in);
+        normalizeProject(p);
+        return p;
+    };
+    std::string err;
+    // 1) Com escada: chega no topo da plataforma passando pelos degraus.
+    {
+        Json p = build(true, false);
+        World w;
+        CHECK(w.init(p, ".", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+        stepN(w, 1);
+        std::vector<int> path;
+        if (getenv("DBG")) {
+            for (int c = 0; c < 20; ++c) {
+                std::printf("c%d:", c);
+                for (float z : w.navLevels(5 * 20 + c)) std::printf(" %.0f", z);
+                std::printf(" |");
+            }
+            std::printf("\n tile=%d layers=%zu step=%.1f\n", w.tileSize, w.layers.size(), w.stepUp3d);
+        }
+        bool ok = w.findPath3D(w.instances[0], 16.5f * 32, 2.5f * 32, 64, path);
+        bool viaStairs = false;
+        for (auto& n : w.lastNavPath) viaStairs = viaStairs || (n.first == 5 * 20 + 8 && n.second > 10 && n.second < 60);
+        float endZ = w.lastNavPath.empty() ? -1 : w.lastNavPath.back().second;
+        std::printf("malha 3D: escada %s, %zu células, termina a %.0f px de altura\n", ok ? "achou" : "NÃO achou", path.size(), endZ);
+        CHECK(ok && viaStairs && std::fabs(endZ - 64) < 1);
+        // Inimigo de verdade: persegue o herói que está no alto e sobe pela escada.
+        {
+            Json q = p;
+            std::string ghost = addPresetType(q, "enemy", "Fantasma", "", 0);
+            Json& ai = (*findById(q["objectTypes"], ghost))["behaviors"][0];
+            ai["gravity"] = 0; ai["mode"] = "chase"; ai["chaseRange"] = 5000; ai["pathfinding"] = true; ai["contactDamage"] = 0;
+            Json& sc = q["scenes"][0];
+            sc["instances"][0]["x"] = 16.5 * 32; sc["instances"][0]["y"] = 2.9 * 32;   // herói em cima
+            Json e = Json::object(); e["uid"] = 2; e["type"] = ghost; e["layer"] = sc["instances"][0]["layer"];
+            e["x"] = 2.5 * 32; e["y"] = 5.9 * 32;
+            sc["instances"].push(e);
+            normalizeProject(q);
+            World w2;
+            CHECK(w2.init(q, ".", true, err) && w2.loadScene(sc.getStr("id"), err));
+            float maxZ = 0;
+            for (int i = 0; i < 900; ++i) { w2.step(1.f / 60); if (Instance* g = w2.findInstance(2)) maxZ = std::max(maxZ, g->z); }
+            Instance* g = w2.findInstance(2);
+            std::printf("inimigo: foi de (2,5) até (%.1f, %.1f) tiles, subiu até %.0f px\n", g->x / 32, g->y / 32, maxZ);
+            CHECK(maxZ > 60 && g->x > 12 * 32);
+        }
+        // O A* plano (2D) não sabe subir: para ele a plataforma é parede.
+        std::vector<int> flat;
+        CHECK(!w.findPath(w.instances[0], w.types[(size_t)w.instances[0].type], 16.5f * 32, 2.5f * 32, flat));
+    }
+    // 2) Sem escada: não há caminho (a beirada é alta demais para subir).
+    {
+        Json p = build(false, false);
+        World w;
+        CHECK(w.init(p, ".", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+        stepN(w, 1);
+        std::vector<int> path;
+        CHECK(!w.findPath3D(w.instances[0], 16.5f * 32, 2.5f * 32, 64, path));
+        // Mas do alto dá para descer pulando (queda de 2 tiles).
+        w.instances[0].x = 16.5f * 32; w.instances[0].y = 2.9f * 32; w.instances[0].z = 64;
+        CHECK(w.findPath3D(w.instances[0], 2.5f * 32, 5.5f * 32, 0, path));
+    }
+    // 3) Ponte: as células embaixo têm duas superfícies; andando no chão, o caminho passa por baixo.
+    {
+        Json p = build(false, true);
+        World w;
+        CHECK(w.init(p, ".", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+        stepN(w, 1);
+        CHECK(w.navLevels(2 * 20 + 8).size() == 2);
+        w.instances[0].x = 1.5f * 32; w.instances[0].y = 2.9f * 32;
+        std::vector<int> path;
+        CHECK(w.findPath3D(w.instances[0], 18.5f * 32, 2.5f * 32, 0, path));
+        bool under = true;
+        for (auto& n : w.lastNavPath) if (n.first / 20 == 2 && n.first % 20 >= 5 && n.first % 20 < 15 && n.second > 1) under = false;
+        CHECK(under && path.size() >= 16 && path.size() <= 18);
+    }
+}
+
+// Animação 2D por ossos: pose ligada ao pai, quadros-chave suaves, estados, espelhar, uma peça desenhada por osso.
+static void testSkeleton2D() {
+    std::string dir = g_out + "/ossos", err;
+    makeDirs(dir + "/images");
+    {   // folha de peças 4 x 32x32: tronco, cabeça, braço, perna
+        std::vector<uint8_t> px(128 * 32 * 4, 0);
+        for (int y = 4; y < 28; ++y) for (int x = 0; x < 128; ++x) if (x % 32 > 8 && x % 32 < 24) { size_t i = (size_t)(y * 128 + x) * 4; px[i] = 200; px[i + 3] = 255; }
+        writePng(dir + "/images/pecas.png", 128, 32, px.data());
+    }
+    Json p = newProject("ossos");
+    normalizeProject(p);
+    Json sh = Json::object();
+    sh["id"] = "pecas"; sh["name"] = "peças"; sh["file"] = "images/pecas.png"; sh["frameW"] = 32; sh["frameH"] = 32;
+    p["sheets"].push(sh);
+    p["skeletons"] = Json::parse(R"([{"id":"boneco","name":"Boneco","sheet":"pecas","bones":[
+        {"name":"tronco","parent":-1,"x":0,"y":-40,"frame":0,"px":16,"py":16,"z":1},
+        {"name":"cabeça","parent":0,"x":0,"y":-22,"frame":1,"px":16,"py":24,"z":2},
+        {"name":"braço","parent":0,"x":6,"y":-10,"frame":2,"px":16,"py":4,"z":3},
+        {"name":"perna","parent":0,"x":0,"y":14,"frame":3,"px":16,"py":4,"z":0}],
+      "anims":[{"id":"parado","name":"Parado","length":2,"loop":true,"tracks":[{"bone":1,"keys":[{"t":0,"rot":0},{"t":1,"rot":5}]}]},
+               {"id":"andar","name":"Andar","length":1,"loop":true,"tracks":[{"bone":2,"keys":[{"t":0,"rot":-40},{"t":0.5,"rot":40}]},
+                                                                           {"bone":3,"keys":[{"t":0,"rot":30},{"t":0.5,"rot":-30}]}]}]}])");
+    std::string hero = addPresetType(p, "platformPlayer", "Boneco", "", 0);
+    Json& ht = *findById(p["objectTypes"], hero);
+    ht["skeleton"] = "boneco";
+    ht["skelAnims"] = Json::parse(R"({"idle":"parado","walk":"andar"})");
+    Json& sc = p["scenes"][0];
+    for (int c = 0; c < 40; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+    sc["layers"][1]["solid"] = true;
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = hero; in["layer"] = layer; in["x"] = 200; in["y"] = 320;
+    sc["instances"].push(in);
+    normalizeProject(p);
+    World w;
+    CHECK(w.init(p, dir, true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(800, 450);
+    CHECK(w.types[0].skeleton == 0 && w.skeletons[0].bones.size() == 4 && w.skeletons[0].anims.size() == 2);
+    stepN(w, 30);
+    std::vector<BonePose> pose;
+    w.skeletonPose(w.instances[0], pose);
+    CHECK(pose.size() == 4);
+    // Cabeça presa ao tronco: a 22 px do pino do tronco, seja qual for o giro.
+    float d = std::hypot(pose[1].x - pose[0].x, pose[1].y - pose[0].y);
+    CHECK_NEAR(d, 22, 0.01);
+    // Andando: o braço balança (no começo e no meio do passo o giro é bem diferente).
+    w.setInput(In_Right, true);
+    stepN(w, 3);
+    Instance& h = w.instances[0];
+    CHECK(h.state == AnimState::Walk);
+    h.stateTime = 0;
+    w.skeletonPose(h, pose);
+    float a0 = pose[2].rot;
+    h.stateTime = 0.5f;
+    w.skeletonPose(h, pose);
+    float a1 = pose[2].rot;
+    std::printf("ossos: braço de %.0f° a %.0f° no passo\n", a0 * 57.3f, a1 * 57.3f);
+    CHECK_NEAR(a1 - a0, 80 * 3.14159265 / 180, 0.02);
+    // Virado para a esquerda: tudo espelhado.
+    h.stateTime = 0.25f;
+    w.skeletonPose(h, pose);
+    float rx = pose[2].x;
+    h.facingLeft = true;
+    w.skeletonPose(h, pose);
+    CHECK_NEAR(pose[2].x, -rx, 0.01);
+    // Desenho: uma peça por osso, giradas.
+    DrawList dl;
+    RenderOptions o;
+    buildSceneDrawList(w, w.camera, 800, 450, o, dl);
+    int parts = 0;
+    for (auto& q : dl.quads) parts += q.tex >= 0 && dl.textures[(size_t)q.tex].find("pecas.png") != std::string::npos;
+    CHECK(parts == 4);
+}
+
+// Biblioteca grátis: um jogo montado só com ela (como o botão "Adicionar" do editor) carrega, anima e funciona.
+static void testLibraryGame() {
+    std::string lib = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets/biblioteca/", data, err;
+    CHECK(readTextFile(lib + "indice.json", data));
+    Json idx = Json::parse(data);
+    std::string dir = g_out + "/biblioteca_jogo";
+    makeDirs(dir + "/images");
+    makeDirs(dir + "/sounds");
+    Json p = newProject("Jogo da biblioteca");
+    normalizeProject(p);
+    Json& sc = p["scenes"][0];
+    std::string hero, coin;
+    auto find = [&](const std::string& id) -> const Json* {
+        for (auto& it : idx["itens"].items()) if (it.getStr("id") == id) return &it;
+        return nullptr;
+    };
+    for (const char* id : {"heroi_azul", "slime_verde", "morcego", "moeda", "blocos_floresta", "fundo_dia", "som_pulo"}) {
+        const Json* it = find(id);
+        CHECK(it != nullptr);
+        if (!it) return;
+        std::string file = it->getStr("arquivo"), name = file.substr(file.rfind('/') + 1), bytes;
+        readTextFile(lib + file, bytes);
+        bool som = it->getBool("som", false);
+        writeTextFile(dir + (som ? "/sounds/" : "/images/") + name, bytes);
+        if (som) {
+            Json snd = Json::object(); snd["id"] = "snd_pulo"; snd["name"] = it->getStr("nome"); snd["file"] = "sounds/" + name;
+            p["sounds"].push(snd);
+            continue;
+        }
+        Json sh = Json::object();
+        std::string sid = std::string("sheet_") + id;
+        sh["id"] = sid; sh["name"] = it->getStr("nome"); sh["file"] = "images/" + name;
+        sh["frameW"] = it->getInt("frameW"); sh["frameH"] = it->getInt("frameH");
+        if (it->getBool("tileset", false)) {
+            sh["tileCollision"] = it->get("colisao");
+            Json t = it->get("terreno"); t["id"] = "terreno_" + sid;
+            sh["autotiles"] = Json::array(); sh["autotiles"].push(t);
+        }
+        p["sheets"].push(sh);
+        if (it->getBool("tileset", false)) { sc["layers"][1]["tileset"] = sid; continue; }
+        if (it->getBool("fundo", false)) {   // como o LibraryDialog: cobre a altura da tela, com paralaxe
+            sc["layers"][0]["sheet"] = sid;
+            sc["layers"][0]["scale"] = sc.getNum("viewHeight", 288) / it->getInt("frameH");
+            sc["layers"][0]["parallaxX"] = 0.3; sc["layers"][0]["parallaxY"] = 0.0;
+            continue;
+        }
+        std::string tid = addPresetType(p, it->getStr("preset"), it->getStr("nome"), sid, 0);
+        Json& t = *findById(p["objectTypes"], tid);
+        t["w"] = it->getInt("w", 16); t["h"] = it->getInt("h", 16);
+        for (auto& m : it->get("anims").members()) {
+            Json an = Json::object();
+            std::string aid = tid + "_" + m.first;
+            an["id"] = aid; an["name"] = aid; an["sheet"] = sid; an["frames"] = m.second.get("frames");
+            an["fps"] = m.second.getNum("fps", 8); an["loop"] = m.second.getBool("loop", true);
+            p["animations"].push(an);
+            t["anims"][m.first] = aid;
+        }
+        if (it->getBool("voa", false)) t["behaviors"][0]["gravity"] = 0;
+        if (std::string(id) == "heroi_azul") hero = tid;
+        if (std::string(id) == "moeda") coin = tid;
+    }
+    Json r = Json::object();
+    r["id"] = "ev_moeda"; r["name"] = "Pegar moeda"; r["enabled"] = true; r["scene"] = "";
+    r["trigger"] = Json::object(); r["trigger"]["type"] = "collision"; r["trigger"]["a"] = hero; r["trigger"]["b"] = coin;
+    r["conditions"] = Json::array();
+    r["actions"] = Json::parse(R"([{"type":"addItem","item":"moeda","amount":1},{"type":"destroy","target":"other"}])");
+    p["events"].push(r);
+    for (int c = 0; c < 40; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+    sc["layers"][1]["solid"] = true;
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    int uid = 1;
+    auto put = [&](const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid++; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+    };
+    put(hero, 100, 320);
+    for (int k = 0; k < 3; ++k) put(coin, 160 + k * 40, 320);
+    for (auto& t : p["objectTypes"].items()) if (t.getStr("name") == "Slime verde") put(t.getStr("id"), 600, 320);
+    normalizeProject(p);
+    CHECK(saveProject(dir, p, err));
+    World w;
+    CHECK(w.init(p, dir, true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(960, 540);
+    stepN(w, 30);
+    Instance* h = firstOf(w, "Herói azul");
+    CHECK(h && h->onGround);
+    // Herói anda e pega as moedas.
+    w.setInput(In_Right, true);
+    stepN(w, 90);
+    CHECK(w.varValue("item:moeda") == 3);
+    // Tudo desenhado com as imagens da biblioteca (herói animado, blocos, fundo).
+    DrawList dl;
+    RenderOptions o;
+    buildSceneDrawList(w, w.camera, 960, 540, o, dl);
+    int fromLib = 0;
+    for (auto& t : dl.textures) fromLib += t.find("/images/") != std::string::npos;
+    std::printf("biblioteca: jogo com %zu tipos, %d moedas pegas, %d imagens da biblioteca na tela\n", w.types.size(),
+                (int)w.varValue("item:moeda"), fromLib);
+    CHECK(fromLib >= 3 && h->state == AnimState::Walk);
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5040,6 +5769,16 @@ int main(int argc, char** argv) {
         {"Cache da geometria 3D e jogador guardado", testStaticCacheAndPlayerIndex},
         {"Modelos de jogo (plataforma, vista de cima, 3D)", testTemplates},
         {"Ver em 3D no editor com neblina mostra o mapa", testEditorView3DFog},
+        {"Efeitos de tela e luzes 2D", testPostFxAndLights2D},
+        {"Física: queda, pilha, tombar, quique, rampa, juntas, empurrar", testPhysicsSolver},
+        {"Física no jogo: empurrar caixa, tombar, bola, corda, subir na caixa", testPhysicsInGame},
+        {"Objetos compostos (prefabs)", testPrefabs},
+        {"Vídeo: tocar e pausar o jogo", testVideoAction},
+        {"Depurador: regras, câmera lenta, caixas", testDebugger},
+        {"Telas de interface (botões, textos, barras)", testUiScreens},
+        {"Malha de navegação 3D (escada, beirada, ponte)", testNavMesh3D},
+        {"Animação 2D por ossos", testSkeleton2D},
+        {"Biblioteca grátis: jogo montado com ela", testLibraryGame},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

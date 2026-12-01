@@ -86,15 +86,35 @@ public class PlaySession {
     private JSONObject project = new JSONObject();
 
     // ---------------------------------------------------------------- qualidade gráfica
-    /** Rótulos dos níveis (0 baixa, 1 média, 2 alta). */
-    public static final String[] QUALITY_LABELS = {"Baixa (mais rápida)", "Média", "Alta (mais bonita)"};
+    /** Rótulos dos níveis (0 baixa, 1 média, 2 alta, 3 automática pelo FPS). */
+    public static final String[] QUALITY_LABELS = {"Baixa (mais rápida)", "Média", "Alta (mais bonita)",
+            "Automática (ajusta sozinha pelo FPS)"};
+    public static final int QUALITY_AUTO = 3;
+    /** Qualidade automática da partida atual (null = nível fixo escolhido). */
+    private AutoQuality auto;
+    /** Telas de interface do criador (menus, lojas, placares). */
+    private UiScreensView uiScreens;
+    /** Depurador visual: ligado pelo editor (nunca no jogo exportado). */
+    private boolean debugTools;
+    private DebugPanel debugPanel;
+    private android.widget.Button debugBtn;
 
-    /** Nível inicial do projeto (settings.export.graphicsQuality: "baixa", "media" ou "alta"; padrão alta). */
+    public void setDebugTools(boolean on) {
+        debugTools = on;
+    }
+
+    /** Fontes do jogo (settings.font / settings.titleFont); null = a do Android. */
+    private android.graphics.Typeface fontBody, fontTitle;
+    /** Partida em andamento (a janela de opções liga/desliga a automática dela). */
+    private static PlaySession activeSession;
+    private long lastAutoSample;
+
+    /** Nível inicial do projeto (settings.export.graphicsQuality: "baixa", "media", "alta" ou "auto"; padrão auto). */
     public static int projectQuality(JSONObject project) {
         JSONObject s = project == null ? null : project.optJSONObject("settings");
         JSONObject e = s == null ? null : s.optJSONObject("export");
-        String q = e == null ? "alta" : e.optString("graphicsQuality", "alta");
-        return "baixa".equals(q) ? 0 : "media".equals(q) ? 1 : 2;
+        String q = e == null ? "auto" : e.optString("graphicsQuality", "auto");
+        return "baixa".equals(q) ? 0 : "media".equals(q) ? 1 : "alta".equals(q) ? 2 : QUALITY_AUTO;
     }
 
     /** Nível escolhido neste aparelho (vale para todos os jogos deste app); sem escolha, o do projeto. */
@@ -107,8 +127,12 @@ public class PlaySession {
         ctx.getSharedPreferences("motorgrafico", Context.MODE_PRIVATE).edit().putInt("graphicsQuality", q).apply();
     }
 
-    /** Aplica: efeitos (engine) e resolução de desenho (alta 100%, média 85%, baixa 70%; no máximo 1080/900/720 linhas). */
+    /**
+     * Aplica: efeitos (engine) e resolução de desenho (alta 100%, média 85%, baixa 70%; no máximo 1080/900/720 linhas).
+     * Automática: começa na alta (o jogo ajusta durante a partida).
+     */
     public static void applyQuality(GameView view, int q) {
+        if (q >= QUALITY_AUTO) q = 2;
         try {
             NativeBridge.gameCommand(new JSONObject().put("cmd", "graphics").put("quality", q).toString());
         } catch (Exception ignored) {
@@ -127,6 +151,7 @@ public class PlaySession {
                     public void onClick(DialogInterface d, int which) {
                         saveQuality(ctx, which);
                         applyQuality(view, which);
+                        if (activeSession != null) activeSession.auto = which == QUALITY_AUTO ? new AutoQuality(2) : null;
                         d.dismiss();
                         if (after != null) after.run();
                     }
@@ -175,6 +200,7 @@ public class PlaySession {
         dialogSpeaker.setTextColor(0xFFFFD21F);
         dialogSpeaker.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         dialogSpeaker.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        dialogSpeaker.setTag("titulo");
         dialogText = new TextView(ctx);
         dialogText.setTextColor(Color.WHITE);
         dialogText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
@@ -301,6 +327,7 @@ public class PlaySession {
         t.setTextColor(Color.WHITE);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        t.setTag("titulo");
         t.setGravity(Gravity.CENTER);
         screen.addView(t);
         if (!title.optString("subtitle").isEmpty()) {
@@ -329,6 +356,7 @@ public class PlaySession {
             }));
         }
         container.addView(screen, new FrameLayout.LayoutParams(-1, -1));
+        GameFonts.apply(screen, GameFonts.body(project, dir), GameFonts.title(project, dir));
         return "";
     }
 
@@ -343,7 +371,13 @@ public class PlaySession {
     /** Inicia o jogo na fase indicada ("" = fase atual do editor / fase inicial). */
     public String start(String sceneId, JSONObject project, String dir) {
         this.project = project == null ? new JSONObject() : project;
-        applyQuality(view, savedQuality(ctx, this.project));
+        int q = savedQuality(ctx, this.project);
+        applyQuality(view, q);
+        fontBody = GameFonts.body(this.project, dir);
+        fontTitle = GameFonts.title(this.project, dir);
+        auto = q == QUALITY_AUTO ? new AutoQuality(2) : null;
+        lastAutoSample = 0;
+        activeSession = this;
         String err = NativeBridge.startPlay(sceneId == null ? "" : sceneId);
         if (!err.isEmpty()) return err;
         view.setEditorTouch(false);
@@ -351,6 +385,9 @@ public class PlaySession {
         hud.setProject(project, dir);
         container.addView(controls, new FrameLayout.LayoutParams(-1, -1));
         container.addView(hud, new FrameLayout.LayoutParams(-1, -1));
+        uiScreens = new UiScreensView(ctx);
+        uiScreens.setProject(this.project, dir);
+        container.addView(uiScreens, new FrameLayout.LayoutParams(-1, -1));
         container.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
         FrameLayout.LayoutParams dl = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         int m = (int) (24 * dp);
@@ -370,6 +407,26 @@ public class PlaySession {
         narration.setVisibility(View.GONE);
         container.addView(transitionView, new FrameLayout.LayoutParams(-1, -1));
         container.addView(errorText, new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.START));
+        if (debugTools) {
+            // Depurador (só ao testar pelo editor): botão 🐞 no alto, painel à esquerda.
+            debugPanel = new DebugPanel(ctx);
+            debugPanel.setVisibility(View.GONE);
+            container.addView(debugPanel, DebugPanel.layout(dp));
+            debugBtn = new android.widget.Button(ctx);
+            debugBtn.setText("🐞");
+            debugBtn.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    boolean show = debugPanel.getVisibility() != View.VISIBLE;
+                    debugPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+                    if (show) debugPanel.update();
+                    else debugPanel.resetGame();
+                }
+            });
+            FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams((int) (48 * dp), (int) (48 * dp), Gravity.TOP | Gravity.START);
+            bl.setMargins((int) (8 * dp), (int) (8 * dp), 0, 0);
+            container.addView(debugBtn, bl);
+        }
         errorText.setVisibility(View.GONE);
         lastError = "";
         fadeView.setAlpha(0);
@@ -411,6 +468,17 @@ public class PlaySession {
     public void stop() {
         if (!running) return;
         running = false;
+        if (activeSession == this) activeSession = null;
+        if (uiScreens != null) {
+            container.removeView(uiScreens);
+            uiScreens = null;
+        }
+        if (debugPanel != null) {
+            container.removeView(debugPanel);
+            container.removeView(debugBtn);
+            debugPanel = null;
+            debugBtn = null;
+        }
         handler.removeCallbacks(poll);
         controls.releaseAll();
         container.removeView(controls);
@@ -818,6 +886,64 @@ public class PlaySession {
         showInventory();
     }
 
+    // ---------------------------------------------------------------- vídeo em tela cheia
+
+    private FrameLayout videoBox;
+
+    /** Toca um vídeo por cima do jogo (que fica pausado); no fim, ao pular ou se não abrir, o jogo continua. */
+    private void playVideo(String file, boolean skippable) {
+        if (videoBox != null) return;
+        controls.releaseAll();
+        pad.releaseAll();
+        sound.pause();
+        videoBox = new FrameLayout(ctx);
+        videoBox.setBackgroundColor(Color.BLACK);
+        videoBox.setClickable(true);   // toques não vão para o jogo
+        final android.widget.VideoView vv = new android.widget.VideoView(ctx);
+        videoBox.addView(vv, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        final Runnable finish = new Runnable() {
+            @Override
+            public void run() {
+                if (videoBox == null) return;
+                vv.stopPlayback();
+                container.removeView(videoBox);
+                videoBox = null;
+                sound.resume();
+                command("{\"cmd\":\"pause\",\"on\":false}");
+            }
+        };
+        if (skippable) {
+            android.widget.Button skip = new android.widget.Button(ctx);
+            skip.setText("Pular ›");
+            skip.setAllCaps(false);
+            skip.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    finish.run();
+                }
+            });
+            FrameLayout.LayoutParams sl = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            sl.setMargins(0, 0, (int) (16 * dp), (int) (16 * dp));
+            videoBox.addView(skip, sl);
+        }
+        vv.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+            @Override
+            public void onCompletion(android.media.MediaPlayer mp) {
+                finish.run();
+            }
+        });
+        vv.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+            @Override
+            public boolean onError(android.media.MediaPlayer mp, int what, int extra) {
+                finish.run();   // formato que o aparelho não toca: segue o jogo
+                return true;
+            }
+        });
+        container.addView(videoBox, new FrameLayout.LayoutParams(-1, -1));
+        vv.setVideoPath(file);
+        vv.start();
+    }
+
     private void command(String json) {
         NativeBridge.gameCommand(json);
         update();
@@ -852,6 +978,8 @@ public class PlaySession {
         JSONArray vib = g.optJSONArray("vibrate");
         if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
         sound.setMusic(g.optString("music", ""));
+        JSONObject video = g.optJSONObject("video");
+        if (video != null) playVideo(video.optString("file"), video.optBoolean("skippable", true));
         String err = g.optString("error", "");
         if (!err.isEmpty() && !err.equals(lastError)) {
             errorText.setText(err);
@@ -894,11 +1022,23 @@ public class PlaySession {
         message.setText(m.toString().trim());
         message.setVisibility(m.length() > 0 && !narrate ? View.VISIBLE : View.GONE);
 
+        if (uiScreens != null) uiScreens.update(g.optJSONArray("screens"));
+        if (debugPanel != null && debugPanel.getVisibility() == View.VISIBLE) debugPanel.update();
+        GameFonts.apply(container, fontBody, fontTitle);   // diálogos, menus, mensagens (só muda o que ainda não tem)
         JSONObject st = g.optJSONObject("stats");
+        // Qualidade automática: mede o FPS e troca o nível quando precisa (fora de pausas, menus e diálogos).
+        if (auto != null && st != null && !g.optBoolean("paused") && g.optJSONObject("dialog") == null) {
+            long now = android.os.SystemClock.uptimeMillis();
+            float dt = lastAutoSample == 0 ? 0 : (now - lastAutoSample) / 1000f;
+            lastAutoSample = now;
+            int nq = auto.sample((float) st.optDouble("fps"), Math.min(dt, 0.5f));
+            if (nq >= 0) applyQuality(view, nq);
+        }
         if (showStats && st != null) {
-            stats.setText(String.format(java.util.Locale.US, "%.0f FPS · engine %.1f ms · lógica %.1f ms · %d chamadas · %d quads · %d objetos",
+            stats.setText(String.format(java.util.Locale.US, "%.0f FPS · engine %.1f ms · lógica %.1f ms · %d chamadas · %d quads · %d objetos%s",
                     st.optDouble("fps"), st.optDouble("workMs"), st.optDouble("stepMs"), st.optInt("drawCalls"),
-                    st.optInt("quads"), st.optInt("instances")));
+                    st.optInt("quads"), st.optInt("instances"),
+                    auto == null ? "" : " · qualidade auto: " + new String[]{"baixa", "média", "alta"}[auto.level()]));
         }
         updateDialog(g.optJSONObject("dialog"));
         updateEnd(g.optBoolean("ended"), g.optString("endedText"));

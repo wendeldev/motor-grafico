@@ -3,6 +3,7 @@
 #include "../render/Scene3D.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -98,6 +99,18 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));
+    o.skeleton = -1;
+    for (int k = 0; k < 16; ++k) o.skelAnims[k] = -1;
+    for (size_t k = 0; k < skeletons.size(); ++k)
+        if (!t.getStr("skeleton").empty() && skeletons[k].id == t.getStr("skeleton")) o.skeleton = (int)k;
+    o.skelScale = std::max(0.05f, f(t, "skeletonScale", 1));
+    if (o.skeleton >= 0) {
+        const SkeletonRT& sk = skeletons[(size_t)o.skeleton];
+        for (int st = 0; st < 16 && st <= (int)AnimState::Climb; ++st) {
+            std::string id = t.get("skelAnims").getStr(animStateName((AnimState)st));
+            for (size_t k = 0; k < sk.anims.size(); ++k) if (!id.empty() && sk.anims[k].id == id) o.skelAnims[st] = (int)k;
+        }
+    }
     o.comboAnims[0] = animIndex(t.get("anims").getStr("attack2"));
     o.comboAnims[1] = animIndex(t.get("anims").getStr("attack3"));
     for (auto& m : t.get("vars").members()) o.vars[m.first] = m.second.num();
@@ -213,6 +226,15 @@ void World::compileType(const Json& t, TypeRT& o) {
         } else if (ty == "movingPlatform") {
             o.movingPlatform = true;
             o.plt = {f(bb, "dx", 96), f(bb, "dy", 0), std::max(1.f, f(bb, "speed", 50))};
+        } else if (ty == "physics") {
+            o.physics = true;
+            o.phy.circle = bb.getStr("shape", "box") == "circle";
+            o.phy.density = clampf(f(bb, "density", 1), 0.05f, 100.f);
+            o.phy.friction = clampf(f(bb, "friction", 0.5f), 0.f, 2.f);
+            o.phy.bounce = clampf(f(bb, "bounce", 0.1f), 0.f, 1.f);
+            o.phy.gravity = clampf(f(bb, "gravity", 1), -5.f, 5.f);
+            o.phy.damping = clampf(f(bb, "damping", 0.1f), 0.f, 20.f);
+            o.phy.fixedRotation = bb.getBool("fixedRotation", false);
         } else if (ty == "light") {
             o.light = true;
             o.lightColor = Color::fromHex(bb.getStr("color", "#ffc070").c_str(), Color(1, 0.75f, 0.45f));
@@ -320,6 +342,43 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
         r.fps = std::max(0.1f, f(a, "fps", 8));
         r.loop = a.getBool("loop", true);
         anims.push_back(r);
+    }
+    skeletons.clear();
+    for (auto& sk : p.get("skeletons").items()) {
+        SkeletonRT r;
+        r.id = sk.getStr("id");
+        r.sheet = sheetIndex(sk.getStr("sheet"));
+        const Json& bs = sk.get("bones");
+        for (size_t i = 0; i < bs.size(); ++i) {
+            const Json& b = bs[i];
+            BoneRT o;
+            o.name = b.getStr("name");
+            o.parent = b.getInt("parent", -1);
+            if (o.parent >= (int)i) o.parent = -1;   // pai precisa vir antes
+            o.x = f(b, "x", 0); o.y = f(b, "y", 0); o.rot = f(b, "rot", 0);
+            o.frame = b.getInt("frame", 0);
+            o.px = f(b, "px", 0); o.py = f(b, "py", 0);
+            o.z = b.getInt("z", (int)i);
+            r.bones.push_back(o);
+        }
+        for (auto& a : sk.get("anims").items()) {
+            SkelAnimRT an;
+            an.id = a.getStr("id");
+            an.name = a.getStr("name");
+            an.length = std::max(0.05f, f(a, "length", 1));
+            an.loop = a.getBool("loop", true);
+            an.tracks.assign(r.bones.size(), {});
+            for (auto& tr : a.get("tracks").items()) {
+                int bi = tr.getInt("bone", -1);
+                if (bi < 0 || bi >= (int)r.bones.size()) continue;
+                for (auto& k : tr.get("keys").items())
+                    an.tracks[(size_t)bi].push_back(BoneKey{f(k, "t", 0), f(k, "rot", 0), f(k, "x", 0), f(k, "y", 0)});
+                std::sort(an.tracks[(size_t)bi].begin(), an.tracks[(size_t)bi].end(),
+                          [](const BoneKey& x, const BoneKey& y) { return x.t < y.t; });
+            }
+            r.anims.push_back(an);
+        }
+        skeletons.push_back(r);
     }
     const Json& tl = p.get("objectTypes");
     types.resize(tl.size());
@@ -524,6 +583,20 @@ Instance World::makeInstance(const Json& j) {
         }
     }
     for (auto& m : j.get("vars").members()) in.vars[m.first] = m.second.num();
+    in.rot = f(j, "rot", 0);
+    if (const Json& jt = j.get("joint"); jt.isObject()) {
+        std::string k = jt.getStr("kind");
+        in.jointKind = k == "hinge" ? 1 : k == "rod" ? 2 : k == "rope" ? 3 : k == "spring" ? 4 : 0;
+        in.jointTo = jt.getInt("to", 0);
+        in.jointAx = f(jt, "ax", 0);
+        in.jointAy = f(jt, "ay", 0);
+        in.jointLen = std::max(0.f, f(jt, "length", 0));
+        in.jointStiff = clampf(f(jt, "stiffness", 30), 1.f, 400.f);
+        // Preso no lugar: o ponto fixo é onde a âncora começa (dobradiça) ou "comprimento" acima dela.
+        float cx = in.x + in.jointAx, cy = in.y - (in.type >= 0 ? types[(size_t)in.type].h * 0.5f : 0) + in.jointAy;
+        in.jointWx = cx;
+        in.jointWy = in.jointKind == 1 ? cy : cy - in.jointLen;
+    }
     in.aiDir = in.facingLeft ? -1 : 1;
     in.ox = in.x;
     in.oy = in.y;
@@ -563,6 +636,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
     viewHeight = std::max(32.f, f(*s, "viewHeight", (float)tileSize * 9));
     iso = s->getStr("projection", "ortho") == "iso";
     is3d = s->getStr("projection", "ortho") == "3d";
+    loadPostFx(*s);
     {
         const Json& c3 = s->get("camera3d");
         cam3d.yaw = f(c3, "yaw", 0);
@@ -675,7 +749,10 @@ bool World::loadScene(const std::string& id, std::string& err) {
     instances.clear();
     forgetPlayerIndex();
     pathWalls_.clear();
+    phys_ = phys::World();
+    jointImpulse_.clear();
     for (auto& j : s->get("instances").items()) {
+        if (j.has("prefab") && !j.has("type")) { addPrefabParts(j); continue; }
         Instance in = makeInstance(j);
         if (in.type >= 0) instances.push_back(in);
     }
@@ -709,6 +786,416 @@ bool World::loadScene(const std::string& id, std::string& err) {
     snapCamera();
     err.clear();
     return true;
+}
+
+// ------------------------------------------------------------------ animação por ossos
+
+void World::skeletonPose(const Instance& in, std::vector<BonePose>& out) const {
+    out.clear();
+    const TypeRT& t = types[(size_t)in.type];
+    if (t.skeleton < 0) return;
+    const SkeletonRT& sk = skeletons[(size_t)t.skeleton];
+    int ai = t.skelAnims[(int)in.state];
+    if (ai < 0 && in.state == AnimState::Fall) ai = t.skelAnims[(int)AnimState::Jump];
+    if (ai < 0) ai = t.skelAnims[(int)AnimState::Idle];
+    if (ai < 0 && !sk.anims.empty()) ai = 0;   // sem escolha: a primeira animação
+    const SkelAnimRT* an = ai >= 0 ? &sk.anims[(size_t)ai] : nullptr;
+    float time = previewClock ? this->time : in.stateTime;
+    float tt = 0;
+    if (an) tt = an->loop ? std::fmod(time, an->length) : std::min(time, an->length);
+    const float d2r = 3.14159265f / 180.f;
+    const float sc = t.skelScale;
+    const float dir = in.facingLeft ? -1.f : 1.f;
+    out.resize(sk.bones.size());
+    for (size_t i = 0; i < sk.bones.size(); ++i) {
+        const BoneRT& b = sk.bones[i];
+        float rot = b.rot, bx = b.x, by = b.y;
+        if (an && !an->tracks[i].empty()) {
+            const std::vector<BoneKey>& ks = an->tracks[i];
+            BoneKey k;
+            if (tt <= ks.front().t) k = ks.front();
+            else if (tt >= ks.back().t) {
+                // Repetindo: do último quadro-chave volta suave para o primeiro.
+                if (an->loop && ks.size() > 1) {
+                    float span = an->length - ks.back().t + ks.front().t, u = span > 1e-4f ? (tt - ks.back().t) / span : 0;
+                    k = BoneKey{0, ks.back().rot + (ks.front().rot - ks.back().rot) * u, ks.back().x + (ks.front().x - ks.back().x) * u,
+                                ks.back().y + (ks.front().y - ks.back().y) * u};
+                } else k = ks.back();
+            } else {
+                size_t j = 1;
+                while (j < ks.size() && ks[j].t < tt) ++j;
+                const BoneKey& a = ks[j - 1];
+                const BoneKey& c = ks[j];
+                float u = (tt - a.t) / std::max(1e-4f, c.t - a.t);
+                u = u * u * (3 - 2 * u);   // suave (entra e sai devagar)
+                k = BoneKey{0, a.rot + (c.rot - a.rot) * u, a.x + (c.x - a.x) * u, a.y + (c.y - a.y) * u};
+            }
+            rot += k.rot; bx += k.x; by += k.y;
+        }
+        float r = rot * d2r * dir;
+        BonePose p;
+        if (b.parent < 0) {
+            p.x = bx * sc * dir;
+            p.y = by * sc;
+            p.rot = r;
+        } else {
+            const BonePose& pp = out[(size_t)b.parent];
+            float c = std::cos(pp.rot), s = std::sin(pp.rot), lx = bx * sc * dir, ly = by * sc;
+            p.x = pp.x + c * lx - s * ly;
+            p.y = pp.y + s * lx + c * ly;
+            p.rot = pp.rot + r;
+        }
+        out[i] = p;
+    }
+}
+
+// ------------------------------------------------------------------ telas de interface
+
+void World::showScreen(const std::string& id, bool on) {
+    const Json* sc = findById(proj_->get("uiScreens"), id);
+    if (!sc) return;
+    auto it = std::find(openScreens.begin(), openScreens.end(), id);
+    if (on && it == openScreens.end()) openScreens.push_back(id);
+    if (!on && it != openScreens.end()) openScreens.erase(it);
+    // Tela que pausa (menu, loja, mapa): o jogo para enquanto alguma delas estiver aberta.
+    if (sc->getBool("modal", false)) {
+        bool anyModal = false;
+        for (auto& o : openScreens)
+            if (const Json* s2 = findById(proj_->get("uiScreens"), o)) anyModal = anyModal || s2->getBool("modal", false);
+        paused = anyModal;
+    }
+}
+
+bool World::runUiButton(const std::string& screen, int widget) {
+    if (std::find(openScreens.begin(), openScreens.end(), screen) == openScreens.end()) return false;
+    const Json* sc = findById(proj_->get("uiScreens"), screen);
+    if (!sc || widget < 0 || (size_t)widget >= sc->get("widgets").size()) return false;
+    const Json& w = sc->get("widgets")[(size_t)widget];
+    // Condição do botão (ex.: comprar só com 5 moedas): não deu, avisa e não faz nada.
+    std::string need = w.getStr("requireVar");
+    if (!need.empty() && varValue(need) < w.getNum("requireMin", 1)) {
+        std::string msg = w.getStr("requireText");
+        messages.push_back({msg.empty() ? "Ainda não dá." : uiText(msg), 2.f});
+        return true;
+    }
+    int self = playerIndex();
+    for (auto& a : w.get("actions").items()) runAction(a, self, -1);
+    if (!w.get("actions").items().empty()) {
+        if (ruleLog.size() >= 40) ruleLog.erase(ruleLog.begin());
+        ruleLog.push_back("botão \"" + w.getStr("text") + "\" da tela " + sc->getStr("name"));
+    }
+    return true;
+}
+
+std::string World::uiText(const std::string& text) const {
+    std::string out;
+    for (size_t i = 0; i < text.size(); ++i) {
+        size_t close = text[i] == '{' ? text.find('}', i) : std::string::npos;
+        if (close == std::string::npos) { out += text[i]; continue; }
+        std::string name = text.substr(i + 1, close - i - 1);
+        double v;
+        int p = playerIndex();
+        if (name == "vida") v = p >= 0 ? instances[(size_t)p].hp : 0;
+        else if (name == "vidaMax") v = p >= 0 ? effectiveMaxHp(instances[(size_t)p]) : 0;
+        else if (name == "fase") { out += sceneName; i = close; continue; }
+        else v = varValue(name);
+        char buf[32];
+        if (v == std::floor(v) && std::fabs(v) < 1e12) std::snprintf(buf, sizeof buf, "%lld", (long long)v);
+        else std::snprintf(buf, sizeof buf, "%.1f", v);
+        out += buf;
+        i = close;
+    }
+    return out;
+}
+
+float World::uiBar(const Json& w) const {
+    std::string var = w.getStr("var", "vida");
+    double v, mx = w.getNum("max", 0);
+    int p = playerIndex();
+    if (var == "vida") {
+        v = p >= 0 ? instances[(size_t)p].hp : 0;
+        if (mx <= 0) mx = p >= 0 ? effectiveMaxHp(instances[(size_t)p]) : 1;
+    } else {
+        v = varValue(var);
+    }
+    if (mx <= 0) mx = 1;
+    return clampf((float)(v / mx), 0.f, 1.f);
+}
+
+// ------------------------------------------------------------------ objetos compostos
+
+void World::addPrefabParts(const Json& placed) {
+    const Json* pf = findById(proj_->get("prefabs"), placed.getStr("prefab"));
+    if (!pf) return;
+    const int parent = placed.getInt("uid");
+    const bool flip = placed.getBool("flip", false);
+    const float px = f(placed, "x", 0), py = f(placed, "y", 0), pz = f(placed, "z", 0);
+    const Json& parts = pf->get("parts");
+    for (size_t k = 0; k < parts.size() && k < (size_t)kPrefabMaxParts; ++k) {
+        Json j = parts[k];
+        float dx = f(j, "dx", 0), dy = f(j, "dy", 0);
+        j["uid"] = prefabPartUid(parent, (int)k);
+        j["layer"] = placed.getStr("layer");
+        j["x"] = px + (flip ? -dx : dx);
+        j["y"] = py + dy;
+        j["z"] = pz + f(j, "z", 0);
+        if (flip) j["flip"] = !j.getBool("flip", false);
+        // Juntas entre peças: "toPart" (número da peça) vira o uid da peça nesta cópia.
+        if (j.get("joint").isObject() && j.get("joint").has("toPart")) {
+            int tp = j.get("joint").getInt("toPart", -1);
+            j["joint"]["to"] = tp >= 0 ? prefabPartUid(parent, tp) : 0;
+        }
+        // Variáveis próprias desta cópia (ex.: a porta 2 abre com a chave 2) valem para todas as peças.
+        for (auto& m : placed.get("vars").members()) j["vars"][m.first] = m.second;
+        Instance in = makeInstance(j);
+        if (in.type >= 0) instances.push_back(in);
+    }
+}
+
+// ------------------------------------------------------------------ física
+
+void World::updatePhysics(float dt) {
+    anyPhysics_ = false;
+    for (const TypeRT& t : types) anyPhysics_ = anyPhysics_ || t.physics;
+    if (!anyPhysics_ || is3d) return;
+    using phys::Body;
+    using phys::V2;
+    const float ts = (float)tileSize;
+    std::vector<Body>& B = phys_.bodies;
+    B.clear();
+    phys_.joints.clear();
+    phys_.gravity = V2(0, 900.f * ts / 32.f);
+    std::map<int, int> bodyOfUid;
+    std::vector<int> owner;   // instância de cada corpo dinâmico
+    // 1) Corpos dinâmicos: os objetos com Corpo físico.
+    for (size_t i = 0; i < instances.size(); ++i) {
+        const Instance& in = instances[i];
+        const TypeRT& t = types[(size_t)in.type];
+        if (in.dead || !t.physics) continue;
+        Body b;
+        b.key = (uint64_t)(uint32_t)in.uid;
+        b.shape = t.phy.circle ? phys::Shape::Circle : phys::Shape::Box;
+        b.half = t.phy.circle ? V2(std::min(t.w, t.h) * 0.5f, std::min(t.w, t.h) * 0.5f) : V2(t.w * 0.5f, t.h * 0.5f);
+        b.pos = V2(in.x, in.y - t.h * 0.5f);
+        b.vel = V2(in.vx, in.vy);
+        b.angle = in.rot * 3.14159265f / 180.f;
+        b.angVel = in.angVel * 3.14159265f / 180.f;
+        b.friction = t.phy.friction;
+        b.bounce = t.phy.bounce;
+        b.gravityScale = t.phy.gravity;
+        b.linearDamping = t.phy.damping;
+        b.fixedRotation = t.phy.fixedRotation;
+        b.setMass(t.phy.density, ts);
+        bodyOfUid[in.uid] = (int)B.size();
+        owner.push_back((int)i);
+        B.push_back(b);
+    }
+    const size_t nDyn = B.size();
+    if (nDyn == 0) return;
+    std::vector<Rect> area(nDyn);
+    for (size_t k = 0; k < nDyn; ++k) {
+        float r = std::max(B[k].half.x, B[k].half.y) * 1.5f + std::fabs(B[k].vel.x * dt) + std::fabs(B[k].vel.y * dt) + 8;
+        area[k] = Rect(B[k].pos.x - r, B[k].pos.y - r, r * 2, r * 2);
+    }
+    auto nearAny = [&](const Rect& r) {
+        for (const Rect& a : area) if (a.overlaps(r)) return true;
+        return false;
+    };
+    // 2) Quem anda sozinho (herói, inimigos, plataformas): empurra sem ser empurrado. Batendo numa caixa, empurra
+    //    com a velocidade que queria ter, menor para caixas pesadas.
+    for (size_t i = 0; i < instances.size(); ++i) {
+        const Instance& in = instances[i];
+        const TypeRT& t = types[(size_t)in.type];
+        if (in.dead || t.physics || !(t.moves() || t.movingPlatform) || t.projectile) continue;
+        Rect r = in.box(t);
+        if (!nearAny(r)) continue;
+        Body k;
+        k.key = (3ull << 40) | (uint32_t)in.uid;
+        k.kinematic = true;
+        k.half = V2(t.w * 0.5f, t.h * 0.5f);
+        k.pos = V2(in.x, in.y - t.h * 0.5f);
+        k.vel = V2(in.vx, in.vy);
+        if (in.hitWall && std::fabs(in.wantVx) > 1) {
+            float heaviest = 0;
+            Rect probe(r.x + (in.wantVx > 0 ? 2.f : -2.f), r.y, r.w, r.h);
+            for (size_t d = 0; d < nDyn; ++d) {
+                V2 lo = B[d].pos - B[d].half, hi = B[d].pos + B[d].half;
+                if (probe.overlaps(Rect(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y))) heaviest = std::max(heaviest, B[d].mass);
+            }
+            if (heaviest > 0) {
+                float push = clampf(1.5f / heaviest, 0.12f, 1.f);
+                k.vel.x = in.wantVx * push;
+                k.pos.x += in.wantVx > 0 ? 1.f : -1.f;   // encosta de verdade para o contato existir
+            }
+        }
+        k.setMass(0, ts);
+        B.push_back(k);
+    }
+    // 3) Objetos sólidos (paredes, portas, blocos) perto das caixas.
+    for (size_t s = 0; s < solidRects_.size(); ++s) {
+        const Instance& in = instances[(size_t)solidOwners_[s]];
+        const TypeRT& t = types[(size_t)in.type];
+        if (t.physics || t.moves() || t.movingPlatform || !nearAny(solidRects_[s])) continue;
+        const Rect& r = solidRects_[s];
+        Body k;
+        k.key = (2ull << 40) | (uint32_t)in.uid;
+        k.half = V2(r.w * 0.5f, r.h * 0.5f);
+        k.pos = V2(r.x + r.w * 0.5f, r.y + r.h * 0.5f);
+        k.friction = 0.8f;
+        k.setMass(0, ts);
+        B.push_back(k);
+    }
+    // 4) Tiles sólidos perto das caixas, em faixas horizontais (uma faixa = um corpo: as caixas não "tropeçam" nas
+    //    emendas). Mão única: só conta quando a caixa está em cima.
+    std::set<uint64_t> added;
+    for (size_t d = 0; d < nDyn; ++d) {
+        const Rect& a = area[d];
+        float bodyBottom = B[d].pos.y + std::max(B[d].half.x, B[d].half.y);
+        int c0 = std::max(0, (int)std::floor(a.x / ts)), c1 = std::min(cols - 1, (int)std::floor(a.right() / ts));
+        int r0 = std::max(0, (int)std::floor(a.y / ts)), r1 = std::min(rows - 1, (int)std::floor(a.bottom() / ts));
+        for (int r = r0; r <= r1; ++r) {
+            auto solidAt = [&](int c) {
+                bool ow = false;
+                if (!tileSolidAt(c, r, &ow)) return false;
+                return !ow || bodyBottom <= r * ts + 6;
+            };
+            for (int c = c0; c <= c1; ++c) {
+                if (!solidAt(c)) continue;
+                int s0 = c, s1 = c;
+                while (s0 > 0 && s0 > c - 64 && solidAt(s0 - 1)) --s0;
+                while (s1 < cols - 1 && s1 < c + 64 && solidAt(s1 + 1)) ++s1;
+                c = s1;
+                uint64_t key = (1ull << 40) | ((uint64_t)(uint32_t)r << 20) | (uint32_t)s0;
+                if (!added.insert(key).second) continue;
+                Body k;
+                k.key = key;
+                k.half = V2((s1 - s0 + 1) * ts * 0.5f, ts * 0.5f);
+                k.pos = V2((s0 + s1 + 1) * ts * 0.5f, (r + 0.5f) * ts);
+                k.friction = 0.8f;
+                k.setMass(0, ts);
+                B.push_back(k);
+            }
+        }
+    }
+    // 5) Juntas (guardam o impulso entre passos: correntes e pêndulos firmes).
+    std::vector<int> jointOwner;
+    for (size_t k = 0; k < nDyn; ++k) {
+        const Instance& in = instances[(size_t)owner[k]];
+        if (in.jointKind == 0) continue;
+        phys::Joint j;
+        j.kind = in.jointKind == 1 ? phys::JointKind::Hinge : in.jointKind == 2 ? phys::JointKind::Rod
+                 : in.jointKind == 3 ? phys::JointKind::Rope : phys::JointKind::Spring;
+        j.a = (int)k;
+        j.localA = V2(in.jointAx, in.jointAy);
+        auto other = bodyOfUid.find(in.jointTo);
+        if (in.jointTo != 0 && other != bodyOfUid.end()) {
+            j.b = other->second;
+            j.localB = V2(0, 0);
+        } else {
+            j.b = -1;
+            j.localB = V2(in.jointWx, in.jointWy);
+        }
+        if (j.kind != phys::JointKind::Hinge) {
+            V2 pa = B[k].pos + j.localA, pb = j.b >= 0 ? B[(size_t)j.b].pos : j.localB;
+            j.length = in.jointLen > 0 ? in.jointLen : phys::len(pb - pa);
+        }
+        j.stiffness = in.jointStiff;
+        j.damping = 0.5f;
+        auto imp = jointImpulse_.find(in.uid);
+        if (imp != jointImpulse_.end()) {
+            j.P = imp->second.first;
+            j.P1d = imp->second.second;
+        }
+        phys_.joints.push_back(j);
+        jointOwner.push_back(in.uid);
+    }
+    phys_.step(dt);
+    for (size_t j = 0; j < phys_.joints.size(); ++j)
+        jointImpulse_[jointOwner[j]] = {phys_.joints[j].P, phys_.joints[j].P1d};
+    // 6) Devolve posição, giro e velocidade aos objetos.
+    for (size_t k = 0; k < nDyn; ++k) {
+        Instance& in = instances[(size_t)owner[k]];
+        const TypeRT& t = types[(size_t)in.type];
+        const Body& b = B[k];
+        in.x = b.pos.x;
+        in.y = b.pos.y + t.h * 0.5f;
+        in.vx = b.vel.x;
+        in.vy = b.vel.y;
+        in.rot = b.angle * 57.2957795f;
+        in.angVel = b.angVel * 57.2957795f;
+        // Caiu para fora do mapa: some (como os outros objetos).
+        if (in.y > (rows + 4) * ts) in.dead = true;
+    }
+}
+
+// ------------------------------------------------------------------ efeitos de tela e luzes 2D
+
+namespace {
+// Campos numéricos dos efeitos de tela, pelo nome usado no projeto e nas regras.
+float* postField(PostFx& p, const std::string& n) {
+    if (n == "bloom") return &p.bloom;
+    if (n == "bloomThreshold") return &p.bloomThreshold;
+    if (n == "vignette") return &p.vignette;
+    if (n == "brightness") return &p.brightness;
+    if (n == "contrast") return &p.contrast;
+    if (n == "saturation") return &p.saturation;
+    if (n == "pixelate") return &p.pixelate;
+    if (n == "crt") return &p.crt;
+    if (n == "aberration") return &p.aberration;
+    if (n == "grayscale") return &p.grayscale;
+    if (n == "sepia") return &p.sepia;
+    if (n == "wave") return &p.wave;
+    return nullptr;
+}
+const char* kPostFields[] = {"bloom", "bloomThreshold", "vignette", "brightness", "contrast", "saturation",
+                             "pixelate", "crt", "aberration", "grayscale", "sepia", "wave"};
+} // namespace
+
+std::string World::shaderCode(const std::string& id) const {
+    if (id.empty()) return "";
+    const Json* sh = findById(proj_->get("shaders"), id);
+    return sh ? sh->getStr("code") : std::string();
+}
+
+void World::loadPostFx(const Json& scene) {
+    post = PostFx();
+    postFades_.clear();
+    const Json& j = scene.get("postfx");
+    if (j.isObject()) {
+        for (const char* n : kPostFields)
+            if (j.has(n)) *postField(post, n) = (float)j.getNum(n, *postField(post, n));
+        post.tint = Color::fromHex(j.getStr("tint", "#ffffff").c_str(), Color(1, 1, 1));
+        post.shaderId = j.getStr("shader");
+        post.shaderCode = shaderCode(post.shaderId);
+    }
+    const Json& l = scene.get("lighting2d");
+    lighting2d = Lighting2D();
+    if (l.isObject() && l.getBool("enabled", false) && !is3d) {
+        lighting2d.enabled = true;
+        lighting2d.ambient = Color::fromHex(l.getStr("ambient", "#3a3a55").c_str(), lighting2d.ambient);
+    }
+}
+
+void World::updatePostFx(float dt) {
+    post.time = time;
+    for (size_t i = 0; i < postFades_.size();) {
+        PostFade& f = postFades_[i];
+        float* v = postField(post, f.field);
+        f.t += dt;
+        float k = f.dur > 0 ? clampf(f.t / f.dur, 0.f, 1.f) : 1.f;
+        if (v) *v = f.from + (f.to - f.from) * k;
+        if (k >= 1.f) postFades_.erase(postFades_.begin() + (long)i);
+        else ++i;
+    }
+}
+
+void World::setPostFx(const std::string& field, float value, float seconds) {
+    float* v = postField(post, field);
+    if (!v) return;
+    for (size_t i = 0; i < postFades_.size(); ++i)
+        if (postFades_[i].field == field) { postFades_.erase(postFades_.begin() + (long)i); break; }
+    if (seconds <= 0.001f) { *v = value; return; }
+    postFades_.push_back(PostFade{field, *v, value, 0, seconds});
 }
 
 // ------------------------------------------------------------------ consultas
@@ -1526,7 +2013,8 @@ void World::controlAI(Instance& in, const TypeRT& t, float dt) {
         if (in.pathTimer <= 0) {
             in.pathTimer = 0.4f;
             in.path.clear();
-            findPath(in, t, tg.x, tg.y - types[(size_t)tg.type].h * 0.5f, in.path);
+            if (is3d) findPath3D(in, tg.x, tg.y - types[(size_t)tg.type].h * 0.5f, tg.z, in.path);   // malha 3D
+            else findPath(in, t, tg.x, tg.y - types[(size_t)tg.type].h * 0.5f, in.path);
         }
         if (!in.path.empty()) {
             int cell = in.path.front();
@@ -1750,6 +2238,7 @@ void World::kill(int idx) {
 
 void World::moveAndCollide(Instance& in, const TypeRT& t, float dt) {
     in.hitWall = false;
+    in.wantVx = in.vx;
     bool wasGround = in.onGround;
     in.onGround = false;
     float dx = in.vx * dt, dy = in.vy * dt;
@@ -2518,6 +3007,39 @@ void World::runAction(const Json& a, int self, int other) {
         zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
         float secs = (float)a.getNum("seconds", 0.5);
         zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
+    } else if (ty == "showScreen") {
+        showScreen(a.getStr("screen"), true);
+    } else if (ty == "hideScreen") {
+        if (a.getStr("screen").empty()) {
+            std::vector<std::string> all = openScreens;
+            for (auto& id : all) showScreen(id, false);
+        } else {
+            showScreen(a.getStr("screen"), false);
+        }
+    } else if (ty == "playVideo") {
+        if (const Json* v = findById(proj_->get("videos"), a.getStr("video"))) {
+            pendingVideo = joinPath(dir_, v->getStr("file"));
+            pendingVideoSkip = a.getBool("skippable", true);
+            paused = true;   // o jogo espera o vídeo acabar (o app despausa)
+        }
+    } else if (ty == "physicsPush") {
+        int t = target();
+        if (t >= 0) {
+            Instance& in = instances[(size_t)t];
+            in.vx += (float)a.getNum("dx", 0) * tileSize;
+            in.vy += (float)a.getNum("dy", -5) * tileSize;
+            in.angVel += (float)a.getNum("spin", 0);
+        }
+    } else if (ty == "screenEffect") {
+        setPostFx(a.getStr("effect", "grayscale"), (float)a.getNum("value", 1), (float)a.getNum("seconds", 0.5));
+    } else if (ty == "screenShader") {
+        post.shaderId = a.getStr("shader");
+        post.shaderCode = shaderCode(post.shaderId);
+    } else if (ty == "lights2d") {
+        if (!is3d) {
+            lighting2d.enabled = a.getBool("enabled", true);
+            lighting2d.ambient = Color::fromHex(a.getStr("ambient", "#3a3a55").c_str(), lighting2d.ambient);
+        }
     } else if (ty == "cameraShake") {
         shakeMag = (float)std::max(0.0, a.getNum("intensity", 6));
         shakeTime = shakeDur = (float)std::max(0.0, a.getNum("seconds", 0.4));
@@ -2599,6 +3121,15 @@ void World::runAction(const Json& a, int self, int other) {
 void World::runRule(RuleRT& r, int self, int other) {
     for (auto& c : r.json->get("conditions").items())   // (a condição pode definir self/other)
         if (!evalCondition(c, self, other)) return;
+    {   // Depurador: "aos 3,25 s: Pegar moeda (Moeda #12)"
+        char buf[48];
+        std::snprintf(buf, sizeof buf, "%.2fs  ", time);
+        std::string line = buf + r.json->getStr("name", "regra");
+        if (self >= 0 && self < (int)instances.size())
+            line += " (" + types[(size_t)instances[(size_t)self].type].name + " #" + std::to_string(instances[(size_t)self].uid) + ")";
+        if (ruleLog.size() >= 40) ruleLog.erase(ruleLog.begin());
+        ruleLog.push_back(line);
+    }
     for (auto& a : r.json->get("actions").items()) runAction(a, self, other);
 }
 
@@ -3068,6 +3599,154 @@ bool World::findPath(const Instance& in, const TypeRT& t, float tx, float ty, st
     return true;
 }
 
+// ------------------------------------------------------------------ malha de navegação 3D
+
+void World::ensureNav() const {
+    // Chave: tiles e alturas das camadas e o relevo (a malha só é refeita quando o mapa muda).
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](const void* p, size_t n) {
+        const unsigned char* c = (const unsigned char*)p;
+        for (size_t i = 0; i < n; ++i) { h ^= c[i]; h *= 1099511628211ull; }
+    };
+    mix(&cols, sizeof cols); mix(&rows, sizeof rows); mix(&tileSize, sizeof tileSize);
+    for (const LayerRT& l : layers) {
+        if (l.kind != LayerKind::Tiles) continue;
+        mix(&l.height3d, sizeof(float)); mix(&l.elevation3d, sizeof(float)); mix(&l.solid, 1); mix(&l.water, 1); mix(&l.terrain, 1);
+        if (!l.tiles.empty()) mix(l.tiles.data(), l.tiles.size() * sizeof(int));
+    }
+    if (!terrainH.empty()) mix(terrainH.data(), terrainH.size() * sizeof(float));
+    if (h == navKey_ && navLevels_.size() == (size_t)(cols * rows)) return;
+    navKey_ = h;
+    navLevels_.assign((size_t)(cols * rows), {});
+    const float ts = (float)tileSize, head = ts * 0.9f;
+    for (int r = 0; r < rows; ++r)
+        for (int c = 0; c < cols; ++c) {
+            size_t i = (size_t)(r * cols + c);
+            // Blocos sólidos da célula: intervalos [base, topo).
+            std::vector<std::pair<float, float>> blocks;
+            for (const LayerRT& l : layers)
+                if (l.kind == LayerKind::Tiles && l.solid && !l.water && !l.terrain && l.height3d > 0 && l.tiles[i] >= 0)
+                    blocks.push_back({l.elevation3d, l.elevation3d + l.height3d});
+            float ground = 0, th;
+            if (terrainAt((c + 0.5f) * ts, (r + 0.5f) * ts, th)) ground = th;
+            std::vector<float> cand{ground};
+            for (auto& b : blocks) cand.push_back(b.second);
+            std::sort(cand.begin(), cand.end());
+            std::vector<float>& out = navLevels_[i];
+            for (float z : cand) {
+                bool free = true;
+                for (auto& b : blocks) if (b.first < z + head && b.second > z + 0.5f) { free = false; break; }
+                if (!free) continue;
+                if (!out.empty() && z - out.back() < 1) continue;   // mesma superfície
+                if ((int)out.size() < kNavLevels) out.push_back(z);
+            }
+        }
+}
+
+const std::vector<float>& World::navLevels(int cell) const {
+    ensureNav();
+    static const std::vector<float> none;
+    return cell >= 0 && (size_t)cell < navLevels_.size() ? navLevels_[(size_t)cell] : none;
+}
+
+bool World::findPath3D(const Instance& in, float tx, float ty, float tz, std::vector<int>& out) const {
+    ensureNav();
+    lastNavPath.clear();
+    const float ts = (float)tileSize;
+    int sc = (int)std::floor(in.x / ts), sr = (int)std::floor((in.y - 1) / ts);
+    int gc = (int)std::floor(tx / ts), gr = (int)std::floor(ty / ts);
+    if (sc < 0 || sr < 0 || sc >= cols || sr >= rows || gc < 0 || gr < 0 || gc >= cols || gr >= rows) return false;
+    const int L = kNavLevels;
+    auto nearest = [&](int cell, float z) {
+        const std::vector<float>& lv = navLevels_[(size_t)cell];
+        int best = -1;
+        float bd = 1e30f;
+        for (size_t k = 0; k < lv.size(); ++k) {
+            float d = std::fabs(lv[k] - z) + (lv[k] > z + stepUp3d ? ts : 0.f);   // prefere a superfície embaixo dos pés
+            if (d < bd) { bd = d; best = (int)k; }
+        }
+        return best;
+    };
+    int sl = nearest(sr * cols + sc, in.z), gl = nearest(gr * cols + gc, tz);
+    if (sl < 0 || gl < 0) return false;
+    // Objetos sólidos (paredes, portas, árvores com a forma do modelo) bloqueiam a superfície onde estão.
+    auto objectBlocks = [&](int c, int r, float z) {
+        Rect cell((float)(c * ts) + 2, (float)(r * ts) + 2, ts - 4, ts - 4);
+        for (auto& s : solidRects_) if (s.overlaps(cell) && z < ts) return true;
+        for (auto& s : solidShapes_)
+            if (cell.right() > s.minX && cell.x < s.maxX && cell.bottom() > s.minY && cell.y < s.maxY && s.top > z + stepUp3d &&
+                s.bottom < z + ts * 0.9f)
+                return true;
+        return false;
+    };
+    const int n = cols * rows * L;
+    std::vector<float> g((size_t)n, 1e30f);
+    std::vector<int> from((size_t)n, -1);
+    std::vector<char> closed((size_t)n, 0);
+    auto H = [&](int c, int r) { float dx = (float)std::abs(c - gc), dy = (float)std::abs(r - gr); return std::max(dx, dy) + 0.414f * std::min(dx, dy); };
+    auto canStep = [&](int c0, int r0, float z0, int c1, int r1, float z1) {
+        float dz = z1 - z0;
+        if (dz < -3 * ts) return false;                      // queda alta demais
+        bool slope = terrainCell.size() == (size_t)(cols * rows) && terrainCell[(size_t)(r0 * cols + c0)] &&
+                     terrainCell[(size_t)(r1 * cols + c1)];
+        float up = slope ? ts * 1.3f : stepUp3d;             // relevo: ladeiras até ~55°
+        return dz <= up + 0.5f;
+    };
+    std::vector<std::pair<float, int>> open;
+    auto cmp = [](const std::pair<float, int>& a, const std::pair<float, int>& b) { return a.first > b.first; };
+    int start = (sr * cols + sc) * L + sl, goal = (gr * cols + gc) * L + gl;
+    g[(size_t)start] = 0;
+    open.push_back({H(sc, sr), start});
+    int expanded = 0;
+    while (!open.empty() && expanded < 40000) {
+        std::pop_heap(open.begin(), open.end(), cmp);
+        int cur = open.back().second;
+        open.pop_back();
+        if (closed[(size_t)cur]) continue;
+        closed[(size_t)cur] = 1;
+        ++expanded;
+        if (cur == goal) break;
+        int cell = cur / L, lv = cur % L, c = cell % cols, r = cell / cols;
+        float z = navLevels_[(size_t)cell][(size_t)lv];
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                if (!dx && !dy) continue;
+                int nc = c + dx, nr = r + dy;
+                if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+                const std::vector<float>& nl = navLevels_[(size_t)(nr * cols + nc)];
+                for (size_t k = 0; k < nl.size(); ++k) {
+                    float z2 = nl[k];
+                    if (!canStep(c, r, z, nc, nr, z2) || objectBlocks(nc, nr, z2)) continue;
+                    if (dx && dy) {   // diagonal: sem cortar quina (as duas vizinhas retas precisam deixar passar)
+                        auto okVia = [&](int vc, int vr) {
+                            for (float zv : navLevels_[(size_t)(vr * cols + vc)])
+                                if (canStep(c, r, z, vc, vr, zv) && !objectBlocks(vc, vr, zv)) return true;
+                            return false;
+                        };
+                        if (!okVia(c + dx, r) || !okVia(c, r + dy)) continue;
+                    }
+                    int ni = (nr * cols + nc) * L + (int)k;
+                    float ng = g[(size_t)cur] + (dx && dy ? 1.414f : 1.f) + std::fabs(z2 - z) / ts * 0.5f;
+                    if (ng < g[(size_t)ni]) {
+                        g[(size_t)ni] = ng;
+                        from[(size_t)ni] = cur;
+                        open.push_back({ng + H(nc, nr), ni});
+                        std::push_heap(open.begin(), open.end(), cmp);
+                    }
+                }
+            }
+    }
+    if (from[(size_t)goal] < 0 && goal != start) return false;
+    out.clear();
+    for (int k = goal; k != start && k >= 0; k = from[(size_t)k]) {
+        out.push_back(k / L);
+        lastNavPath.push_back({k / L, navLevels_[(size_t)(k / L)][(size_t)(k % L)]});
+    }
+    std::reverse(out.begin(), out.end());
+    std::reverse(lastNavPath.begin(), lastNavPath.end());
+    return true;
+}
+
 void World::runAnimationEnd(int idx, AnimState s) {
     for (auto& r : rules_) {
         if (r.kind != TriggerKind::AnimationEnd) continue;
@@ -3386,7 +4065,7 @@ void World::update(float dt) {
         return;
     }
     // Câmera lenta / congelar: contam em tempo real; o jogo anda a timeScale().
-    float gameDt = dt * timeScale();
+    float gameDt = dt * timeScale() * debugSpeed;
     if (freezeTime > 0) freezeTime = std::max(0.f, freezeTime - dt);
     else if (slowTime > 0) slowTime = std::max(0.f, slowTime - dt);
     accumulator_ += gameDt;
@@ -3414,6 +4093,7 @@ void World::step(float dt) {
     }
     forgetPlayerIndex();
     time += dt;
+    updatePostFx(dt);
     if (rpg.enabled) {
         float maxMp = rpgStats().maxMp;
         if (state.mp < 0) state.mp = maxMp;
@@ -3450,14 +4130,21 @@ void World::step(float dt) {
     solidShapes_.clear();
     for (size_t i = 0; i < instances.size(); ++i) {
         const TypeRT& t = types[(size_t)instances[i].type];
-        if (!t.solid || instances[i].dead) continue;
+        if ((!t.solid && !(t.physics && !is3d)) || instances[i].dead) continue;
         SolidShape sh;
         if (is3d && t.modelCollision && !t.modelPath.empty() && modelFootprint(instances[i], t, sh)) {
             sh.owner = (int)i;
             solidShapes_.push_back(std::move(sh));
             continue;
         }
-        solidRects_.push_back(instances[i].box(t));
+        Rect r = instances[i].box(t);
+        if (t.physics && std::fabs(instances[i].rot) > 0.01f) {   // caixa girada: a caixa alinhada que a contém
+            float a = instances[i].rot * 3.14159265f / 180.f, c = std::fabs(std::cos(a)), sn = std::fabs(std::sin(a));
+            float ex = c * t.w * 0.5f + sn * t.h * 0.5f, ey = sn * t.w * 0.5f + c * t.h * 0.5f;
+            float cx = r.x + r.w * 0.5f, cy = r.y + r.h * 0.5f;
+            r = Rect(cx - ex, cy - ey, ex * 2, ey * 2);
+        }
+        solidRects_.push_back(r);
         solidOwners_.push_back((int)i);
     }
     // Bullet heaven: hordas, gemas de EXP e a grade de vizinhos da multidão.
@@ -3504,6 +4191,7 @@ void World::step(float dt) {
             if (std::fabs(mv.vx) + std::fabs(mv.vy) > 5) mv.heading = std::atan2(mv.vx, mv.vy) * 57.2957795f;
         }
     }
+    updatePhysics(dt);
     for (size_t i = 0; i < instances.size(); ++i) {
         const TypeRT& t = types[(size_t)instances[i].type];
         if (instances[i].dead) continue;

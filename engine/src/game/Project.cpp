@@ -170,7 +170,7 @@ void normalizeProject(Json& p) {
     setDefault(p, "name", "Projeto");
     setDefault(p, "nextId", 1);
     const char* lists[] = {"skills", "scripts", "sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs",
-                           "models", "paths", "cutscenes"};
+                           "models", "paths", "cutscenes", "prefabs", "shaders", "fonts", "uiScreens", "videos"};
     for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
     if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();
     if (!p.get("settings").isObject()) p["settings"] = Json::object();
