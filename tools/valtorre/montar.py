@@ -207,6 +207,20 @@ def main():
     # ---- Ato II
     tipo("t_dalia", "Dália, a mercadora", "dalia", 1.6, 1.6, solido=False, minimap="npc")
     tipo("t_poco_area", "Poço (área)", None, 2.6, 2.6, solido=False, sombra=False, minimap="exit", extra={"invisible": True})
+    tipo("t_alavanca", "Alavanca", "alavanca", 1.4, 1.2, solido=False, minimap="exit")
+    tipo("t_alavanca_puxada", "Alavanca puxada", "alavanca_puxada", 0.8, 0.6)
+    tipo("t_grade", "Grade de ferro", "grade", 4.4, 0.4)
+    tipo("t_fita", "Fita de Nina", "fita", 1.2, 1.2, solido=False, sombra=False, minimap="item",
+         comps=[{"type": "light", "color": "#ff5050", "radius": 2, "intensity": 0.8, "flicker": False, "shadows": False}])
+    tipo("t_saida_cisternas", "Saída das cisternas (área)", None, 4.0, 1.4, solido=False, sombra=False, minimap="exit",
+         extra={"invisible": True})
+    morto("t_afogado", "Afogado", "afogado", 0.65, 40, 34, 8, 2, 6)
+    tipo("t_horda_cisternas", "Gerador de afogados", None, 1, 1, solido=False, sombra=False, minimap="",
+         comps=[{"type": "hordeSpawner", "type1": "t_afogado", "type2": "t_esqueleto", "after2": 40, "type3": "t_espectro",
+                 "after3": 90, "rateStart": 0.7, "rateEnd": 3.5, "rampSeconds": 180, "maxAlive": 70, "minDistance": 8,
+                 "maxDistance": 12, "eliteType": "t_cavaleiro", "eliteEvery": 80, "stopVariable": "drenado",
+                 "growthPerMinute": 0.5}],
+         extra={"invisible": True})
     tipo("t_aldric", "Aldric, o Vigilante Caído", "aldric", 1.1, 0.9, solido=False, comps=aldric,
          extra={"modelBlend": 0.12, "shadowScale": 1.6})
     mcp("alterar", projeto=P, operacoes=ops)
@@ -465,6 +479,7 @@ def main():
     etapa3(mcp, chao)
     vila_id = mcp("resumo", projeto=P)["fases"][0]["id"]
     ato2_abertura(mcp, vila_id)
+    ato2_cisternas(mcp, chao)
     ligar_sons(mcp, snd, vila_id=vila_id)
     print(json.dumps(mcp("validar", projeto=P), ensure_ascii=False))
     return mcp
@@ -806,6 +821,126 @@ def etapa3(mcp, chao):
     mcp("alterar", projeto=P, operacoes=ops)
 
 
+# ====================================================================== Ato II: as Cisternas Afogadas
+
+def ato2_cisternas(mcp, chao):
+    cols, rows = 46, 46
+    luz = {"sunYaw": 200, "sunPitch": 60, "sunIntensity": 0.25, "ambient": 0.48, "sunColor": "#9fd8d0", "ambientColor": "#7aa4aa",
+           "shadows": False, "pointShadows": False, "reflections": False, "ao": 0.8, "sky": True,
+           "skyTop": "#3a6a66", "skyHorizon": "#0e2224", "fogStart": 9, "fogEnd": 22}
+    mcp("alterar", projeto=P, operacoes=[{"op": "adicionar", "caminho": "scenes", "valor": {
+        "id": "cisternas", "name": "Cisternas Afogadas", "cols": cols, "rows": rows, "tileSize": 32, "projection": "3d",
+        "bgColor": "#030708", "camera3d": {"yaw": 0, "pitch": 56, "distance": 10, "fov": 50}, "lighting": luz, "level": 8,
+        "layers": [{"name": "Chão", "kind": "tiles", "tileset": chao, "solid": False},
+                   {"name": "Paredes", "kind": "tiles", "tileset": chao, "solid": True, "height3d": 2.6},
+                   {"name": "Água", "kind": "tiles", "tileset": chao, "solid": False, "water": True, "opacity": 0.6,
+                    "elevation3d": 0.25, "waterDepth": 2.0, "waterColor": "#1d5650", "caustics": True, "waterSlow": 0.7},
+                   {"name": "Objetos", "kind": "objects"}],
+        "instances": []}}])
+    solid = [[True] * cols for _ in range(rows)]
+    agua = [[False] * cols for _ in range(rows)]
+
+    def sala(x0, y0, x1, y1, molhada=False):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                solid[y][x] = False
+                agua[y][x] = molhada
+
+    sala(20, 40, 25, 44)                 # plataforma da corda (seca)
+    sala(6, 12, 39, 39, molhada=True)    # a grande cisterna
+    sala(1, 22, 5, 28)                   # sala oeste (alavanca 1)
+    sala(40, 22, 44, 28)                 # sala leste (alavanca 2)
+    sala(6, 4, 12, 11)                   # sala da fita
+    sala(33, 4, 39, 11)                  # sala nordeste (alavanca 3)
+    sala(20, 1, 25, 11)                  # corredor norte (grade e saída)
+    sala(13, 7, 19, 8)                   # passagens
+    sala(26, 7, 32, 8)
+    sala(21, 36, 24, 39, molhada=False)  # degraus da plataforma
+    mcp("pintar", projeto=P, fase="cisternas", camada="Chão", x=0, y=0,
+        linhas=["".join("3" if not solid[y][x] else " " for x in range(cols)) for y in range(rows)], legenda={"3": 3})
+    mcp("pintar", projeto=P, fase="cisternas", camada="Paredes", x=0, y=0,
+        linhas=["".join("4" if solid[y][x] else " " for x in range(cols)) for y in range(rows)], legenda={"4": 4})
+    mcp("pintar", projeto=P, fase="cisternas", camada="Água", x=0, y=0,
+        linhas=["".join("6" if agua[y][x] else " " for x in range(cols)) for y in range(rows)], legenda={"6": 6})
+    objs = []
+
+    def pos(nome, cx, cy, giro=0):
+        objs.append({"tipo": nome, "x": round(cx * TS, 1), "y": round(cy * TS, 1), "giro": giro})
+
+    pos("Andarilho", 22.5, 42.5, 180)
+    pos("Gerador de afogados", 2, 44)
+    for (x, y) in ((12, 18), (22.5, 18), (33, 18), (12, 33), (33, 33), (17, 25.5), (28, 25.5)):
+        pos("Coluna", x, y)
+    for (x, y) in ((20.5, 43.5), (24.5, 43.5), (2, 23), (43, 23), (7, 5), (38, 5), (21, 2), (24, 2), (7, 13), (38, 13),
+                   (7, 38), (38, 38), (12, 19), (33, 19), (12, 32), (33, 32), (22.5, 19)):
+        pos("Candelabro", x, y)
+    pos("Alavanca", 2.5, 27, 90)
+    pos("Alavanca", 42.5, 27, -90)
+    pos("Alavanca", 38, 9, -90)
+    pos("Fita de Nina", 8, 6)
+    pos("Grade de ferro", 22.5, 4.2)
+    pos("Saída das cisternas (área)", 22.5, 2.2)
+    mcp("colocar_objetos", projeto=P, fase="cisternas", objetos=objs)
+
+    entrada = {"id": "cs_cisternas", "name": "As Cisternas Afogadas", "skippable": True, "steps": [
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 0},
+        {"type": "csText", "text": "A corda acaba num degrau de pedra. À frente, uma cisterna enorme, alagada até os joelhos.", "seconds": 5},
+        {"type": "csFade", "mode": "in", "color": "#000000", "seconds": 2},
+        {"type": "startQuest", "quest": "q_cisternas"},
+        {"type": "message", "text": "Puxe as 3 alavancas para escoar a água. Na água você anda mais devagar.", "seconds": 5},
+    ]}
+    drenar = {"id": "cs_drenar", "name": "A água escoa", "skippable": True, "steps": [
+        {"type": "cameraShake", "intensity": 5, "seconds": 2},
+        {"type": "layerVisible", "layer": "Água", "visible": False},
+        {"type": "csText", "text": "Um ronco fundo... a água escoa pelas grelhas do chão.", "seconds": 3.5},
+        {"type": "destroyAll", "object": "t_grade", "sparks": True},
+        {"type": "csCamera", "target": "point", "x": 22.5, "y": 5, "zoom": 1.3, "seconds": 1.5, "wait": True},
+        {"type": "csText", "text": "Ao norte, a grade de ferro se ergue.", "seconds": 3},
+        {"type": "csCamera", "target": "back", "zoom": 1, "seconds": 1, "wait": True},
+    ]}
+    saida = {"id": "cs_saida_cisternas", "name": "Rumo às catacumbas", "skippable": True, "steps": [
+        {"type": "setGlobal", "name": "saiu_cisternas", "value": 1},
+        {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
+        {"type": "csText", "text": "Mais abaixo, ossos e pedra antiga. O ar cheira a velas apagadas há séculos.", "seconds": 4},
+        {"type": "csText", "text": "Continua: As Catacumbas de Morvath.", "seconds": 4},
+        {"type": "endGame", "text": "Ato II — as catacumbas vêm a seguir."},
+    ]}
+    missao = {"id": "q_cisternas", "name": "As Cisternas Afogadas", "autoComplete": True, "rewards": [],
+              "description": "Escoe a água das cisternas e siga a voz de Nina.",
+              "objectives": [{"text": "Alavancas puxadas", "var": "alavancas", "target": 3},
+                             {"text": "Encontre um rastro de Nina", "var": "achou_fita", "target": 1},
+                             {"text": "Siga para o norte", "var": "saiu_cisternas", "target": 1}]}
+
+    def evento(nome, gatilho, acoes, cond=None):
+        return {"op": "adicionar", "caminho": "events", "valor": {"name": nome, "enabled": True, "scene": "cisternas",
+                                                                   "trigger": gatilho, "conditions": cond or [],
+                                                                   "actions": acoes}}
+
+    g = lambda nome, op, v: {"type": "globalVar", "name": nome, "op": op, "value": v}
+    area = lambda tid: {"type": "enterArea", "area": tid}
+    ops = [{"op": "adicionar", "caminho": "cutscenes", "valor": c} for c in (entrada, drenar, saida)]
+    ops += [{"op": "adicionar", "caminho": "quests", "valor": missao},
+            {"op": "adicionar", "caminho": "items", "valor": {"id": "fita_nina", "name": "Fita vermelha de Nina"}},
+            evento("Cisternas: começo", {"type": "start"}, [{"type": "playCutscene", "cutscene": "cs_cisternas"}]),
+            evento("Cisternas: alavanca", area("t_alavanca"),
+                   [{"type": "spawn", "object": "t_alavanca_puxada", "at": "other", "dx": 0, "dy": 0},
+                    {"type": "destroy", "target": "other"},
+                    {"type": "addGlobal", "name": "alavancas", "amount": 1},
+                    {"type": "cameraShake", "intensity": 2, "seconds": 0.5},
+                    {"type": "message", "text": "Alavanca {alavancas}/3", "seconds": 3}]),
+            evento("Cisternas: escoar", {"type": "everyFrame"},
+                   [{"type": "setGlobal", "name": "drenado", "value": 1}, {"type": "playCutscene", "cutscene": "cs_drenar"}],
+                   [g("alavancas", ">=", 3), g("drenado", "==", 0)]),
+            evento("Cisternas: fita de Nina", area("t_fita"),
+                   [{"type": "setGlobal", "name": "achou_fita", "value": 1}, {"type": "addItem", "item": "fita_nina", "amount": 1},
+                    {"type": "destroy", "target": "other"},
+                    {"type": "message", "text": "A fita vermelha de Nina, presa numa grelha... ainda úmida. Ela passou por aqui.",
+                     "seconds": 5}]),
+            evento("Cisternas: saída", area("t_saida_cisternas"), [{"type": "playCutscene", "cutscene": "cs_saida_cisternas"}],
+                   [g("drenado", ">=", 1), g("saiu_cisternas", "==", 0)])]
+    mcp("alterar", projeto=P, operacoes=ops)
+
+
 # ====================================================================== sons e música
 
 def ligar_sons(mcp, snd, vila_id):
@@ -824,6 +959,7 @@ def ligar_sons(mcp, snd, vila_id):
         "t_aldric": {"hurtSound": "acerto", "deathSound": "rugido", "attackSound": "pancada"},
         "t_gema": {"pickupSound": "gema"},
         "t_saque": {"pickupSound": "saque"},
+        "t_afogado": {"hurtSound": "acerto", "deathSound": "gemido"},
     }
     poderes = {"dardo_luz": "dardo", "laminas": "laminas", "corrente": "raio", "chama": "fogo", "brasas": "fogo",
                "onda_luz": "onda", "passo": "passo", "lanca": "dardo", "bencao": "cura", "escudo": "cura", "furia": "furia"}
@@ -835,11 +971,15 @@ def ligar_sons(mcp, snd, vila_id):
     ops.append({"op": "definir", "caminho": "rpg/levelUpSound", "valor": snd["nivel"]})
     ops.append({"op": "definir", "caminho": "rpg/loot/rareSound", "valor": snd["raro"]})
     for fase, mus in ((vila_id, "musica_vila"), ("vila_dia", "musica_vila"), ("cemiterio", "musica_cemiterio"),
-                      ("cripta", "musica_cripta")):
+                      ("cripta", "musica_cripta"), ("cisternas", "musica_cemiterio")):
         ops.append({"op": "definir", "caminho": "scenes/%s/music" % fase, "valor": snd[mus]})
     # Baú rangendo e o rugido de Aldric ao aparecer.
     ops.append({"op": "adicionar", "caminho": "events/Cripta: baú/actions", "posicao": 0,
                 "valor": {"type": "playSound", "sound": snd["bau"], "volume": 1}})
+    ops.append({"op": "adicionar", "caminho": "events/Cisternas: alavanca/actions", "posicao": 0,
+                "valor": {"type": "playSound", "sound": snd["bau"], "volume": 1}})
+    ops.append({"op": "adicionar", "caminho": "cutscenes/cs_drenar/steps", "posicao": 0,
+                "valor": {"type": "playSound", "sound": snd["rugido"], "volume": 0.8}})
     ops.append({"op": "adicionar", "caminho": "cutscenes/cs_aldric/steps", "posicao": 2,
                 "valor": {"type": "playSound", "sound": snd["rugido"], "volume": 1}})
     mcp("alterar", projeto=P, operacoes=ops)
@@ -939,8 +1079,7 @@ def ato2_abertura(mcp, vila_id):
         {"type": "csText", "text": "Você amarra a corda na roldana e desce. A água lá embaixo está quente como sangue.", "seconds": 4},
         {"type": "csFade", "mode": "out", "color": "#000000", "seconds": 2},
         {"type": "csText", "text": "Lá do fundo, uma voz de menina canta o seu nome.", "seconds": 4},
-        {"type": "csText", "text": "Continua: As Cisternas Afogadas.", "seconds": 4},
-        {"type": "endGame", "text": "Ato II — a descida continua na próxima etapa."},
+        {"type": "goToScene", "scene": "cisternas"},
     ]}
     missao = {"id": "q_poco", "name": "A Voz no Poço", "autoComplete": True, "rewards": [],
               "description": "Nina sumiu. Prepare-se na vila e desça pelo poço atrás da voz.",

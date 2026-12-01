@@ -423,6 +423,14 @@ Para jogos no estilo "sobreviva à horda" (como *Cinzas de Valtorre*):
   botões sem poder ficam escondidos). Toque na carta, ou use ◀ ▶ e A no controle.
 - Em 3D, os poderes aparecem como anéis e discos de luz no chão, bolas de luz e raios, na **cor do poder**.
 
+## Água que atrasa, grades e camadas que somem
+
+- Numa camada **3D: água**, *Velocidade do jogador dentro dela* (`waterSlow`, padrão 0,7): o jogador anda mais devagar
+  na água (inimigos não).
+- Ação **Mostrar/esconder camada** (pelo nome): ex.: a água que escoa depois de puxar as alavancas.
+- Ação **Remover todos de um tipo**: uma grade que abre, uma barreira que cai (com poeira).
+- A ação **Mensagem** troca `{variável}` pelo valor (ex.: "Alavanca {alavancas}/3").
+
 ## Sons automáticos
 
 Além da ação *Tocar som* nas regras, a engine toca sons sozinha (com um limite para muitos iguais juntos não virarem um

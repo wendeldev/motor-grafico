@@ -374,6 +374,12 @@ Json buildCatalog() {
                  "Chama uma função dos Scripts com (próprio, outro). Para quem quer ir além das regras prontas.",
                  {pText("function", "Função", "minha_funcao")}));
     a.push(entry("stopTweens", "Parar animações suaves", "pronto", "O alvo fica onde está.", {pTarget()}));
+    a.push(entry("destroyAll", "Remover todos de um tipo", "pronto",
+                 "Remove todos os objetos de um tipo na fase (uma grade que abre, uma barreira que cai).",
+                 {pRef("object", "Tipo de objeto", "type"), pBool("sparks", "Poeira ao sumir", true)}));
+    a.push(entry("layerVisible", "Mostrar/esconder camada", "pronto",
+                 "Mostra ou esconde uma camada da fase atual pelo nome (ex.: a água que escoa). Camada escondida não colide.",
+                 {pText("layer", "Nome da camada", "Água"), pBool("visible", "Visível", false)}));
     a.push(entry("dropLoot", "Soltar saque (itens gerados)", "pronto",
                  "Solta equipamentos com raridade e atributos sorteados (como num Diablo), no lugar do objeto. Use em baús e "
                  "recompensas. Precisa do saque ligado em RPG.",

@@ -39,7 +39,10 @@
   mais velho que a Pedra-Selo; Lyra dá o **Amuleto da Maré** (e poções); Gorm forja a **Lâmina do Vigilante** com o metal
   de Aldric; **Dália, a mercadora**, vende poções e o "saco misterioso" (item raro ou melhor). Descer pelo poço termina a
   abertura.
-- **Próximas etapas:** As Cisternas Afogadas (horda com a água subindo, alavancas), As Catacumbas de Morvath (masmorra e a
+- **As Cisternas Afogadas (feita):** túneis alagados sob o poço (a água deixa mais lento), horda de **afogados** (e
+  esqueletos, espectros, um Cavaleiro Ossudo de tempos em tempos); **3 alavancas** escoam a água, param a horda e erguem
+  a grade do norte; numa sala lateral, a **fita vermelha de Nina**, ainda úmida.
+- **Próximas etapas:** As Catacumbas de Morvath (masmorra e a
   mini-chefe **Afogada**, a mãe de Nina), O Coração do Abismo (o chefe **Sussurrante**); final: Nina salva, o Sussurrante
   foge para o Abismo de Morvath (gancho do Ato III).
 - **Sons e música (feitos):** efeitos sintetizados (espada, acertos, ossos, gemidos, espectros, gemas, saque, raro, nível,

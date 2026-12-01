@@ -537,6 +537,45 @@ def bolsa(pasta):
     salvar(m, pasta, "bolsa", 0.5)
 
 
+# ------------------------------------------------------------------ cisternas (Ato II)
+
+def alavanca(pasta, nome, puxada=False):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no(nome)
+    n.caixa(mt["pedra_escura"], (0, 0.3, 0), (0.8, 0.6, 0.6))
+    n.caixa(mt["ferro"], (0, 0.62, 0), (0.5, 0.06, 0.3))
+    ang = -40 if puxada else 40
+    import math as _m
+    a = _m.radians(ang)
+    for k in range(5):
+        t = (k + 0.5) / 5
+        n.caixa(mt["ferro"], (0, 0.65 + _m.cos(a) * 0.9 * t, _m.sin(a) * 0.9 * t), (0.08, 0.2, 0.08))
+    n.esfera(mt["janela"] if not puxada else mt["runa"], (0, 0.65 + _m.cos(a) * 0.95, _m.sin(a) * 0.95), 0.1, detalhe=0)
+    salvar(m, pasta, nome, 1.7)
+
+
+def grade(pasta):
+    m = Modelo()
+    mt = mat_padrao(m)
+    n = m.no("grade")
+    for x in range(9):
+        n.caixa(mt["ferro"], (-2.0 + x * 0.5, 1.4, 0), (0.08, 2.8, 0.08))
+    for y in (0.4, 1.4, 2.4):
+        n.caixa(mt["ferro"], (0, y, 0), (4.3, 0.1, 0.1))
+    salvar(m, pasta, "grade", 2.8)
+
+
+def fita(pasta):
+    m = Modelo()
+    vermelho = m.material("fita", (0.85, 0.1, 0.12), rugosidade=0.6, emissivo=(0.35, 0.02, 0.03))
+    n = m.no("fita")
+    n.caixa(vermelho, (0, 0.03, 0), (0.6, 0.04, 0.1), giro=20)
+    n.caixa(vermelho, (0.1, 0.05, 0.08), (0.35, 0.04, 0.08), giro=-35)
+    n.caixa(vermelho, (-0.12, 0.05, -0.06), (0.3, 0.04, 0.08), giro=60)
+    salvar(m, pasta, "fita", 0.3)
+
+
 def main(pasta):
     os.makedirs(pasta, exist_ok=True)
     casa(pasta, "casa_a")
@@ -585,6 +624,12 @@ def main(pasta):
     coluna(pasta)
     altar(pasta)
     bolsa(pasta)
+    morto_vivo(pasta, "afogado", corpo=(0.22, 0.32, 0.32), pele=(0.42, 0.58, 0.56), olhos=(0.4, 1.0, 0.8), curvado=0.35,
+               bracos_frente=True)
+    alavanca(pasta, "alavanca")
+    alavanca(pasta, "alavanca_puxada", puxada=True)
+    grade(pasta)
+    fita(pasta)
     personagem(pasta, "dalia", roupa=(0.45, 0.2, 0.5), capuz=(0.6, 0.45, 0.2), saia=True, pele=(0.7, 0.52, 0.4),
                largura=0.95, cabelo=(0.1, 0.08, 0.06))
     personagem(pasta, "nina", roupa=(0.62, 0.14, 0.14), cabelo=(0.55, 0.32, 0.12), saia=True, altura=0.62, largura=0.8)

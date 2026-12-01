@@ -613,6 +613,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
             r.height3d = f(l, "height3d", r.solid ? 1.f : 0.f) * tileSize;
             r.elevation3d = f(l, "elevation3d", 0) * tileSize;
             r.water = l.getBool("water", false);
+            r.waterSlow = clampf((float)l.getNum("waterSlow", 0.7), 0.1f, 1.f);
             r.terrain = l.getBool("terrain", false);
             r.waterDepth = std::max(0.f, f(l, "waterDepth", 1.5f));
             r.waterColor = Color::fromHex(l.getStr("waterColor", "#10384f").c_str(), r.waterColor);
@@ -1437,6 +1438,12 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
     float len = std::sqrt(dx * dx + dy * dy);
     if (len > 0) { dx /= len; dy /= len; }
     float speed = p.speed * (p.controlled ? 1.f + passive("speed") : 1.f);
+    if (is3d && p.controlled) {   // dentro da água (camada visível com tile aqui): mais devagar
+        int c = (int)std::floor(in.x / tileSize), r = (int)std::floor((in.y - 2) / tileSize);
+        if (c >= 0 && r >= 0 && c < cols && r < rows)
+            for (const LayerRT& l : layers)
+                if (l.water && l.visible && l.tiles[(size_t)(r * cols + c)] >= 0) { speed *= l.waterSlow; break; }
+    }
     if (in.hurtTimer <= 0) {
         in.vx = approach(in.vx, dx * speed * mag, p.accel * dt);
         in.vy = approach(in.vy, dy * speed * mag, p.accel * dt);
@@ -2389,6 +2396,23 @@ void World::runAction(const Json& a, int self, int other) {
             in.layer = at >= 0 ? instances[(size_t)at].layer : in.layer;
             pending_.push_back(in);
         }
+    } else if (ty == "destroyAll") {
+        // Remove todos os objetos de um tipo (grade que abre, barreira que cai), com faíscas opcionais.
+        int type = typeIndex(a.getStr("object"));
+        for (size_t i = 0; i < instances.size() && type >= 0; ++i) {
+            Instance& o = instances[i];
+            if (o.dead || o.type != type) continue;
+            if (a.getBool("sparks", true)) {
+                ParticleSpec sp = particlePreset(ParticlePreset::Dust);
+                sp.burst = 18;
+                for (int k = 0; k < 18; ++k) spawnParticle(sp, o.x, o.y, 4.f, o.layer);
+            }
+            o.dead = true;
+        }
+    } else if (ty == "layerVisible") {
+        // Mostra/esconde uma camada da fase atual (pelo nome): ex.: a água escoando.
+        for (auto& l : layers)
+            if (l.name == a.getStr("layer") || l.id == a.getStr("layer")) l.visible = a.getBool("visible", false);
     } else if (ty == "dropLoot") {
         // Solta equipamentos gerados (baú, recompensa): no lugar do alvo (o próprio por padrão).
         int at = resolveTarget(a.getStr("at", "self"), self, other);
@@ -2430,7 +2454,7 @@ void World::runAction(const Json& a, int self, int other) {
             if (sc.vol > 0.01f && soundQueue.size() < 16) soundQueue.push_back(sc);
         }
     } else if (ty == "message") {
-        messages.push_back({a.getStr("text"), (float)std::max(0.2, a.getNum("seconds", 2))});
+        messages.push_back({interpolate(a.getStr("text")), (float)std::max(0.2, a.getNum("seconds", 2))});
         if (messages.size() > 4) messages.erase(messages.begin());
     } else if (ty == "startQuest") {
         int& q = state.quests[a.getStr("quest")];

@@ -298,6 +298,7 @@ struct LayerRT {
     // Modo 3D: altura dos blocos (0 = chão plano) e elevação da base, em pixels do mundo.
     float height3d = 0, elevation3d = 0;
     bool water = false;             // 3D: água (transparente, reflete, ondula; não serve de chão)
+    float waterSlow = 0.7f;         // água: velocidade do jogador dentro dela (1 = normal)
     bool terrain = false;           // 3D: relevo (o chão segue as alturas da fase: morros e vales)
     float waterDepth = 1.5f;        // profundidade visual (tiles): rasa na margem, funda no meio
     Color waterColor{0.06f, 0.22f, 0.32f, 1};   // cor da água funda
