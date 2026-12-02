@@ -3226,6 +3226,22 @@ static void testTerrain() {
     CHECK(std::fabs(hit.x - 6 * 32) < 12 && std::fabs(hit.y - 7 * 32) < 12);
 }
 
+// Texturas dos efeitos de poder (geradas pela engine): existem, têm desenho e a borda é transparente
+// (sem quadrado aparecendo em volta do brilho).
+static void testFxTextures() {
+    for (const char* n : {kFxCircle, kFxShock, kFxFlare, kFxWisp, kFxSlash, kFxBolt, kFxSpark}) {
+        Image im;
+        CHECK(loadImage(n, im) && im.ok());
+        size_t cheios = 0;
+        for (size_t i = 3; i < im.rgba.size(); i += 4) cheios += im.rgba[i] > 40;
+        CHECK(cheios > im.rgba.size() / 4 / 50);   // pelo menos 2% com desenho
+        if (std::string(n) != kFxBolt) {           // o raio repete na horizontal
+            CHECK(im.rgba[3] < 8);                                  // canto de cima, esquerda
+            CHECK(im.rgba[((size_t)im.w * im.h - 1) * 4 + 3] < 8);  // canto de baixo, direita
+        }
+    }
+}
+
 // Vento: o topo do modelo balança com o tempo, a base fica parada; sem vento, nada se mexe.
 static void testModelWind() {
     std::string dir = prepareDemoDir("vento"), err;
@@ -5805,6 +5821,7 @@ int main(int argc, char** argv) {
         {"Terreno com relevo", testTerrain},
         {"Colisão pela forma do modelo", testModelCollision},
         {"Vento nos modelos 3D", testModelWind},
+        {"Texturas dos efeitos de poder", testFxTextures},
         {"Andar em 360° (analógico)", testAnalogMovement},
         {"Câmera lenta, congelar, vibrar e tremor", testGameFeel},
         {"Transições entre fases", testScreenTransitions},

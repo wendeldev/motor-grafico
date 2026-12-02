@@ -178,7 +178,9 @@ struct LevelChoice {
     Color color{1, 1, 1, 1};
 };
 // Efeito de poder em andamento: área, corte, projétil (com animação) que acerta inimigos.
+inline uint32_t g_skillFxSeed = 0;      // semente de cada efeito (faíscas e tremidos do desenho)
 struct SkillFx {
+    uint32_t seed = ++g_skillFxSeed;
     float x = 0, y = 0, vx = 0, vy = 0, life = 0, maxLife = 0, delay = 0;
     float radius = 20, w = 0, h = 0;     // w/h > 0: retângulo (corte); senão círculo
     float mul = 1, knock = 0, tick = 0, tickT = 0;
