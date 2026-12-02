@@ -35,6 +35,8 @@ TROCAS = {"esqueleto": ("Skeleton_Minion", 1.6, (12, 8)),
           "gorm": ("../wendel/Barbarian", 1.85, (16, 16)),
           "lyra": ("../wendel/Mage", 1.75, (16, 16)),
           "dalia": ("../wendel/Rogue_Hooded", 1.75, (16, 16)),
+          "anciao": ("../wendel/Anciao", 1.7, (16, 16)),
+          "nina": ("../wendel/Mulher_Saia_Longa", 1.45, (16, 16)),
           # cenário (já leves: sem simplificar)
           "tufo_grama": ("../wendel/Tufo_Grama", 0.32, None),
           "tufo_flores": ("../wendel/Flores", 0.42, None),

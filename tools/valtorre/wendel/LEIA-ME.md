@@ -16,3 +16,5 @@
 | Bloco_Grama, Floresta_LowPoly | ainda sem uso                             | —                                        |
 
 Os de horda são simplificados por `tools/valtorre/kaykit.py` (tabela TROCAS) quando o projeto é montado.
+| Anciao.glb           | Ancião Bertram                             | própria (Parado)                         |
+| Mulher_Saia_Longa.glb| Nina                                       | própria (Parado)                         |
