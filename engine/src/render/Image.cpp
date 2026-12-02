@@ -16,7 +16,7 @@ float smooth01(float e0, float e1, float x) {
 }
 // Ruído de valor (determinístico) para fumaça e faíscas.
 float hash2(int x, int y, int seed) {
-    uint32_t h = (uint32_t)(x * 374761393 + y * 668265263 + seed * 2246822519u);
+    uint32_t h = (uint32_t)x * 374761393u + (uint32_t)y * 668265263u + (uint32_t)seed * 2246822519u;
     h = (h ^ (h >> 13)) * 1274126177u;
     return ((h ^ (h >> 16)) & 0xFFFF) / 65535.f;
 }
