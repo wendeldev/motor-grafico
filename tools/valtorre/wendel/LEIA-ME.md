@@ -11,5 +11,8 @@
 | Mage.glb             | Irmã Lyra                                  | do Rig_Medium da KayKit (juntada)        |
 | Rogue_Hooded.glb     | Dália, a mercadora                         | do Rig_Medium da KayKit (juntada)        |
 | Ranger.glb, Rogue.glb| ainda sem uso                              | —                                        |
+| Tufo_Grama, Flores, Cogumelos, Pinheiro | no lugar dos que eram gerados por código (balançam ao vento) | — |
+| Arvore_Copa, Arbusto, Pedra_Musgo | espalhados pela vila e pelo cemitério (montar.py: espalhar_vegetacao) | — |
+| Bloco_Grama, Floresta_LowPoly | ainda sem uso                             | —                                        |
 
 Os de horda são simplificados por `tools/valtorre/kaykit.py` (tabela TROCAS) quando o projeto é montado.

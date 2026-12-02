@@ -120,6 +120,10 @@ def main():
                                       ("t_tufo_seco", "Capim seco", "tufo_seco", 0.8),
                                       ("t_cogumelos", "Cogumelos", "cogumelos", 0.0)):
         tipo(tid, nome, modelo, 0.5, 0.5, solido=False, sombra=False, minimap="", extra={"wind": vento, "detail": True})
+    # Cenário enviado pelo dono do projeto (tools/valtorre/wendel)
+    tipo("t_arvore_copa", "Árvore de copa", "arvore_copa", 1.2, 1.2, extra={"wind": 0.16})
+    tipo("t_arbusto", "Arbusto", "arbusto", 1.2, 1.0, solido=False, minimap="", extra={"wind": 0.3})
+    tipo("t_pedra_musgo", "Pedra com musgo", "pedra_musgo", 1.0, 0.8, minimap="")
     tipo("t_cerca", "Cerca", "cerca", 2.0, 0.3)
     tipo("t_lampiao", "Lampião", "lampiao", 0.3, 0.3, comps=[luz_tocha])
     tipo("t_lapide", "Lápide", "lapide", 0.7, 0.3)
@@ -1205,13 +1209,15 @@ def espalhar_vegetacao(mcp):
     proj = json.load(open(os.path.join(RAIZ, "projetos", P, "project.json")))
     planos = {
         # fase: {tile do chão: [(tipo, chance por tile)]}
-        "scene_1": {0: [("Tufo de grama", 0.55), ("Capim alto", 0.06), ("Flores do campo", 0.06)],
-                    1: [("Tufo de grama", 0.3), ("Capim seco", 0.12)]},
-        "vila_dia": {0: [("Tufo de grama", 0.55), ("Capim alto", 0.06), ("Flores do campo", 0.09)],
-                     1: [("Tufo de grama", 0.3), ("Capim seco", 0.12)]},
+        "scene_1": {0: [("Tufo de grama", 0.55), ("Capim alto", 0.06), ("Flores do campo", 0.06), ("Arbusto", 0.012),
+                        ("Pedra com musgo", 0.006)],
+                    1: [("Tufo de grama", 0.3), ("Capim seco", 0.12), ("Arbusto", 0.01)]},
+        "vila_dia": {0: [("Tufo de grama", 0.55), ("Capim alto", 0.06), ("Flores do campo", 0.09), ("Arbusto", 0.012),
+                         ("Pedra com musgo", 0.006)],
+                     1: [("Tufo de grama", 0.3), ("Capim seco", 0.12), ("Arbusto", 0.01)]},
         "cemiterio": {0: [("Tufo de grama", 0.4), ("Capim alto", 0.08)],
                       1: [("Capim seco", 0.25), ("Tufo de grama", 0.1)],
-                      5: [("Capim seco", 0.07), ("Cogumelos", 0.012)]},
+                      5: [("Capim seco", 0.07), ("Cogumelos", 0.012), ("Pedra com musgo", 0.006)]},
         "catacumbas": {3: [("Cogumelos", 0.01)]},
         "cisternas": {3: [("Cogumelos", 0.012)]},
     }
@@ -1251,6 +1257,25 @@ def espalhar_vegetacao(mcp):
                             objs.append({"tipo": nome, "x": round((x + rnd.uniform(0.1, 0.9)) * TS, 1),
                                          "y": round((y + rnd.uniform(0.2, 1.0)) * TS, 1), "giro": rnd.uniform(0, 360)})
                             break
+        # Árvores de copa: só onde há grama em volta (3x3), longe de tudo e uma longe da outra.
+        if sc["id"] in ("scene_1", "vila_dia"):
+            arvores = []
+            for y in range(2, rows - 2):
+                for x in range(2, cols - 2):
+                    viz = [(xx, yy) for xx in range(x - 2, x + 3) for yy in range(y - 2, y + 3)]
+                    if any(piso[yy * cols + xx] not in (0, 1) or (xx, yy) in ocupado for xx, yy in viz):
+                        continue
+                    if any(m["tiles"][yy * cols + xx] >= 0 for m in muros for xx, yy in viz):
+                        continue
+                    if any(abs(ax - x) < 5 and abs(ay - y) < 5 for ax, ay in arvores):
+                        continue
+                    if rnd.random() < 0.25:
+                        arvores.append((x, y))
+            for (x, y) in arvores:
+                objs.append({"tipo": "Árvore de copa", "x": (x + 0.5) * TS, "y": (y + 0.9) * TS, "giro": rnd.uniform(0, 360)})
+                # tira o capim de baixo da árvore
+                objs[:] = [o for o in objs if o["tipo"] == "Árvore de copa" or abs(o["x"] - (x + 0.5) * TS) > 24
+                           or abs(o["y"] - (y + 0.9) * TS) > 24]
         if objs:
             mcp("colocar_objetos", projeto=P, fase=sc["id"], objetos=objs)
 

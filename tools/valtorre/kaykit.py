@@ -34,7 +34,15 @@ TROCAS = {"esqueleto": ("Skeleton_Minion", 1.6, (12, 8)),
           "demonio": ("../wendel/Demonio", 2.6, (22, 64)),
           "gorm": ("../wendel/Barbarian", 1.85, (16, 16)),
           "lyra": ("../wendel/Mage", 1.75, (16, 16)),
-          "dalia": ("../wendel/Rogue_Hooded", 1.75, (16, 16))}
+          "dalia": ("../wendel/Rogue_Hooded", 1.75, (16, 16)),
+          # cenário (já leves: sem simplificar)
+          "tufo_grama": ("../wendel/Tufo_Grama", 0.32, None),
+          "tufo_flores": ("../wendel/Flores", 0.42, None),
+          "cogumelos": ("../wendel/Cogumelos", 0.3, None),
+          "pinheiro": ("../wendel/Pinheiro", 4.2, None),
+          "arvore_copa": ("../wendel/Arvore_Copa", 4.6, None),
+          "arbusto": ("../wendel/Arbusto", 0.85, None),
+          "pedra_musgo": ("../wendel/Pedra_Musgo", 0.95, None)}
 
 TAM = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 N = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -225,7 +233,8 @@ def juntar(personagem, saida, simples=(22, 64)):
         simplificar(js, dados, *simples)
     nos = {n.get("name"): i for i, n in enumerate(js["nodes"])}
     rigs = {}
-    proprias = bool(js.get("animations"))   # já veio animado: fica com as animações dele
+    # já veio animado: fica com as animações dele; sem esqueleto (cenário): nada a juntar
+    proprias = bool(js.get("animations")) or not js.get("skins")
     if not proprias:
         js["animations"] = []
     for nome, rig, anim in ([] if proprias else ANIMS):
