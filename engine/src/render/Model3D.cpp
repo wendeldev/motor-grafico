@@ -295,10 +295,10 @@ int Model3D::findAnimation(const std::string& name) const {
 int Model3D::animationForState(const std::string& state, const std::string& chosen) const {
     if (!chosen.empty()) return findAnimation(chosen);
     static const std::map<std::string, std::vector<std::string>> words = {
-        {"idle", {"idle", "parado", "stand"}}, {"walk", {"walk", "run", "andar", "correr"}},
-        {"jump", {"jump", "pulo", "pular"}}, {"fall", {"fall", "jump", "cair"}},
-        {"attack", {"attack", "punch", "sword", "slash", "ataque", "atacar"}},
-        {"hurt", {"hit", "hurt", "damage", "dano"}}, {"climb", {"climb", "subir", "escada"}}};
+        {"idle", {"idle", "parado", "stand"}}, {"walk", {"walk", "run", "anda", "corr", "caminh"}},
+        {"jump", {"jump", "pulo", "pula", "pular", "salt"}}, {"fall", {"fall", "jump", "cai", "pul"}},
+        {"attack", {"attack", "punch", "sword", "slash", "ataq", "atac", "golpe"}},
+        {"hurt", {"hit", "hurt", "damage", "dano", "ferid"}}, {"climb", {"climb", "subi", "escada"}}};
     auto it = words.find(state);
     if (it == words.end()) return -1;
     for (auto& w : it->second)

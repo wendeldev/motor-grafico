@@ -56,6 +56,9 @@
   também); texturas de 64 px com variações (grama, calçamento, muro com musgo e rachado); o Andarilho ganhou peitoral,
   ombreiras, braçadeiras, cinto com bolsa e uma capa que esvoaça; zumbis (costelas, rasgos), afogados (algas), Aldric
   (coroa de espinhos, runas, capa) e Mara (cabelo longo, lágrimas que brilham) com mais detalhe.
+- **Modelos do dono do projeto (feito):** o Andarilho virou o cavaleiro animado; zumbis, múmias (na cripta) e
+  fantasmas (espectros) são os modelos enviados pelo tablet; Gorm, Lyra e Dália usam os aventureiros da KayKit. O
+  Demônio fica guardado para ser o Sussurrante (`tools/valtorre/wendel/`).
 - **Sons e música (feitos):** efeitos sintetizados (espada, acertos, ossos, gemidos, espectros, gemas, saque, raro, nível,
   poderes, baú, rugido) e três músicas (vila, cemitério, cripta), em `tools/valtorre/sons.py`.
 

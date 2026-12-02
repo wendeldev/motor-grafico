@@ -1,7 +1,7 @@
 {
  "format": 1,
  "name": "Cinzas de Valtorre",
- "nextId": 136,
+ "nextId": 138,
  "sheets": [
   {
    "id": "sheet_5",
@@ -19,122 +19,122 @@
  "animations": [],
  "sounds": [
   {
-   "id": "sound_57",
+   "id": "sound_59",
    "file": "sounds/acerto.wav",
    "name": "acerto"
   },
   {
-   "id": "sound_58",
+   "id": "sound_60",
    "file": "sounds/bau.wav",
    "name": "bau"
   },
   {
-   "id": "sound_59",
+   "id": "sound_61",
    "file": "sounds/cura.wav",
    "name": "cura"
   },
   {
-   "id": "sound_60",
+   "id": "sound_62",
    "file": "sounds/dardo.wav",
    "name": "dardo"
   },
   {
-   "id": "sound_61",
+   "id": "sound_63",
    "file": "sounds/dor.wav",
    "name": "dor"
   },
   {
-   "id": "sound_62",
+   "id": "sound_64",
    "file": "sounds/espada.wav",
    "name": "espada"
   },
   {
-   "id": "sound_63",
+   "id": "sound_65",
    "file": "sounds/espectro.wav",
    "name": "espectro"
   },
   {
-   "id": "sound_64",
+   "id": "sound_66",
    "file": "sounds/fogo.wav",
    "name": "fogo"
   },
   {
-   "id": "sound_65",
+   "id": "sound_67",
    "file": "sounds/furia.wav",
    "name": "furia"
   },
   {
-   "id": "sound_66",
+   "id": "sound_68",
    "file": "sounds/gema.wav",
    "name": "gema"
   },
   {
-   "id": "sound_67",
+   "id": "sound_69",
    "file": "sounds/gemido.wav",
    "name": "gemido"
   },
   {
-   "id": "sound_68",
+   "id": "sound_70",
    "file": "sounds/laminas.wav",
    "name": "laminas"
   },
   {
-   "id": "sound_69",
+   "id": "sound_71",
    "file": "sounds/musica_cemiterio.ogg",
    "name": "musica_cemiterio"
   },
   {
-   "id": "sound_70",
+   "id": "sound_72",
    "file": "sounds/musica_cripta.ogg",
    "name": "musica_cripta"
   },
   {
-   "id": "sound_71",
+   "id": "sound_73",
    "file": "sounds/musica_vila.ogg",
    "name": "musica_vila"
   },
   {
-   "id": "sound_72",
+   "id": "sound_74",
    "file": "sounds/nivel.wav",
    "name": "nivel"
   },
   {
-   "id": "sound_73",
+   "id": "sound_75",
    "file": "sounds/onda.wav",
    "name": "onda"
   },
   {
-   "id": "sound_74",
+   "id": "sound_76",
    "file": "sounds/ossos.wav",
    "name": "ossos"
   },
   {
-   "id": "sound_75",
+   "id": "sound_77",
    "file": "sounds/pancada.wav",
    "name": "pancada"
   },
   {
-   "id": "sound_76",
+   "id": "sound_78",
    "file": "sounds/passo.wav",
    "name": "passo"
   },
   {
-   "id": "sound_77",
+   "id": "sound_79",
    "file": "sounds/raio.wav",
    "name": "raio"
   },
   {
-   "id": "sound_78",
+   "id": "sound_80",
    "file": "sounds/raro.wav",
    "name": "raro"
   },
   {
-   "id": "sound_79",
+   "id": "sound_81",
    "file": "sounds/rugido.wav",
    "name": "rugido"
   },
   {
-   "id": "sound_80",
+   "id": "sound_82",
    "file": "sounds/saque.wav",
    "name": "saque"
   }
@@ -839,7 +839,7 @@
    "shadow": true,
    "minimap": "auto",
    "model": "model_29",
-   "modelScale": 3.1667,
+   "modelScale": 3.0833,
    "scale": 1,
    "invisible": false,
    "modelYaw": 0,
@@ -850,8 +850,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "attackSound": "sound_62",
-   "hurtSound": "sound_61"
+   "attackSound": "sound_64",
+   "hurtSound": "sound_63"
   },
   {
    "id": "t_bertram",
@@ -887,7 +887,7 @@
    "shadow": true,
    "minimap": "npc",
    "model": "model_31",
-   "modelScale": 0.9852,
+   "modelScale": 0.9074,
    "scale": 1,
    "invisible": false,
    "modelYaw": 0,
@@ -910,7 +910,7 @@
    "shadow": true,
    "minimap": "npc",
    "model": "model_32",
-   "modelScale": 1.0046,
+   "modelScale": 0.9593,
    "scale": 1,
    "invisible": false,
    "modelYaw": 0,
@@ -1023,8 +1023,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_74"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_76"
   },
   {
    "id": "t_zumbi",
@@ -1070,7 +1070,7 @@
    "shadow": true,
    "minimap": "auto",
    "model": "model_34",
-   "modelScale": 2.7067,
+   "modelScale": 2.7222,
    "modelBlend": 0.12,
    "scale": 1,
    "invisible": false,
@@ -1081,8 +1081,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_67"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_69"
   },
   {
    "id": "t_carnical",
@@ -1139,8 +1139,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_74"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_76"
   },
   {
    "id": "t_espectro",
@@ -1186,7 +1186,7 @@
    "shadow": true,
    "minimap": "auto",
    "model": "model_36",
-   "modelScale": 3.141,
+   "modelScale": 3.2308,
    "modelBlend": 0.12,
    "scale": 1,
    "invisible": false,
@@ -1197,8 +1197,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_63"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_65"
   },
   {
    "id": "t_cavaleiro",
@@ -1263,9 +1263,9 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_74",
-   "attackSound": "sound_62"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_76",
+   "attackSound": "sound_64"
   },
   {
    "id": "t_gema",
@@ -1296,7 +1296,7 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "pickupSound": "sound_66"
+   "pickupSound": "sound_68"
   },
   {
    "id": "t_horda",
@@ -1431,7 +1431,7 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "pickupSound": "sound_80"
+   "pickupSound": "sound_82"
   },
   {
    "id": "t_bau",
@@ -1751,12 +1751,12 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_74"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_76"
   },
   {
    "id": "t_zumbi_c",
-   "name": "Zumbi da cripta",
+   "name": "Múmia da cripta",
    "sheet": "",
    "frame": 0,
    "w": 18,
@@ -1797,8 +1797,8 @@
    ],
    "shadow": true,
    "minimap": "auto",
-   "model": "model_34",
-   "modelScale": 2.7067,
+   "model": "model_57",
+   "modelScale": 2.8,
    "modelBlend": 0.12,
    "scale": 1,
    "invisible": false,
@@ -1809,8 +1809,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_67"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_69"
   },
   {
    "id": "t_carnical_c",
@@ -1867,8 +1867,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_74"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_76"
   },
   {
    "id": "t_espectro_c",
@@ -1914,7 +1914,7 @@
    "shadow": true,
    "minimap": "auto",
    "model": "model_36",
-   "modelScale": 3.141,
+   "modelScale": 3.2308,
    "modelBlend": 0.12,
    "scale": 1,
    "invisible": false,
@@ -1925,8 +1925,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_63"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_65"
   },
   {
    "id": "t_cavaleiro_c",
@@ -1991,9 +1991,9 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_74",
-   "attackSound": "sound_62"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_76",
+   "attackSound": "sound_64"
   },
   {
    "id": "t_dalia",
@@ -2006,7 +2006,7 @@
    "shadow": true,
    "minimap": "npc",
    "model": "model_55",
-   "modelScale": 0.9852,
+   "modelScale": 0.9074,
    "scale": 1,
    "invisible": false,
    "modelYaw": 0,
@@ -2228,8 +2228,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_67"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_69"
   },
   {
    "id": "t_esqueleto_arm",
@@ -2286,8 +2286,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_74"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_76"
   },
   {
    "id": "t_afogado_c",
@@ -2344,8 +2344,8 @@
    "shadowScale": 1,
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_67"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_69"
   },
   {
    "id": "t_grade_arm",
@@ -2583,9 +2583,9 @@
    "modelAnims": {},
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_63",
-   "attackSound": "sound_73"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_65",
+   "attackSound": "sound_75"
   },
   {
    "id": "t_horda_cisternas",
@@ -2762,9 +2762,9 @@
    "modelAnims": {},
    "anims": {},
    "vars": {},
-   "hurtSound": "sound_57",
-   "deathSound": "sound_79",
-   "attackSound": "sound_75"
+   "hurtSound": "sound_59",
+   "deathSound": "sound_81",
+   "attackSound": "sound_77"
   }
  ],
  "items": [
@@ -2999,7 +2999,7 @@
      "cutscene": "cs_abertura"
     }
    ],
-   "id": "event_82"
+   "id": "event_84"
   },
   {
    "name": "Marca a abertura como vista",
@@ -3016,7 +3016,7 @@
      "value": 1
     }
    ],
-   "id": "event_83"
+   "id": "event_85"
   },
   {
    "name": "Conversar com Bertram",
@@ -3033,7 +3033,7 @@
      "dialog": "dlg_bertram"
     }
    ],
-   "id": "event_84"
+   "id": "event_86"
   },
   {
    "name": "Conversar com Lyra",
@@ -3050,7 +3050,7 @@
      "dialog": "dlg_lyra"
     }
    ],
-   "id": "event_85"
+   "id": "event_87"
   },
   {
    "name": "Conversar com Gorm",
@@ -3067,7 +3067,7 @@
      "dialog": "dlg_gorm"
     }
    ],
-   "id": "event_86"
+   "id": "event_88"
   },
   {
    "name": "Conversar com Nina",
@@ -3084,7 +3084,7 @@
      "dialog": "dlg_nina"
     }
    ],
-   "id": "event_87"
+   "id": "event_89"
   },
   {
    "name": "Capela: ainda não",
@@ -3110,7 +3110,7 @@
      "seconds": 3
     }
    ],
-   "id": "event_88"
+   "id": "event_90"
   },
   {
    "name": "Capela: a porta da cripta",
@@ -3142,7 +3142,7 @@
      "cutscene": "cs_capela"
     }
    ],
-   "id": "event_89"
+   "id": "event_91"
   },
   {
    "name": "Cemitério: começo",
@@ -3158,7 +3158,7 @@
      "cutscene": "cs_cemiterio"
     }
    ],
-   "id": "event_93"
+   "id": "event_95"
   },
   {
    "name": "Cemitério: amanhecer",
@@ -3194,7 +3194,7 @@
      "cutscene": "cs_amanhecer"
     }
    ],
-   "id": "event_94"
+   "id": "event_96"
   },
   {
    "name": "Cripta: começo",
@@ -3210,7 +3210,7 @@
      "cutscene": "cs_cripta"
     }
    ],
-   "id": "event_98"
+   "id": "event_100"
   },
   {
    "name": "Cripta: baú",
@@ -3224,7 +3224,7 @@
    "actions": [
     {
      "type": "playSound",
-     "sound": "sound_58",
+     "sound": "sound_60",
      "volume": 1,
      "from": "none",
      "range": 12
@@ -3255,7 +3255,7 @@
      "target": "other"
     }
    ],
-   "id": "event_99"
+   "id": "event_101"
   },
   {
    "name": "Cripta: Aldric aparece",
@@ -3280,7 +3280,7 @@
      "cutscene": "cs_aldric"
     }
    ],
-   "id": "event_100"
+   "id": "event_102"
   },
   {
    "name": "Cripta: Aldric derrotado",
@@ -3302,7 +3302,7 @@
      "cutscene": "cs_vitoria"
     }
    ],
-   "id": "event_101"
+   "id": "event_103"
   },
   {
    "name": "Cripta: reacender a Chama",
@@ -3341,7 +3341,7 @@
      "cutscene": "cs_final"
     }
    ],
-   "id": "event_102"
+   "id": "event_104"
   },
   {
    "name": "Cripta: altar antes da hora",
@@ -3367,7 +3367,7 @@
      "seconds": 3
     }
    ],
-   "id": "event_103"
+   "id": "event_105"
   },
   {
    "name": "Ato II: começo",
@@ -3391,7 +3391,7 @@
      "cutscene": "cs_ato2"
     }
    ],
-   "id": "event_104"
+   "id": "event_106"
   },
   {
    "name": "Ato II: marca o começo",
@@ -3408,7 +3408,7 @@
      "value": 1
     }
    ],
-   "id": "event_105"
+   "id": "event_107"
   },
   {
    "name": "Ato II: Bertram",
@@ -3425,7 +3425,7 @@
      "dialog": "dlg_bertram2"
     }
    ],
-   "id": "event_106"
+   "id": "event_108"
   },
   {
    "name": "Ato II: Lyra",
@@ -3442,7 +3442,7 @@
      "dialog": "dlg_lyra2"
     }
    ],
-   "id": "event_107"
+   "id": "event_109"
   },
   {
    "name": "Ato II: Gorm",
@@ -3459,7 +3459,7 @@
      "dialog": "dlg_gorm2"
     }
    ],
-   "id": "event_108"
+   "id": "event_110"
   },
   {
    "name": "Ato II: Dália",
@@ -3476,7 +3476,7 @@
      "dialog": "dlg_dalia"
     }
    ],
-   "id": "event_109"
+   "id": "event_111"
   },
   {
    "name": "Ato II: equipa o amuleto",
@@ -3505,7 +3505,7 @@
      "value": 2
     }
    ],
-   "id": "event_110"
+   "id": "event_112"
   },
   {
    "name": "Ato II: equipa a lâmina",
@@ -3539,7 +3539,7 @@
      "seconds": 3
     }
    ],
-   "id": "event_111"
+   "id": "event_113"
   },
   {
    "name": "Ato II: saco misterioso",
@@ -3572,7 +3572,7 @@
      "amount": -1
     }
    ],
-   "id": "event_112"
+   "id": "event_114"
   },
   {
    "name": "Ato II: poço (ainda não)",
@@ -3598,7 +3598,7 @@
      "seconds": 3
     }
    ],
-   "id": "event_113"
+   "id": "event_115"
   },
   {
    "name": "Ato II: descer pelo poço",
@@ -3630,7 +3630,7 @@
      "cutscene": "cs_descida"
     }
    ],
-   "id": "event_114"
+   "id": "event_116"
   },
   {
    "name": "Cisternas: começo",
@@ -3646,7 +3646,7 @@
      "cutscene": "cs_cisternas"
     }
    ],
-   "id": "event_119"
+   "id": "event_121"
   },
   {
    "name": "Cisternas: alavanca",
@@ -3660,7 +3660,7 @@
    "actions": [
     {
      "type": "playSound",
-     "sound": "sound_58",
+     "sound": "sound_60",
      "volume": 1,
      "from": "none",
      "range": 12
@@ -3692,7 +3692,7 @@
      "seconds": 3
     }
    ],
-   "id": "event_120"
+   "id": "event_122"
   },
   {
    "name": "Cisternas: escoar",
@@ -3728,7 +3728,7 @@
      "cutscene": "cs_drenar"
     }
    ],
-   "id": "event_121"
+   "id": "event_123"
   },
   {
    "name": "Cisternas: fita de Nina",
@@ -3760,7 +3760,7 @@
      "seconds": 5
     }
    ],
-   "id": "event_122"
+   "id": "event_124"
   },
   {
    "name": "Cisternas: saída",
@@ -3792,7 +3792,7 @@
      "cutscene": "cs_saida_cisternas"
     }
    ],
-   "id": "event_123"
+   "id": "event_125"
   },
   {
    "name": "Catacumbas: começo",
@@ -3808,7 +3808,7 @@
      "cutscene": "cs_catacumbas"
     }
    ],
-   "id": "event_128"
+   "id": "event_130"
   },
   {
    "name": "Catacumbas: baú",
@@ -3822,7 +3822,7 @@
    "actions": [
     {
      "type": "playSound",
-     "sound": "sound_58",
+     "sound": "sound_60",
      "volume": 1,
      "from": "none",
      "range": 12
@@ -3853,7 +3853,7 @@
      "target": "other"
     }
    ],
-   "id": "event_129"
+   "id": "event_131"
   },
   {
    "name": "Catacumbas: santuário",
@@ -3875,7 +3875,7 @@
    "actions": [
     {
      "type": "playSound",
-     "sound": "sound_59",
+     "sound": "sound_61",
      "volume": 1,
      "from": "none",
      "range": 12
@@ -3910,7 +3910,7 @@
      "target": "other"
     }
    ],
-   "id": "event_130"
+   "id": "event_132"
   },
   {
    "name": "Catacumbas: armadilha",
@@ -4017,7 +4017,7 @@
      "cutscene": "cs_armadilha"
     }
    ],
-   "id": "event_131"
+   "id": "event_133"
   },
   {
    "name": "Catacumbas: armadilha vencida",
@@ -4067,7 +4067,7 @@
      "seconds": 4
     }
    ],
-   "id": "event_132"
+   "id": "event_134"
   },
   {
    "name": "Catacumbas: Mara aparece",
@@ -4092,7 +4092,7 @@
      "cutscene": "cs_mara"
     }
    ],
-   "id": "event_133"
+   "id": "event_135"
   },
   {
    "name": "Catacumbas: Mara libertada",
@@ -4114,7 +4114,7 @@
      "cutscene": "cs_mara_fim"
     }
    ],
-   "id": "event_134"
+   "id": "event_136"
   },
   {
    "name": "Catacumbas: saída",
@@ -4146,7 +4146,7 @@
      "cutscene": "cs_saida_catacumbas"
     }
    ],
-   "id": "event_135"
+   "id": "event_137"
   }
  ],
  "touchControls": [
@@ -4232,7 +4232,7 @@
    "tileSize": 32,
    "bgColor": "#0a0d18",
    "viewHeight": 288,
-   "music": "sound_71",
+   "music": "sound_73",
    "nextUid": 771,
    "layers": [
     {
@@ -4261,7 +4261,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 1.3,
-     "id": "layer_81",
+     "id": "layer_83",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -12822,7 +12822,7 @@
      "kind": "tiles",
      "tileset": "sheet_5",
      "solid": false,
-     "id": "layer_90",
+     "id": "layer_92",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -12843,7 +12843,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 1.4,
-     "id": "layer_91",
+     "id": "layer_93",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -12860,7 +12860,7 @@
     {
      "name": "Objetos",
      "kind": "objects",
-     "id": "layer_92",
+     "id": "layer_94",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -12872,7 +12872,7 @@
     {
      "uid": 1,
      "type": "t_heroi",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 896,
      "y": 960,
      "z": 0,
@@ -12883,7 +12883,7 @@
     {
      "uid": 2,
      "type": "t_horda",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 64,
      "y": 64,
      "z": 0,
@@ -12894,7 +12894,7 @@
     {
      "uid": 3,
      "type": "t_horda2",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 96,
      "y": 64,
      "z": 0,
@@ -12905,7 +12905,7 @@
     {
      "uid": 4,
      "type": "t_mausoleu",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 448,
      "y": 448,
      "z": 0,
@@ -12916,7 +12916,7 @@
     {
      "uid": 5,
      "type": "t_mausoleu",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1344,
      "y": 448,
      "z": 0,
@@ -12927,7 +12927,7 @@
     {
      "uid": 6,
      "type": "t_mausoleu",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 448,
      "y": 1344,
      "z": 0,
@@ -12938,7 +12938,7 @@
     {
      "uid": 7,
      "type": "t_mausoleu",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1344,
      "y": 1344,
      "z": 0,
@@ -12949,7 +12949,7 @@
     {
      "uid": 8,
      "type": "t_mausoleu",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 896,
      "y": 288,
      "z": 0,
@@ -12960,7 +12960,7 @@
     {
      "uid": 9,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 640,
      "y": 640,
      "z": 0,
@@ -12971,7 +12971,7 @@
     {
      "uid": 10,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1152,
      "y": 640,
      "z": 0,
@@ -12982,7 +12982,7 @@
     {
      "uid": 11,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 640,
      "y": 1152,
      "z": 0,
@@ -12993,7 +12993,7 @@
     {
      "uid": 12,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1152,
      "y": 1152,
      "z": 0,
@@ -13004,7 +13004,7 @@
     {
      "uid": 13,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 896,
      "y": 576,
      "z": 0,
@@ -13015,7 +13015,7 @@
     {
      "uid": 14,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 896,
      "y": 1216,
      "z": 0,
@@ -13026,7 +13026,7 @@
     {
      "uid": 15,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 576,
      "y": 896,
      "z": 0,
@@ -13037,7 +13037,7 @@
     {
      "uid": 16,
      "type": "t_lampiao",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1216,
      "y": 896,
      "z": 0,
@@ -13048,7 +13048,7 @@
     {
      "uid": 17,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 535.5,
      "y": 178.5,
      "z": 0,
@@ -13059,7 +13059,7 @@
     {
      "uid": 18,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1150.1,
      "y": 392.9,
      "z": 0,
@@ -13070,7 +13070,7 @@
     {
      "uid": 19,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1284.2,
      "y": 1123.7,
      "z": 0,
@@ -13081,7 +13081,7 @@
     {
      "uid": 20,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 794.5,
      "y": 1393.8,
      "z": 0,
@@ -13092,7 +13092,7 @@
     {
      "uid": 21,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 491.9,
      "y": 327.2,
      "z": 0,
@@ -13103,7 +13103,7 @@
     {
      "uid": 22,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1070.9,
      "y": 1608.8,
      "z": 0,
@@ -13114,7 +13114,7 @@
     {
      "uid": 23,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1333.1,
      "y": 458.5,
      "z": 0,
@@ -13125,7 +13125,7 @@
     {
      "uid": 24,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1476.9,
      "y": 1107.4,
      "z": 0,
@@ -13136,7 +13136,7 @@
     {
      "uid": 25,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 417.6,
      "y": 1167.2,
      "z": 0,
@@ -13147,7 +13147,7 @@
     {
      "uid": 26,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1677.5,
      "y": 1452.6,
      "z": 0,
@@ -13158,7 +13158,7 @@
     {
      "uid": 27,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 225.8,
      "y": 194.3,
      "z": 0,
@@ -13169,7 +13169,7 @@
     {
      "uid": 28,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1631.9,
      "y": 1541.3,
      "z": 0,
@@ -13180,7 +13180,7 @@
     {
      "uid": 29,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 294.4,
      "y": 476.9,
      "z": 0,
@@ -13191,7 +13191,7 @@
     {
      "uid": 30,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 610.4,
      "y": 1658.6,
      "z": 0,
@@ -13202,7 +13202,7 @@
     {
      "uid": 31,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1337,
      "y": 456.4,
      "z": 0,
@@ -13213,7 +13213,7 @@
     {
      "uid": 32,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 243.2,
      "y": 599.1,
      "z": 0,
@@ -13224,7 +13224,7 @@
     {
      "uid": 33,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1350.6,
      "y": 1488.8,
      "z": 0,
@@ -13235,7 +13235,7 @@
     {
      "uid": 34,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1127.4,
      "y": 1253.1,
      "z": 0,
@@ -13246,7 +13246,7 @@
     {
      "uid": 35,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1035.9,
      "y": 1377,
      "z": 0,
@@ -13257,7 +13257,7 @@
     {
      "uid": 36,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 540.1,
      "y": 665.1,
      "z": 0,
@@ -13268,7 +13268,7 @@
     {
      "uid": 37,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1674.3,
      "y": 1684.5,
      "z": 0,
@@ -13279,7 +13279,7 @@
     {
      "uid": 38,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1006.9,
      "y": 639.7,
      "z": 0,
@@ -13290,7 +13290,7 @@
     {
      "uid": 39,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 174.8,
      "y": 1048.9,
      "z": 0,
@@ -13301,7 +13301,7 @@
     {
      "uid": 40,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1265.2,
      "y": 137.5,
      "z": 0,
@@ -13312,7 +13312,7 @@
     {
      "uid": 41,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 567.5,
      "y": 1377.8,
      "z": 0,
@@ -13323,7 +13323,7 @@
     {
      "uid": 42,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1013.2,
      "y": 526.8,
      "z": 0,
@@ -13334,7 +13334,7 @@
     {
      "uid": 43,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1593.8,
      "y": 432.5,
      "z": 0,
@@ -13345,7 +13345,7 @@
     {
      "uid": 44,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 173.8,
      "y": 1357.4,
      "z": 0,
@@ -13356,7 +13356,7 @@
     {
      "uid": 45,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1695,
      "y": 1470.9,
      "z": 0,
@@ -13367,7 +13367,7 @@
     {
      "uid": 46,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1502.8,
      "y": 163.2,
      "z": 0,
@@ -13378,7 +13378,7 @@
     {
      "uid": 47,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1361.6,
      "y": 1557.1,
      "z": 0,
@@ -13389,7 +13389,7 @@
     {
      "uid": 48,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 785.6,
      "y": 736.8,
      "z": 0,
@@ -13400,7 +13400,7 @@
     {
      "uid": 49,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1311.8,
      "y": 132.1,
      "z": 0,
@@ -13411,7 +13411,7 @@
     {
      "uid": 50,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 586.9,
      "y": 1263.8,
      "z": 0,
@@ -13422,7 +13422,7 @@
     {
      "uid": 51,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 243.1,
      "y": 1238.3,
      "z": 0,
@@ -13433,7 +13433,7 @@
     {
      "uid": 52,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1648.1,
      "y": 1104.6,
      "z": 0,
@@ -13444,7 +13444,7 @@
     {
      "uid": 53,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 550.4,
      "y": 387.8,
      "z": 0,
@@ -13455,7 +13455,7 @@
     {
      "uid": 54,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 706.3,
      "y": 606.9,
      "z": 0,
@@ -13466,7 +13466,7 @@
     {
      "uid": 55,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1528.5,
      "y": 1215.7,
      "z": 0,
@@ -13477,7 +13477,7 @@
     {
      "uid": 56,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 279.8,
      "y": 555.6,
      "z": 0,
@@ -13488,7 +13488,7 @@
     {
      "uid": 57,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1306.2,
      "y": 1467.4,
      "z": 0,
@@ -13499,7 +13499,7 @@
     {
      "uid": 58,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1117.5,
      "y": 1062.7,
      "z": 0,
@@ -13510,7 +13510,7 @@
     {
      "uid": 59,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1450.4,
      "y": 809.9,
      "z": 0,
@@ -13521,7 +13521,7 @@
     {
      "uid": 60,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1612.9,
      "y": 184.1,
      "z": 0,
@@ -13532,7 +13532,7 @@
     {
      "uid": 61,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 252.2,
      "y": 570.6,
      "z": 0,
@@ -13543,7 +13543,7 @@
     {
      "uid": 62,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 464.4,
      "y": 367.8,
      "z": 0,
@@ -13554,7 +13554,7 @@
     {
      "uid": 63,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 644.5,
      "y": 193.9,
      "z": 0,
@@ -13565,7 +13565,7 @@
     {
      "uid": 64,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1659.2,
      "y": 1213.6,
      "z": 0,
@@ -13576,7 +13576,7 @@
     {
      "uid": 65,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 117.6,
      "y": 1613.9,
      "z": 0,
@@ -13587,7 +13587,7 @@
     {
      "uid": 66,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 207.7,
      "y": 1330.7,
      "z": 0,
@@ -13598,7 +13598,7 @@
     {
      "uid": 67,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 697.1,
      "y": 1030.8,
      "z": 0,
@@ -13609,7 +13609,7 @@
     {
      "uid": 68,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 310,
      "y": 196.3,
      "z": 0,
@@ -13620,7 +13620,7 @@
     {
      "uid": 69,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 492.1,
      "y": 1559.1,
      "z": 0,
@@ -13631,7 +13631,7 @@
     {
      "uid": 70,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 771.2,
      "y": 1525.2,
      "z": 0,
@@ -13642,7 +13642,7 @@
     {
      "uid": 71,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1228.3,
      "y": 562.1,
      "z": 0,
@@ -13653,7 +13653,7 @@
     {
      "uid": 72,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 695.6,
      "y": 1636.1,
      "z": 0,
@@ -13664,7 +13664,7 @@
     {
      "uid": 73,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1562.4,
      "y": 762.8,
      "z": 0,
@@ -13675,7 +13675,7 @@
     {
      "uid": 74,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 109.8,
      "y": 778.6,
      "z": 0,
@@ -13686,7 +13686,7 @@
     {
      "uid": 75,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1306.4,
      "y": 1355.5,
      "z": 0,
@@ -13697,7 +13697,7 @@
     {
      "uid": 76,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 152.8,
      "y": 525.7,
      "z": 0,
@@ -13708,7 +13708,7 @@
     {
      "uid": 77,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 130.6,
      "y": 1324.7,
      "z": 0,
@@ -13719,7 +13719,7 @@
     {
      "uid": 78,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 702.7,
      "y": 257.9,
      "z": 0,
@@ -13730,7 +13730,7 @@
     {
      "uid": 79,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1242.7,
      "y": 1422.2,
      "z": 0,
@@ -13741,7 +13741,7 @@
     {
      "uid": 80,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 815.9,
      "y": 1642.2,
      "z": 0,
@@ -13752,7 +13752,7 @@
     {
      "uid": 81,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 995.2,
      "y": 1534.5,
      "z": 0,
@@ -13763,7 +13763,7 @@
     {
      "uid": 82,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 675.6,
      "y": 1353.3,
      "z": 0,
@@ -13774,7 +13774,7 @@
     {
      "uid": 83,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1133.2,
      "y": 257.9,
      "z": 0,
@@ -13785,7 +13785,7 @@
     {
      "uid": 84,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 517.8,
      "y": 579.1,
      "z": 0,
@@ -13796,7 +13796,7 @@
     {
      "uid": 85,
      "type": "t_lapide",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1548.6,
      "y": 1268.3,
      "z": 0,
@@ -13807,7 +13807,7 @@
     {
      "uid": 86,
      "type": "t_lapide_cruz",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 612.8,
      "y": 1395.5,
      "z": 0,
@@ -13818,7 +13818,7 @@
     {
      "uid": 87,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 105.1,
      "y": 153.8,
      "z": 0,
@@ -13829,7 +13829,7 @@
     {
      "uid": 88,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 103.9,
      "y": 225.2,
      "z": 0,
@@ -13840,7 +13840,7 @@
     {
      "uid": 89,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1482.6,
      "y": 270.4,
      "z": 0,
@@ -13851,7 +13851,7 @@
     {
      "uid": 90,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1160.7,
      "y": 1392.5,
      "z": 0,
@@ -13862,7 +13862,7 @@
     {
      "uid": 91,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1668,
      "y": 1306.2,
      "z": 0,
@@ -13873,7 +13873,7 @@
     {
      "uid": 92,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 450.6,
      "y": 1603.7,
      "z": 0,
@@ -13884,7 +13884,7 @@
     {
      "uid": 93,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1650.2,
      "y": 1583.1,
      "z": 0,
@@ -13895,7 +13895,7 @@
     {
      "uid": 94,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 430.4,
      "y": 178.8,
      "z": 0,
@@ -13906,7 +13906,7 @@
     {
      "uid": 95,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 124.2,
      "y": 1340.8,
      "z": 0,
@@ -13917,7 +13917,7 @@
     {
      "uid": 96,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1559.6,
      "y": 518.7,
      "z": 0,
@@ -13928,7 +13928,7 @@
     {
      "uid": 97,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 290.3,
      "y": 1078.8,
      "z": 0,
@@ -13939,7 +13939,7 @@
     {
      "uid": 98,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1233.1,
      "y": 1253,
      "z": 0,
@@ -13950,7 +13950,7 @@
     {
      "uid": 99,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 406.2,
      "y": 156.8,
      "z": 0,
@@ -13961,7 +13961,7 @@
     {
      "uid": 100,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 100.7,
      "y": 1079.3,
      "z": 0,
@@ -13972,7 +13972,7 @@
     {
      "uid": 101,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1602,
      "y": 1142.9,
      "z": 0,
@@ -13983,7 +13983,7 @@
     {
      "uid": 102,
      "type": "t_arvore_morta",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1645,
      "y": 1117.5,
      "z": 0,
@@ -13994,7 +13994,7 @@
     {
      "uid": 103,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 128,
      "y": 128,
      "z": 0,
@@ -14005,7 +14005,7 @@
     {
      "uid": 104,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 192,
      "y": 96,
      "z": 0,
@@ -14016,7 +14016,7 @@
     {
      "uid": 105,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 96,
      "y": 224,
      "z": 0,
@@ -14027,7 +14027,7 @@
     {
      "uid": 106,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1664,
      "y": 128,
      "z": 0,
@@ -14038,7 +14038,7 @@
     {
      "uid": 107,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1600,
      "y": 96,
      "z": 0,
@@ -14049,7 +14049,7 @@
     {
      "uid": 108,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1664,
      "y": 1664,
      "z": 0,
@@ -14060,7 +14060,7 @@
     {
      "uid": 109,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 128,
      "y": 1664,
      "z": 0,
@@ -14071,7 +14071,7 @@
     {
      "uid": 110,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 192,
      "y": 1696,
      "z": 0,
@@ -14082,7 +14082,7 @@
     {
      "uid": 111,
      "type": "t_pinheiro",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1600,
      "y": 1696,
      "z": 0,
@@ -14093,7 +14093,7 @@
     {
      "uid": 112,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 282.2,
      "y": 76.9,
      "z": 0,
@@ -14104,7 +14104,7 @@
     {
      "uid": 113,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 294.7,
      "y": 80.2,
      "z": 0,
@@ -14115,7 +14115,7 @@
     {
      "uid": 114,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 554.1,
      "y": 88.9,
      "z": 0,
@@ -14126,7 +14126,7 @@
     {
      "uid": 115,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 710.5,
      "y": 85.9,
      "z": 0,
@@ -14137,7 +14137,7 @@
     {
      "uid": 116,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 744.3,
      "y": 78.3,
      "z": 0,
@@ -14148,7 +14148,7 @@
     {
      "uid": 117,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 816.1,
      "y": 75.7,
      "z": 0,
@@ -14159,7 +14159,7 @@
     {
      "uid": 118,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1084.5,
      "y": 79.6,
      "z": 0,
@@ -14170,7 +14170,7 @@
     {
      "uid": 119,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1160.9,
      "y": 95.9,
      "z": 0,
@@ -14181,7 +14181,7 @@
     {
      "uid": 120,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1204.8,
      "y": 70.7,
      "z": 0,
@@ -14192,7 +14192,7 @@
     {
      "uid": 121,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1546,
      "y": 86.9,
      "z": 0,
@@ -14203,7 +14203,7 @@
     {
      "uid": 122,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 329,
      "y": 114.3,
      "z": 0,
@@ -14214,7 +14214,7 @@
     {
      "uid": 123,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 680.2,
      "y": 104.8,
      "z": 0,
@@ -14225,7 +14225,7 @@
     {
      "uid": 124,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 730.8,
      "y": 118.8,
      "z": 0,
@@ -14236,7 +14236,7 @@
     {
      "uid": 125,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1556.8,
      "y": 103.1,
      "z": 0,
@@ -14247,7 +14247,7 @@
     {
      "uid": 126,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1125.5,
      "y": 158.7,
      "z": 0,
@@ -14258,7 +14258,7 @@
     {
      "uid": 127,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 378.6,
      "y": 168.7,
      "z": 0,
@@ -14269,7 +14269,7 @@
     {
      "uid": 128,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 367.2,
      "y": 187.5,
      "z": 0,
@@ -14280,7 +14280,7 @@
     {
      "uid": 129,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 583.9,
      "y": 176.4,
      "z": 0,
@@ -14291,7 +14291,7 @@
     {
      "uid": 130,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 729.6,
      "y": 182.9,
      "z": 0,
@@ -14302,7 +14302,7 @@
     {
      "uid": 131,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 823.5,
      "y": 177.8,
      "z": 0,
@@ -14313,7 +14313,7 @@
     {
      "uid": 132,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1077,
      "y": 166.4,
      "z": 0,
@@ -14324,7 +14324,7 @@
     {
      "uid": 133,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1289,
      "y": 177.3,
      "z": 0,
@@ -14335,7 +14335,7 @@
     {
      "uid": 134,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1383.2,
      "y": 187.9,
      "z": 0,
@@ -14346,7 +14346,7 @@
     {
      "uid": 135,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1421,
      "y": 189.9,
      "z": 0,
@@ -14357,7 +14357,7 @@
     {
      "uid": 136,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1427.6,
      "y": 177.2,
      "z": 0,
@@ -14368,7 +14368,7 @@
     {
      "uid": 137,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 178.7,
      "y": 214.1,
      "z": 0,
@@ -14379,7 +14379,7 @@
     {
      "uid": 138,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 355.8,
      "y": 215,
      "z": 0,
@@ -14390,7 +14390,7 @@
     {
      "uid": 139,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 410.6,
      "y": 204.1,
      "z": 0,
@@ -14401,7 +14401,7 @@
     {
      "uid": 140,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 427.3,
      "y": 218.4,
      "z": 0,
@@ -14412,7 +14412,7 @@
     {
      "uid": 141,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 452.7,
      "y": 204.1,
      "z": 0,
@@ -14423,7 +14423,7 @@
     {
      "uid": 142,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 552.2,
      "y": 206.8,
      "z": 0,
@@ -14434,7 +14434,7 @@
     {
      "uid": 143,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 600.1,
      "y": 199.8,
      "z": 0,
@@ -14445,7 +14445,7 @@
     {
      "uid": 144,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1017.1,
      "y": 205.8,
      "z": 0,
@@ -14456,7 +14456,7 @@
     {
      "uid": 145,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1193.4,
      "y": 201,
      "z": 0,
@@ -14467,7 +14467,7 @@
     {
      "uid": 146,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1225.8,
      "y": 198.4,
      "z": 0,
@@ -14478,7 +14478,7 @@
     {
      "uid": 147,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1292,
      "y": 214.6,
      "z": 0,
@@ -14489,7 +14489,7 @@
     {
      "uid": 148,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1289.8,
      "y": 205.3,
      "z": 0,
@@ -14500,7 +14500,7 @@
     {
      "uid": 149,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1330,
      "y": 212.9,
      "z": 0,
@@ -14511,7 +14511,7 @@
     {
      "uid": 150,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1671.7,
      "y": 220.3,
      "z": 0,
@@ -14522,7 +14522,7 @@
     {
      "uid": 151,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1691.8,
      "y": 200.1,
      "z": 0,
@@ -14533,7 +14533,7 @@
     {
      "uid": 152,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 270.5,
      "y": 235.4,
      "z": 0,
@@ -14544,7 +14544,7 @@
     {
      "uid": 153,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 304.6,
      "y": 252,
      "z": 0,
@@ -14555,7 +14555,7 @@
     {
      "uid": 154,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 334.5,
      "y": 249.4,
      "z": 0,
@@ -14566,7 +14566,7 @@
     {
      "uid": 155,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 342.9,
      "y": 240.1,
      "z": 0,
@@ -14577,7 +14577,7 @@
     {
      "uid": 156,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 570,
      "y": 248.6,
      "z": 0,
@@ -14588,7 +14588,7 @@
     {
      "uid": 157,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 826.5,
      "y": 249.9,
      "z": 0,
@@ -14599,7 +14599,7 @@
     {
      "uid": 158,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 982.5,
      "y": 241.5,
      "z": 0,
@@ -14610,7 +14610,7 @@
     {
      "uid": 159,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1083.4,
      "y": 241.5,
      "z": 0,
@@ -14621,7 +14621,7 @@
     {
      "uid": 160,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1418.6,
      "y": 251.5,
      "z": 0,
@@ -14632,7 +14632,7 @@
     {
      "uid": 161,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1557.4,
      "y": 248,
      "z": 0,
@@ -14643,7 +14643,7 @@
     {
      "uid": 162,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1544.2,
      "y": 230.8,
      "z": 0,
@@ -14654,7 +14654,7 @@
     {
      "uid": 163,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1615,
      "y": 232.9,
      "z": 0,
@@ -14665,7 +14665,7 @@
     {
      "uid": 164,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1333.7,
      "y": 277.1,
      "z": 0,
@@ -14676,7 +14676,7 @@
     {
      "uid": 165,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1403.9,
      "y": 283.8,
      "z": 0,
@@ -14687,7 +14687,7 @@
     {
      "uid": 166,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1580.1,
      "y": 272.3,
      "z": 0,
@@ -14698,7 +14698,7 @@
     {
      "uid": 167,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1635.9,
      "y": 271.8,
      "z": 0,
@@ -14709,7 +14709,7 @@
     {
      "uid": 168,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 557.6,
      "y": 319.3,
      "z": 0,
@@ -14720,7 +14720,7 @@
     {
      "uid": 169,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 696.6,
      "y": 298.2,
      "z": 0,
@@ -14731,7 +14731,7 @@
     {
      "uid": 170,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 964.4,
      "y": 300.4,
      "z": 0,
@@ -14742,7 +14742,7 @@
     {
      "uid": 171,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1403.5,
      "y": 314.2,
      "z": 0,
@@ -14753,7 +14753,7 @@
     {
      "uid": 172,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1384.4,
      "y": 318.5,
      "z": 0,
@@ -14764,7 +14764,7 @@
     {
      "uid": 173,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1431.7,
      "y": 298.5,
      "z": 0,
@@ -14775,7 +14775,7 @@
     {
      "uid": 174,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1523.8,
      "y": 310.6,
      "z": 0,
@@ -14786,7 +14786,7 @@
     {
      "uid": 175,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1521,
      "y": 311.5,
      "z": 0,
@@ -14797,7 +14797,7 @@
     {
      "uid": 176,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1546.2,
      "y": 299.2,
      "z": 0,
@@ -14808,7 +14808,7 @@
     {
      "uid": 177,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1546.2,
      "y": 317.6,
      "z": 0,
@@ -14819,7 +14819,7 @@
     {
      "uid": 178,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1579,
      "y": 316.6,
      "z": 0,
@@ -14830,7 +14830,7 @@
     {
      "uid": 179,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 332.9,
      "y": 328.2,
      "z": 0,
@@ -14841,7 +14841,7 @@
     {
      "uid": 180,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 772.6,
      "y": 342.6,
      "z": 0,
@@ -14852,7 +14852,7 @@
     {
      "uid": 181,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1009.1,
      "y": 332,
      "z": 0,
@@ -14863,7 +14863,7 @@
     {
      "uid": 182,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1061.6,
      "y": 336.4,
      "z": 0,
@@ -14874,7 +14874,7 @@
     {
      "uid": 183,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1335.8,
      "y": 346.9,
      "z": 0,
@@ -14885,7 +14885,7 @@
     {
      "uid": 184,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1363.4,
      "y": 337.9,
      "z": 0,
@@ -14896,7 +14896,7 @@
     {
      "uid": 185,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1445.7,
      "y": 328.6,
      "z": 0,
@@ -14907,7 +14907,7 @@
     {
      "uid": 186,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1476.2,
      "y": 346,
      "z": 0,
@@ -14918,7 +14918,7 @@
     {
      "uid": 187,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1524.7,
      "y": 348.7,
      "z": 0,
@@ -14929,7 +14929,7 @@
     {
      "uid": 188,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1592.8,
      "y": 327.5,
      "z": 0,
@@ -14940,7 +14940,7 @@
     {
      "uid": 189,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1651.5,
      "y": 342.8,
      "z": 0,
@@ -14951,7 +14951,7 @@
     {
      "uid": 190,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 101.9,
      "y": 360.9,
      "z": 0,
@@ -14962,7 +14962,7 @@
     {
      "uid": 191,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 184.5,
      "y": 373.8,
      "z": 0,
@@ -14973,7 +14973,7 @@
     {
      "uid": 192,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 214.9,
      "y": 374.8,
      "z": 0,
@@ -14984,7 +14984,7 @@
     {
      "uid": 193,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 743.8,
      "y": 376.7,
      "z": 0,
@@ -14995,7 +14995,7 @@
     {
      "uid": 194,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 762.7,
      "y": 376.3,
      "z": 0,
@@ -15006,7 +15006,7 @@
     {
      "uid": 195,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 793.1,
      "y": 379.4,
      "z": 0,
@@ -15017,7 +15017,7 @@
     {
      "uid": 196,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 807.6,
      "y": 364.7,
      "z": 0,
@@ -15028,7 +15028,7 @@
     {
      "uid": 197,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1002.1,
      "y": 375.3,
      "z": 0,
@@ -15039,7 +15039,7 @@
     {
      "uid": 198,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1284.3,
      "y": 360.3,
      "z": 0,
@@ -15050,7 +15050,7 @@
     {
      "uid": 199,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1365,
      "y": 383.1,
      "z": 0,
@@ -15061,7 +15061,7 @@
     {
      "uid": 200,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 122,
      "y": 398.9,
      "z": 0,
@@ -15072,7 +15072,7 @@
     {
      "uid": 201,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 409.5,
      "y": 405.2,
      "z": 0,
@@ -15083,7 +15083,7 @@
     {
      "uid": 202,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 651.5,
      "y": 402.6,
      "z": 0,
@@ -15094,7 +15094,7 @@
     {
      "uid": 203,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 712.9,
      "y": 404.8,
      "z": 0,
@@ -15105,7 +15105,7 @@
     {
      "uid": 204,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 716.2,
      "y": 402.4,
      "z": 0,
@@ -15116,7 +15116,7 @@
     {
      "uid": 205,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 746.4,
      "y": 405.3,
      "z": 0,
@@ -15127,7 +15127,7 @@
     {
      "uid": 206,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 771.5,
      "y": 410.3,
      "z": 0,
@@ -15138,7 +15138,7 @@
     {
      "uid": 207,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 824.5,
      "y": 396.1,
      "z": 0,
@@ -15149,7 +15149,7 @@
     {
      "uid": 208,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 816.8,
      "y": 395.7,
      "z": 0,
@@ -15160,7 +15160,7 @@
     {
      "uid": 209,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1071.4,
      "y": 392.4,
      "z": 0,
@@ -15171,7 +15171,7 @@
     {
      "uid": 210,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 88.7,
      "y": 440.3,
      "z": 0,
@@ -15182,7 +15182,7 @@
     {
      "uid": 211,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 168.2,
      "y": 438.6,
      "z": 0,
@@ -15193,7 +15193,7 @@
     {
      "uid": 212,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 198,
      "y": 447.1,
      "z": 0,
@@ -15204,7 +15204,7 @@
     {
      "uid": 213,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 593.9,
      "y": 436.3,
      "z": 0,
@@ -15215,7 +15215,7 @@
     {
      "uid": 214,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 687.1,
      "y": 430.9,
      "z": 0,
@@ -15226,7 +15226,7 @@
     {
      "uid": 215,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 696,
      "y": 438.1,
      "z": 0,
@@ -15237,7 +15237,7 @@
     {
      "uid": 216,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 720.6,
      "y": 423.9,
      "z": 0,
@@ -15248,7 +15248,7 @@
     {
      "uid": 217,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 720.3,
      "y": 436.8,
      "z": 0,
@@ -15259,7 +15259,7 @@
     {
      "uid": 218,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 740.8,
      "y": 430.3,
      "z": 0,
@@ -15270,7 +15270,7 @@
     {
      "uid": 219,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 790.3,
      "y": 430.7,
      "z": 0,
@@ -15281,7 +15281,7 @@
     {
      "uid": 220,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 825.9,
      "y": 445.8,
      "z": 0,
@@ -15292,7 +15292,7 @@
     {
      "uid": 221,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1016.1,
      "y": 445.2,
      "z": 0,
@@ -15303,7 +15303,7 @@
     {
      "uid": 222,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1460.2,
      "y": 422.5,
      "z": 0,
@@ -15314,7 +15314,7 @@
     {
      "uid": 223,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 782.1,
      "y": 479.4,
      "z": 0,
@@ -15325,7 +15325,7 @@
     {
      "uid": 224,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 818,
      "y": 461.2,
      "z": 0,
@@ -15336,7 +15336,7 @@
     {
      "uid": 225,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1107.7,
      "y": 474.7,
      "z": 0,
@@ -15347,7 +15347,7 @@
     {
      "uid": 226,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1225.3,
      "y": 461.2,
      "z": 0,
@@ -15358,7 +15358,7 @@
     {
      "uid": 227,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1488.7,
      "y": 457.2,
      "z": 0,
@@ -15369,7 +15369,7 @@
     {
      "uid": 228,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 77.6,
      "y": 507.4,
      "z": 0,
@@ -15380,7 +15380,7 @@
     {
      "uid": 229,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 402.8,
      "y": 491.7,
      "z": 0,
@@ -15391,7 +15391,7 @@
     {
      "uid": 230,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 391.7,
      "y": 508.9,
      "z": 0,
@@ -15402,7 +15402,7 @@
     {
      "uid": 231,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 500.7,
      "y": 491.5,
      "z": 0,
@@ -15413,7 +15413,7 @@
     {
      "uid": 232,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 591.6,
      "y": 507.9,
      "z": 0,
@@ -15424,7 +15424,7 @@
     {
      "uid": 233,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 763,
      "y": 511.7,
      "z": 0,
@@ -15435,7 +15435,7 @@
     {
      "uid": 234,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 826.3,
      "y": 507.6,
      "z": 0,
@@ -15446,7 +15446,7 @@
     {
      "uid": 235,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1070,
      "y": 507.1,
      "z": 0,
@@ -15457,7 +15457,7 @@
     {
      "uid": 236,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1094.2,
      "y": 508.7,
      "z": 0,
@@ -15468,7 +15468,7 @@
     {
      "uid": 237,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1158.5,
      "y": 492.4,
      "z": 0,
@@ -15479,7 +15479,7 @@
     {
      "uid": 238,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1327.1,
      "y": 500.4,
      "z": 0,
@@ -15490,7 +15490,7 @@
     {
      "uid": 239,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1358.3,
      "y": 499.8,
      "z": 0,
@@ -15501,7 +15501,7 @@
     {
      "uid": 240,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 70.9,
      "y": 521.1,
      "z": 0,
@@ -15512,7 +15512,7 @@
     {
      "uid": 241,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 456,
      "y": 523.5,
      "z": 0,
@@ -15523,7 +15523,7 @@
     {
      "uid": 242,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 453.2,
      "y": 527.1,
      "z": 0,
@@ -15534,7 +15534,7 @@
     {
      "uid": 243,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 788.1,
      "y": 522.4,
      "z": 0,
@@ -15545,7 +15545,7 @@
     {
      "uid": 244,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 827.9,
      "y": 528.6,
      "z": 0,
@@ -15556,7 +15556,7 @@
     {
      "uid": 245,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1659.2,
      "y": 525.2,
      "z": 0,
@@ -15567,7 +15567,7 @@
     {
      "uid": 246,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 81.7,
      "y": 550.6,
      "z": 0,
@@ -15578,7 +15578,7 @@
     {
      "uid": 247,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 105,
      "y": 564.1,
      "z": 0,
@@ -15589,7 +15589,7 @@
     {
      "uid": 248,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 109.5,
      "y": 553.7,
      "z": 0,
@@ -15600,7 +15600,7 @@
     {
      "uid": 249,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 151.1,
      "y": 554.9,
      "z": 0,
@@ -15611,7 +15611,7 @@
     {
      "uid": 250,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 179,
      "y": 570.3,
      "z": 0,
@@ -15622,7 +15622,7 @@
     {
      "uid": 251,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 456.2,
      "y": 561.3,
      "z": 0,
@@ -15633,7 +15633,7 @@
     {
      "uid": 252,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 460.9,
      "y": 561.5,
      "z": 0,
@@ -15644,7 +15644,7 @@
     {
      "uid": 253,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 109.5,
      "y": 605.7,
      "z": 0,
@@ -15655,7 +15655,7 @@
     {
      "uid": 254,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 168.5,
      "y": 587.6,
      "z": 0,
@@ -15666,7 +15666,7 @@
     {
      "uid": 255,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 407.8,
      "y": 603.6,
      "z": 0,
@@ -15677,7 +15677,7 @@
     {
      "uid": 256,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 441.2,
      "y": 596.7,
      "z": 0,
@@ -15688,7 +15688,7 @@
     {
      "uid": 257,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 455.9,
      "y": 599.1,
      "z": 0,
@@ -15699,7 +15699,7 @@
     {
      "uid": 258,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1524.9,
      "y": 585.3,
      "z": 0,
@@ -15710,7 +15710,7 @@
     {
      "uid": 259,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1637.9,
      "y": 604.5,
      "z": 0,
@@ -15721,7 +15721,7 @@
     {
      "uid": 260,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 139.7,
      "y": 621.2,
      "z": 0,
@@ -15732,7 +15732,7 @@
     {
      "uid": 261,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 220.6,
      "y": 623.5,
      "z": 0,
@@ -15743,7 +15743,7 @@
     {
      "uid": 262,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 367.4,
      "y": 624.1,
      "z": 0,
@@ -15754,7 +15754,7 @@
     {
      "uid": 263,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 368.4,
      "y": 623.9,
      "z": 0,
@@ -15765,7 +15765,7 @@
     {
      "uid": 264,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 427.3,
      "y": 638.6,
      "z": 0,
@@ -15776,7 +15776,7 @@
     {
      "uid": 265,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 708.8,
      "y": 635.6,
      "z": 0,
@@ -15787,7 +15787,7 @@
     {
      "uid": 266,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 744.6,
      "y": 632.4,
      "z": 0,
@@ -15798,7 +15798,7 @@
     {
      "uid": 267,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 825.7,
      "y": 626.7,
      "z": 0,
@@ -15809,7 +15809,7 @@
     {
      "uid": 268,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1458.3,
      "y": 636.2,
      "z": 0,
@@ -15820,7 +15820,7 @@
     {
      "uid": 269,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1623.3,
      "y": 634.8,
      "z": 0,
@@ -15831,7 +15831,7 @@
     {
      "uid": 270,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 187.3,
      "y": 649,
      "z": 0,
@@ -15842,7 +15842,7 @@
     {
      "uid": 271,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 183.2,
      "y": 666.8,
      "z": 0,
@@ -15853,7 +15853,7 @@
     {
      "uid": 272,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 283,
      "y": 651.4,
      "z": 0,
@@ -15864,7 +15864,7 @@
     {
      "uid": 273,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 273.6,
      "y": 661.1,
      "z": 0,
@@ -15875,7 +15875,7 @@
     {
      "uid": 274,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 370.1,
      "y": 653.6,
      "z": 0,
@@ -15886,7 +15886,7 @@
     {
      "uid": 275,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 440.5,
      "y": 647.4,
      "z": 0,
@@ -15897,7 +15897,7 @@
     {
      "uid": 276,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 587.5,
      "y": 671.8,
      "z": 0,
@@ -15908,7 +15908,7 @@
     {
      "uid": 277,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 757.9,
      "y": 664.7,
      "z": 0,
@@ -15919,7 +15919,7 @@
     {
      "uid": 278,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 803.4,
      "y": 654.9,
      "z": 0,
@@ -15930,7 +15930,7 @@
     {
      "uid": 279,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1509.1,
      "y": 662.2,
      "z": 0,
@@ -15941,7 +15941,7 @@
     {
      "uid": 280,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1683.1,
      "y": 646.9,
      "z": 0,
@@ -15952,7 +15952,7 @@
     {
      "uid": 281,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 324.9,
      "y": 700,
      "z": 0,
@@ -15963,7 +15963,7 @@
     {
      "uid": 282,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 365.5,
      "y": 693.7,
      "z": 0,
@@ -15974,7 +15974,7 @@
     {
      "uid": 283,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 424.7,
      "y": 695.8,
      "z": 0,
@@ -15985,7 +15985,7 @@
     {
      "uid": 284,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 433.7,
      "y": 691.3,
      "z": 0,
@@ -15996,7 +15996,7 @@
     {
      "uid": 285,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 469.7,
      "y": 695.7,
      "z": 0,
@@ -16007,7 +16007,7 @@
     {
      "uid": 286,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 490.5,
      "y": 681.1,
      "z": 0,
@@ -16018,7 +16018,7 @@
     {
      "uid": 287,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 553.9,
      "y": 682.6,
      "z": 0,
@@ -16029,7 +16029,7 @@
     {
      "uid": 288,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 679.6,
      "y": 702.5,
      "z": 0,
@@ -16040,7 +16040,7 @@
     {
      "uid": 289,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 721.2,
      "y": 694.7,
      "z": 0,
@@ -16051,7 +16051,7 @@
     {
      "uid": 290,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 731.4,
      "y": 683.8,
      "z": 0,
@@ -16062,7 +16062,7 @@
     {
      "uid": 291,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1194,
      "y": 678.8,
      "z": 0,
@@ -16073,7 +16073,7 @@
     {
      "uid": 292,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1356.6,
      "y": 694.8,
      "z": 0,
@@ -16084,7 +16084,7 @@
     {
      "uid": 293,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 366.7,
      "y": 720,
      "z": 0,
@@ -16095,7 +16095,7 @@
     {
      "uid": 294,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 518,
      "y": 721.2,
      "z": 0,
@@ -16106,7 +16106,7 @@
     {
      "uid": 295,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 564.4,
      "y": 732.3,
      "z": 0,
@@ -16117,7 +16117,7 @@
     {
      "uid": 296,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 568.1,
      "y": 722.8,
      "z": 0,
@@ -16128,7 +16128,7 @@
     {
      "uid": 297,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 689.7,
      "y": 716.7,
      "z": 0,
@@ -16139,7 +16139,7 @@
     {
      "uid": 298,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 715.1,
      "y": 729.9,
      "z": 0,
@@ -16150,7 +16150,7 @@
     {
      "uid": 299,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1177.9,
      "y": 731,
      "z": 0,
@@ -16161,7 +16161,7 @@
     {
      "uid": 300,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1672,
      "y": 735.3,
      "z": 0,
@@ -16172,7 +16172,7 @@
     {
      "uid": 301,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1670.8,
      "y": 724.9,
      "z": 0,
@@ -16183,7 +16183,7 @@
     {
      "uid": 302,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1723.2,
      "y": 720.8,
      "z": 0,
@@ -16194,7 +16194,7 @@
     {
      "uid": 303,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 378.3,
      "y": 750.8,
      "z": 0,
@@ -16205,7 +16205,7 @@
     {
      "uid": 304,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 424.5,
      "y": 751.5,
      "z": 0,
@@ -16216,7 +16216,7 @@
     {
      "uid": 305,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 432,
      "y": 766.2,
      "z": 0,
@@ -16227,7 +16227,7 @@
     {
      "uid": 306,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 473.3,
      "y": 748,
      "z": 0,
@@ -16238,7 +16238,7 @@
     {
      "uid": 307,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 496,
      "y": 767.4,
      "z": 0,
@@ -16249,7 +16249,7 @@
     {
      "uid": 308,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 501.4,
      "y": 760.8,
      "z": 0,
@@ -16260,7 +16260,7 @@
     {
      "uid": 309,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 534,
      "y": 748.9,
      "z": 0,
@@ -16271,7 +16271,7 @@
     {
      "uid": 310,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 658.6,
      "y": 759.3,
      "z": 0,
@@ -16282,7 +16282,7 @@
     {
      "uid": 311,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 721.4,
      "y": 757.2,
      "z": 0,
@@ -16293,7 +16293,7 @@
     {
      "uid": 312,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1020.7,
      "y": 762.3,
      "z": 0,
@@ -16304,7 +16304,7 @@
     {
      "uid": 313,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1016.3,
      "y": 746.5,
      "z": 0,
@@ -16315,7 +16315,7 @@
     {
      "uid": 314,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1039.3,
      "y": 761,
      "z": 0,
@@ -16326,7 +16326,7 @@
     {
      "uid": 315,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1260.5,
      "y": 764.7,
      "z": 0,
@@ -16337,7 +16337,7 @@
     {
      "uid": 316,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1640.9,
      "y": 762.8,
      "z": 0,
@@ -16348,7 +16348,7 @@
     {
      "uid": 317,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1710.6,
      "y": 760.3,
      "z": 0,
@@ -16359,7 +16359,7 @@
     {
      "uid": 318,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 337.1,
      "y": 786.6,
      "z": 0,
@@ -16370,7 +16370,7 @@
     {
      "uid": 319,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 405.2,
      "y": 785.3,
      "z": 0,
@@ -16381,7 +16381,7 @@
     {
      "uid": 320,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 475.1,
      "y": 783.9,
      "z": 0,
@@ -16392,7 +16392,7 @@
     {
      "uid": 321,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 580,
      "y": 785.6,
      "z": 0,
@@ -16403,7 +16403,7 @@
     {
      "uid": 322,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 613.2,
      "y": 789.5,
      "z": 0,
@@ -16414,7 +16414,7 @@
     {
      "uid": 323,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 643.5,
      "y": 775.6,
      "z": 0,
@@ -16425,7 +16425,7 @@
     {
      "uid": 324,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 679,
      "y": 774.5,
      "z": 0,
@@ -16436,7 +16436,7 @@
     {
      "uid": 325,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 687.2,
      "y": 776.5,
      "z": 0,
@@ -16447,7 +16447,7 @@
     {
      "uid": 326,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 725.1,
      "y": 789.8,
      "z": 0,
@@ -16458,7 +16458,7 @@
     {
      "uid": 327,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 723.2,
      "y": 788.7,
      "z": 0,
@@ -16469,7 +16469,7 @@
     {
      "uid": 328,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 742.4,
      "y": 790.3,
      "z": 0,
@@ -16480,7 +16480,7 @@
     {
      "uid": 329,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 806.5,
      "y": 793,
      "z": 0,
@@ -16491,7 +16491,7 @@
     {
      "uid": 330,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 975.4,
      "y": 790.2,
      "z": 0,
@@ -16502,7 +16502,7 @@
     {
      "uid": 331,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 974.9,
      "y": 776.5,
      "z": 0,
@@ -16513,7 +16513,7 @@
     {
      "uid": 332,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1005.7,
      "y": 797.2,
      "z": 0,
@@ -16524,7 +16524,7 @@
     {
      "uid": 333,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1004.4,
      "y": 789.7,
      "z": 0,
@@ -16535,7 +16535,7 @@
     {
      "uid": 334,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1042,
      "y": 795.7,
      "z": 0,
@@ -16546,7 +16546,7 @@
     {
      "uid": 335,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1040.7,
      "y": 793.8,
      "z": 0,
@@ -16557,7 +16557,7 @@
     {
      "uid": 336,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1144.2,
      "y": 792.3,
      "z": 0,
@@ -16568,7 +16568,7 @@
     {
      "uid": 337,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1647.5,
      "y": 778.5,
      "z": 0,
@@ -16579,7 +16579,7 @@
     {
      "uid": 338,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1711.3,
      "y": 792.3,
      "z": 0,
@@ -16590,7 +16590,7 @@
     {
      "uid": 339,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1714.2,
      "y": 781.5,
      "z": 0,
@@ -16601,7 +16601,7 @@
     {
      "uid": 340,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 264.4,
      "y": 816.8,
      "z": 0,
@@ -16612,7 +16612,7 @@
     {
      "uid": 341,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 263.7,
      "y": 831,
      "z": 0,
@@ -16623,7 +16623,7 @@
     {
      "uid": 342,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 343,
      "y": 817,
      "z": 0,
@@ -16634,7 +16634,7 @@
     {
      "uid": 343,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 428,
      "y": 820,
      "z": 0,
@@ -16645,7 +16645,7 @@
     {
      "uid": 344,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 984.2,
      "y": 830.5,
      "z": 0,
@@ -16656,7 +16656,7 @@
     {
      "uid": 345,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 998,
      "y": 818.1,
      "z": 0,
@@ -16667,7 +16667,7 @@
     {
      "uid": 346,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1169.5,
      "y": 821.6,
      "z": 0,
@@ -16678,7 +16678,7 @@
     {
      "uid": 347,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1196.3,
      "y": 820,
      "z": 0,
@@ -16689,7 +16689,7 @@
     {
      "uid": 348,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1383.1,
      "y": 817.7,
      "z": 0,
@@ -16700,7 +16700,7 @@
     {
      "uid": 349,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1528.7,
      "y": 815.5,
      "z": 0,
@@ -16711,7 +16711,7 @@
     {
      "uid": 350,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1703.2,
      "y": 823.6,
      "z": 0,
@@ -16722,7 +16722,7 @@
     {
      "uid": 351,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 111.7,
      "y": 854.5,
      "z": 0,
@@ -16733,7 +16733,7 @@
     {
      "uid": 352,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 246.2,
      "y": 857.4,
      "z": 0,
@@ -16744,7 +16744,7 @@
     {
      "uid": 353,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 336.1,
      "y": 855.5,
      "z": 0,
@@ -16755,7 +16755,7 @@
     {
      "uid": 354,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 485.7,
      "y": 846.6,
      "z": 0,
@@ -16766,7 +16766,7 @@
     {
      "uid": 355,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 520.8,
      "y": 855.8,
      "z": 0,
@@ -16777,7 +16777,7 @@
     {
      "uid": 356,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 720.1,
      "y": 849.3,
      "z": 0,
@@ -16788,7 +16788,7 @@
     {
      "uid": 357,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1016.1,
      "y": 843.9,
      "z": 0,
@@ -16799,7 +16799,7 @@
     {
      "uid": 358,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1035.9,
      "y": 849.5,
      "z": 0,
@@ -16810,7 +16810,7 @@
     {
      "uid": 359,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1065.6,
      "y": 859.7,
      "z": 0,
@@ -16821,7 +16821,7 @@
     {
      "uid": 360,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1064.1,
      "y": 850.1,
      "z": 0,
@@ -16832,7 +16832,7 @@
     {
      "uid": 361,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1102.5,
      "y": 845.4,
      "z": 0,
@@ -16843,7 +16843,7 @@
     {
      "uid": 362,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1329.4,
      "y": 862.9,
      "z": 0,
@@ -16854,7 +16854,7 @@
     {
      "uid": 363,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1391.8,
      "y": 863.4,
      "z": 0,
@@ -16865,7 +16865,7 @@
     {
      "uid": 364,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1451.6,
      "y": 851.5,
      "z": 0,
@@ -16876,7 +16876,7 @@
     {
      "uid": 365,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1621.7,
      "y": 844.3,
      "z": 0,
@@ -16887,7 +16887,7 @@
     {
      "uid": 366,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1667.5,
      "y": 859.8,
      "z": 0,
@@ -16898,7 +16898,7 @@
     {
      "uid": 367,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1715.2,
      "y": 858.2,
      "z": 0,
@@ -16909,7 +16909,7 @@
     {
      "uid": 368,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 90.3,
      "y": 940.3,
      "z": 0,
@@ -16920,7 +16920,7 @@
     {
      "uid": 369,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 104,
      "y": 934.7,
      "z": 0,
@@ -16931,7 +16931,7 @@
     {
      "uid": 370,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 269.6,
      "y": 959.5,
      "z": 0,
@@ -16942,7 +16942,7 @@
     {
      "uid": 371,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 485.9,
      "y": 940.1,
      "z": 0,
@@ -16953,7 +16953,7 @@
     {
      "uid": 372,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 827.6,
      "y": 942.1,
      "z": 0,
@@ -16964,7 +16964,7 @@
     {
      "uid": 373,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 823.5,
      "y": 952.8,
      "z": 0,
@@ -16975,7 +16975,7 @@
     {
      "uid": 374,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 997.9,
      "y": 950.5,
      "z": 0,
@@ -16986,7 +16986,7 @@
     {
      "uid": 375,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1283.3,
      "y": 940,
      "z": 0,
@@ -16997,7 +16997,7 @@
     {
      "uid": 376,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1292.1,
      "y": 944.8,
      "z": 0,
@@ -17008,7 +17008,7 @@
     {
      "uid": 377,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1359.8,
      "y": 953,
      "z": 0,
@@ -17019,7 +17019,7 @@
     {
      "uid": 378,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1401.7,
      "y": 940.2,
      "z": 0,
@@ -17030,7 +17030,7 @@
     {
      "uid": 379,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1452.3,
      "y": 958,
      "z": 0,
@@ -17041,7 +17041,7 @@
     {
      "uid": 380,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1518.8,
      "y": 941.9,
      "z": 0,
@@ -17052,7 +17052,7 @@
     {
      "uid": 381,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1563.8,
      "y": 947.8,
      "z": 0,
@@ -17063,7 +17063,7 @@
     {
      "uid": 382,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1580.3,
      "y": 941.8,
      "z": 0,
@@ -17074,7 +17074,7 @@
     {
      "uid": 383,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1608.2,
      "y": 940.3,
      "z": 0,
@@ -17085,7 +17085,7 @@
     {
      "uid": 384,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1711.1,
      "y": 944.3,
      "z": 0,
@@ -17096,7 +17096,7 @@
     {
      "uid": 385,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 292.6,
      "y": 967.3,
      "z": 0,
@@ -17107,7 +17107,7 @@
     {
      "uid": 386,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 376.1,
      "y": 966.4,
      "z": 0,
@@ -17118,7 +17118,7 @@
     {
      "uid": 387,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 399.7,
      "y": 970.4,
      "z": 0,
@@ -17129,7 +17129,7 @@
     {
      "uid": 388,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 434.3,
      "y": 979.3,
      "z": 0,
@@ -17140,7 +17140,7 @@
     {
      "uid": 389,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 594,
      "y": 987.8,
      "z": 0,
@@ -17151,7 +17151,7 @@
     {
      "uid": 390,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 744.3,
      "y": 991.9,
      "z": 0,
@@ -17162,7 +17162,7 @@
     {
      "uid": 391,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 788.8,
      "y": 986.7,
      "z": 0,
@@ -17173,7 +17173,7 @@
     {
      "uid": 392,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 775.1,
      "y": 985.7,
      "z": 0,
@@ -17184,7 +17184,7 @@
     {
      "uid": 393,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 811.3,
      "y": 985.1,
      "z": 0,
@@ -17195,7 +17195,7 @@
     {
      "uid": 394,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1019.5,
      "y": 978.3,
      "z": 0,
@@ -17206,7 +17206,7 @@
     {
      "uid": 395,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1224,
      "y": 978.8,
      "z": 0,
@@ -17217,7 +17217,7 @@
     {
      "uid": 396,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1272.2,
      "y": 990.7,
      "z": 0,
@@ -17228,7 +17228,7 @@
     {
      "uid": 397,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1283.3,
      "y": 991.2,
      "z": 0,
@@ -17239,7 +17239,7 @@
     {
      "uid": 398,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1326.3,
      "y": 979.7,
      "z": 0,
@@ -17250,7 +17250,7 @@
     {
      "uid": 399,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1402.4,
      "y": 980.2,
      "z": 0,
@@ -17261,7 +17261,7 @@
     {
      "uid": 400,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1497.6,
      "y": 975.5,
      "z": 0,
@@ -17272,7 +17272,7 @@
     {
      "uid": 401,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1513.5,
      "y": 978.6,
      "z": 0,
@@ -17283,7 +17283,7 @@
     {
      "uid": 402,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1549.9,
      "y": 977.6,
      "z": 0,
@@ -17294,7 +17294,7 @@
     {
      "uid": 403,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1581,
      "y": 983.7,
      "z": 0,
@@ -17305,7 +17305,7 @@
     {
      "uid": 404,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1618.9,
      "y": 967.2,
      "z": 0,
@@ -17316,7 +17316,7 @@
     {
      "uid": 405,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 375.6,
      "y": 1000.5,
      "z": 0,
@@ -17327,7 +17327,7 @@
     {
      "uid": 406,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 389.2,
      "y": 1020.9,
      "z": 0,
@@ -17338,7 +17338,7 @@
     {
      "uid": 407,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 812.2,
      "y": 1011.5,
      "z": 0,
@@ -17349,7 +17349,7 @@
     {
      "uid": 408,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 814,
      "y": 1010.3,
      "z": 0,
@@ -17360,7 +17360,7 @@
     {
      "uid": 409,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1017.2,
      "y": 1003.3,
      "z": 0,
@@ -17371,7 +17371,7 @@
     {
      "uid": 410,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1006,
      "y": 1005.3,
      "z": 0,
@@ -17382,7 +17382,7 @@
     {
      "uid": 411,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1303.8,
      "y": 1001.5,
      "z": 0,
@@ -17393,7 +17393,7 @@
     {
      "uid": 412,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1285.8,
      "y": 1003.1,
      "z": 0,
@@ -17404,7 +17404,7 @@
     {
      "uid": 413,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1316.5,
      "y": 1007.5,
      "z": 0,
@@ -17415,7 +17415,7 @@
     {
      "uid": 414,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1316.5,
      "y": 1018.2,
      "z": 0,
@@ -17426,7 +17426,7 @@
     {
      "uid": 415,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1395.1,
      "y": 1015.9,
      "z": 0,
@@ -17437,7 +17437,7 @@
     {
      "uid": 416,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1422.6,
      "y": 1016.3,
      "z": 0,
@@ -17448,7 +17448,7 @@
     {
      "uid": 417,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1489.4,
      "y": 1016.4,
      "z": 0,
@@ -17459,7 +17459,7 @@
     {
      "uid": 418,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1520.9,
      "y": 998.7,
      "z": 0,
@@ -17470,7 +17470,7 @@
     {
      "uid": 419,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1523.7,
      "y": 1017.6,
      "z": 0,
@@ -17481,7 +17481,7 @@
     {
      "uid": 420,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1542.9,
      "y": 1010.8,
      "z": 0,
@@ -17492,7 +17492,7 @@
     {
      "uid": 421,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1550.7,
      "y": 1000.8,
      "z": 0,
@@ -17503,7 +17503,7 @@
     {
      "uid": 422,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1593.4,
      "y": 1022.6,
      "z": 0,
@@ -17514,7 +17514,7 @@
     {
      "uid": 423,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1657.1,
      "y": 1012,
      "z": 0,
@@ -17525,7 +17525,7 @@
     {
      "uid": 424,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 442.6,
      "y": 1033.3,
      "z": 0,
@@ -17536,7 +17536,7 @@
     {
      "uid": 425,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 440.4,
      "y": 1045.9,
      "z": 0,
@@ -17547,7 +17547,7 @@
     {
      "uid": 426,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 754.8,
      "y": 1043.1,
      "z": 0,
@@ -17558,7 +17558,7 @@
     {
      "uid": 427,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 746.2,
      "y": 1050.9,
      "z": 0,
@@ -17569,7 +17569,7 @@
     {
      "uid": 428,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 812,
      "y": 1044.7,
      "z": 0,
@@ -17580,7 +17580,7 @@
     {
      "uid": 429,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 968,
      "y": 1034.1,
      "z": 0,
@@ -17591,7 +17591,7 @@
     {
      "uid": 430,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1051.2,
      "y": 1046.8,
      "z": 0,
@@ -17602,7 +17602,7 @@
     {
      "uid": 431,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1225.5,
      "y": 1055.2,
      "z": 0,
@@ -17613,7 +17613,7 @@
     {
      "uid": 432,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1274.2,
      "y": 1048.9,
      "z": 0,
@@ -17624,7 +17624,7 @@
     {
      "uid": 433,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1284.8,
      "y": 1044.4,
      "z": 0,
@@ -17635,7 +17635,7 @@
     {
      "uid": 434,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1320.1,
      "y": 1042.6,
      "z": 0,
@@ -17646,7 +17646,7 @@
     {
      "uid": 435,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1324.2,
      "y": 1038.4,
      "z": 0,
@@ -17657,7 +17657,7 @@
     {
      "uid": 436,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1436.5,
      "y": 1053.2,
      "z": 0,
@@ -17668,7 +17668,7 @@
     {
      "uid": 437,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1542.7,
      "y": 1045.5,
      "z": 0,
@@ -17679,7 +17679,7 @@
     {
      "uid": 438,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1574.4,
      "y": 1052.6,
      "z": 0,
@@ -17690,7 +17690,7 @@
     {
      "uid": 439,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 187.9,
      "y": 1070.7,
      "z": 0,
@@ -17701,7 +17701,7 @@
     {
      "uid": 440,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 205.9,
      "y": 1069.7,
      "z": 0,
@@ -17712,7 +17712,7 @@
     {
      "uid": 441,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 212.7,
      "y": 1084.6,
      "z": 0,
@@ -17723,7 +17723,7 @@
     {
      "uid": 442,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 369.6,
      "y": 1086.8,
      "z": 0,
@@ -17734,7 +17734,7 @@
     {
      "uid": 443,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 419.8,
      "y": 1082.3,
      "z": 0,
@@ -17745,7 +17745,7 @@
     {
      "uid": 444,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 425,
      "y": 1072.6,
      "z": 0,
@@ -17756,7 +17756,7 @@
     {
      "uid": 445,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 659.3,
      "y": 1081.1,
      "z": 0,
@@ -17767,7 +17767,7 @@
     {
      "uid": 446,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 716.4,
      "y": 1079.1,
      "z": 0,
@@ -17778,7 +17778,7 @@
     {
      "uid": 447,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 714.7,
      "y": 1078.7,
      "z": 0,
@@ -17789,7 +17789,7 @@
     {
      "uid": 448,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 760.9,
      "y": 1082.9,
      "z": 0,
@@ -17800,7 +17800,7 @@
     {
      "uid": 449,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 786.1,
      "y": 1080.5,
      "z": 0,
@@ -17811,7 +17811,7 @@
     {
      "uid": 450,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 814.1,
      "y": 1080.2,
      "z": 0,
@@ -17822,7 +17822,7 @@
     {
      "uid": 451,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 981.1,
      "y": 1073.5,
      "z": 0,
@@ -17833,7 +17833,7 @@
     {
      "uid": 452,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1032.2,
      "y": 1085.7,
      "z": 0,
@@ -17844,7 +17844,7 @@
     {
      "uid": 453,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1232.9,
      "y": 1077.5,
      "z": 0,
@@ -17855,7 +17855,7 @@
     {
      "uid": 454,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1365.1,
      "y": 1080.6,
      "z": 0,
@@ -17866,7 +17866,7 @@
     {
      "uid": 455,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1362.3,
      "y": 1065.4,
      "z": 0,
@@ -17877,7 +17877,7 @@
     {
      "uid": 456,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 278.9,
      "y": 1109.8,
      "z": 0,
@@ -17888,7 +17888,7 @@
     {
      "uid": 457,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 342.6,
      "y": 1106.2,
      "z": 0,
@@ -17899,7 +17899,7 @@
     {
      "uid": 458,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 752.7,
      "y": 1111.2,
      "z": 0,
@@ -17910,7 +17910,7 @@
     {
      "uid": 459,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 805.7,
      "y": 1099,
      "z": 0,
@@ -17921,7 +17921,7 @@
     {
      "uid": 460,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 971.9,
      "y": 1094.6,
      "z": 0,
@@ -17932,7 +17932,7 @@
     {
      "uid": 461,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 995.7,
      "y": 1116.5,
      "z": 0,
@@ -17943,7 +17943,7 @@
     {
      "uid": 462,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1050.2,
      "y": 1100.7,
      "z": 0,
@@ -17954,7 +17954,7 @@
     {
      "uid": 463,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1094.9,
      "y": 1097.4,
      "z": 0,
@@ -17965,7 +17965,7 @@
     {
      "uid": 464,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1232.1,
      "y": 1110.1,
      "z": 0,
@@ -17976,7 +17976,7 @@
     {
      "uid": 465,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1228.8,
      "y": 1098,
      "z": 0,
@@ -17987,7 +17987,7 @@
     {
      "uid": 466,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1351.1,
      "y": 1101.8,
      "z": 0,
@@ -17998,7 +17998,7 @@
     {
      "uid": 467,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1419.3,
      "y": 1109.3,
      "z": 0,
@@ -18009,7 +18009,7 @@
     {
      "uid": 468,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 151.1,
      "y": 1130.9,
      "z": 0,
@@ -18020,7 +18020,7 @@
     {
      "uid": 469,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 149.6,
      "y": 1147.6,
      "z": 0,
@@ -18031,7 +18031,7 @@
     {
      "uid": 470,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 236.4,
      "y": 1136.1,
      "z": 0,
@@ -18042,7 +18042,7 @@
     {
      "uid": 471,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 308,
      "y": 1140.3,
      "z": 0,
@@ -18053,7 +18053,7 @@
     {
      "uid": 472,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 559,
      "y": 1140.6,
      "z": 0,
@@ -18064,7 +18064,7 @@
     {
      "uid": 473,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 549.9,
      "y": 1151.2,
      "z": 0,
@@ -18075,7 +18075,7 @@
     {
      "uid": 474,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 590.2,
      "y": 1146.9,
      "z": 0,
@@ -18086,7 +18086,7 @@
     {
      "uid": 475,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 601.2,
      "y": 1129.7,
      "z": 0,
@@ -18097,7 +18097,7 @@
     {
      "uid": 476,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 712,
      "y": 1144.9,
      "z": 0,
@@ -18108,7 +18108,7 @@
     {
      "uid": 477,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 966.2,
      "y": 1141.2,
      "z": 0,
@@ -18119,7 +18119,7 @@
     {
      "uid": 478,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 971.6,
      "y": 1147.1,
      "z": 0,
@@ -18130,7 +18130,7 @@
     {
      "uid": 479,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1065,
      "y": 1140.9,
      "z": 0,
@@ -18141,7 +18141,7 @@
     {
      "uid": 480,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1079.8,
      "y": 1129.2,
      "z": 0,
@@ -18152,7 +18152,7 @@
     {
      "uid": 481,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1364,
      "y": 1128.5,
      "z": 0,
@@ -18163,7 +18163,7 @@
     {
      "uid": 482,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1353.8,
      "y": 1147,
      "z": 0,
@@ -18174,7 +18174,7 @@
     {
      "uid": 483,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 292.3,
      "y": 1162.4,
      "z": 0,
@@ -18185,7 +18185,7 @@
     {
      "uid": 484,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 330.5,
      "y": 1168.3,
      "z": 0,
@@ -18196,7 +18196,7 @@
     {
      "uid": 485,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 329.4,
      "y": 1168.7,
      "z": 0,
@@ -18207,7 +18207,7 @@
     {
      "uid": 486,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 362.1,
      "y": 1177.8,
      "z": 0,
@@ -18218,7 +18218,7 @@
     {
      "uid": 487,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 529.6,
      "y": 1168.3,
      "z": 0,
@@ -18229,7 +18229,7 @@
     {
      "uid": 488,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 549,
      "y": 1173.9,
      "z": 0,
@@ -18240,7 +18240,7 @@
     {
      "uid": 489,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 550.3,
      "y": 1171.7,
      "z": 0,
@@ -18251,7 +18251,7 @@
     {
      "uid": 490,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 757.8,
      "y": 1175.8,
      "z": 0,
@@ -18262,7 +18262,7 @@
     {
      "uid": 491,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 805.3,
      "y": 1163.3,
      "z": 0,
@@ -18273,7 +18273,7 @@
     {
      "uid": 492,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1034.2,
      "y": 1182.2,
      "z": 0,
@@ -18284,7 +18284,7 @@
     {
      "uid": 493,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1301.2,
      "y": 1162.9,
      "z": 0,
@@ -18295,7 +18295,7 @@
     {
      "uid": 494,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 167.3,
      "y": 1208.9,
      "z": 0,
@@ -18306,7 +18306,7 @@
     {
      "uid": 495,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 348.6,
      "y": 1203.7,
      "z": 0,
@@ -18317,7 +18317,7 @@
     {
      "uid": 496,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 336.4,
      "y": 1192.9,
      "z": 0,
@@ -18328,7 +18328,7 @@
     {
      "uid": 497,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 369.9,
      "y": 1215.1,
      "z": 0,
@@ -18339,7 +18339,7 @@
     {
      "uid": 498,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 655.9,
      "y": 1197.6,
      "z": 0,
@@ -18350,7 +18350,7 @@
     {
      "uid": 499,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 688.9,
      "y": 1191.4,
      "z": 0,
@@ -18361,7 +18361,7 @@
     {
      "uid": 500,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 708.8,
      "y": 1200.3,
      "z": 0,
@@ -18372,7 +18372,7 @@
     {
      "uid": 501,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1047.7,
      "y": 1206.5,
      "z": 0,
@@ -18383,7 +18383,7 @@
     {
      "uid": 502,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1063.9,
      "y": 1201.8,
      "z": 0,
@@ -18394,7 +18394,7 @@
     {
      "uid": 503,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1390.4,
      "y": 1207.6,
      "z": 0,
@@ -18405,7 +18405,7 @@
     {
      "uid": 504,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 133.3,
      "y": 1239.7,
      "z": 0,
@@ -18416,7 +18416,7 @@
     {
      "uid": 505,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 179.9,
      "y": 1244.4,
      "z": 0,
@@ -18427,7 +18427,7 @@
     {
      "uid": 506,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 375.5,
      "y": 1243.2,
      "z": 0,
@@ -18438,7 +18438,7 @@
     {
      "uid": 507,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 369.1,
      "y": 1235.7,
      "z": 0,
@@ -18449,7 +18449,7 @@
     {
      "uid": 508,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 530.9,
      "y": 1225.3,
      "z": 0,
@@ -18460,7 +18460,7 @@
     {
      "uid": 509,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 649.7,
      "y": 1244.4,
      "z": 0,
@@ -18471,7 +18471,7 @@
     {
      "uid": 510,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 688.8,
      "y": 1227.9,
      "z": 0,
@@ -18482,7 +18482,7 @@
     {
      "uid": 511,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 679.2,
      "y": 1230.6,
      "z": 0,
@@ -18493,7 +18493,7 @@
     {
      "uid": 512,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 730.9,
      "y": 1225.8,
      "z": 0,
@@ -18504,7 +18504,7 @@
     {
      "uid": 513,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1066.4,
      "y": 1239.9,
      "z": 0,
@@ -18515,7 +18515,7 @@
     {
      "uid": 514,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1319.7,
      "y": 1244.3,
      "z": 0,
@@ -18526,7 +18526,7 @@
     {
      "uid": 515,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 281.1,
      "y": 1255.1,
      "z": 0,
@@ -18537,7 +18537,7 @@
     {
      "uid": 516,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 277.5,
      "y": 1261.1,
      "z": 0,
@@ -18548,7 +18548,7 @@
     {
      "uid": 517,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 331.5,
      "y": 1273.2,
      "z": 0,
@@ -18559,7 +18559,7 @@
     {
      "uid": 518,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 360.2,
      "y": 1270.1,
      "z": 0,
@@ -18570,7 +18570,7 @@
     {
      "uid": 519,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 540.1,
      "y": 1262.4,
      "z": 0,
@@ -18581,7 +18581,7 @@
     {
      "uid": 520,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 654.7,
      "y": 1274.3,
      "z": 0,
@@ -18592,7 +18592,7 @@
     {
      "uid": 521,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 647.3,
      "y": 1258.8,
      "z": 0,
@@ -18603,7 +18603,7 @@
     {
      "uid": 522,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1083.8,
      "y": 1276.4,
      "z": 0,
@@ -18614,7 +18614,7 @@
     {
      "uid": 523,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1302.8,
      "y": 1272.6,
      "z": 0,
@@ -18625,7 +18625,7 @@
     {
      "uid": 524,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 261.9,
      "y": 1298.4,
      "z": 0,
@@ -18636,7 +18636,7 @@
     {
      "uid": 525,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 335.9,
      "y": 1305,
      "z": 0,
@@ -18647,7 +18647,7 @@
     {
      "uid": 526,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 330.8,
      "y": 1295,
      "z": 0,
@@ -18658,7 +18658,7 @@
     {
      "uid": 527,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 357.4,
      "y": 1293.8,
      "z": 0,
@@ -18669,7 +18669,7 @@
     {
      "uid": 528,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 365.2,
      "y": 1305.5,
      "z": 0,
@@ -18680,7 +18680,7 @@
     {
      "uid": 529,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 560.6,
      "y": 1299.8,
      "z": 0,
@@ -18691,7 +18691,7 @@
     {
      "uid": 530,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 752.4,
      "y": 1294.5,
      "z": 0,
@@ -18702,7 +18702,7 @@
     {
      "uid": 531,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 806.5,
      "y": 1296.1,
      "z": 0,
@@ -18713,7 +18713,7 @@
     {
      "uid": 532,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1109.9,
      "y": 1289.3,
      "z": 0,
@@ -18724,7 +18724,7 @@
     {
      "uid": 533,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1160.5,
      "y": 1307.2,
      "z": 0,
@@ -18735,7 +18735,7 @@
     {
      "uid": 534,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 264.1,
      "y": 1342.7,
      "z": 0,
@@ -18746,7 +18746,7 @@
     {
      "uid": 535,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 299.3,
      "y": 1331.2,
      "z": 0,
@@ -18757,7 +18757,7 @@
     {
      "uid": 536,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 348.7,
      "y": 1329.1,
      "z": 0,
@@ -18768,7 +18768,7 @@
     {
      "uid": 537,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 366,
      "y": 1322.2,
      "z": 0,
@@ -18779,7 +18779,7 @@
     {
      "uid": 538,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1226.3,
      "y": 1322.7,
      "z": 0,
@@ -18790,7 +18790,7 @@
     {
      "uid": 539,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1239.6,
      "y": 1343.6,
      "z": 0,
@@ -18801,7 +18801,7 @@
     {
      "uid": 540,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1543.5,
      "y": 1324.4,
      "z": 0,
@@ -18812,7 +18812,7 @@
     {
      "uid": 541,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1546.6,
      "y": 1343.1,
      "z": 0,
@@ -18823,7 +18823,7 @@
     {
      "uid": 542,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 69.1,
      "y": 1365.1,
      "z": 0,
@@ -18834,7 +18834,7 @@
     {
      "uid": 543,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 251.9,
      "y": 1369.3,
      "z": 0,
@@ -18845,7 +18845,7 @@
     {
      "uid": 544,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 279.7,
      "y": 1370.8,
      "z": 0,
@@ -18856,7 +18856,7 @@
     {
      "uid": 545,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 269.3,
      "y": 1373.8,
      "z": 0,
@@ -18867,7 +18867,7 @@
     {
      "uid": 546,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 299.8,
      "y": 1365.4,
      "z": 0,
@@ -18878,7 +18878,7 @@
     {
      "uid": 547,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 332.7,
      "y": 1355.4,
      "z": 0,
@@ -18889,7 +18889,7 @@
     {
      "uid": 548,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 370.5,
      "y": 1368.4,
      "z": 0,
@@ -18900,7 +18900,7 @@
     {
      "uid": 549,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1658.3,
      "y": 1369.8,
      "z": 0,
@@ -18911,7 +18911,7 @@
     {
      "uid": 550,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1672.7,
      "y": 1356.7,
      "z": 0,
@@ -18922,7 +18922,7 @@
     {
      "uid": 551,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 81.4,
      "y": 1396.1,
      "z": 0,
@@ -18933,7 +18933,7 @@
     {
      "uid": 552,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 99.3,
      "y": 1406.5,
      "z": 0,
@@ -18944,7 +18944,7 @@
     {
      "uid": 553,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 150.1,
      "y": 1390.9,
      "z": 0,
@@ -18955,7 +18955,7 @@
     {
      "uid": 554,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 147.9,
      "y": 1395,
      "z": 0,
@@ -18966,7 +18966,7 @@
     {
      "uid": 555,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 163.4,
      "y": 1404.4,
      "z": 0,
@@ -18977,7 +18977,7 @@
     {
      "uid": 556,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 185.7,
      "y": 1396,
      "z": 0,
@@ -18988,7 +18988,7 @@
     {
      "uid": 557,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 199.7,
      "y": 1385.8,
      "z": 0,
@@ -18999,7 +18999,7 @@
     {
      "uid": 558,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 73.6,
      "y": 1436.4,
      "z": 0,
@@ -19010,7 +19010,7 @@
     {
      "uid": 559,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 138.7,
      "y": 1436.1,
      "z": 0,
@@ -19021,7 +19021,7 @@
     {
      "uid": 560,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 186.8,
      "y": 1415,
      "z": 0,
@@ -19032,7 +19032,7 @@
     {
      "uid": 561,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 198.7,
      "y": 1420.9,
      "z": 0,
@@ -19043,7 +19043,7 @@
     {
      "uid": 562,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 198.2,
      "y": 1429.8,
      "z": 0,
@@ -19054,7 +19054,7 @@
     {
      "uid": 563,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 239,
      "y": 1434.8,
      "z": 0,
@@ -19065,7 +19065,7 @@
     {
      "uid": 564,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 250.5,
      "y": 1426.3,
      "z": 0,
@@ -19076,7 +19076,7 @@
     {
      "uid": 565,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 262.1,
      "y": 1425.8,
      "z": 0,
@@ -19087,7 +19087,7 @@
     {
      "uid": 566,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 310.3,
      "y": 1422.4,
      "z": 0,
@@ -19098,7 +19098,7 @@
     {
      "uid": 567,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 328.5,
      "y": 1421.3,
      "z": 0,
@@ -19109,7 +19109,7 @@
     {
      "uid": 568,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1009.6,
      "y": 1427,
      "z": 0,
@@ -19120,7 +19120,7 @@
     {
      "uid": 569,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1551.5,
      "y": 1420.3,
      "z": 0,
@@ -19131,7 +19131,7 @@
     {
      "uid": 570,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1612.7,
      "y": 1432.6,
      "z": 0,
@@ -19142,7 +19142,7 @@
     {
      "uid": 571,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 84.7,
      "y": 1468.5,
      "z": 0,
@@ -19153,7 +19153,7 @@
     {
      "uid": 572,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 73.1,
      "y": 1446.8,
      "z": 0,
@@ -19164,7 +19164,7 @@
     {
      "uid": 573,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 108.2,
      "y": 1451.4,
      "z": 0,
@@ -19175,7 +19175,7 @@
     {
      "uid": 574,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 139.3,
      "y": 1464,
      "z": 0,
@@ -19186,7 +19186,7 @@
     {
      "uid": 575,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 250.3,
      "y": 1457.3,
      "z": 0,
@@ -19197,7 +19197,7 @@
     {
      "uid": 576,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 300.6,
      "y": 1460,
      "z": 0,
@@ -19208,7 +19208,7 @@
     {
      "uid": 577,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 442.7,
      "y": 1471.9,
      "z": 0,
@@ -19219,7 +19219,7 @@
     {
      "uid": 578,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 503.2,
      "y": 1450.3,
      "z": 0,
@@ -19230,7 +19230,7 @@
     {
      "uid": 579,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 700.3,
      "y": 1455.4,
      "z": 0,
@@ -19241,7 +19241,7 @@
     {
      "uid": 580,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1455.8,
      "y": 1447.2,
      "z": 0,
@@ -19252,7 +19252,7 @@
     {
      "uid": 581,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1483.3,
      "y": 1465.8,
      "z": 0,
@@ -19263,7 +19263,7 @@
     {
      "uid": 582,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 84.1,
      "y": 1484.2,
      "z": 0,
@@ -19274,7 +19274,7 @@
     {
      "uid": 583,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 137.1,
      "y": 1484.1,
      "z": 0,
@@ -19285,7 +19285,7 @@
     {
      "uid": 584,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 211.8,
      "y": 1500.1,
      "z": 0,
@@ -19296,7 +19296,7 @@
     {
      "uid": 585,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 249,
      "y": 1488.5,
      "z": 0,
@@ -19307,7 +19307,7 @@
     {
      "uid": 586,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 263.8,
      "y": 1492,
      "z": 0,
@@ -19318,7 +19318,7 @@
     {
      "uid": 587,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 265.3,
      "y": 1486.8,
      "z": 0,
@@ -19329,7 +19329,7 @@
     {
      "uid": 588,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 654.1,
      "y": 1498.5,
      "z": 0,
@@ -19340,7 +19340,7 @@
     {
      "uid": 589,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 723.7,
      "y": 1502.1,
      "z": 0,
@@ -19351,7 +19351,7 @@
     {
      "uid": 590,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1194.2,
      "y": 1486.4,
      "z": 0,
@@ -19362,7 +19362,7 @@
     {
      "uid": 591,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1515.1,
      "y": 1503.9,
      "z": 0,
@@ -19373,7 +19373,7 @@
     {
      "uid": 592,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1669.2,
      "y": 1489.6,
      "z": 0,
@@ -19384,7 +19384,7 @@
     {
      "uid": 593,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1672.5,
      "y": 1482,
      "z": 0,
@@ -19395,7 +19395,7 @@
     {
      "uid": 594,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 118.4,
      "y": 1515.2,
      "z": 0,
@@ -19406,7 +19406,7 @@
     {
      "uid": 595,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 187.5,
      "y": 1529.1,
      "z": 0,
@@ -19417,7 +19417,7 @@
     {
      "uid": 596,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 231.6,
      "y": 1530.3,
      "z": 0,
@@ -19428,7 +19428,7 @@
     {
      "uid": 597,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 245.2,
      "y": 1519.5,
      "z": 0,
@@ -19439,7 +19439,7 @@
     {
      "uid": 598,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 549,
      "y": 1531.1,
      "z": 0,
@@ -19450,7 +19450,7 @@
     {
      "uid": 599,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 598.9,
      "y": 1527.2,
      "z": 0,
@@ -19461,7 +19461,7 @@
     {
      "uid": 600,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 588.8,
      "y": 1514.1,
      "z": 0,
@@ -19472,7 +19472,7 @@
     {
      "uid": 601,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 732.3,
      "y": 1527.1,
      "z": 0,
@@ -19483,7 +19483,7 @@
     {
      "uid": 602,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1123.7,
      "y": 1515.9,
      "z": 0,
@@ -19494,7 +19494,7 @@
     {
      "uid": 603,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1159.6,
      "y": 1517.5,
      "z": 0,
@@ -19505,7 +19505,7 @@
     {
      "uid": 604,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1223.3,
      "y": 1526,
      "z": 0,
@@ -19516,7 +19516,7 @@
     {
      "uid": 605,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1430.3,
      "y": 1522,
      "z": 0,
@@ -19527,7 +19527,7 @@
     {
      "uid": 606,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1478.5,
      "y": 1535.3,
      "z": 0,
@@ -19538,7 +19538,7 @@
     {
      "uid": 607,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1556.3,
      "y": 1528.8,
      "z": 0,
@@ -19549,7 +19549,7 @@
     {
      "uid": 608,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1708.3,
      "y": 1534.9,
      "z": 0,
@@ -19560,7 +19560,7 @@
     {
      "uid": 609,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 185.8,
      "y": 1559.3,
      "z": 0,
@@ -19571,7 +19571,7 @@
     {
      "uid": 610,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 244.7,
      "y": 1547.7,
      "z": 0,
@@ -19582,7 +19582,7 @@
     {
      "uid": 611,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 249.8,
      "y": 1557.6,
      "z": 0,
@@ -19593,7 +19593,7 @@
     {
      "uid": 612,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 311.9,
      "y": 1552.5,
      "z": 0,
@@ -19604,7 +19604,7 @@
     {
      "uid": 613,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 403.7,
      "y": 1563.4,
      "z": 0,
@@ -19615,7 +19615,7 @@
     {
      "uid": 614,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 634.8,
      "y": 1544,
      "z": 0,
@@ -19626,7 +19626,7 @@
     {
      "uid": 615,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 679.8,
      "y": 1566,
      "z": 0,
@@ -19637,7 +19637,7 @@
     {
      "uid": 616,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 977.9,
      "y": 1548.6,
      "z": 0,
@@ -19648,7 +19648,7 @@
     {
      "uid": 617,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1264,
      "y": 1555.8,
      "z": 0,
@@ -19659,7 +19659,7 @@
     {
      "uid": 618,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 216.1,
      "y": 1593.6,
      "z": 0,
@@ -19670,7 +19670,7 @@
     {
      "uid": 619,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 230.4,
      "y": 1586.5,
      "z": 0,
@@ -19681,7 +19681,7 @@
     {
      "uid": 620,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 270.1,
      "y": 1580.4,
      "z": 0,
@@ -19692,7 +19692,7 @@
     {
      "uid": 621,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 562.2,
      "y": 1593.4,
      "z": 0,
@@ -19703,7 +19703,7 @@
     {
      "uid": 622,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 553.3,
      "y": 1590.2,
      "z": 0,
@@ -19714,7 +19714,7 @@
     {
      "uid": 623,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1133.6,
      "y": 1597.1,
      "z": 0,
@@ -19725,7 +19725,7 @@
     {
      "uid": 624,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1338.1,
      "y": 1576.4,
      "z": 0,
@@ -19736,7 +19736,7 @@
     {
      "uid": 625,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1493.2,
      "y": 1590.6,
      "z": 0,
@@ -19747,7 +19747,7 @@
     {
      "uid": 626,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 309.1,
      "y": 1621.3,
      "z": 0,
@@ -19758,7 +19758,7 @@
     {
      "uid": 627,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 326.3,
      "y": 1630.5,
      "z": 0,
@@ -19769,7 +19769,7 @@
     {
      "uid": 628,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 391.6,
      "y": 1615.2,
      "z": 0,
@@ -19780,7 +19780,7 @@
     {
      "uid": 629,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 540,
      "y": 1606.6,
      "z": 0,
@@ -19791,7 +19791,7 @@
     {
      "uid": 630,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1144.6,
      "y": 1629.3,
      "z": 0,
@@ -19802,7 +19802,7 @@
     {
      "uid": 631,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1305.9,
      "y": 1609.8,
      "z": 0,
@@ -19813,7 +19813,7 @@
     {
      "uid": 632,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1286.3,
      "y": 1608.1,
      "z": 0,
@@ -19824,7 +19824,7 @@
     {
      "uid": 633,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1594.2,
      "y": 1631.6,
      "z": 0,
@@ -19835,7 +19835,7 @@
     {
      "uid": 634,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 423.1,
      "y": 1645.2,
      "z": 0,
@@ -19846,7 +19846,7 @@
     {
      "uid": 635,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 747.4,
      "y": 1660.4,
      "z": 0,
@@ -19857,7 +19857,7 @@
     {
      "uid": 636,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1110.9,
      "y": 1649.6,
      "z": 0,
@@ -19868,7 +19868,7 @@
     {
      "uid": 637,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1228.3,
      "y": 1656.8,
      "z": 0,
@@ -19879,7 +19879,7 @@
     {
      "uid": 638,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1318.8,
      "y": 1659.7,
      "z": 0,
@@ -19890,7 +19890,7 @@
     {
      "uid": 639,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1331.7,
      "y": 1663.6,
      "z": 0,
@@ -19901,7 +19901,7 @@
     {
      "uid": 640,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1347.3,
      "y": 1645.5,
      "z": 0,
@@ -19912,7 +19912,7 @@
     {
      "uid": 641,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1403.2,
      "y": 1641.2,
      "z": 0,
@@ -19923,7 +19923,7 @@
     {
      "uid": 642,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1507.5,
      "y": 1658.1,
      "z": 0,
@@ -19934,7 +19934,7 @@
     {
      "uid": 643,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 263.3,
      "y": 1693.5,
      "z": 0,
@@ -19945,7 +19945,7 @@
     {
      "uid": 644,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 367.2,
      "y": 1682,
      "z": 0,
@@ -19956,7 +19956,7 @@
     {
      "uid": 645,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 455.4,
      "y": 1671.3,
      "z": 0,
@@ -19967,7 +19967,7 @@
     {
      "uid": 646,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1126.8,
      "y": 1690.5,
      "z": 0,
@@ -19978,7 +19978,7 @@
     {
      "uid": 647,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1131.3,
      "y": 1677.3,
      "z": 0,
@@ -19989,7 +19989,7 @@
     {
      "uid": 648,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1156.5,
      "y": 1670.4,
      "z": 0,
@@ -20000,7 +20000,7 @@
     {
      "uid": 649,
      "type": "t_tufo_alto",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1159.2,
      "y": 1676.6,
      "z": 0,
@@ -20011,7 +20011,7 @@
     {
      "uid": 650,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1192,
      "y": 1692.8,
      "z": 0,
@@ -20022,7 +20022,7 @@
     {
      "uid": 651,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1231.4,
      "y": 1672.2,
      "z": 0,
@@ -20033,7 +20033,7 @@
     {
      "uid": 652,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1233.2,
      "y": 1684,
      "z": 0,
@@ -20044,7 +20044,7 @@
     {
      "uid": 653,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1260.9,
      "y": 1677.8,
      "z": 0,
@@ -20055,7 +20055,7 @@
     {
      "uid": 654,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1283.7,
      "y": 1683.7,
      "z": 0,
@@ -20066,7 +20066,7 @@
     {
      "uid": 655,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1332.7,
      "y": 1672,
      "z": 0,
@@ -20077,7 +20077,7 @@
     {
      "uid": 656,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1359.1,
      "y": 1688.9,
      "z": 0,
@@ -20088,7 +20088,7 @@
     {
      "uid": 657,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1393.9,
      "y": 1684.6,
      "z": 0,
@@ -20099,7 +20099,7 @@
     {
      "uid": 658,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 120.9,
      "y": 1711.5,
      "z": 0,
@@ -20110,7 +20110,7 @@
     {
      "uid": 659,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 148.1,
      "y": 1719,
      "z": 0,
@@ -20121,7 +20121,7 @@
     {
      "uid": 660,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 340.5,
      "y": 1719.2,
      "z": 0,
@@ -20132,7 +20132,7 @@
     {
      "uid": 661,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 407.4,
      "y": 1708.7,
      "z": 0,
@@ -20143,7 +20143,7 @@
     {
      "uid": 662,
      "type": "t_cogumelos",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 444.2,
      "y": 1706.8,
      "z": 0,
@@ -20154,7 +20154,7 @@
     {
      "uid": 663,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 491.9,
      "y": 1727.2,
      "z": 0,
@@ -20165,7 +20165,7 @@
     {
      "uid": 664,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 723,
      "y": 1705.1,
      "z": 0,
@@ -20176,7 +20176,7 @@
     {
      "uid": 665,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 746.9,
      "y": 1712.6,
      "z": 0,
@@ -20187,7 +20187,7 @@
     {
      "uid": 666,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1001,
      "y": 1725.1,
      "z": 0,
@@ -20198,7 +20198,7 @@
     {
      "uid": 667,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1078,
      "y": 1704.9,
      "z": 0,
@@ -20209,7 +20209,7 @@
     {
      "uid": 668,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1148.7,
      "y": 1721.3,
      "z": 0,
@@ -20220,7 +20220,7 @@
     {
      "uid": 669,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1188.4,
      "y": 1703.3,
      "z": 0,
@@ -20231,7 +20231,7 @@
     {
      "uid": 670,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1255.4,
      "y": 1706.1,
      "z": 0,
@@ -20242,7 +20242,7 @@
     {
      "uid": 671,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1288.5,
      "y": 1713.4,
      "z": 0,
@@ -20253,7 +20253,7 @@
     {
      "uid": 672,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1316.2,
      "y": 1721.9,
      "z": 0,
@@ -20264,7 +20264,7 @@
     {
      "uid": 673,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1366,
      "y": 1719.3,
      "z": 0,
@@ -20275,7 +20275,7 @@
     {
      "uid": 674,
      "type": "t_tufo_grama",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1354.8,
      "y": 1726.3,
      "z": 0,
@@ -20286,7 +20286,7 @@
     {
      "uid": 675,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1390.6,
      "y": 1705.3,
      "z": 0,
@@ -20297,7 +20297,7 @@
     {
      "uid": 676,
      "type": "t_tufo_seco",
-     "layer": "layer_92",
+     "layer": "layer_94",
      "x": 1464.8,
      "y": 1718.9,
      "z": 0,
@@ -20307,7 +20307,7 @@
     }
    ],
    "viewHeight": 288,
-   "music": "sound_69",
+   "music": "sound_71",
    "nextUid": 677
   },
   {
@@ -20348,7 +20348,7 @@
      "kind": "tiles",
      "tileset": "sheet_5",
      "solid": false,
-     "id": "layer_95",
+     "id": "layer_97",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -20369,7 +20369,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 2.2,
-     "id": "layer_96",
+     "id": "layer_98",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -20386,7 +20386,7 @@
     {
      "name": "Objetos",
      "kind": "objects",
-     "id": "layer_97",
+     "id": "layer_99",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -20398,7 +20398,7 @@
     {
      "uid": 1,
      "type": "t_heroi",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 640,
      "y": 1888,
      "z": 0,
@@ -20409,7 +20409,7 @@
     {
      "uid": 2,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 512,
      "y": 1760,
      "z": 0,
@@ -20420,7 +20420,7 @@
     {
      "uid": 3,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 752,
      "y": 1760,
      "z": 0,
@@ -20431,7 +20431,7 @@
     {
      "uid": 4,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 416,
      "y": 1120,
      "z": 0,
@@ -20442,7 +20442,7 @@
     {
      "uid": 5,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 848,
      "y": 1120,
      "z": 0,
@@ -20453,7 +20453,7 @@
     {
      "uid": 6,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 416,
      "y": 1360,
      "z": 0,
@@ -20464,7 +20464,7 @@
     {
      "uid": 7,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 848,
      "y": 1360,
      "z": 0,
@@ -20475,7 +20475,7 @@
     {
      "uid": 8,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 96,
      "y": 992,
      "z": 0,
@@ -20486,7 +20486,7 @@
     {
      "uid": 9,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 96,
      "y": 1328,
      "z": 0,
@@ -20497,7 +20497,7 @@
     {
      "uid": 10,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1168,
      "y": 992,
      "z": 0,
@@ -20508,7 +20508,7 @@
     {
      "uid": 11,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1168,
      "y": 1328,
      "z": 0,
@@ -20519,7 +20519,7 @@
     {
      "uid": 12,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 224,
      "y": 128,
      "z": 0,
@@ -20530,7 +20530,7 @@
     {
      "uid": 13,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1040,
      "y": 128,
      "z": 0,
@@ -20541,7 +20541,7 @@
     {
      "uid": 14,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 224,
      "y": 720,
      "z": 0,
@@ -20552,7 +20552,7 @@
     {
      "uid": 15,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1040,
      "y": 720,
      "z": 0,
@@ -20563,7 +20563,7 @@
     {
      "uid": 16,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 608,
      "y": 832,
      "z": 0,
@@ -20574,7 +20574,7 @@
     {
      "uid": 17,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 224,
      "y": 416,
      "z": 0,
@@ -20585,7 +20585,7 @@
     {
      "uid": 18,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1040,
      "y": 416,
      "z": 0,
@@ -20596,7 +20596,7 @@
     {
      "uid": 19,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 416,
      "y": 128,
      "z": 0,
@@ -20607,7 +20607,7 @@
     {
      "uid": 20,
      "type": "t_candelabro",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 832,
      "y": 128,
      "z": 0,
@@ -20618,7 +20618,7 @@
     {
      "uid": 21,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 480,
      "y": 1184,
      "z": 0,
@@ -20629,7 +20629,7 @@
     {
      "uid": 22,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 768,
      "y": 1184,
      "z": 0,
@@ -20640,7 +20640,7 @@
     {
      "uid": 23,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 480,
      "y": 1312,
      "z": 0,
@@ -20651,7 +20651,7 @@
     {
      "uid": 24,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 768,
      "y": 1312,
      "z": 0,
@@ -20662,7 +20662,7 @@
     {
      "uid": 25,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 320,
      "y": 256,
      "z": 0,
@@ -20673,7 +20673,7 @@
     {
      "uid": 26,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 944,
      "y": 256,
      "z": 0,
@@ -20684,7 +20684,7 @@
     {
      "uid": 27,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 320,
      "y": 512,
      "z": 0,
@@ -20695,7 +20695,7 @@
     {
      "uid": 28,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 944,
      "y": 512,
      "z": 0,
@@ -20706,7 +20706,7 @@
     {
      "uid": 29,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 448,
      "y": 384,
      "z": 0,
@@ -20717,7 +20717,7 @@
     {
      "uid": 30,
      "type": "t_coluna",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 816,
      "y": 384,
      "z": 0,
@@ -20728,7 +20728,7 @@
     {
      "uid": 31,
      "type": "t_sarcofago",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 992,
      "y": 1024,
      "z": 0,
@@ -20739,7 +20739,7 @@
     {
      "uid": 32,
      "type": "t_sarcofago",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1072,
      "y": 1024,
      "z": 0,
@@ -20750,7 +20750,7 @@
     {
      "uid": 33,
      "type": "t_sarcofago",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1152,
      "y": 1024,
      "z": 0,
@@ -20761,7 +20761,7 @@
     {
      "uid": 34,
      "type": "t_sarcofago",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 992,
      "y": 1296,
      "z": 0,
@@ -20772,7 +20772,7 @@
     {
      "uid": 35,
      "type": "t_sarcofago",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1152,
      "y": 1296,
      "z": 0,
@@ -20783,7 +20783,7 @@
     {
      "uid": 36,
      "type": "t_bau",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 192,
      "y": 1008,
      "z": 0,
@@ -20794,7 +20794,7 @@
     {
      "uid": 37,
      "type": "t_bau",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1072,
      "y": 1296,
      "z": 0,
@@ -20805,7 +20805,7 @@
     {
      "uid": 38,
      "type": "t_altar",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 624,
      "y": 166.4,
      "z": 0,
@@ -20816,7 +20816,7 @@
     {
      "uid": 39,
      "type": "t_altar_area",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 624,
      "y": 224,
      "z": 0,
@@ -20827,7 +20827,7 @@
     {
      "uid": 40,
      "type": "t_area_chefe",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 624,
      "y": 720,
      "z": 0,
@@ -20838,7 +20838,7 @@
     {
      "uid": 41,
      "type": "t_aldric",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 624,
      "y": 320,
      "z": 0,
@@ -20849,7 +20849,7 @@
     {
      "uid": 42,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 583.2,
      "y": 1803.8,
      "z": 0,
@@ -20860,7 +20860,7 @@
     {
      "uid": 43,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 553.2,
      "y": 1805.6,
      "z": 0,
@@ -20871,7 +20871,7 @@
     {
      "uid": 44,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 617.9,
      "y": 1763.9,
      "z": 0,
@@ -20882,7 +20882,7 @@
     {
      "uid": 45,
      "type": "t_zumbi_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 620,
      "y": 1248.3,
      "z": 0,
@@ -20893,7 +20893,7 @@
     {
      "uid": 46,
      "type": "t_zumbi_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 610.9,
      "y": 1243.1,
      "z": 0,
@@ -20904,7 +20904,7 @@
     {
      "uid": 47,
      "type": "t_zumbi_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 621.9,
      "y": 1230.2,
      "z": 0,
@@ -20915,7 +20915,7 @@
     {
      "uid": 48,
      "type": "t_zumbi_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 607.6,
      "y": 1207.9,
      "z": 0,
@@ -20926,7 +20926,7 @@
     {
      "uid": 49,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 664.2,
      "y": 1145.4,
      "z": 0,
@@ -20937,7 +20937,7 @@
     {
      "uid": 50,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 683.8,
      "y": 1157,
      "z": 0,
@@ -20948,7 +20948,7 @@
     {
      "uid": 51,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 600.8,
      "y": 1112.2,
      "z": 0,
@@ -20959,7 +20959,7 @@
     {
      "uid": 52,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 169.9,
      "y": 1126.3,
      "z": 0,
@@ -20970,7 +20970,7 @@
     {
      "uid": 53,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 217.6,
      "y": 1118.2,
      "z": 0,
@@ -20981,7 +20981,7 @@
     {
      "uid": 54,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 165.7,
      "y": 1131.6,
      "z": 0,
@@ -20992,7 +20992,7 @@
     {
      "uid": 55,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 194.5,
      "y": 1134.5,
      "z": 0,
@@ -21003,7 +21003,7 @@
     {
      "uid": 56,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 159.8,
      "y": 1117.1,
      "z": 0,
@@ -21014,7 +21014,7 @@
     {
      "uid": 57,
      "type": "t_esqueleto_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 230.2,
      "y": 1174.2,
      "z": 0,
@@ -21025,7 +21025,7 @@
     {
      "uid": 58,
      "type": "t_cavaleiro_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 153.5,
      "y": 1216.5,
      "z": 0,
@@ -21036,7 +21036,7 @@
     {
      "uid": 59,
      "type": "t_carnical_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1037.2,
      "y": 1112.4,
      "z": 0,
@@ -21047,7 +21047,7 @@
     {
      "uid": 60,
      "type": "t_carnical_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1025.6,
      "y": 1124.5,
      "z": 0,
@@ -21058,7 +21058,7 @@
     {
      "uid": 61,
      "type": "t_carnical_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1051.7,
      "y": 1149.6,
      "z": 0,
@@ -21069,7 +21069,7 @@
     {
      "uid": 62,
      "type": "t_carnical_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1060,
      "y": 1177.6,
      "z": 0,
@@ -21080,7 +21080,7 @@
     {
      "uid": 63,
      "type": "t_espectro_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1012,
      "y": 1086.3,
      "z": 0,
@@ -21091,7 +21091,7 @@
     {
      "uid": 64,
      "type": "t_espectro_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 1084.7,
      "y": 1053.1,
      "z": 0,
@@ -21102,7 +21102,7 @@
     {
      "uid": 65,
      "type": "t_cavaleiro_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 574.3,
      "y": 899.8,
      "z": 0,
@@ -21113,7 +21113,7 @@
     {
      "uid": 66,
      "type": "t_zumbi_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 605.1,
      "y": 1538.8,
      "z": 0,
@@ -21124,7 +21124,7 @@
     {
      "uid": 67,
      "type": "t_zumbi_c",
-     "layer": "layer_97",
+     "layer": "layer_99",
      "x": 589.5,
      "y": 1503.5,
      "z": 0,
@@ -21134,7 +21134,7 @@
     }
    ],
    "viewHeight": 288,
-   "music": "sound_70",
+   "music": "sound_72",
    "nextUid": 68
   },
   {
@@ -21145,7 +21145,7 @@
    "tileSize": 32,
    "bgColor": "#c8d2de",
    "viewHeight": 288,
-   "music": "sound_71",
+   "music": "sound_73",
    "nextUid": 763,
    "layers": [
     {
@@ -21174,7 +21174,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 1.3,
-     "id": "layer_81",
+     "id": "layer_83",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -29624,7 +29624,7 @@
      "kind": "tiles",
      "tileset": "sheet_5",
      "solid": false,
-     "id": "layer_115",
+     "id": "layer_117",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -29645,7 +29645,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 2.6,
-     "id": "layer_116",
+     "id": "layer_118",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -29671,7 +29671,7 @@
      "waterColor": "#1d5650",
      "caustics": true,
      "waterSlow": 0.7,
-     "id": "layer_117",
+     "id": "layer_119",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -29683,7 +29683,7 @@
     {
      "name": "Objetos",
      "kind": "objects",
-     "id": "layer_118",
+     "id": "layer_120",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -29695,7 +29695,7 @@
     {
      "uid": 1,
      "type": "t_heroi",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 720,
      "y": 1360,
      "z": 0,
@@ -29706,7 +29706,7 @@
     {
      "uid": 2,
      "type": "t_horda_cisternas",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 64,
      "y": 1408,
      "z": 0,
@@ -29717,7 +29717,7 @@
     {
      "uid": 3,
      "type": "t_coluna",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 384,
      "y": 576,
      "z": 0,
@@ -29728,7 +29728,7 @@
     {
      "uid": 4,
      "type": "t_coluna",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 720,
      "y": 576,
      "z": 0,
@@ -29739,7 +29739,7 @@
     {
      "uid": 5,
      "type": "t_coluna",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1056,
      "y": 576,
      "z": 0,
@@ -29750,7 +29750,7 @@
     {
      "uid": 6,
      "type": "t_coluna",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 384,
      "y": 1056,
      "z": 0,
@@ -29761,7 +29761,7 @@
     {
      "uid": 7,
      "type": "t_coluna",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1056,
      "y": 1056,
      "z": 0,
@@ -29772,7 +29772,7 @@
     {
      "uid": 8,
      "type": "t_coluna",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 544,
      "y": 816,
      "z": 0,
@@ -29783,7 +29783,7 @@
     {
      "uid": 9,
      "type": "t_coluna",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 896,
      "y": 816,
      "z": 0,
@@ -29794,7 +29794,7 @@
     {
      "uid": 10,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 656,
      "y": 1392,
      "z": 0,
@@ -29805,7 +29805,7 @@
     {
      "uid": 11,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 784,
      "y": 1392,
      "z": 0,
@@ -29816,7 +29816,7 @@
     {
      "uid": 12,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 64,
      "y": 736,
      "z": 0,
@@ -29827,7 +29827,7 @@
     {
      "uid": 13,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1376,
      "y": 736,
      "z": 0,
@@ -29838,7 +29838,7 @@
     {
      "uid": 14,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 224,
      "y": 160,
      "z": 0,
@@ -29849,7 +29849,7 @@
     {
      "uid": 15,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1216,
      "y": 160,
      "z": 0,
@@ -29860,7 +29860,7 @@
     {
      "uid": 16,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 672,
      "y": 64,
      "z": 0,
@@ -29871,7 +29871,7 @@
     {
      "uid": 17,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 768,
      "y": 64,
      "z": 0,
@@ -29882,7 +29882,7 @@
     {
      "uid": 18,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 224,
      "y": 416,
      "z": 0,
@@ -29893,7 +29893,7 @@
     {
      "uid": 19,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1216,
      "y": 416,
      "z": 0,
@@ -29904,7 +29904,7 @@
     {
      "uid": 20,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 224,
      "y": 1216,
      "z": 0,
@@ -29915,7 +29915,7 @@
     {
      "uid": 21,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1216,
      "y": 1216,
      "z": 0,
@@ -29926,7 +29926,7 @@
     {
      "uid": 22,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 384,
      "y": 608,
      "z": 0,
@@ -29937,7 +29937,7 @@
     {
      "uid": 23,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1056,
      "y": 608,
      "z": 0,
@@ -29948,7 +29948,7 @@
     {
      "uid": 24,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 384,
      "y": 1024,
      "z": 0,
@@ -29959,7 +29959,7 @@
     {
      "uid": 25,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1056,
      "y": 1024,
      "z": 0,
@@ -29970,7 +29970,7 @@
     {
      "uid": 26,
      "type": "t_candelabro",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 720,
      "y": 608,
      "z": 0,
@@ -29981,7 +29981,7 @@
     {
      "uid": 27,
      "type": "t_alavanca",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 80,
      "y": 864,
      "z": 0,
@@ -29992,7 +29992,7 @@
     {
      "uid": 28,
      "type": "t_alavanca",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1360,
      "y": 864,
      "z": 0,
@@ -30003,7 +30003,7 @@
     {
      "uid": 29,
      "type": "t_alavanca",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1216,
      "y": 288,
      "z": 0,
@@ -30014,7 +30014,7 @@
     {
      "uid": 30,
      "type": "t_fita",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 256,
      "y": 192,
      "z": 0,
@@ -30025,7 +30025,7 @@
     {
      "uid": 31,
      "type": "t_grade",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 720,
      "y": 134.4,
      "z": 0,
@@ -30036,7 +30036,7 @@
     {
      "uid": 32,
      "type": "t_saida_cisternas",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 720,
      "y": 70.4,
      "z": 0,
@@ -30047,7 +30047,7 @@
     {
      "uid": 33,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1113.5,
      "y": 304.5,
      "z": 0,
@@ -30058,7 +30058,7 @@
     {
      "uid": 34,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 947.1,
      "y": 584.3,
      "z": 0,
@@ -30069,7 +30069,7 @@
     {
      "uid": 35,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1172.9,
      "y": 594.5,
      "z": 0,
@@ -30080,7 +30080,7 @@
     {
      "uid": 36,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1226.3,
      "y": 601,
      "z": 0,
@@ -30091,7 +30091,7 @@
     {
      "uid": 37,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 271,
      "y": 615.8,
      "z": 0,
@@ -30102,7 +30102,7 @@
     {
      "uid": 38,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 503.4,
      "y": 639.4,
      "z": 0,
@@ -30113,7 +30113,7 @@
     {
      "uid": 39,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 561.4,
      "y": 718.5,
      "z": 0,
@@ -30124,7 +30124,7 @@
     {
      "uid": 40,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 376.2,
      "y": 747,
      "z": 0,
@@ -30135,7 +30135,7 @@
     {
      "uid": 41,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1180.3,
      "y": 789,
      "z": 0,
@@ -30146,7 +30146,7 @@
     {
      "uid": 42,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 616.7,
      "y": 886.4,
      "z": 0,
@@ -30157,7 +30157,7 @@
     {
      "uid": 43,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 884.3,
      "y": 945.1,
      "z": 0,
@@ -30168,7 +30168,7 @@
     {
      "uid": 44,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 237.8,
      "y": 989.7,
      "z": 0,
@@ -30179,7 +30179,7 @@
     {
      "uid": 45,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 709.5,
      "y": 974.3,
      "z": 0,
@@ -30190,7 +30190,7 @@
     {
      "uid": 46,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 756.9,
      "y": 981.6,
      "z": 0,
@@ -30201,7 +30201,7 @@
     {
      "uid": 47,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1133.1,
      "y": 1037.7,
      "z": 0,
@@ -30212,7 +30212,7 @@
     {
      "uid": 48,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 739.4,
      "y": 1208.2,
      "z": 0,
@@ -30223,7 +30223,7 @@
     {
      "uid": 49,
      "type": "t_cogumelos",
-     "layer": "layer_118",
+     "layer": "layer_120",
      "x": 1042.5,
      "y": 1215.1,
      "z": 0,
@@ -30233,7 +30233,7 @@
     }
    ],
    "viewHeight": 288,
-   "music": "sound_69",
+   "music": "sound_71",
    "nextUid": 50
   },
   {
@@ -30274,7 +30274,7 @@
      "kind": "tiles",
      "tileset": "sheet_5",
      "solid": false,
-     "id": "layer_124",
+     "id": "layer_126",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -30295,7 +30295,7 @@
      "tileset": "sheet_5",
      "solid": true,
      "height3d": 2.4,
-     "id": "layer_125",
+     "id": "layer_127",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -30321,7 +30321,7 @@
      "waterColor": "#1d4650",
      "caustics": true,
      "waterSlow": 0.75,
-     "id": "layer_126",
+     "id": "layer_128",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -30333,7 +30333,7 @@
     {
      "name": "Objetos",
      "kind": "objects",
-     "id": "layer_127",
+     "id": "layer_129",
      "visible": true,
      "parallaxX": 1,
      "parallaxY": 1,
@@ -30345,7 +30345,7 @@
     {
      "uid": 1,
      "type": "t_heroi",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 880,
      "y": 1760,
      "z": 0,
@@ -30356,7 +30356,7 @@
     {
      "uid": 2,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 800,
      "y": 1632,
      "z": 0,
@@ -30367,7 +30367,7 @@
     {
      "uid": 3,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 976,
      "y": 1632,
      "z": 0,
@@ -30378,7 +30378,7 @@
     {
      "uid": 4,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 608,
      "y": 1056,
      "z": 0,
@@ -30389,7 +30389,7 @@
     {
      "uid": 5,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1168,
      "y": 1056,
      "z": 0,
@@ -30400,7 +30400,7 @@
     {
      "uid": 6,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 608,
      "y": 1296,
      "z": 0,
@@ -30411,7 +30411,7 @@
     {
      "uid": 7,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1168,
      "y": 1296,
      "z": 0,
@@ -30422,7 +30422,7 @@
     {
      "uid": 8,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 160,
      "y": 992,
      "z": 0,
@@ -30433,7 +30433,7 @@
     {
      "uid": 9,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 464,
      "y": 992,
      "z": 0,
@@ -30444,7 +30444,7 @@
     {
      "uid": 10,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 160,
      "y": 1360,
      "z": 0,
@@ -30455,7 +30455,7 @@
     {
      "uid": 11,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 464,
      "y": 1360,
      "z": 0,
@@ -30466,7 +30466,7 @@
     {
      "uid": 12,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1312,
      "y": 992,
      "z": 0,
@@ -30477,7 +30477,7 @@
     {
      "uid": 13,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1616,
      "y": 992,
      "z": 0,
@@ -30488,7 +30488,7 @@
     {
      "uid": 14,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1376,
      "y": 1520,
      "z": 0,
@@ -30499,7 +30499,7 @@
     {
      "uid": 15,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 288,
      "y": 480,
      "z": 0,
@@ -30510,7 +30510,7 @@
     {
      "uid": 16,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 688,
      "y": 480,
      "z": 0,
@@ -30521,7 +30521,7 @@
     {
      "uid": 17,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1120,
      "y": 416,
      "z": 0,
@@ -30532,7 +30532,7 @@
     {
      "uid": 18,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1488,
      "y": 416,
      "z": 0,
@@ -30543,7 +30543,7 @@
     {
      "uid": 19,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 608,
      "y": 128,
      "z": 0,
@@ -30554,7 +30554,7 @@
     {
      "uid": 20,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1168,
      "y": 128,
      "z": 0,
@@ -30565,7 +30565,7 @@
     {
      "uid": 21,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 608,
      "y": 496,
      "z": 0,
@@ -30576,7 +30576,7 @@
     {
      "uid": 22,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1168,
      "y": 496,
      "z": 0,
@@ -30587,7 +30587,7 @@
     {
      "uid": 23,
      "type": "t_candelabro",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 864,
      "y": 736,
      "z": 0,
@@ -30598,7 +30598,7 @@
     {
      "uid": 24,
      "type": "t_coluna",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 704,
      "y": 1168,
      "z": 0,
@@ -30609,7 +30609,7 @@
     {
      "uid": 25,
      "type": "t_coluna",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1072,
      "y": 1168,
      "z": 0,
@@ -30620,7 +30620,7 @@
     {
      "uid": 26,
      "type": "t_coluna",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 720,
      "y": 224,
      "z": 0,
@@ -30631,7 +30631,7 @@
     {
      "uid": 27,
      "type": "t_coluna",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1040,
      "y": 224,
      "z": 0,
@@ -30642,7 +30642,7 @@
     {
      "uid": 28,
      "type": "t_coluna",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 720,
      "y": 400,
      "z": 0,
@@ -30653,7 +30653,7 @@
     {
      "uid": 29,
      "type": "t_coluna",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1040,
      "y": 400,
      "z": 0,
@@ -30664,7 +30664,7 @@
     {
      "uid": 30,
      "type": "t_sarcofago",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 624,
      "y": 1200,
      "z": 0,
@@ -30675,7 +30675,7 @@
     {
      "uid": 31,
      "type": "t_sarcofago",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1152,
      "y": 1200,
      "z": 0,
@@ -30686,7 +30686,7 @@
     {
      "uid": 32,
      "type": "t_sarcofago",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 320,
      "y": 640,
      "z": 0,
@@ -30697,7 +30697,7 @@
     {
      "uid": 33,
      "type": "t_sarcofago",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 512,
      "y": 640,
      "z": 0,
@@ -30708,7 +30708,7 @@
     {
      "uid": 34,
      "type": "t_sarcofago",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 320,
      "y": 544,
      "z": 0,
@@ -30719,7 +30719,7 @@
     {
      "uid": 35,
      "type": "t_bau",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 384,
      "y": 512,
      "z": 0,
@@ -30730,7 +30730,7 @@
     {
      "uid": 36,
      "type": "t_bau",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1440,
      "y": 448,
      "z": 0,
@@ -30741,7 +30741,7 @@
     {
      "uid": 37,
      "type": "t_bau",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 880,
      "y": 1056,
      "z": 0,
@@ -30752,7 +30752,7 @@
     {
      "uid": 38,
      "type": "t_santuario",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1456,
      "y": 1440,
      "z": 0,
@@ -30763,7 +30763,7 @@
     {
      "uid": 39,
      "type": "t_armadilha",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 304,
      "y": 1168,
      "z": 0,
@@ -30774,7 +30774,7 @@
     {
      "uid": 40,
      "type": "t_area_mara",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 880,
      "y": 524.8,
      "z": 0,
@@ -30785,7 +30785,7 @@
     {
      "uid": 41,
      "type": "t_mara",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 880,
      "y": 256,
      "z": 0,
@@ -30796,7 +30796,7 @@
     {
      "uid": 42,
      "type": "t_saida_catacumbas",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 880,
      "y": 51.2,
      "z": 0,
@@ -30807,7 +30807,7 @@
     {
      "uid": 43,
      "type": "t_esqueleto_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 871.8,
      "y": 1443.2,
      "z": 0,
@@ -30818,7 +30818,7 @@
     {
      "uid": 44,
      "type": "t_esqueleto_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 851,
      "y": 1418.9,
      "z": 0,
@@ -30829,7 +30829,7 @@
     {
      "uid": 45,
      "type": "t_esqueleto_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 845.7,
      "y": 1402.3,
      "z": 0,
@@ -30840,7 +30840,7 @@
     {
      "uid": 46,
      "type": "t_zumbi_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 769.2,
      "y": 1221.6,
      "z": 0,
@@ -30851,7 +30851,7 @@
     {
      "uid": 47,
      "type": "t_zumbi_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 757.1,
      "y": 1176.7,
      "z": 0,
@@ -30862,7 +30862,7 @@
     {
      "uid": 48,
      "type": "t_zumbi_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 752.4,
      "y": 1151.2,
      "z": 0,
@@ -30873,7 +30873,7 @@
     {
      "uid": 49,
      "type": "t_carnical_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1002.5,
      "y": 1154.2,
      "z": 0,
@@ -30884,7 +30884,7 @@
     {
      "uid": 50,
      "type": "t_carnical_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 955.7,
      "y": 1219.2,
      "z": 0,
@@ -30895,7 +30895,7 @@
     {
      "uid": 51,
      "type": "t_carnical_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1003.2,
      "y": 1220.1,
      "z": 0,
@@ -30906,7 +30906,7 @@
     {
      "uid": 52,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1461.8,
      "y": 1118.3,
      "z": 0,
@@ -30917,7 +30917,7 @@
     {
      "uid": 53,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1444.1,
      "y": 1101.4,
      "z": 0,
@@ -30928,7 +30928,7 @@
     {
      "uid": 54,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1431.6,
      "y": 1133.3,
      "z": 0,
@@ -30939,7 +30939,7 @@
     {
      "uid": 55,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1466.3,
      "y": 1084.5,
      "z": 0,
@@ -30950,7 +30950,7 @@
     {
      "uid": 56,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1493.2,
      "y": 1131.8,
      "z": 0,
@@ -30961,7 +30961,7 @@
     {
      "uid": 57,
      "type": "t_espectro_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1469.6,
      "y": 1194,
      "z": 0,
@@ -30972,7 +30972,7 @@
     {
      "uid": 58,
      "type": "t_espectro_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1443.6,
      "y": 1163.5,
      "z": 0,
@@ -30983,7 +30983,7 @@
     {
      "uid": 59,
      "type": "t_cavaleiro_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 506.3,
      "y": 622.1,
      "z": 0,
@@ -30994,7 +30994,7 @@
     {
      "uid": 60,
      "type": "t_esqueleto_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 444.6,
      "y": 698.1,
      "z": 0,
@@ -31005,7 +31005,7 @@
     {
      "uid": 61,
      "type": "t_esqueleto_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 385.3,
      "y": 650.7,
      "z": 0,
@@ -31016,7 +31016,7 @@
     {
      "uid": 62,
      "type": "t_esqueleto_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 438.7,
      "y": 683.3,
      "z": 0,
@@ -31027,7 +31027,7 @@
     {
      "uid": 63,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1324.3,
      "y": 565,
      "z": 0,
@@ -31038,7 +31038,7 @@
     {
      "uid": 64,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1245.2,
      "y": 563.7,
      "z": 0,
@@ -31049,7 +31049,7 @@
     {
      "uid": 65,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1289.6,
      "y": 542.2,
      "z": 0,
@@ -31060,7 +31060,7 @@
     {
      "uid": 66,
      "type": "t_afogado_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1239.5,
      "y": 585.5,
      "z": 0,
@@ -31071,7 +31071,7 @@
     {
      "uid": 67,
      "type": "t_cavaleiro_c",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 851.3,
      "y": 842.9,
      "z": 0,
@@ -31082,7 +31082,7 @@
     {
      "uid": 68,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 931.5,
      "y": 307.4,
      "z": 0,
@@ -31093,7 +31093,7 @@
     {
      "uid": 69,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1423.9,
      "y": 507.8,
      "z": 0,
@@ -31104,7 +31104,7 @@
     {
      "uid": 70,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 617.3,
      "y": 543.3,
      "z": 0,
@@ -31115,7 +31115,7 @@
     {
      "uid": 71,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 700.1,
      "y": 691.2,
      "z": 0,
@@ -31126,7 +31126,7 @@
     {
      "uid": 72,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 365.4,
      "y": 719,
      "z": 0,
@@ -31137,7 +31137,7 @@
     {
      "uid": 73,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 900.7,
      "y": 922.9,
      "z": 0,
@@ -31148,7 +31148,7 @@
     {
      "uid": 74,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1541.1,
      "y": 1082.6,
      "z": 0,
@@ -31159,7 +31159,7 @@
     {
      "uid": 75,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 660.1,
      "y": 1096.4,
      "z": 0,
@@ -31170,7 +31170,7 @@
     {
      "uid": 76,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1547.8,
      "y": 1106.9,
      "z": 0,
@@ -31181,7 +31181,7 @@
     {
      "uid": 77,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1543.3,
      "y": 1175,
      "z": 0,
@@ -31192,7 +31192,7 @@
     {
      "uid": 78,
      "type": "t_cogumelos",
-     "layer": "layer_127",
+     "layer": "layer_129",
      "x": 1076,
      "y": 1261.3,
      "z": 0,
@@ -31202,7 +31202,7 @@
     }
    ],
    "viewHeight": 288,
-   "music": "sound_70",
+   "music": "sound_72",
    "nextUid": 79
   }
  ],
@@ -31250,7 +31250,7 @@
    "levelArea": 0.1,
    "levelCount": 0,
    "unlockLevel": 1,
-   "sound": "sound_60"
+   "sound": "sound_62"
   },
   {
    "id": "laminas",
@@ -31279,7 +31279,7 @@
    "levelArea": 0.1,
    "levelCount": 1,
    "unlockLevel": 1,
-   "sound": "sound_68"
+   "sound": "sound_70"
   },
   {
    "id": "corrente",
@@ -31308,7 +31308,7 @@
    "levelArea": 0.1,
    "levelCount": 1,
    "unlockLevel": 1,
-   "sound": "sound_77"
+   "sound": "sound_79"
   },
   {
    "id": "chama",
@@ -31337,7 +31337,7 @@
    "levelArea": 0.15,
    "levelCount": 0,
    "unlockLevel": 1,
-   "sound": "sound_64"
+   "sound": "sound_66"
   },
   {
    "id": "brasas",
@@ -31366,7 +31366,7 @@
    "levelArea": 0.1,
    "levelCount": 1,
    "unlockLevel": 1,
-   "sound": "sound_64"
+   "sound": "sound_66"
   },
   {
    "id": "onda_luz",
@@ -31395,7 +31395,7 @@
    "levelArea": 0.1,
    "levelCount": 0,
    "unlockLevel": 1,
-   "sound": "sound_73"
+   "sound": "sound_75"
   },
   {
    "id": "passo",
@@ -31424,7 +31424,7 @@
    "levelArea": 0.1,
    "levelCount": 0,
    "unlockLevel": 1,
-   "sound": "sound_76"
+   "sound": "sound_78"
   },
   {
    "id": "lanca",
@@ -31453,7 +31453,7 @@
    "levelArea": 0.1,
    "levelCount": 1,
    "unlockLevel": 1,
-   "sound": "sound_60"
+   "sound": "sound_62"
   },
   {
    "id": "bencao",
@@ -31482,7 +31482,7 @@
    "levelArea": 0.1,
    "levelCount": 0,
    "unlockLevel": 1,
-   "sound": "sound_59"
+   "sound": "sound_61"
   },
   {
    "id": "escudo",
@@ -31511,7 +31511,7 @@
    "levelArea": 0.1,
    "levelCount": 0,
    "unlockLevel": 1,
-   "sound": "sound_59"
+   "sound": "sound_61"
   },
   {
    "id": "furia",
@@ -31540,7 +31540,7 @@
    "levelArea": 0.1,
    "levelCount": 0,
    "unlockLevel": 1,
-   "sound": "sound_65"
+   "sound": "sound_67"
   }
  ],
  "scripts": [],
@@ -32500,6 +32500,16 @@
    "id": "model_56",
    "file": "models/nina.glb",
    "name": "nina"
+  },
+  {
+   "id": "model_57",
+   "file": "models/mumia.glb",
+   "name": "mumia"
+  },
+  {
+   "id": "model_58",
+   "file": "models/demonio.glb",
+   "name": "demonio"
   }
  ],
  "paths": [],
@@ -32815,7 +32825,7 @@
     },
     {
      "type": "playSound",
-     "sound": "sound_79",
+     "sound": "sound_81",
      "volume": 1
     },
     {
@@ -33066,7 +33076,7 @@
    "steps": [
     {
      "type": "playSound",
-     "sound": "sound_79",
+     "sound": "sound_81",
      "volume": 0.8
     },
     {
@@ -33179,7 +33189,7 @@
    "steps": [
     {
      "type": "playSound",
-     "sound": "sound_75",
+     "sound": "sound_77",
      "volume": 1
     },
     {
@@ -33214,7 +33224,7 @@
     },
     {
      "type": "playSound",
-     "sound": "sound_63",
+     "sound": "sound_65",
      "volume": 1
     },
     {
@@ -33435,14 +33445,14 @@
    "chance": 0.025,
    "dropType": "t_saque",
    "autoEquip": true,
-   "rareSound": "sound_78"
+   "rareSound": "sound_80"
   },
   "enemyHpPow": 1.42,
   "enemyAtkPow": 1.32,
   "enemyExpPow": 1.15,
   "enemyGoldPow": 1,
   "goldItem": "ouro",
-  "levelUpSound": "sound_72"
+  "levelUpSound": "sound_74"
  },
  "hud": {
   "elements": [

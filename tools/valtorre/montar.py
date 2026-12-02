@@ -196,7 +196,7 @@ def main():
         comps += extra_b or []
         tipo(tid, nome, modelo, larg, larg * 0.8, solido=False, comps=comps, extra={"modelBlend": 0.12})
     morto_cripta("t_esqueleto_c", "Esqueleto da cripta", "esqueleto", 0.6, 52, 30, 7, 2, 8)
-    morto_cripta("t_zumbi_c", "Zumbi da cripta", "zumbi", 0.65, 36, 55, 9, 3, 10)
+    morto_cripta("t_zumbi_c", "Múmia da cripta", "mumia", 0.65, 36, 55, 9, 3, 10)
     morto_cripta("t_carnical_c", "Carniçal da cripta", "carnical", 0.7, 78, 34, 10, 2, 12)
     morto_cripta("t_espectro_c", "Espectro da cripta", "espectro", 0.6, 60, 26, 8, 1, 10)
     morto_cripta("t_cavaleiro_c", "Cavaleiro Ossudo da cripta", "cavaleiro_ossudo", 0.9, 40, 320, 15, 6, 70, loot=25,
@@ -751,10 +751,10 @@ def etapa3(mcp, chao):
     pos("Entrada da arena (área)", 19.5, 22.5)
     pos("Aldric, o Vigilante Caído", 19.5, 10, 0)
     rnd = random.Random(33)
-    grupos = [("Esqueleto da cripta", 18, 56, 3), ("Zumbi da cripta", 19, 39, 4), ("Esqueleto da cripta", 20, 36, 3),
+    grupos = [("Esqueleto da cripta", 18, 56, 3), ("Múmia da cripta", 19, 39, 4), ("Esqueleto da cripta", 20, 36, 3),
               ("Esqueleto da cripta", 6, 36, 6), ("Cavaleiro Ossudo da cripta", 6, 39, 1), ("Carniçal da cripta", 33, 36, 4),
               ("Espectro da cripta", 33, 34, 2), ("Cavaleiro Ossudo da cripta", 19.5, 28, 1),
-              ("Zumbi da cripta", 19.5, 47, 2)]
+              ("Múmia da cripta", 19.5, 47, 2)]
     for nome, cx, cy, n in grupos:
         for k in range(n):
             pos(nome, cx + rnd.uniform(-1.6, 1.6), cy + rnd.uniform(-1.4, 1.4), rnd.uniform(0, 360))
@@ -1045,7 +1045,7 @@ def ato2_catacumbas(mcp, chao):
     pos("Mara, a Afogada", 27.5, 8, 0)
     pos("Saída das catacumbas (área)", 27.5, 1.6)
     rnd = random.Random(44)
-    grupos = [("Esqueleto da cripta", 27.5, 45, 3), ("Zumbi da cripta", 24, 37, 3), ("Carniçal da cripta", 31, 37, 3),
+    grupos = [("Esqueleto da cripta", 27.5, 45, 3), ("Múmia da cripta", 24, 37, 3), ("Carniçal da cripta", 31, 37, 3),
               ("Afogado das catacumbas", 46, 35, 5), ("Espectro da cripta", 45, 37, 2), ("Cavaleiro Ossudo da cripta", 15, 19, 1),
               ("Esqueleto da cripta", 13, 21, 3), ("Afogado das catacumbas", 40, 18, 4), ("Cavaleiro Ossudo da cripta", 27.5, 26, 1)]
     for nome, cx, cy, n in grupos:

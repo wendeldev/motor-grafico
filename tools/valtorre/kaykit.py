@@ -21,10 +21,20 @@ ANIMS = [("Idle", "Rig_Medium_General", "Idle_A"),
 # modelo do jogo -> (personagem da KayKit, altura em metros, simplificação: (divisões da grade, divisões da cor))
 # Os que vêm aos montes nas hordas são simplificados bem forte (~1/5 dos triângulos; de longe, como a câmera do jogo
 # vê, quase não muda); o Cavaleiro (elite, raro) fica com ~40%.
+# Caminhos relativos a tools/valtorre/kaykit (personagens sem animação: ganham as do Rig_Medium) ou "wendel/..."
+# (modelos que o dono do projeto mandou pelo tablet; os que já têm animação ficam com as deles).
 TROCAS = {"esqueleto": ("Skeleton_Minion", 1.6, (12, 8)),
           "carnical": ("Skeleton_Rogue", 1.65, (12, 8)),
-          "espectro": ("Skeleton_Mage", 1.75, (12, 8)),
-          "cavaleiro_ossudo": ("Skeleton_Warrior", 2.15, (18, 20))}
+          "cavaleiro_ossudo": ("Skeleton_Warrior", 2.15, (18, 20)),
+          # do dono do projeto
+          "heroi": ("../wendel/Knight_Animado", 1.85, (18, 24)),
+          "zumbi": ("../wendel/Zumbi", 1.75, (12, 8)),
+          "mumia": ("../wendel/Mumia", 1.8, (12, 8)),
+          "espectro": ("../wendel/Fantasma", 1.8, (12, 8)),
+          "demonio": ("../wendel/Demonio", 2.6, (22, 64)),
+          "gorm": ("../wendel/Barbarian", 1.85, (16, 16)),
+          "lyra": ("../wendel/Mage", 1.75, (16, 16)),
+          "dalia": ("../wendel/Rogue_Hooded", 1.75, (16, 16))}
 
 TAM = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 N = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -121,7 +131,11 @@ def simplificar(js, dados, divisoes=22, cores=64):
             pos = _ler_acc(js, dados, at["POSITION"])
             uv = _ler_acc(js, dados, at["TEXCOORD_0"]) if "TEXCOORD_0" in at else np.zeros((len(pos), 2), np.float32)
             idx = _ler_acc(js, dados, p["indices"]).astype(np.int64).reshape(-1, 3)
-            chave = np.concatenate([np.floor(pos / celula), np.round(uv * cores)], axis=1).astype(np.int64)
+            mat = js.get("materials", [{}])[p["material"]] if "material" in p else {}
+            com_textura = "baseColorTexture" in mat.get("pbrMetallicRoughness", {})
+            # sem textura, a cor é do material inteiro: a coordenada de textura não importa
+            chave = np.concatenate([np.floor(pos / celula), np.round(uv * cores) if com_textura else 0 * uv],
+                                   axis=1).astype(np.int64)
             _, rep, grupo = np.unique(chave, axis=0, return_index=True, return_inverse=True)
             grupo = grupo.reshape(-1)
             novo = grupo[idx]
@@ -211,8 +225,10 @@ def juntar(personagem, saida, simples=(22, 64)):
         simplificar(js, dados, *simples)
     nos = {n.get("name"): i for i, n in enumerate(js["nodes"])}
     rigs = {}
-    js["animations"] = []
-    for nome, rig, anim in ANIMS:
+    proprias = bool(js.get("animations"))   # já veio animado: fica com as animações dele
+    if not proprias:
+        js["animations"] = []
+    for nome, rig, anim in ([] if proprias else ANIMS):
         if rig not in rigs:
             rigs[rig] = ler(os.path.join(PASTA, rig + ".glb"))
         src, sdados = rigs[rig]
