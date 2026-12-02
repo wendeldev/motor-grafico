@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Desenho do ícone: um controle de videogame com um bloco de construção (criar jogos). Área segura: círculo de 66dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- corpo do controle -->
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M36,40h36c8.8,0 14,7 15.5,15.5l2.5,13c1,5.5 -2.5,9.5 -7,9.5c-3.2,0 -5.4,-1.8 -7,-4.5l-3.5,-6h-37l-3.5,6c-1.6,2.7 -3.8,4.5 -7,4.5c-4.5,0 -8,-4 -7,-9.5l2.5,-13c1.5,-8.5 6.7,-15.5 15.5,-15.5z" />
+    <!-- direcional -->
+    <path android:fillColor="#FF2A4FC2" android:pathData="M33,50h6v6h6v6h-6v6h-6v-6h-6v-6h6z" />
+    <!-- botões -->
+    <path android:fillColor="#FFFF6B6B" android:pathData="M72,52m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <path android:fillColor="#FFFFC83D" android:pathData="M80,60m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <!-- bloco de construção acima -->
+    <path android:fillColor="#FFFFC83D" android:pathData="M46,22h16v14h-16z" />
+    <path android:fillColor="#FFE0A520" android:pathData="M46,32h16v4h-16z" />
+</vector>

@@ -1,0 +1,584 @@
+#include "EngineApi.h"
+
+#include <cstdio>
+#include "../render/Scene3D.h"
+
+#include "../../third_party/stb_image.h"
+#include "../game/Catalog.h"
+#include "../game/Project.h"
+
+namespace mg {
+
+using Lock = std::lock_guard<std::mutex>;
+
+EngineApi& EngineApi::get() {
+    static EngineApi api;
+    return api;
+}
+
+std::string EngineApi::createProject(const std::string& dir, const std::string& name) {
+    Lock l(m_);
+    std::string err;
+    return editor_.createProject(dir, name, err) ? "" : err;
+}
+
+std::string EngineApi::createDemo(const std::string& dir) {
+    Lock l(m_);
+    std::string err;
+    return editor_.createDemo(dir, err) ? "" : err;
+}
+
+std::string EngineApi::createTemplate(const std::string& dir, const std::string& kind, const std::string& name) {
+    Lock l(m_);
+    std::string err;
+    return editor_.createTemplate(dir, kind, name, err) ? "" : err;
+}
+
+std::string EngineApi::openProject(const std::string& dir) {
+    Lock l(m_);
+    std::string err;
+    return editor_.openProject(dir, err) ? "" : err;
+}
+
+std::string EngineApi::saveProject() {
+    Lock l(m_);
+    std::string err;
+    return editor_.save(err) ? "" : err;
+}
+
+std::string EngineApi::getProject() {
+    Lock l(m_);
+    return editor_.project().dump();
+}
+
+std::string EngineApi::getProjectLite() {
+    Lock l(m_);
+    return editor_.projectLiteJson();
+}
+
+std::string EngineApi::setProject(const std::string& json) {
+    Lock l(m_);
+    std::string err;
+    return editor_.setProjectJson(json, err) ? "" : err;
+}
+
+std::string EngineApi::catalogJson() { return catalog().dump(); }
+
+std::string EngineApi::command(const std::string& json) {
+    Lock l(m_);
+    std::string err;
+    Json c = Json::parse(json, &err);
+    if (!err.empty()) {
+        Json r = Json::object();
+        r["ok"] = false;
+        r["error"] = err;
+        return r.dump();
+    }
+    return editor_.command(c).dump();
+}
+
+void EngineApi::touch(int action, int id, float x, float y) {
+    Lock l(m_);
+    editor_.touch(action, id, x, y);
+}
+
+std::string EngineApi::surfaceCreated() {
+    Lock l(m_);
+    std::string err;
+    return gl_.init(err) ? "" : err;
+}
+
+void EngineApi::surfaceChanged(int w, int h, float density) {
+    Lock l(m_);
+    w_ = w > 0 ? w : 1;
+    h_ = h > 0 ? h : 1;
+    density_ = density;
+    editor_.setViewport(w_, h_, density_);
+}
+
+void EngineApi::buildFrame(DrawList& out, float dt) {
+    if (World* p = editor_.play()) p->update(dt);
+    editor_.buildDrawList(out);
+}
+
+bool EngineApi::buildFrame3D(DrawList3D& out, float dt) {
+    if (!editor_.wants3D()) return false;
+    if (World* p = editor_.play()) p->update(dt);
+    editor_.buildDrawList3D(out);
+    return true;
+}
+
+void EngineApi::drawFrame() {
+    Lock l(m_);
+    auto now = std::chrono::steady_clock::now();
+    float dt = hasLast_ ? std::chrono::duration<float>(now - last_).count() : 1.f / 60;
+    last_ = now;
+    hasLast_ = true;
+    if (editor_.takeTexturesDirty()) gl_.releaseTextures();
+    if (buildFrame3D(list3d_, dt)) {
+        gl_.render3D(list3d_, w_, h_);
+    } else {
+        buildFrame(list_, dt);
+        gl_.render(list_, w_, h_);
+    }
+    float work = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - now).count();
+    frameMs_ += (dt * 1000.f - frameMs_) * 0.1f;
+    workMs_ += (work - workMs_) * 0.1f;
+}
+
+std::string EngineApi::startPlay(const std::string& sceneId) {
+    Lock l(m_);
+    std::string err;
+    hasLast_ = false;
+    if (!editor_.startPlay(sceneId, err)) return err;
+    editor_.play()->savePath = savePath_;
+    return "";
+}
+
+void EngineApi::stopPlay() {
+    Lock l(m_);
+    editor_.stopPlay();
+}
+
+void EngineApi::setAxis(float x, float y) {
+    Lock l(m_);
+    if (World* p = editor_.play()) p->setAxis(x, y);
+}
+
+void EngineApi::setInput(const std::string& action, bool down) {
+    Lock l(m_);
+    if (World* p = editor_.play()) p->setInput(inputFromName(action), down);
+}
+
+std::string EngineApi::pollGame() {
+    Lock l(m_);
+    Json r = Json::object();
+    World* w = editor_.play();
+    if (!w) {
+        r["playing"] = false;
+        return r.dump();
+    }
+    r["playing"] = true;
+    r["scene"] = w->sceneId;
+    r["sceneName"] = w->sceneName;
+    r["music"] = w->music;
+    r["error"] = w->lastError;
+    // Shader de tela com erro: mostra para quem está criando o jogo (a cena continua aparecendo sem ele).
+    if (w->lastError.empty() && !gl_.shaderError().empty() && !w->post.shaderCode.empty())
+        r["error"] = "Shader de tela \"" + w->post.shaderId + "\" com erro: " + gl_.shaderError();
+    Json hud = Json::object();
+    int p = w->playerIndex();
+    if (p >= 0) {
+        const Instance& in = w->instances[(size_t)p];
+        hud["health"] = in.hp;
+        hud["maxHealth"] = w->effectiveMaxHp(in);
+    } else {
+        hud["health"] = 0;
+        hud["maxHealth"] = 0;
+    }
+    // RPG: nível, EXP, MP e atributos.
+    hud["rpg"] = w->rpg.enabled;
+    if (w->rpg.enabled) {
+        RpgStats s = w->rpgStats();
+        const RpgClass* c = w->rpgClass();
+        hud["level"] = w->state.level;
+        hud["exp"] = std::floor(w->state.exp);
+        hud["expNext"] = w->expToNext(w->state.level);
+        hud["mp"] = std::floor(std::max(0.f, w->state.mp));
+        hud["maxMp"] = std::round(s.maxMp);
+        hud["atk"] = std::round(s.atk);
+        hud["def"] = std::round(s.def);
+        hud["crit"] = std::round(s.crit * 1000) / 10;
+        hud["className"] = c ? c->name : std::string();
+    }
+    // Chefe por perto: nome e vida (barra no alto da tela).
+    {
+        int bi = w->bossIndex();
+        if (bi >= 0) {
+            const Instance& b = w->instances[(size_t)bi];
+            Json bj = Json::object();
+            bj["name"] = w->types[(size_t)b.type].name;
+            bj["hp"] = std::max(0.f, std::ceil(b.hp));
+            bj["max"] = b.maxHp;
+            bj["enraged"] = b.enraged;
+            hud["boss"] = bj;
+        }
+    }
+    // Poderes nos botões Poder 1..4: recarga (0..1 restante), pronto, bloqueado pelo nível.
+    {
+        Json sk = Json::array();
+        for (int s = 0; s < kSkillSlots; ++s) {
+            const SkillDef* d = w->skillInSlot(s);
+            Json o = Json::object();
+            o["action"] = "skill" + std::to_string(s + 1);
+            if (d) {
+                auto it = w->skillCd.find(d->id);
+                float cd = it == w->skillCd.end() ? 0.f : it->second;
+                o["id"] = d->id;
+                o["name"] = d->name;
+                o["icon"] = d->icon;
+                o["level"] = w->skillLevel(*d);
+                o["cd"] = d->cooldown > 0 ? std::round(cd / d->cooldown * 100) / 100 : 0;
+                o["locked"] = w->skillLocked(*d);
+                o["unlock"] = d->unlock;
+                o["ready"] = cd <= 0 && !w->skillLocked(*d) && (!w->rpg.enabled || w->state.mp >= d->mp);
+            } else {
+                o["id"] = "";
+                // Modo escolhas: botão sem poder ainda (aparece quando aprender um poder manual).
+                if (w->rpg.choices) o["hidden"] = true;
+            }
+            sk.push(o);
+        }
+        hud["skills"] = sk;
+        // Poderes automáticos aprendidos (ícones com nível e recarga no HUD).
+        Json auto_ = Json::array();
+        for (auto& d : w->skills) {
+            if (!d.autoCast || w->skillLevel(d) <= 0) continue;
+            auto it = w->skillCd.find(d.id);
+            float cd = it == w->skillCd.end() ? 0.f : it->second;
+            Json o = Json::object();
+            o["id"] = d.id; o["name"] = d.name; o["icon"] = d.icon; o["level"] = w->skillLevel(d);
+            o["color"] = d.color.toHex();
+            o["cd"] = d.cooldown > 0 ? std::round(std::min(1.f, cd / d.cooldown) * 100) / 100 : 0;
+            auto_.push(o);
+        }
+        hud["autoSkills"] = auto_;
+        if (w->hordeTime > 0 || w->kills > 0) {
+            hud["time"] = std::floor(w->hordeTime);
+            hud["kills"] = w->kills;
+        }
+    }
+    // Menu de subir de nível (o jogo fica parado até escolher).
+    if (w->levelUp.active) {
+        Json lu = Json::object();
+        lu["level"] = w->state.level;
+        lu["pending"] = w->levelUp.pending;
+        Json ops = Json::array();
+        for (auto& c : w->levelUp.options) {
+            Json o = Json::object();
+            o["kind"] = c.kind; o["id"] = c.id; o["name"] = c.name; o["desc"] = c.desc; o["icon"] = c.icon;
+            o["level"] = c.level; o["new"] = c.isNew; o["color"] = c.color.toHex();
+            ops.push(o);
+        }
+        lu["options"] = ops;
+        r["levelUp"] = lu;
+    }
+    // Números de dano desde a última consulta (posição na tela, fração 0..1).
+    {
+        Json pops = Json::array();
+        float sc = w->camera.scale > 0 ? w->camera.scale : 1;
+        View3D v3;
+        if (w->is3d)
+            v3 = makeView3D(w->cam3d.target + w->cam3d.shake, w->cam3d.yaw, w->cam3d.pitch, w->cam3d.distance, w->cam3d.fov,
+                            std::max(1, w_), std::max(1, h_));
+        for (auto& pp : w->popups) {
+            float fx, fy;
+            if (w->is3d) {   // 3D: projeta o ponto acima do inimigo na tela
+                float sx, sy, d;
+                if (!v3.toScreen(World::to3D(pp.x, pp.y, 24), sx, sy, d)) continue;
+                fx = sx / std::max(1, w_);
+                fy = sy / std::max(1, h_);
+                if (fx < -0.1f || fx > 1.1f || fy < -0.1f || fy > 1.1f) continue;
+            } else {
+                Vec2 sp = w->project(pp.x, pp.y);
+                fx = (sp.x - w->camera.x) * sc / std::max(1, w->viewW());
+                fy = (sp.y - w->camera.y) * sc / std::max(1, w->viewH());
+            }
+            Json o = Json::array();
+            o.push(std::round(fx * 1000) / 1000);
+            o.push(std::round(fy * 1000) / 1000);
+            o.push(pp.value);
+            o.push(pp.crit ? 1 : 0);
+            o.push(pp.onPlayer ? 1 : 0);
+            pops.push(o);
+        }
+        w->popups.clear();
+        r["pops"] = pops;
+    }
+    const Json& proj = w->project();
+    Json items = Json::array();
+    for (auto& kv : w->state.items) {
+        if (kv.second <= 0) continue;
+        Json it = Json::object();
+        const Json* def = w->itemDef(kv.first);
+        it["id"] = kv.first;
+        it["name"] = def ? def->getStr("name") : kv.first;
+        it["count"] = kv.second;
+        bool eq = false;
+        for (auto& e : w->state.equipped) if (e.second == kv.first) eq = true;
+        it["equipped"] = eq;
+        it["usable"] = def && def->getBool("usable", false);
+        it["slot"] = def ? def->getStr("slot") : "";
+        // Atributos do equipamento para o inventário (ex.: "ATQ +12  DEF +3").
+        std::string st;
+        if (def) {
+            auto add = [&](const char* lab, double v, bool pct) {
+                if (v == 0) return;
+                char b[48];
+                if (pct) std::snprintf(b, sizeof b, "%s%s +%g%%", st.empty() ? "" : "  ", lab, std::round(v * 1000) / 10);
+                else std::snprintf(b, sizeof b, "%s%s +%g", st.empty() ? "" : "  ", lab, v);
+                st += b;
+            };
+            add("ATQ", def->getNum("damage") + def->getNum("atk"), false);
+            add("DEF", def->getNum("def"), false);
+            add("VIDA", def->getNum("maxHp"), false);
+            add("MP", def->getNum("mp"), false);
+            add("CRIT", def->getNum("crit"), true);
+        }
+        it["stats"] = st;
+        if (def && def->getBool("loot")) {   // item gerado: raridade, cor, nível, preço e comparação com o equipado
+            it["loot"] = true;
+            it["rarity"] = def->getInt("rarity");
+            it["rarityName"] = def->getStr("rarityName");
+            it["color"] = def->getStr("color");
+            it["level"] = def->getInt("level");
+            it["icon"] = def->getStr("icon");
+            it["price"] = def->getInt("price");
+            auto e = w->state.equipped.find(def->getStr("slot"));
+            const Json* cur = e == w->state.equipped.end() ? nullptr : w->itemDef(e->second);
+            if (!eq) it["better"] = cur ? World::itemScore(*def) - World::itemScore(*cur) : World::itemScore(*def);
+        }
+        items.push(it);
+    }
+    hud["items"] = items;
+    Json quests = Json::array();
+    for (auto& kv : w->state.quests) {
+        if (kv.second == 0) continue;
+        Json q = Json::object();
+        const Json* def = findById(proj.get("quests"), kv.first);
+        q["id"] = kv.first;
+        q["name"] = def ? def->getStr("name") : kv.first;
+        q["description"] = def ? w->interpolate(def->getStr("description")) : std::string();
+        q["done"] = kv.second == 2;
+        // Objetivos com contador (ex.: Moedas 3/10).
+        Json obs = Json::array();
+        if (def)
+            for (auto& o : def->get("objectives").items()) {
+                Json oj = Json::object();
+                double v = w->varValue(o.getStr("var")), tg = o.getNum("target", 1);
+                oj["text"] = o.getStr("text");
+                oj["value"] = std::min(v, tg);
+                oj["target"] = tg;
+                oj["done"] = kv.second == 2 || v >= tg;
+                obs.push(oj);
+            }
+        q["objectives"] = obs;
+        quests.push(q);
+    }
+    hud["quests"] = quests;
+    Json globals = Json::object();
+    for (auto& kv : w->state.globals) globals[kv.first] = kv.second;
+    hud["globals"] = globals;
+    r["hud"] = hud;
+    // Diálogo aberto (o app mostra a caixa de texto e as escolhas).
+    if (w->dialogJson()) {
+        Json dj = Json::object();
+        dj["id"] = w->dialog.id;
+        dj["line"] = w->dialog.line;
+        dj["speaker"] = w->dialogSpeaker();
+        dj["text"] = w->dialogText();
+        dj["last"] = w->dialogLastLine();
+        Json ch = Json::array();
+        for (auto& s : w->dialogChoiceTexts()) ch.push(s);
+        dj["choices"] = ch;
+        r["dialog"] = dj;
+    } else {
+        r["dialog"] = Json();
+    }
+    Json st = Json::object();
+    st["fps"] = frameMs_ > 0 ? 1000.0 / frameMs_ : 0;
+    st["frameMs"] = frameMs_;
+    st["workMs"] = workMs_;          // CPU da engine por quadro (lógica + montagem + envio ao GL)
+    st["stepMs"] = w->lastStepMs;
+    st["drawCalls"] = gl_.drawCalls();
+    st["quads"] = gl_.quads();
+    st["instances"] = (int)w->instances.size();
+    r["stats"] = st;
+    r["ended"] = w->ended;
+    r["paused"] = w->paused;
+    // Telas de interface abertas: textos já com as variáveis e o valor das barras.
+    Json screens = Json::array();
+    for (auto& id : w->openScreens) {
+        const Json* sc = findById(w->project().get("uiScreens"), id);
+        if (!sc) continue;
+        Json o = Json::object();
+        o["id"] = id;
+        Json texts = Json::array(), bars = Json::array();
+        for (auto& wd : sc->get("widgets").items()) {
+            texts.push(w->uiText(wd.getStr("text")));
+            bars.push(wd.getStr("kind") == "bar" ? std::round(w->uiBar(wd) * 1000) / 1000 : 0.0);
+        }
+        o["texts"] = texts;
+        o["bars"] = bars;
+        screens.push(o);
+    }
+    r["screens"] = screens;
+    if (!w->pendingVideo.empty()) {
+        Json v = Json::object();
+        v["file"] = w->pendingVideo;
+        v["skippable"] = w->pendingVideoSkip;
+        r["video"] = v;
+        w->pendingVideo.clear();
+    }
+    r["cutscene"] = w->cutscene.active;
+    r["cutsceneSkippable"] = w->cutscene.active && w->cutscene.skippable;
+    r["fade"] = w->fade;
+    {
+        char hex[8];
+        std::snprintf(hex, sizeof hex, "#%02x%02x%02x", (int)(w->fadeColor.r * 255), (int)(w->fadeColor.g * 255), (int)(w->fadeColor.b * 255));
+        r["fadeColor"] = std::string(hex);
+    }
+    r["endedText"] = w->endedText;
+    {   // Minimapa: posição das marcas em células (a grade vem do comando "minimap").
+        Json mm = Json::object();
+        mm["scene"] = w->sceneId;
+        mm["cols"] = w->cols;
+        mm["rows"] = w->rows;
+        mm["rev"] = w->exploredRev;
+        Json marks = Json::array();
+        for (auto& in : w->instances) {
+            if (in.dead || in.type < 0) continue;
+            int k = w->types[(size_t)in.type].mapMark;
+            if (k == 0 || marks.size() > 400) continue;
+            Json m = Json::array();
+            m.push(std::round(in.x / w->tileSize * 10) / 10);
+            m.push(std::round((in.y - w->types[(size_t)in.type].h * 0.5f) / w->tileSize * 10) / 10);
+            m.push(k);
+            marks.push(m);
+        }
+        mm["marks"] = marks;
+        r["minimap"] = mm;
+    }
+    {   // Transição entre fases (o app desenha por cima do jogo).
+        Json tj = Json::object();
+        tj["type"] = w->transitioning() ? w->transition.type : std::string("none");
+        tj["amount"] = w->transition.amount;
+        tj["cx"] = w->transition.cx;
+        tj["cy"] = w->transition.cy;
+        char hex[8];
+        const Color& c = w->transition.color;
+        std::snprintf(hex, sizeof hex, "#%02x%02x%02x", (int)(c.r * 255), (int)(c.g * 255), (int)(c.b * 255));
+        tj["color"] = std::string(hex);
+        tj["closing"] = w->transition.phase == 1;
+        r["transition"] = tj;
+    }
+    Json msgs = Json::array();
+    for (auto& m : w->messages) msgs.push(m.text);
+    r["messages"] = msgs;
+    Json snd = Json::array();
+    for (auto& s : w->soundQueue) {
+        Json o = Json::object();
+        o["file"] = s.path;
+        o["vol"] = std::round(s.vol * 100) / 100;
+        o["pan"] = std::round(s.pan * 100) / 100;
+        snd.push(o);
+    }
+    w->soundQueue.clear();
+    Json loops = Json::array();
+    for (auto& lc : w->ambientLoops()) {
+        Json o = Json::object();
+        o["id"] = lc.uid;
+        o["file"] = lc.path;
+        o["vol"] = std::round(lc.vol * 100) / 100;
+        o["pan"] = std::round(lc.pan * 100) / 100;
+        loops.push(o);
+    }
+    r["loops"] = loops;
+    r["sounds"] = snd;
+    Json vib = Json::array();
+    for (int ms : w->vibrateQueue) vib.push(ms);
+    w->vibrateQueue.clear();
+    r["vibrate"] = vib;
+    return r.dump();
+}
+
+std::string EngineApi::gameCommand(const std::string& json) {
+    Lock l(m_);
+    std::string err;
+    Json c = Json::parse(json, &err);
+    Json r = Json::object();
+    r["ok"] = err.empty();
+    if (!err.empty()) return r.dump();
+    const std::string cmd = c.getStr("cmd");
+    if (cmd == "graphics") {
+        // Qualidade gráfica: vale para o jogo e para a vista 3D do editor; o renderer aplica no próximo quadro.
+        setGraphicsQuality(c.getInt("quality", 2));
+        gl_.setQuality(graphicsQuality());
+        r["quality"] = graphicsQuality();
+        return r.dump();
+    }
+    if (cmd == "setSavePath") {
+        savePath_ = c.getStr("path");
+        if (World* w = editor_.play()) w->savePath = savePath_;
+        return r.dump();
+    }
+    World* w = editor_.play();
+    if (!w) { r["ok"] = false; return r.dump(); }
+    if (cmd == "pause") w->paused = c.getBool("on", true);
+    else if (cmd == "uiAction") r["ok"] = w->runUiButton(c.getStr("screen"), c.getInt("widget", -1));
+    else if (cmd == "debugStep") { if (w->paused) w->step(1.f / 60); }   // pausado: avança um quadro
+    else if (cmd == "debugSpeed") w->debugSpeed = clampf((float)c.getNum("speed", 1), 0.05f, 4.f);
+    else if (cmd == "debugBoxes") w->debugBoxes = c.getBool("on", true);
+    else if (cmd == "debug") {
+        // Depurador: o que o jogo está "pensando" agora.
+        Json vars = Json::object();
+        for (auto& kv : w->state.globals) vars[kv.first] = kv.second;
+        Json items = Json::object();
+        for (auto& kv : w->state.items) items[kv.first] = kv.second;
+        Json quests = Json::object();
+        for (auto& kv : w->state.quests) quests[kv.first] = kv.second;
+        Json log = Json::array();
+        for (auto& l : w->ruleLog) log.push(l);
+        r["vars"] = vars; r["items"] = items; r["quests"] = quests; r["log"] = log;
+        r["time"] = w->time;
+        r["objects"] = (int)w->instances.size();
+        r["paused"] = w->paused;
+        r["speed"] = w->debugSpeed;
+        r["boxes"] = w->debugBoxes;
+        int pi = w->playerIndex();
+        if (pi >= 0) {
+            const Instance& p = w->instances[(size_t)pi];
+            Json pj = Json::object();
+            float ts = (float)w->tileSize;
+            pj["x"] = std::round(p.x / ts * 10) / 10; pj["y"] = std::round(p.y / ts * 10) / 10;
+            pj["vx"] = std::round(p.vx); pj["vy"] = std::round(p.vy);
+            pj["hp"] = p.hp; pj["onGround"] = p.onGround;
+            pj["state"] = animStateName(p.state);
+            Json iv = Json::object();
+            for (auto& kv : p.vars) iv[kv.first] = kv.second;
+            pj["vars"] = iv;
+            r["player"] = pj;
+        }
+        return r.dump();
+    }
+    else if (cmd == "skipCutscene") w->skipCutscene();
+    else if (cmd == "useItem") r["ok"] = w->useItem(c.getStr("item"));
+    else if (cmd == "equip") r["ok"] = w->equipItem(c.getStr("item"), c.getBool("on", true));
+    else if (cmd == "dialog") w->dialogAdvance(c.getInt("choice", -1));
+    else if (cmd == "levelUp") r["ok"] = w->chooseLevelUp(c.getInt("choice", 0));
+    else if (cmd == "sell") r["ok"] = w->sellItem(c.getStr("item"));
+    else if (cmd == "load") r["ok"] = w->loadGame();
+    else if (cmd == "save") r["ok"] = w->saveGame();
+    else if (cmd == "hasSave") r["ok"] = w->hasSave();
+    else if (cmd == "restart") w->newGame();
+    else if (cmd == "minimap") {
+        r["cols"] = w->cols;
+        r["rows"] = w->rows;
+        r["scene"] = w->sceneId;
+        r["rev"] = w->exploredRev;
+        r["grid"] = w->minimapGrid(c.getBool("explored", false));
+    }
+    else r["ok"] = false;
+    return r.dump();
+}
+
+std::string EngineApi::imageInfo(const std::string& path) {
+    int w = 0, h = 0, n = 0;
+    Json r = Json::object();
+    r["ok"] = stbi_info(path.c_str(), &w, &h, &n) != 0;
+    r["w"] = w;
+    r["h"] = h;
+    return r.dump();
+}
+
+} // namespace mg

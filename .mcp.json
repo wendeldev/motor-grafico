@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "motor-grafico": {
+      "command": "bash",
+      "args": ["tools/mcp/mg-mcp.sh"]
+    }
+  }
+}

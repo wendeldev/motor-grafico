@@ -1,0 +1,767 @@
+{
+ "format": 1,
+ "name": "Primeiro jogo com o Claude",
+ "nextId": 20,
+ "sheets": [
+  {
+   "id": "sheet_5",
+   "file": "images/tiles.png",
+   "name": "Tiles",
+   "imgW": 128,
+   "imgH": 64,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_6",
+   "file": "images/player.png",
+   "name": "Herói",
+   "imgW": 256,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_7",
+   "file": "images/slime.png",
+   "name": "Slime",
+   "imgW": 128,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_8",
+   "file": "images/coin.png",
+   "name": "Moeda",
+   "imgW": 64,
+   "imgH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_9",
+   "file": "images/background.png",
+   "name": "Céu",
+   "imgW": 384,
+   "imgH": 216,
+   "frameW": 384,
+   "frameH": 216,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_10",
+   "file": "images/hills.png",
+   "name": "Colinas",
+   "imgW": 384,
+   "imgH": 216,
+   "frameW": 384,
+   "frameH": 216,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  }
+ ],
+ "animations": [
+  {
+   "id": "anim_heroi_parado",
+   "name": "herói parado",
+   "sheet": "sheet_6",
+   "frames": [0,1],
+   "fps": 3,
+   "loop": true
+  },
+  {
+   "id": "anim_heroi_andando",
+   "name": "herói andando",
+   "sheet": "sheet_6",
+   "frames": [2,3,4,5],
+   "fps": 10,
+   "loop": true
+  },
+  {
+   "id": "anim_heroi_pulando",
+   "name": "herói pulando",
+   "sheet": "sheet_6",
+   "frames": [6],
+   "fps": 1,
+   "loop": false
+  },
+  {
+   "id": "anim_heroi_atacando",
+   "name": "herói atacando",
+   "sheet": "sheet_6",
+   "frames": [7],
+   "fps": 12,
+   "loop": false
+  },
+  {
+   "id": "anim_slime_andando",
+   "name": "slime andando",
+   "sheet": "sheet_7",
+   "frames": [0,1],
+   "fps": 4,
+   "loop": true
+  },
+  {
+   "id": "anim_slime_ferido",
+   "name": "slime ferido",
+   "sheet": "sheet_7",
+   "frames": [2],
+   "fps": 1,
+   "loop": false
+  },
+  {
+   "id": "anim_moeda_girando",
+   "name": "moeda girando",
+   "sheet": "sheet_8",
+   "frames": [0,1,2,3],
+   "fps": 8,
+   "loop": true
+  }
+ ],
+ "sounds": [],
+ "objectTypes": [
+  {
+   "id": "type_11",
+   "name": "Herói",
+   "sheet": "sheet_6",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_heroi_parado",
+    "walk": "anim_heroi_andando",
+    "jump": "anim_heroi_pulando",
+    "fall": "anim_heroi_pulando",
+    "attack": "anim_heroi_atacando"
+   },
+   "vars": {},
+   "w": 18,
+   "h": 28,
+   "behaviors": [
+    {
+     "type": "platformer",
+     "speed": 160,
+     "accel": 1400,
+     "decel": 1800,
+     "gravity": 1100,
+     "jumpSpeed": 480,
+     "maxFall": 700,
+     "airControl": 0.8,
+     "coyote": 0.08,
+     "controlled": true,
+     "stepUp": 0
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "player",
+     "invulnTime": 0.8,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 26,
+     "duration": 0.18,
+     "cooldown": 0.35,
+     "combo": 1,
+     "comboWindow": 0.6,
+     "finisherMul": 1.6
+    },
+    {
+     "type": "cameraFollow",
+     "smoothing": 8,
+     "offsetY": -16
+    }
+   ],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_12",
+   "name": "Slime",
+   "sheet": "sheet_7",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_slime_andando",
+    "walk": "anim_slime_andando",
+    "hurt": "anim_slime_ferido"
+   },
+   "vars": {},
+   "w": 24,
+   "h": 18,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "patrolChase",
+     "speed": 60,
+     "chaseSpeed": 100,
+     "chaseRange": 160,
+     "gravity": 1100,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": false,
+     "needSight": false
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    }
+   ],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_13",
+   "name": "Moeda",
+   "sheet": "sheet_8",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_moeda_girando"
+   },
+   "vars": {},
+   "w": 14,
+   "h": 14,
+   "behaviors": [],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_14",
+   "name": "Bandeira",
+   "sheet": "sheet_5",
+   "frame": 7,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 16,
+   "h": 16,
+   "behaviors": [],
+   "shadow": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  }
+ ],
+ "items": [
+  {
+   "id": "moeda",
+   "name": "Moeda",
+   "sheet": "sheet_8",
+   "frame": 0,
+   "slot": "",
+   "damage": 0,
+   "maxHp": 0,
+   "usable": false,
+   "heal": 0,
+   "consume": true,
+   "def": 0,
+   "mp": 0,
+   "crit": 0
+  }
+ ],
+ "quests": [],
+ "events": [
+  {
+   "name": "Pegar moeda",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "collision",
+    "a": "type_11",
+    "b": "type_13"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "addItem",
+     "item": "moeda",
+     "amount": 1
+    },
+    {
+     "type": "emitParticles",
+     "target": "other",
+     "preset": "sparks",
+     "count": 12
+    },
+    {
+     "type": "destroy",
+     "target": "other"
+    }
+   ],
+   "id": "event_15"
+  },
+  {
+   "name": "Início",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "start"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Pegue as moedas e chegue à bandeira!",
+     "seconds": 3
+    }
+   ],
+   "id": "event_16"
+  },
+  {
+   "name": "Chegou à bandeira",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "collision",
+    "a": "type_11",
+    "b": "type_14"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Você venceu! Feito com o Claude.",
+     "seconds": 4
+    }
+   ],
+   "id": "event_17"
+  }
+ ],
+ "touchControls": [
+  {
+   "label": "◀",
+   "action": "left",
+   "x": 0.08,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "▶",
+   "action": "right",
+   "x": 0.22,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "A",
+   "action": "jump",
+   "x": 0.9,
+   "y": 0.78,
+   "r": 0.09,
+   "kind": "button"
+  },
+  {
+   "label": "B",
+   "action": "attack",
+   "x": 0.77,
+   "y": 0.86,
+   "r": 0.075,
+   "kind": "button"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "scene_1",
+   "name": "Colinas do Começo",
+   "cols": 60,
+   "rows": 12,
+   "tileSize": 32,
+   "bgColor": "#6ec6ff",
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 20,
+   "layers": [
+    {
+     "id": "layer_2",
+     "name": "Céu",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 0.1,
+     "parallaxY": 0,
+     "opacity": 1,
+     "sheet": "sheet_9",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1.7778
+    },
+    {
+     "name": "Colinas",
+     "kind": "image",
+     "sheet": "sheet_10",
+     "scale": 1.7778,
+     "repeatX": true,
+     "parallaxX": 0.4,
+     "parallaxY": 0,
+     "id": "layer_18",
+     "visible": true,
+     "opacity": 1,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0
+    },
+    {
+     "id": "layer_3",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": true,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_5",
+     "oneWay": false,
+     "height3d": 1,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,-1,-1,-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,-1,-1,-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    },
+    {
+     "id": "layer_4",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "type_11",
+     "layer": "layer_4",
+     "x": 80,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 208,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 272,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 432,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 464,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 624,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 880,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 8,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 912,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 9,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 944,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 10,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 1200,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 11,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 1456,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 12,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 1616,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 13,
+     "type": "type_13",
+     "layer": "layer_4",
+     "x": 1680,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 14,
+     "type": "type_12",
+     "layer": "layer_4",
+     "x": 784,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 15,
+     "type": "type_12",
+     "layer": "layer_4",
+     "x": 1040,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 16,
+     "type": "type_12",
+     "layer": "layer_4",
+     "x": 1552,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 17,
+     "type": "type_14",
+     "layer": "layer_4",
+     "x": 1840,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 18,
+     "type": "type_14",
+     "layer": "layer_4",
+     "x": 320,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 19,
+     "type": "type_14",
+     "layer": "layer_4",
+     "x": 368,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "ortho",
+   "level": 1,
+   "lighting": {
+    "sunYaw": 135,
+    "sunPitch": 50,
+    "sunIntensity": 0.65,
+    "ambient": 0.5,
+    "sunColor": "#fff5e0",
+    "ambientColor": "#f2f7ff",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.6,
+    "sky": true,
+    "skyTop": "#5a9af2",
+    "skyHorizon": "#c0def9",
+    "fogStart": 0,
+    "fogEnd": 0
+   },
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 50,
+    "distance": 7,
+    "fov": 60
+   }
+  }
+ ],
+ "settings": {
+  "startScene": "scene_1",
+  "transition": {
+   "type": "none",
+   "seconds": 0.8,
+   "color": "#000000"
+  },
+  "title": {
+   "enabled": true,
+   "title": "Primeiro jogo com o Claude",
+   "subtitle": "Feito no Motor Gráfico"
+  }
+ },
+ "skills": [
+  {
+   "id": "poder_19",
+   "name": "Poder 1",
+   "kind": "slash",
+   "mp": 10,
+   "cooldown": 3,
+   "damageMul": 5.6,
+   "range": 70,
+   "radius": 30,
+   "duration": 0.3,
+   "unlockLevel": 5,
+   "hits": 1,
+   "knockback": 180,
+   "fxScale": 1
+  }
+ ],
+ "scripts": [],
+ "dialogs": [],
+ "models": [],
+ "paths": [],
+ "cutscenes": [],
+ "rpg": {
+  "enabled": false,
+  "classes": [
+   {
+    "id": "aventureiro",
+    "name": "Aventureiro",
+    "hp": 100,
+    "mp": 40,
+    "atk": 10,
+    "def": 3,
+    "crit": 0.05,
+    "hpLv": 11,
+    "mpLv": 4,
+    "atkLv": 1.5,
+    "defLv": 0.5
+   }
+  ],
+  "startClass": "aventureiro",
+  "expBase": 34,
+  "expPow": 1.27,
+  "maxLevel": 99,
+  "defWeight": 0.9,
+  "critMul": 2,
+  "enemyPerLevel": 0.105,
+  "enemyHpPow": 1.42,
+  "enemyAtkPow": 1.32,
+  "enemyExpPow": 1.15,
+  "enemyGoldPow": 1,
+  "goldItem": "ouro",
+  "mpRegen": 0.02
+ }
+}

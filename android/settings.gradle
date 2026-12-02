@@ -1,0 +1,19 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "MotorGrafico"
+// runtime: núcleo C++ (JNI) + visualização/controles compartilhados
+// editor : app instalável com o editor visual
+// player : app que só roda um jogo (base da exportação para APK independente)
+include ':runtime', ':editor', ':player'

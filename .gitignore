@@ -1,0 +1,14 @@
+# Builds de desktop (testes)
+/build/
+/build-*/
+# Android / Gradle
+android/.gradle/
+android/**/build/
+android/**/.cxx/
+android/local.properties
+android/.idea/
+*.iml
+.DS_Store
+# Prints gerados pelo servidor MCP
+/projetos/.prints/
+__pycache__/
