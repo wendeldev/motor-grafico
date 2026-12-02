@@ -298,6 +298,8 @@ struct TypeRT {
     float modelScale = 1, modelYaw = 0;
     std::map<std::string, std::string> modelAnims;   // estado -> nome da animação do modelo ("" = automático)
     float modelBlend = 0.18f;       // transição entre animações do modelo (s; 0 = troca imediata)
+    float wind = 0;                 // 3D: balanço ao vento (0 = parado; 1 = grama alta). O topo balança, a base fica.
+    bool detail = false;            // 3D: enfeite (grama, flores): some na qualidade baixa, metade na média
     float shadowScale = 1;
     ProjectileP proj{};
     ShooterP shoot{};

@@ -96,6 +96,8 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.modelYaw = f(t, "modelYaw", 0);
     for (auto& m : t.get("modelAnims").members()) o.modelAnims[m.first] = m.second.str("");
     o.modelBlend = std::max(0.f, f(t, "modelBlend", 0.18f));
+    o.wind = clampf(f(t, "wind", 0), 0.f, 2.f);
+    o.detail = t.getBool("detail", false);
     o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));

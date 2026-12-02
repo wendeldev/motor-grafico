@@ -346,6 +346,19 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
     float th = (in.heading + t.modelYaw + in.rot) * 3.14159265f / 180.f;
     const float fadeA = clampf(in.alpha, 0.f, 1.f);   // opacidade animada: abaixo de 1 vira transparente
     float c = std::cos(th), sn = std::sin(th);
+    // Vento: o modelo balança como uma haste presa no chão (deslocamento cresce com o quadrado da altura).
+    // Cada objeto tem a sua fase (pela posição), e rajadas lentas passam pelo mapa como ondas.
+    float windX = 0, windY = 0, windH = 1;
+    if (t.wind > 0) {
+        float tm = w.time;
+        float ph = in.x * 0.013f + in.y * 0.009f;
+        float gust = 0.6f + 0.4f * std::sin(tm * 0.35f + in.x * 0.004f - in.y * 0.002f);
+        float sway = (std::sin(tm * 1.9f + ph) * 0.75f + std::sin(tm * 3.7f + ph * 1.7f) * 0.25f) * gust;
+        windH = std::max(1.f, mh * s);
+        float amp = t.wind * 0.16f * windH;
+        windX = (0.35f + sway) * amp;   // o vento sopra para o leste, com vaivém
+        windY = std::sin(tm * 1.3f + ph * 0.7f) * 0.3f * amp;
+    }
     for (const ModelPart& p : *parts) {
         int tex = p.texture.empty() ? -1 : out.texture(p.texture);
         Material3D mat;
@@ -386,6 +399,12 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
             float lx = (v.pos.x - cx) * s, ly = (v.pos.z - cz) * s, lz = (v.pos.y - m.min.y) * s;
             float x = lx * c + ly * sn, y = -lx * sn + ly * c;
             Vec3 n = dir(v.normal), tg = dir(v.tangent);
+            if (t.wind > 0) {
+                float k = lz / windH;
+                k *= k;
+                x += windX * k;
+                y += windY * k;
+            }
             Vec3 pos = World::to3D(in.x + x, in.y + y, baseZ + lz);
             // As duas trocas de eixo (y<->z do arquivo e y -> -y do 3D) se anulam: o sinal da bitangente fica.
             b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a * fadeA, n.x, n.y, n.z,
@@ -479,9 +498,12 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
     right.z = 0;
     right = right.normalized();
     int shadowTex = -1;
+    const int quality = graphicsQuality();
     for (const Instance& in : w.instances) {
         if (in.layer != layerIdx || in.dead) continue;
         const TypeRT& t = w.types[(size_t)in.type];
+        // Enfeites (grama, flores): nenhum na qualidade baixa, metade na média (o editor mostra todos).
+        if (t.detail && !w.previewClock && (quality == 0 || (quality == 1 && (in.uid & 1)))) continue;
         float a = (in.invuln > 0 && ((int)(w.time * 16) & 1)) ? 0.35f : 1.f;
         a *= clampf(in.alpha, 0.f, 1.f);
         if (t.invisible) {
@@ -530,7 +552,7 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         bool realShadow = out.lighting.shadows || !out.lighting.shadowLights.empty();
         // Sombra de contato: com sombras reais, uma mancha pequena e suave logo embaixo (o objeto "pisa" no
         // chão mesmo com o sol de lado). Some quando o objeto sobe (pulo).
-        if (realShadow && out.lighting.aoStrength > 0 && above < t.h * 0.6f + 4.f) {
+        if (realShadow && !t.detail && out.lighting.aoStrength > 0 && above < t.h * 0.6f + 4.f) {
             if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
             float fade = 1.f - clampf(above / (t.h * 0.6f + 4.f), 0.f, 1.f);
             float hx = std::max(6.f, t.w * 0.6f), hy = hx * 0.7f, z = gz + 0.5f;   // pegada = caixa de colisão

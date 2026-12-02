@@ -258,6 +258,12 @@ desinstalado sem backup, os jogos já instalados não aceitarão atualizações 
   piscar — mostram os nomes no painel Modelos 3D. Animações do arquivo que mexem nesses pesos tocam
   sozinhas; nas regras, a ação **Deformação do modelo 3D** liga uma pelo nome (intensidade 0 a 1, com
   transição), ex.: sorrir ao pegar uma moeda e voltar a 0 depois.
+- **Vento**: em **Objetos**, *Balanço ao vento* faz o modelo balançar como se estivesse preso no chão: a base fica
+  parada e o topo vai e volta (0 = parado; 1 = grama alta; 0,2–0,4 = árvores; vale também para capas e bandeiras).
+  Cada objeto balança no seu ritmo e rajadas passam pelo mapa em ondas.
+- **Enfeite**: marque em **Objetos** para grama, flores e pedrinhas espalhadas às centenas. Na qualidade gráfica
+  **baixa** eles não aparecem e na **média** aparece a metade (o editor mostra todos), então a qualidade automática
+  corta os enfeites primeiro quando o FPS cai. Enfeites também não fazem a sombrinha de contato.
 - **Transição**: ao trocar de estado (parado → andando), as animações se misturam por um instante
   (padrão 0,18 s; ajuste em *Transição entre animações*; 0 = troca imediata).
 

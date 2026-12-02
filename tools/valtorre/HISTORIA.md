@@ -52,6 +52,10 @@
 - **Modelos da KayKit (feito):** os esqueletos, carniçais, espectros e Cavaleiros Ossudos agora são os personagens do
   pacote KayKit Skeletons (CC0), com as animações juntadas e a malha simplificada para as hordas
   (`tools/valtorre/kaykit.py`).
+- **Polimento 3D (feito):** capim, flores, capim seco e cogumelos espalhados pelas fases, balançando ao vento (árvores
+  também); texturas de 64 px com variações (grama, calçamento, muro com musgo e rachado); o Andarilho ganhou peitoral,
+  ombreiras, braçadeiras, cinto com bolsa e uma capa que esvoaça; zumbis (costelas, rasgos), afogados (algas), Aldric
+  (coroa de espinhos, runas, capa) e Mara (cabelo longo, lágrimas que brilham) com mais detalhe.
 - **Sons e música (feitos):** efeitos sintetizados (espada, acertos, ossos, gemidos, espectros, gemas, saque, raro, nível,
   poderes, baú, rugido) e três músicas (vila, cemitério, cripta), em `tools/valtorre/sons.py`.
 

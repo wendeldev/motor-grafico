@@ -66,7 +66,7 @@ def main():
     mcp = Mcp()
     mcp("criar_projeto", nome="Cinzas de Valtorre", pasta=P)
     chao = mcp("importar_imagem", projeto=P, origem=os.path.join(tmp, "chao.png"), arquivo="chao.png", nome="Chão da vila",
-               largura_quadro=32, altura_quadro=32)["sheet"]
+               largura_quadro=64, altura_quadro=64)["sheet"]
     mid = {}
     for nome in alturas:
         mid[nome] = mcp("importar_modelo", projeto=P, origem=os.path.join(tmp, nome + ".glb"), nome=nome)["modelo"]
@@ -111,8 +111,15 @@ def main():
     tipo("t_poco", "Poço", "poco", 1.9, 1.9)
     tipo("t_selo", "Pedra-Selo", "pedra_selo", 3.2, 3.2,
          comps=[{"type": "light", "color": "#80b0ff", "radius": 3.5, "intensity": 0.9, "flicker": False, "shadows": False}])
-    tipo("t_arvore_morta", "Árvore morta", "arvore_morta", 0.7, 0.7)
-    tipo("t_pinheiro", "Pinheiro", "pinheiro", 1.4, 1.4)
+    tipo("t_arvore_morta", "Árvore morta", "arvore_morta", 0.7, 0.7, extra={"wind": 0.12})
+    tipo("t_pinheiro", "Pinheiro", "pinheiro", 1.4, 1.4, extra={"wind": 0.22})
+    # Vegetação rasteira: só enfeite (sem colisão nem sombra), balança ao vento.
+    for tid, nome, modelo, vento in (("t_tufo_grama", "Tufo de grama", "tufo_grama", 1.0),
+                                      ("t_tufo_alto", "Capim alto", "tufo_alto", 1.0),
+                                      ("t_tufo_flores", "Flores do campo", "tufo_flores", 0.9),
+                                      ("t_tufo_seco", "Capim seco", "tufo_seco", 0.8),
+                                      ("t_cogumelos", "Cogumelos", "cogumelos", 0.0)):
+        tipo(tid, nome, modelo, 0.5, 0.5, solido=False, sombra=False, minimap="", extra={"wind": vento, "detail": True})
     tipo("t_cerca", "Cerca", "cerca", 2.0, 0.3)
     tipo("t_lampiao", "Lampião", "lampiao", 0.3, 0.3, comps=[luz_tocha])
     tipo("t_lapide", "Lápide", "lapide", 0.7, 0.3)
@@ -503,6 +510,8 @@ def main():
     ato2_abertura(mcp, vila_id)
     ato2_cisternas(mcp, chao)
     ato2_catacumbas(mcp, chao)
+    variar_tiles(mcp)
+    espalhar_vegetacao(mcp)
     ligar_sons(mcp, snd, vila_id=vila_id)
     print(json.dumps(mcp("validar", projeto=P), ensure_ascii=False))
     return mcp
@@ -1152,6 +1161,98 @@ def ato2_catacumbas(mcp, chao):
             evento("Catacumbas: saída", area("t_saida_catacumbas"), [{"type": "playCutscene", "cutscene": "cs_saida_catacumbas"}],
                    [g("mara_libertada", ">=", 1), g("saiu_catacumbas", "==", 0)])]
     mcp("alterar", projeto=P, operacoes=ops)
+
+
+# ====================================================================== vegetação
+
+def variar_tiles(mcp):
+    """Troca parte dos tiles por variações do tileset (grama 8/9, calçamento 10, muro com musgo 11 e rachado 12),
+    para o chão e os muros não parecerem carimbados. Semente fixa por fase."""
+    proj = json.load(open(os.path.join(RAIZ, "projetos", P, "project.json")))
+    trocas = {0: [(8, 0.3), (9, 0.18)], 3: [(10, 0.45)], 4: [(11, 0.16), (12, 0.08)]}
+    simbolos = {8: "a", 9: "b", 10: "c", 11: "d", 12: "e"}
+    for sc in proj["scenes"]:
+        rnd = random.Random(sum(map(ord, sc["id"])) * 7)
+        cols = sc["cols"]
+        for layer in sc["layers"]:
+            if layer["kind"] != "tiles" or layer.get("water"):
+                continue
+            linhas, mudou = [], False
+            for y in range(sc["rows"]):
+                ln = []
+                for x in range(cols):
+                    t = layer["tiles"][y * cols + x]
+                    novo = None
+                    r = rnd.random()
+                    for alvo, chance in trocas.get(t, []):
+                        if r < chance:
+                            novo = alvo
+                            break
+                        r -= chance
+                    ln.append(simbolos[novo] if novo is not None else " ")
+                    mudou |= novo is not None
+                linhas.append("".join(ln).rstrip())
+            if mudou:
+                mcp("pintar", projeto=P, fase=sc["id"], camada=layer["name"], x=0, y=0, linhas=linhas,
+                    legenda={v: k for k, v in simbolos.items()})
+
+
+def espalhar_vegetacao(mcp):
+    """Tufos de capim, flores e cogumelos pelo chão (longe de muros, caminhos e objetos), balançando ao vento.
+
+    Tiles do chão: 0/1 grama, 2 trilha, 3 calçamento, 5 terra do cemitério. Sorteio com semente fixa: sai igual
+    toda vez que o projeto é montado."""
+    proj = json.load(open(os.path.join(RAIZ, "projetos", P, "project.json")))
+    planos = {
+        # fase: {tile do chão: [(tipo, chance por tile)]}
+        "scene_1": {0: [("Tufo de grama", 0.55), ("Capim alto", 0.06), ("Flores do campo", 0.06)],
+                    1: [("Tufo de grama", 0.3), ("Capim seco", 0.12)]},
+        "vila_dia": {0: [("Tufo de grama", 0.55), ("Capim alto", 0.06), ("Flores do campo", 0.09)],
+                     1: [("Tufo de grama", 0.3), ("Capim seco", 0.12)]},
+        "cemiterio": {0: [("Tufo de grama", 0.4), ("Capim alto", 0.08)],
+                      1: [("Capim seco", 0.25), ("Tufo de grama", 0.1)],
+                      5: [("Capim seco", 0.07), ("Cogumelos", 0.012)]},
+        "catacumbas": {3: [("Cogumelos", 0.01)]},
+        "cisternas": {3: [("Cogumelos", 0.012)]},
+    }
+    for sc in proj["scenes"]:
+        plano = planos.get(sc["id"])
+        if not plano:
+            continue
+        cols, rows = sc["cols"], sc["rows"]
+        chao = next(l for l in sc["layers"] if l["kind"] == "tiles")
+        base = {8: 0, 9: 0, 10: 3}   # variações (variar_tiles) contam como o tile original
+        piso = [base.get(t, t) for t in chao["tiles"]]
+        muros = [l for l in sc["layers"] if l["kind"] == "tiles" and l.get("solid")]
+        ocupado = set()
+        for inst in sc["instances"]:
+            cx, cy = int(inst["x"] // TS), int(inst["y"] // TS)
+            for dx in (-1, 0, 1):
+                for dy in (-2, -1, 0):
+                    ocupado.add((cx + dx, cy + dy))
+        rnd = random.Random(sum(map(ord, sc["id"])))
+        objs = []
+        for y in range(rows):
+            for x in range(cols):
+                t = piso[y * cols + x]
+                if t not in plano or (x, y) in ocupado:
+                    continue
+                perto_muro = any(m["tiles"][yy * cols + xx] >= 0 for m in muros for xx in range(max(0, x - 1), min(cols, x + 2))
+                                 for yy in range(max(0, y - 1), min(rows, y + 2)))
+                if perto_muro:
+                    continue
+                # os vizinhos também precisam ser do mesmo tipo de chão (nada de capim no meio da trilha)
+                if any(piso[yy * cols + xx] not in plano for xx in (x - 1, x + 1) for yy in (y,)
+                       if 0 <= xx < cols):
+                    continue
+                for _ in range(2):   # até dois tufos por tile (em moitas)
+                    for nome, chance in plano[t]:
+                        if rnd.random() < chance:
+                            objs.append({"tipo": nome, "x": round((x + rnd.uniform(0.1, 0.9)) * TS, 1),
+                                         "y": round((y + rnd.uniform(0.2, 1.0)) * TS, 1), "giro": rnd.uniform(0, 360)})
+                            break
+        if objs:
+            mcp("colocar_objetos", projeto=P, fase=sc["id"], objetos=objs)
 
 
 # ====================================================================== sons e música

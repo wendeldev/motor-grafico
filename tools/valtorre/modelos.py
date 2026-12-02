@@ -284,7 +284,9 @@ def caixote(pasta):
 
 def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0.1), altura=1.0, largura=1.0,
                capuz=None, manto=None, barba=None, saia=False, cajado=False, espada=False, martelo=False, avental=None,
-               olhos=(0.06, 0.05, 0.05)):
+               olhos=(0.06, 0.05, 0.05), heroi=False):
+    """heroi=True: o Andarilho com mais detalhe (peitoral de couro, ombreiras, braçadeiras, cinto com fivela e bolsa,
+    joelheiras, cachecol e uma capa separada que esvoaça ao andar)."""
     m = Modelo()
     M = {
         "roupa": m.material("roupa", roupa), "pele": m.material("pele", pele), "cabelo": m.material("cabelo", cabelo),
@@ -300,6 +302,13 @@ def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0
         M["barba"] = m.material("barba", barba)
     if avental:
         M["avental"] = m.material("avental", avental)
+    if heroi:
+        M["couro"] = m.material("couro", (0.36, 0.22, 0.13), rugosidade=0.7)
+        M["couro_esc"] = m.material("couro_esc", (0.2, 0.12, 0.08), rugosidade=0.75)
+        M["metal"] = m.material("metal", (0.55, 0.56, 0.6), rugosidade=0.35, metal=0.85)
+        M["latao"] = m.material("latao", (0.78, 0.6, 0.3), rugosidade=0.3, metal=0.9)
+        M["capa"] = m.material("capa", manto or (0.32, 0.08, 0.08), rugosidade=0.9)
+        manto = None   # a capa do herói é uma peça própria (anima)
     h = altura
     quadril = 0.85 * h
     ombro = 1.45 * h
@@ -316,6 +325,22 @@ def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0
     if espada:
         tronco.caixa(M["aco"], (0.1, quadril + 0.35 * h, -0.2 * largura), (0.06, 0.9 * h, 0.03))       # bainha nas costas
         tronco.caixa(M["madeira"], (0.1, quadril + 0.85 * h, -0.2 * largura), (0.2, 0.05, 0.06))
+    if heroi:
+        z = 0.14 * largura
+        tronco.caixa(M["couro"], (0, quadril + 0.42 * h, z + 0.01), (0.4 * largura, 0.4 * h, 0.04))       # peitoral
+        tronco.caixa(M["couro_esc"], (0, quadril + 0.42 * h, z + 0.035), (0.05, 0.42 * h, 0.02))         # costura
+        tronco.caixa(M["couro_esc"], (0.12, quadril + 0.5 * h, -z - 0.01), (0.06, 0.5 * h, 0.03))        # alça (costas)
+        tronco.caixa(M["couro_esc"], (0, quadril + 0.03 * h, 0), (0.5 * largura, 0.09 * h, 0.32 * largura))  # cinto
+        tronco.caixa(M["latao"], (0, quadril + 0.03 * h, z + 0.025), (0.08, 0.07, 0.03))                # fivela
+        tronco.caixa(M["couro"], (-0.2 * largura, quadril - 0.05 * h, 0.06), (0.11, 0.13, 0.08))        # bolsa
+        tronco.caixa(M["couro"], (0.18 * largura, quadril - 0.02 * h, 0.1), (0.07, 0.11, 0.05))         # bolsinha
+        tronco.caixa(M["capa"], (0, ombro - 0.02, 0.02), (0.36 * largura, 0.08, 0.3 * largura))         # cachecol
+        tronco.caixa(M["capa"], (0.06, ombro - 0.14, z + 0.02), (0.08, 0.2, 0.03))                      # ponta
+        # capa: presa nos ombros, atrás; esvoaça na caminhada (nó próprio)
+        capa = m.no("capa", pai=tronco, pivo=(0, ombro - quadril - 0.02, -0.16 * largura))
+        capa.caixa(M["capa"], (0, ombro - 0.32 * h, -0.17 * largura), (0.52 * largura, 0.62 * h, 0.04))
+        capa.caixa(M["capa"], (0, ombro - 0.82 * h, -0.18 * largura), (0.6 * largura, 0.42 * h, 0.04))
+        capa.caixa(M["couro_esc"], (0, ombro - 0.03, -0.16 * largura), (0.5 * largura, 0.05, 0.05))   # gola
     cab = m.no("cabeca", pai=tronco, pivo=(0, ombro - quadril, 0))
     ycab = ombro + 0.2 * h
     cab.caixa(M["pele"], (0, ycab, 0), (0.3 * h, 0.32 * h, 0.3 * h))
@@ -324,6 +349,12 @@ def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0
     if capuz:
         cab.caixa(M["capuz"], (0, ycab + 0.04 * h, -0.03 * h), (0.36 * h, 0.4 * h, 0.34 * h))
         cab.caixa(M["capuz"], (0, ycab + 0.2 * h, 0.02 * h), (0.36 * h, 0.08 * h, 0.36 * h))
+        if heroi:   # aba na testa, laterais e a ponta caída atrás
+            cab.caixa(M["capuz"], (0, ycab + 0.15 * h, 0.17 * h), (0.34 * h, 0.06 * h, 0.04 * h))
+            for lado in (-1, 1):
+                cab.caixa(M["capuz"], (lado * 0.17 * h, ycab - 0.02 * h, 0.12 * h), (0.04 * h, 0.3 * h, 0.1 * h))
+            cab.caixa(M["capuz"], (0, ycab - 0.06 * h, -0.2 * h), (0.2 * h, 0.22 * h, 0.06 * h))
+            cab.caixa(M["cabelo"], (0.05 * h, ycab + 0.1 * h, 0.15 * h), (0.16 * h, 0.05 * h, 0.03 * h))   # franja
     else:
         cab.caixa(M["cabelo"], (0, ycab + 0.15 * h, -0.02 * h), (0.32 * h, 0.08 * h, 0.32 * h))
         cab.caixa(M["cabelo"], (0, ycab + 0.02 * h, -0.14 * h), (0.32 * h, 0.28 * h, 0.06 * h))
@@ -335,6 +366,11 @@ def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0
         b = m.no(nome_b, pai=tronco, pivo=(x, ombro - quadril, 0))
         b.caixa(M["roupa"], (x, ombro - 0.2 * h, 0), (0.12 * largura, 0.42 * h, 0.13 * largura))
         b.caixa(M["pele"], (x, ombro - 0.5 * h, 0), (0.1 * largura, 0.16 * h, 0.1 * largura))
+        if heroi:
+            b.caixa(M["metal"], (x + lado * 0.02, ombro - 0.02, 0), (0.18 * largura, 0.09, 0.2 * largura))      # ombreira
+            b.caixa(M["metal"], (x + lado * 0.04, ombro - 0.1, 0), (0.15 * largura, 0.06, 0.17 * largura))
+            b.caixa(M["couro"], (x, ombro - 0.42 * h, 0), (0.13 * largura, 0.14 * h, 0.14 * largura))        # braçadeira
+            b.caixa(M["couro_esc"], (x, ombro - 0.56 * h, 0), (0.11 * largura, 0.07 * h, 0.11 * largura))    # luva
         bracos[nome_b] = (b, x)
     bd, xd = bracos["braco_d"]
     mao = ombro - 0.56 * h
@@ -354,19 +390,28 @@ def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0
         if not saia:
             p.caixa(M["roupa"], (x, quadril / 2 + 0.06, 0), (lw, quadril - 0.12, lw + 0.02))
         p.caixa(M["bota"], (x, 0.08, 0.03), (lw + 0.02, 0.16, lw + 0.1))
+        if heroi:
+            p.caixa(M["couro"], (x, 0.24, 0.0), (lw + 0.05, 0.1, lw + 0.05))          # cano da bota
+            p.caixa(M["metal"], (x, quadril * 0.48, 0.07), (lw * 0.8, 0.09, 0.04))   # joelheira
     # animações
-    m.animacao("idle", {
+    parado = {
         "braco_e": [(0, rot_z(-3)), (1.2, rot_z(-6)), (2.4, rot_z(-3))],
         "braco_d": [(0, rot_z(3)), (1.2, rot_z(6)), (2.4, rot_z(3))],
         "cabeca": [(0, rot_x(0)), (1.2, rot_x(4)), (2.4, rot_x(0))],
-    })
+    }
     passo = 0.7
-    m.animacao("walk", {
+    andar = {
         "perna_e": [(0, rot_x(28)), (passo / 2, rot_x(-28)), (passo, rot_x(28))],
         "perna_d": [(0, rot_x(-28)), (passo / 2, rot_x(28)), (passo, rot_x(-28))],
         "braco_e": [(0, rot_x(-24)), (passo / 2, rot_x(24)), (passo, rot_x(-24))],
         "braco_d": [(0, rot_x(24)), (passo / 2, rot_x(-24)), (passo, rot_x(24))],
-    })
+    }
+    if heroi:   # a capa (rotação para trás = ângulo positivo em x) balança parada e esvoaça andando
+        parado["capa"] = [(0, rot_x(4)), (1.2, rot_x(9)), (2.4, rot_x(4))]
+        andar["capa"] = [(0, rot_x(24)), (passo / 4, rot_x(34)), (passo / 2, rot_x(22)), (3 * passo / 4, rot_x(33)),
+                         (passo, rot_x(24))]
+    m.animacao("idle", parado)
+    m.animacao("walk", andar)
     m.animacao("attack", {
         "braco_d": [(0, rot_x(0)), (0.1, rot_x(-150)), (0.22, rot_x(60)), (0.35, rot_x(0))],
         "tronco": [(0, rot_y(0)), (0.1, rot_y(25)), (0.22, rot_y(-30)), (0.35, rot_y(0))],
@@ -378,7 +423,10 @@ def personagem(pasta, nome, roupa, pele=(0.80, 0.62, 0.50), cabelo=(0.2, 0.15, 0
 # ------------------------------------------------------------------ mortos-vivos (leves: a horda tem muitos)
 
 def morto_vivo(pasta, nome, corpo, pele, olhos, altura=1.0, largura=1.0, curvado=0.0, bracos_frente=False, flutua=False,
-               armadura=None, arma=False, capuz=None):
+               armadura=None, arma=False, capuz=None, extra=None):
+    """extra: detalhes por personagem — "zumbi" (camisa rasgada, costelas, cabelo ralo), "afogado" (algas, pele
+    inchada, água pingando), "aldric" (coroa de espinhos, capa, runas acesas, espada grande), "mara" (cabelo longo,
+    vestido em camadas, lágrimas que brilham)."""
     m = Modelo()
     M = {"corpo": m.material("corpo", corpo), "pele": m.material("pele", pele),
          "olho": m.material("olho", olhos, rugosidade=0.3, emissivo=olhos)}
@@ -416,6 +464,58 @@ def morto_vivo(pasta, nome, corpo, pele, olhos, altura=1.0, largura=1.0, curvado
             x = lado * 0.1 * largura
             pn = m.no(np_, pai=tronco, pivo=(x, 0, 0))
             pn.caixa(M["corpo"], (x, quadril / 2 - base + quadril, 0), (0.12 * largura, quadril, 0.13 * largura))
+            if extra in ("zumbi", "afogado"):   # canela à mostra e pé descalço
+                pn.caixa(M["pele"], (x, 0.12 * h, 0.0), (0.135 * largura, 0.2 * h, 0.145 * largura))
+                pn.caixa(M["pele"], (x, 0.03, 0.06), (0.11 * largura, 0.06, 0.2 * largura))
+    zt = -curvado * 0.3
+    if extra == "zumbi":
+        rasgo = m.material("rasgo", tuple(c * 0.6 for c in corpo))
+        osso = m.material("osso", (0.82, 0.8, 0.7))
+        cabelo = m.material("cabelo_z", (0.16, 0.14, 0.12))
+        sangue = m.material("sangue", (0.35, 0.06, 0.05), rugosidade=0.5)
+        frente = zt + 0.125 * largura
+        for (x, y, w_, h_) in ((-0.1, 0.55, 0.12, 0.2), (0.12, 0.3, 0.1, 0.16), (-0.02, 0.18, 0.18, 0.08)):
+            tronco.caixa(rasgo, (x * largura, base + (ombro - base) * y, frente + 0.005), (w_ * largura, h_ * h, 0.02))
+        for k in range(3):   # costelas aparecendo
+            tronco.caixa(osso, (0.08 * largura, base + (ombro - base) * (0.5 + k * 0.1), frente + 0.012), (0.14 * largura, 0.025, 0.02))
+        tronco.caixa(sangue, (-0.12 * largura, base + (ombro - base) * 0.75, frente + 0.01), (0.08, 0.1, 0.02))
+        for (x, z) in ((-0.06, 0.02), (0.07, -0.05), (0.0, -0.08)):
+            cab.caixa(cabelo, (x * h, yc + 0.16 * h, zc + z * h), (0.07 * h, 0.05 * h, 0.07 * h))
+        cab.caixa(M["corpo"], (0, yc - 0.13 * h, zc + 0.12 * h), (0.18 * h, 0.05 * h, 0.06 * h))   # queixo caído
+    if extra == "afogado":
+        alga = m.material("alga", (0.18, 0.36, 0.18), rugosidade=0.6)
+        gota = m.material("gota", (0.5, 0.85, 0.9), rugosidade=0.1, emissivo=(0.08, 0.25, 0.3))
+        for (x, y, comp) in ((-0.16, 0.9, 0.5), (0.1, 0.95, 0.35), (0.2, 0.6, 0.3)):
+            tronco.caixa(alga, (x * largura, base + (ombro - base) * y - comp * 0.4, zt + 0.13 * largura), (0.05, comp, 0.02))
+        tronco.caixa(alga, (0, ombro - 0.02, zt), (0.46 * largura, 0.05, 0.27 * largura))          # alga no pescoço
+        cab.caixa(alga, (-0.08 * h, yc + 0.15 * h, zc), (0.12 * h, 0.04 * h, 0.2 * h))
+        cab.caixa(alga, (-0.13 * h, yc - 0.05 * h, zc - 0.05 * h), (0.04 * h, 0.3 * h, 0.05 * h))
+        for (x, y) in ((-0.14, 0.4), (0.15, 0.25)):
+            tronco.caixa(gota, (x * largura, base + (ombro - base) * y, zt + 0.14 * largura), (0.03, 0.06, 0.02))
+    if extra == "aldric":
+        runa = m.material("runa_a", (0.75, 0.3, 1.0), rugosidade=0.3, emissivo=(0.55, 0.15, 0.9))
+        capa = m.material("capa_a", (0.18, 0.06, 0.14))
+        for k in range(5):   # coroa de espinhos
+            a = math.radians(k * 72)
+            cab.caixa(M["arm"], (math.cos(a) * 0.15 * h, yc + 0.22 * h, zc + math.sin(a) * 0.15 * h), (0.05 * h, 0.14 * h, 0.05 * h),
+                      giro=k * 72)
+        tronco.caixa(capa, (0, base + (ombro - base) * 0.45 - 0.2, zt - 0.17 * largura), (0.6 * largura, ombro - base + 0.4, 0.05))
+        tronco.caixa(runa, (0, base + (ombro - base) * 0.6, zt + 0.165 * largura), (0.06, 0.24 * h, 0.02))   # runa no peito
+        tronco.caixa(runa, (0, base + (ombro - base) * 0.68, zt + 0.165 * largura), (0.18 * largura, 0.04, 0.02))
+        for lado in (-1, 1):   # ombreiras com pontas
+            x = lado * (0.21 * largura + 0.06)
+            tronco.caixa(M["arm"], (x, ombro + 0.02, 0), (0.2 * largura, 0.12, 0.24 * largura))
+            tronco.caixa(M["arm"], (x + lado * 0.06, ombro + 0.12, 0), (0.05, 0.14, 0.05))
+    if extra == "mara":
+        cabelo = m.material("cabelo_m", (0.05, 0.06, 0.08))
+        veu = m.material("veu", tuple(min(1, c * 1.3) for c in corpo))
+        lagrima = m.material("lagrima", (0.6, 1.0, 1.0), rugosidade=0.1, emissivo=(0.4, 0.9, 1.0))
+        for (x, z, comp) in ((-0.13, 0.0, 0.55), (0.13, 0.0, 0.5), (0.0, -0.13, 0.65), (-0.09, -0.1, 0.6), (0.09, -0.1, 0.58)):
+            cab.caixa(cabelo, (x * h, yc - comp * 0.35, zc + z * h), (0.07 * h, comp, 0.06 * h))   # cabelo longo e molhado
+        for x in (-0.07, 0.07):
+            cab.caixa(lagrima, (x * h, yc - 0.06 * h, zc + 0.145 * h), (0.025 * h, 0.12 * h, 0.01))
+        tronco.cilindro(veu, (0, base - 0.4, 0), 0.46 * largura, 0.45, lados=7, raio_topo=0.36 * largura)   # barra do vestido
+        tronco.cilindro(cabelo, (0, base - 0.42, 0), 0.47 * largura, 0.05, lados=7)
     frente = -70 if bracos_frente else 0
     passo = 0.9 if not flutua else 1.6
     canais = {"braco_e": [(0, rot_x(frente - 15)), (passo / 2, rot_x(frente + 15)), (passo, rot_x(frente - 15))],
@@ -588,6 +688,59 @@ def santuario(pasta):
     salvar(m, pasta, "santuario", 1.15)
 
 
+def _lamina(n, mat, x, z, alt, larg, ang, incl, curva=0.0):
+    """Folha de capim: dois triângulos finos (frente e verso), inclinada para fora e um pouco curvada."""
+    a = math.radians(ang)
+    dx, dz = math.cos(a), math.sin(a)          # para onde ela tomba
+    px, pz = -dz * larg / 2, dx * larg / 2      # largura, de lado
+    meio = (x + dx * incl * 0.45, alt * 0.55, z + dz * incl * 0.45)
+    ponta = (x + dx * (incl + curva), alt, z + dz * (incl + curva))
+    b1, b2 = (x + px, 0.0, z + pz), (x - px, 0.0, z - pz)
+    m1, m2 = (meio[0] + px * 0.6, meio[1], meio[2] + pz * 0.6), (meio[0] - px * 0.6, meio[1], meio[2] - pz * 0.6)
+    for (p, q, r) in ((b1, b2, m1), (b2, m2, m1), (m1, m2, ponta)):
+        n.tri(mat, p, q, r)
+        n.tri(mat, p, r, q)
+
+
+def tufo(pasta, nome, cores, folhas=9, altura=0.55, flores=None, seed=1):
+    """Tufo de capim (balança ao vento no jogo). cores: tons de verde (ou palha); flores: cor das flores."""
+    rnd = random.Random(seed)
+    m = Modelo()
+    mats = [m.material("capim%d" % i, c, rugosidade=0.95) for i, c in enumerate(cores)]
+    n = m.no(nome)
+    for k in range(folhas):
+        ang = k * 360 / folhas + rnd.uniform(-20, 20)
+        r = rnd.uniform(0.02, 0.12)
+        a = math.radians(ang)
+        alt = altura * rnd.uniform(0.6, 1.0)
+        _lamina(n, mats[k % len(mats)], math.cos(a) * r, math.sin(a) * r, alt, rnd.uniform(0.05, 0.08), ang,
+                rnd.uniform(0.08, 0.22), rnd.uniform(0.0, 0.12))
+    if flores:
+        fl = m.material("flor", flores, rugosidade=0.6, emissivo=tuple(c * 0.12 for c in flores))
+        miolo = m.material("miolo", (0.95, 0.8, 0.25), rugosidade=0.6)
+        for k in range(3):
+            a = math.radians(k * 120 + rnd.uniform(-30, 30))
+            x, z, h = math.cos(a) * 0.12, math.sin(a) * 0.12, altura * rnd.uniform(0.8, 1.1)
+            n.caixa(mats[0], (x, h / 2, z), (0.02, h, 0.02))
+            for j in range(5):
+                b = math.radians(j * 72)
+                n.caixa(fl, (x + math.cos(b) * 0.04, h, z + math.sin(b) * 0.04), (0.05, 0.02, 0.05), giro=j * 72)
+            n.caixa(miolo, (x, h + 0.015, z), (0.035, 0.03, 0.035))
+    salvar(m, pasta, nome, altura)
+
+
+def cogumelos(pasta):
+    """Cogumelos que brilham fraco (cemitério e catacumbas)."""
+    m = Modelo()
+    pe = m.material("pe", (0.85, 0.82, 0.72), rugosidade=0.8)
+    chapeu = m.material("chapeu", (0.35, 0.8, 0.75), rugosidade=0.5, emissivo=(0.08, 0.45, 0.4))
+    n = m.no("cogumelos")
+    for (x, z, h, r) in ((0, 0, 0.22, 0.09), (0.12, 0.06, 0.15, 0.06), (-0.09, 0.1, 0.12, 0.05)):
+        n.cilindro(pe, (x, 0, z), r * 0.35, h, lados=5)
+        n.cilindro(chapeu, (x, h, z), r, r * 0.7, lados=7, raio_topo=r * 0.2)
+    salvar(m, pasta, "cogumelos", 0.28)
+
+
 def main(pasta):
     os.makedirs(pasta, exist_ok=True)
     casa(pasta, "casa_a")
@@ -601,6 +754,11 @@ def main(pasta):
     arvore_morta(pasta)
     pinheiro(pasta)
     cerca(pasta)
+    tufo(pasta, "tufo_grama", [(0.22, 0.42, 0.2), (0.3, 0.52, 0.24), (0.18, 0.34, 0.17)], folhas=11, altura=0.32, seed=1)
+    tufo(pasta, "tufo_alto", [(0.24, 0.45, 0.2), (0.32, 0.5, 0.22)], folhas=12, altura=0.6, seed=2)
+    tufo(pasta, "tufo_flores", [(0.24, 0.45, 0.22), (0.3, 0.5, 0.25)], folhas=7, altura=0.32, flores=(0.75, 0.7, 1.0), seed=3)
+    tufo(pasta, "tufo_seco", [(0.48, 0.42, 0.26), (0.38, 0.34, 0.22), (0.3, 0.33, 0.2)], folhas=10, altura=0.42, seed=4)
+    cogumelos(pasta)
     lampiao(pasta)
     lapide(pasta)
     lapide(pasta, "lapide_cruz", cruz=True)
@@ -609,7 +767,7 @@ def main(pasta):
     barril(pasta)
     caixote(pasta)
     personagem(pasta, "heroi", roupa=(0.22, 0.24, 0.28), capuz=(0.15, 0.13, 0.14), manto=(0.32, 0.08, 0.08), espada=True,
-               olhos=(0.9, 0.75, 0.4))
+               olhos=(0.9, 0.75, 0.4), heroi=True)
     personagem(pasta, "anciao", roupa=(0.42, 0.40, 0.38), barba=(0.85, 0.85, 0.85), cabelo=(0.8, 0.8, 0.8), saia=True,
                cajado=True, altura=0.95)
     personagem(pasta, "lyra", roupa=(0.78, 0.80, 0.84), capuz=(0.22, 0.30, 0.52), saia=True, pele=(0.86, 0.70, 0.58),
@@ -618,7 +776,7 @@ def main(pasta):
                cabelo=(0.45, 0.22, 0.10), martelo=True, largura=1.35, altura=1.05, pele=(0.74, 0.54, 0.42))
     morto_vivo(pasta, "esqueleto", corpo=(0.82, 0.8, 0.72), pele=(0.88, 0.86, 0.78), olhos=(1.0, 0.25, 0.15), largura=0.8)
     morto_vivo(pasta, "zumbi", corpo=(0.28, 0.25, 0.2), pele=(0.45, 0.55, 0.38), olhos=(0.9, 0.9, 0.3), curvado=0.4,
-               bracos_frente=True)
+               bracos_frente=True, extra="zumbi")
     morto_vivo(pasta, "carnical", corpo=(0.3, 0.22, 0.3), pele=(0.55, 0.45, 0.55), olhos=(1.0, 0.4, 0.9), altura=0.85,
                curvado=0.7, largura=1.1)
     morto_vivo(pasta, "espectro", corpo=(0.55, 0.7, 0.85), pele=(0.75, 0.85, 0.95), olhos=(0.4, 0.9, 1.0), flutua=True,
@@ -628,7 +786,7 @@ def main(pasta):
     gema(pasta)
     mausoleu(pasta)
     morto_vivo(pasta, "aldric", corpo=(0.12, 0.11, 0.15), pele=(0.42, 0.38, 0.48), olhos=(0.75, 0.3, 1.0), altura=1.55,
-               largura=1.35, armadura=(0.16, 0.14, 0.2), arma=True, capuz=(0.1, 0.08, 0.12))
+               largura=1.35, armadura=(0.16, 0.14, 0.2), arma=True, capuz=(0.1, 0.08, 0.12), extra="aldric")
     bau(pasta, "bau")
     bau(pasta, "bau_aberto", aberto=True)
     sarcofago(pasta)
@@ -637,13 +795,13 @@ def main(pasta):
     altar(pasta)
     bolsa(pasta)
     morto_vivo(pasta, "afogado", corpo=(0.22, 0.32, 0.32), pele=(0.42, 0.58, 0.56), olhos=(0.4, 1.0, 0.8), curvado=0.35,
-               bracos_frente=True)
+               bracos_frente=True, extra="afogado")
     alavanca(pasta, "alavanca")
     alavanca(pasta, "alavanca_puxada", puxada=True)
     grade(pasta)
     fita(pasta)
     morto_vivo(pasta, "mara", corpo=(0.3, 0.45, 0.5), pele=(0.62, 0.76, 0.8), olhos=(0.55, 0.95, 1.0), altura=1.25,
-               flutua=True, capuz=(0.06, 0.08, 0.1))
+               flutua=True, capuz=(0.06, 0.08, 0.1), extra="mara")
     santuario(pasta)
     personagem(pasta, "dalia", roupa=(0.45, 0.2, 0.5), capuz=(0.6, 0.45, 0.2), saia=True, pele=(0.7, 0.52, 0.4),
                largura=0.95, cabelo=(0.1, 0.08, 0.06))
