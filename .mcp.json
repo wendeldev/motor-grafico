@@ -4,8 +4,8 @@
       "command": "npx",
       "args": ["-y", "rea-agents@7.0.0", "mcp"],
       "env": {
-        "JAVA_HOME": "${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}",
-        "GHIDRA_INSTALL_DIR": "${GHIDRA_INSTALL_DIR:-}"
+        "JAVA_HOME": "${REA_JAVA_HOME:-/opt/jdk-25}",
+        "GHIDRA_INSTALL_DIR": "${GHIDRA_INSTALL_DIR:-/opt/ghidra}"
       }
     }
   }
