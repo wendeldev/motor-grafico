@@ -25,6 +25,9 @@ struct PostFx {
     float grayscale = 0;        // 0..1
     float sepia = 0;            // 0..1
     float wave = 0;             // 0..1: ondulação (debaixo d'água, sonho)
+    float godRays = 0;          // 0..1: raios de sol (3D): o claro perto do sol "escorre" pela tela
+    float sunX = 0.5f, sunY = 0.8f;   // posição do sol na tela (0..1, y para cima)
+    Color sunColor{1, 0.95f, 0.8f, 1};
     std::string shaderCode;     // shader do usuário (função efeito(uv)); vazio = nenhum
     std::string shaderId;       // de onde veio (para mensagens de erro)
     float time = 0;             // segundos (animação de ondas, TV, shaders)
@@ -33,7 +36,7 @@ struct PostFx {
         return bloom > 0.001f || vignette > 0.001f || std::fabs(brightness) > 0.001f || std::fabs(contrast - 1) > 0.001f ||
                std::fabs(saturation - 1) > 0.001f || tint.r < 0.999f || tint.g < 0.999f || tint.b < 0.999f ||
                tint.r > 1.001f || tint.g > 1.001f || tint.b > 1.001f || pixelate > 1.001f || crt > 0.001f ||
-               aberration > 0.001f || grayscale > 0.001f || sepia > 0.001f || wave > 0.001f;
+               aberration > 0.001f || grayscale > 0.001f || sepia > 0.001f || wave > 0.001f || godRays > 0.001f;
     }
     bool active() const { return colorActive() || !shaderCode.empty(); }
 };

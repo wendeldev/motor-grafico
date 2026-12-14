@@ -131,6 +131,7 @@ static const char* kFS3 =
     "uniform vec3 u_sunDir;\n"
     "uniform vec3 u_sunColor;\n"
     "uniform vec3 u_ambient;\n"
+    "uniform vec3 u_ambientGround;\n"
     "uniform vec3 u_envTop;\n"
     "uniform vec3 u_envHorizon;\n"
     "uniform vec3 u_eye;\n"
@@ -258,7 +259,8 @@ static const char* kFS3 =
     "    float ao = v_ao;\n"
     "    if (u_hasAo > 0.5) ao *= mix(1.0, texture2D(u_aoTex, sub(u_aoRect)).r, u_aoStrength);\n"
     // Ambiente: difusa; no PBR, metais refletem o ambiente com a própria cor (menos quanto mais ásperos).
-    "    vec3 outc = albedo * u_ambient * ao;\n"
+    "    vec3 amb = mix(u_ambientGround, u_ambient, clamp(n.z * 0.5 + 0.5, 0.0, 1.0));\n"    // luz do céu em cima, do chão embaixo
+    "    vec3 outc = albedo * amb * ao;\n"
     "    if (u_pbr > 0.5) {\n"
     "      vec3 F0 = mix(vec3(0.04), albedo, metal);\n"
     "      vec3 r = reflect(-v, n);\n"
@@ -268,7 +270,7 @@ static const char* kFS3 =
     // Mapa de ambiente: reflexo da cena; quanto mais áspero, mais borrado (nível de mip maior).
     "      if (u_useEnv > 0.5) env = textureCube(u_env, r, rough * 7.0).rgb;\n"
     "#endif\n"
-    "      outc = (u_ambient * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough)) * ao;\n"    // Vidro/água: nos ângulos rasantes reflete mais e fica menos transparente (Fresnel).
+    "      outc = (amb * albedo * (1.0 - metal) + env * F0 * (1.0 - 0.5 * rough)) * ao;\n"    // Vidro/água: nos ângulos rasantes reflete mais e fica menos transparente (Fresnel).
     "      if (u_blend > 0.5) {\n"
     "        float fr = pow(1.0 - max(dot(n, v), 0.0), 5.0);\n"
     "        alpha = clamp(alpha + (1.0 - alpha) * mix(0.04, 1.0, fr) * (1.0 - rough), 0.0, 1.0);\n"    "        outc = mix(outc, env * ao, fr * (1.0 - rough));\n"
@@ -901,6 +903,10 @@ void GLRenderer::renderList3D(const DrawList3D& list, int w, int h) {
     glUniform3f(glGetUniformLocation(program3d_, "u_sunDir"), L.sunDir.x, L.sunDir.y, L.sunDir.z);
     glUniform3f(glGetUniformLocation(program3d_, "u_sunColor"), L.sun.r, L.sun.g, L.sun.b);
     glUniform3f(glGetUniformLocation(program3d_, "u_ambient"), L.ambient.r, L.ambient.g, L.ambient.b);
+    {
+        const Color& g = L.ambientGround.r < 0 ? L.ambient : L.ambientGround;
+        glUniform3f(glGetUniformLocation(program3d_, "u_ambientGround"), g.r, g.g, g.b);
+    }
     glUniform3f(glGetUniformLocation(program3d_, "u_eye"), L.eye.x, L.eye.y, L.eye.z);
     // Reflexo dos metais: o céu (ou, sem céu, a luz ambiente um pouco mais forte).
     {

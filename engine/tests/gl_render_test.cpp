@@ -1143,6 +1143,19 @@ int main(int argc, char** argv) {
         const uint8_t* e0 = px(base, 590, 360), *e1 = px(bloom, 590, 360);
         bool bloomOk = e1[0] + e1[1] + e1[2] > e0[0] + e0[1] + e0[2] + 20;
         std::printf("brilho: borda %d -> %d\n", e0[0] + e0[1] + e0[2], e1[0] + e1[1] + e1[2]);
+        // Raios de sol: o sol sobre um ponto bem claro da imagem; um pixel escuro perto dele fica mais claro.
+        bool raysOk = false;
+        {
+            int sx = 660, sy = 360, dx = 590, dy = 360;   // sol no meio do quadrado branco; pixel logo fora dele
+            if (sx >= 0 && dx >= 0) {
+                std::vector<uint8_t> rays;
+                PostFx gr; gr.godRays = 1; gr.sunX = (sx + 0.5f) / W; gr.sunY = 1.f - (sy + 0.5f) / H;
+                renderWith(gr, noL, rays);
+                const uint8_t* a0 = px(base, dx, dy), *a1 = px(rays, dx, dy);
+                raysOk = a1[0] + a1[1] + a1[2] > a0[0] + a0[1] + a0[2] + 15;
+                std::printf("raios de sol: perto do claro %d -> %d\n", a0[0] + a0[1] + a0[2], a1[0] + a1[1] + a1[2]);
+            } else std::printf("raios de sol: sem ponto claro na imagem\n");
+        }
         Lighting2D L; L.enabled = true; L.ambient = Color(0.1f, 0.1f, 0.1f, 1);
         Light2D one; one.x = 200; one.y = 175; one.radius = 160; one.color = Color(1, 1, 1, 1);
         L.lights.push_back(one);
@@ -1213,6 +1226,8 @@ int main(int argc, char** argv) {
             ed.startPlay("", e2);
             ed.play()->post.vignette = 0.8f;
             ed.play()->post.bloom = 1;
+            ed.play()->light3d.hemisphere = true;
+            ed.play()->light3d.godRays = 0.7f;
             ed.play()->setPostFx("sepia", 1, 0.5f);
             for (int i = 0; i < 40; ++i) ed.play()->update(1.f / 60);
             DrawList3D d3;
@@ -1227,7 +1242,7 @@ int main(int argc, char** argv) {
                    && glGetError() == GL_NO_ERROR;
             std::printf("3D com sépia, vinheta e brilho: centro %d,%d,%d, canto %d,%d,%d\n", m[0], m[1], m[2], corner[0], corner[1], corner[2]);
         }
-        okp = grayOk && bloomOk && lightOk && userOk && badOk && ok3d && shadowOk && fxOk && blocksOk && glGetError() == GL_NO_ERROR;
+        okp = grayOk && bloomOk && raysOk && lightOk && userOk && badOk && ok3d && shadowOk && fxOk && blocksOk && glGetError() == GL_NO_ERROR;
         std::printf("%s Efeitos de tela, luzes 2D e shader do usuário\n", okp ? "[ok]   " : "[FALHA]");
         ok = ok && okp;
     }

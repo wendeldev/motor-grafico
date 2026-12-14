@@ -474,14 +474,41 @@ void buildSkillFx3D(const World& w, const View3D& view, DrawList3D& out) {
     }
 }
 
+// Marcas no chão: quadrados deitados logo acima do chão, girados, com a imagem ou uma mancha redonda.
+void buildDecals3D(const World& w, DrawList3D& out) {
+    if (w.decals.empty()) return;
+    Material3D blend;
+    int blob = out.texture(kBuiltinShadow);
+    for (const World::Decal& d : w.decals) {
+        float z = w.cellTopAt(d.x, d.y) + 0.8f;
+        float r = d.size * 0.5f, a = d.rot * 3.14159265f / 180.f, ca = std::cos(a) * r, sa = std::sin(a) * r;
+        float fade = d.maxLife > 0 ? clampf(d.life / std::min(1.f, d.maxLife), 0.f, 1.f) : 1.f;
+        Color col(d.color.r, d.color.g, d.color.b, d.color.a * fade);
+        int tex = sheetTex(w, out, d.sheet);
+        float u0 = 0, v0 = 0, u1 = 1, v1 = 1;
+        if (tex >= 0) frameUV(w.sheets[(size_t)d.sheet], d.frame, u0, v0, u1, v1);
+        else tex = blob;
+        auto P = [&](float dx, float dy) { return World::to3D(d.x + dx, d.y + dy, z); };
+        out.quad(tex, true, P(-ca + sa, -sa - ca), P(ca + sa, sa - ca), P(ca - sa, sa + ca), P(-ca - sa, -sa + ca), u0, v0, u1, v1,
+                 col, Vec3(0, 0, 1), false, false, nullptr, &blend);
+    }
+}
+
 void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& out) {
     Vec3 right = view.right;
     right.z = 0;
     right = right.normalized();
     int shadowTex = -1;
+    const float maxD = w.light3d.drawDistance * w.tileSize;
+    const Vec3 tgt = view.target;
     for (const Instance& in : w.instances) {
         if (in.layer != layerIdx || in.dead) continue;
         const TypeRT& t = w.types[(size_t)in.type];
+        if (maxD > 0) {   // distância de desenho: longe do centro da câmera não é montado
+            Vec3 p = World::to3D(in.x, in.y, 0);
+            float dx = p.x - tgt.x, dy = p.y - tgt.y;
+            if (dx * dx + dy * dy > maxD * maxD) continue;
+        }
         float a = (in.invuln > 0 && ((int)(w.time * 16) & 1)) ? 0.35f : 1.f;
         a *= clampf(in.alpha, 0.f, 1.f);
         if (t.invisible) {
@@ -490,7 +517,7 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         }
         if (a <= 0.001f) continue;
         // Quem se move tem altura própria (pulo, queda); objetos parados ficam sobre o que há na célula.
-        bool mover = t.moves();
+        bool mover = t.moves() || t.physics;   // física 3D: altura própria (cai, quica)
         float gz = mover ? w.groundUnder(in.box(t), in.z) : w.cellTopAt(in.x, in.y);
         float baseZ = mover ? in.z : gz + in.z;
         float above = baseZ - gz;
@@ -659,6 +686,16 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     lt.sunDir = Vec3(std::cos(pitch) * std::sin(yaw), std::cos(pitch) * std::cos(yaw), std::sin(pitch)).normalized();
     lt.sun = Color(L.sunColor.r * L.sunIntensity, L.sunColor.g * L.sunIntensity, L.sunColor.b * L.sunIntensity, 1);
     lt.ambient = Color(L.ambientColor.r * L.ambient, L.ambientColor.g * L.ambient, L.ambientColor.b * L.ambient, 1);
+    lt.ambientGround = Color(-1, -1, -1, 1);   // sem luz do chão: igual à ambiente
+    if (L.hemisphere) {
+        // Céu: a cor do topo do céu (ou a do ambiente) por cima; chão: a cor escolhida, mais fraca, por baixo.
+        Color top = L.sky ? L.skyTop : L.ambientColor;
+        float k = L.ambient * 1.15f;
+        lt.ambient = Color((top.r * 0.5f + L.ambientColor.r * 0.5f) * k, (top.g * 0.5f + L.ambientColor.g * 0.5f) * k,
+                           (top.b * 0.5f + L.ambientColor.b * 0.5f) * k, 1);
+        lt.ambientGround = Color(L.groundColor.r * L.ambient * 0.75f, L.groundColor.g * L.ambient * 0.75f,
+                                 L.groundColor.b * L.ambient * 0.75f, 1);
+    }
     const int quality = graphicsQuality();
     lt.shadows = L.shadows && L.sunIntensity > 0 && quality >= 1;
     lt.refraction = quality >= 1;
@@ -678,6 +715,22 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
         else lt.horizonY = -1.f;
     }
     lt.reflections = L.reflections && quality >= 2;
+    // Raios de sol: só com o sol na frente da câmera (perto da tela) e na qualidade média ou alta.
+    out.post.godRays = 0;
+    if (L.godRays > 0 && quality >= 1 && L.sunIntensity > 0) {
+        float sx, sy, dd;
+        if (view.toScreen(view.eye + lt.sunDir * 1e5f, sx, sy, dd)) {
+            float ux = sx / (float)view.vw, uy = 1.f - sy / (float)view.vh;
+            float out_ = std::max(std::max(-ux, ux - 1.f), std::max(-uy, uy - 1.f));   // quanto passa da borda
+            float k = 1.f - clampf(out_ / 0.8f, 0.f, 1.f);
+            if (k > 0) {
+                out.post.godRays = L.godRays * k;
+                out.post.sunX = ux;
+                out.post.sunY = uy;
+                out.post.sunColor = L.sunColor;
+            }
+        }
+    }
     lt.probe = view.target + Vec3(0, 0, 1.5f * w.tileSize);   // altura de quem anda pela fase
     lt.fogStart = L.fogStart * w.tileSize;
     lt.fogEnd = L.fogEnd * w.tileSize;
@@ -732,7 +785,11 @@ void buildScene3D(const World& w, const View3D& view, DrawList3D& out) {
     for (const Batch3D& b : sc.batches) out.appendCopy(b);
     for (size_t i = 0; i < w.layers.size(); ++i) {
         const LayerRT& l = w.layers[i];
-        if (l.visible && l.kind == LayerKind::Objects) buildObjects(w, view, (int)i, out);
+        if (l.visible && l.kind == LayerKind::Objects) {
+            int pi = w.playerIndex();
+            if ((pi >= 0 && w.instances[(size_t)pi].layer == (int)i) || (pi < 0 && (int)i == 0)) buildDecals3D(w, out);
+            buildObjects(w, view, (int)i, out);
+        }
     }
     // Partículas: quadrados virados para a câmera (chuva: riscos em pé), translúcidas, sem luz.
     if (!w.particles.empty()) {

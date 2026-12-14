@@ -209,6 +209,27 @@ public class ScenesDialog extends EditDialog {
                     ObjectTypesDialog.setter(li, "fogStart")));
             into.addView(Ui.stepper(ctx, "Neblina: fim (tiles; 0 = sem)", li.optDouble("fogEnd", 0), 0, 500, 1,
                     ObjectTypesDialog.setter(li, "fogEnd")));
+            // Luz do céu e do chão, raios de sol e distância de desenho.
+            into.addView(Ui.check(ctx, "Luz do céu e do chão (em cima recebe a cor do céu; embaixo, a do chão)",
+                    li.optBoolean("hemisphere", false), new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(li, "hemisphere", v);
+                        }
+                    }));
+            into.addView(Ui.textField(ctx, "Cor da luz que vem do chão (#rrggbb)", li.optString("groundColor", "#8c7359"),
+                    new Ui.Callback<String>() {
+                        @Override
+                        public void on(String v) {
+                            Proj.put(li, "groundColor", v.trim());
+                        }
+                    }));
+            into.addView(Ui.stepper(ctx, "Raios de sol (feixes de luz quando o sol aparece; 0 = sem)", li.optDouble("godRays", 0),
+                    0, 1, 0.1, ObjectTypesDialog.setter(li, "godRays")));
+            into.addView(Ui.stepper(ctx, "Distância de desenho (tiles; objetos mais longe não aparecem; 0 = sem limite)",
+                    li.optDouble("drawDistance", 0), 0, 500, 1, ObjectTypesDialog.setter(li, "drawDistance")));
+            into.addView(Ui.hint(ctx, "Dica: com distância de desenho, use neblina terminando perto dela para os objetos "
+                    + "não 'surgirem' do nada. Fases grandes ficam bem mais leves."));
         }
         into.addView(Ui.hint(ctx, "Isométrica: use tilesets com o losango na base do quadro (quadro com o dobro da "
                 + "largura do tile) e o modelo 'Personagem visto de cima'. Física e colisões continuam na grade normal."));

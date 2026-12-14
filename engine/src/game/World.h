@@ -622,6 +622,11 @@ public:
         bool sky = true;
         Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
         float fogStart = 0, fogEnd = 0;  // em tiles; end <= start = sem neblina
+        // Luz do céu e do chão (hemisférica): o que está virado para cima recebe a cor do céu; para baixo, a do chão.
+        bool hemisphere = false;
+        Color groundColor{0.55f, 0.45f, 0.35f, 1};
+        float godRays = 0;               // 0..1: raios de sol atravessando a cena (pós-processamento)
+        float drawDistance = 0;          // tiles; objetos mais longe da câmera não são desenhados (0 = sem limite)
     } light3d;
     static Vec3 to3D(float x, float y, float z) { return Vec3(x, -y, z); }
     // Alturas do chão em 3D (px): topo de cada célula (maior topo entre as camadas de tiles) e topo/base
@@ -799,6 +804,11 @@ public:
     std::vector<SkillDef> skills;
     std::map<std::string, float> skillCd;     // recarga restante (s) por poder
     std::vector<SkillFx> skillFx;
+    // Marcas no chão (decalques): manchas, queimados, pegadas, buracos de tiro. Ficam por baixo dos objetos.
+    struct Decal { float x = 0, y = 0, size = 32, life = 0, maxLife = 0, rot = 0; Color color{1, 1, 1, 1}; int sheet = -1, frame = 0; };
+    std::vector<Decal> decals;
+    static constexpr size_t kMaxDecals = 128;
+    void addDecal(float x, float y, float size, Color c, float seconds, int sheet = -1, int frame = 0);
     float shieldTime = 0, furyTime = 0, furyMul = 1;
     const SkillDef* skillInSlot(int slot) const;   // slot 0..5 (classe atual, ou os aprendidos no modo escolhas)
     const SkillDef* skillById(const std::string& id) const;
@@ -967,6 +977,7 @@ private:
     bool anyPhysics_ = false;
     std::map<int, std::pair<phys::V2, float>> jointImpulse_;   // warm starting das juntas (por uid)
     void updatePhysics(float dt);
+    void updatePhysics3D(float dt);
 public:
     int physicsContacts() const { return phys_.contactCount(); }
 private:

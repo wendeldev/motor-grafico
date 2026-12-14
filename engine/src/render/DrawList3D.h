@@ -69,6 +69,7 @@ struct Lighting3D {
     Vec3 sunDir{0.4f, -0.5f, 0.75f};   // direção PARA o sol (normalizada)
     Color sun{0.65f, 0.62f, 0.58f, 1};
     Color ambient{0.5f, 0.52f, 0.58f, 1};
+    Color ambientGround{-1, -1, -1, 1};   // luz que vem de baixo (luz do céu/chão); r < 0 = igual à ambiente
     bool shadows = true;
     Mat4 lightViewProj = Mat4::identity();   // câmera do sol (mapa de sombras)
     Vec3 eye;                                // posição da câmera (luz dos dois lados)

@@ -187,7 +187,8 @@ Json buildCatalog() {
                   pNum("speed", "Velocidade", 50, 1, 2000, 5)}));
     b.push(entry("physics", "Corpo físico", "pronto",
                  "Física de verdade: cai, rola, tomba, quica e empilha. O herói empurra e sobe; caixas pesadas são mais "
-                 "difíceis de empurrar. Juntas (dobradiça, corda, mola) ficam no painel do objeto colocado. Fases 2D.",
+                 "difíceis de empurrar. Juntas (dobradiça, corda, mola) ficam no painel do objeto colocado (2D). "
+                 "Em fases 3D: física simples (cai, quica, rola, bate nas paredes e é empurrado; sem juntas).",
                  {pChoice("shape", "Forma", {{"box", "Caixa"}, {"circle", "Bola"}}, "box"),
                   pNum("density", "Peso", 1, 0.05, 100, 0.25),
                   pNum("friction", "Atrito (escorrega menos)", 0.5, 0, 2, 0.1),
@@ -464,6 +465,15 @@ Json buildCatalog() {
                  {pRef("timeline", "Linha do tempo", "timeline"), pTarget()}));
     a.push(entry("stopTimeline", "Parar linha do tempo", "pronto", "Para a linha do tempo (nenhuma = todas).",
                  {pRef("timeline", "Linha do tempo", "timeline")}));
+    a.push(entry("leaveMark", "Deixar marca no chão", "pronto",
+                 "Deixa uma marca onde o objeto está: mancha, queimado, pegada, buraco de tiro (imagem opcional). "
+                 "Tempo 0 = fica para sempre (no máximo 128 marcas; as mais antigas saem).",
+                 {pTarget(), pRef("image", "Imagem (vazio = mancha redonda)", "sheet"),
+                  pChoice("color", "Cor", {{"#3a2a20", "Terra / queimado"}, {"#8a1010", "Vermelho"}, {"#202020", "Preto"},
+                                           {"#40a0ff", "Água / azul"}, {"#60ff60", "Gosma verde"}, {"#ffffff", "Sem tom (imagem original)"}},
+                          "#3a2a20"),
+                  pNum("size", "Tamanho (tiles)", 1, 0.2, 10, 0.1), pNum("opacity", "Opacidade", 0.8, 0.1, 1, 0.1),
+                  pNum("seconds", "Tempo (s; 0 = sempre)", 10, 0, 600, 1)}));
     a.push(entry("objectEffect", "Efeito no objeto", "pronto",
                  "Muda o desenho do objeto: piscar branco, tom vermelho, preto e branco, dissolver (sumindo em pedacinhos), "
                  "holograma ou negativo. Tempo 0 = fica até mudar de novo.",
@@ -482,8 +492,10 @@ Json buildCatalog() {
     a.push(entry("destroyGroup", "Remover todos do grupo", "pronto", "Ex.: remover todos os \"inimigos\" ao vencer o chefe.",
                  {pText("group", "Grupo", "inimigos")}));
     a.push(entry("physicsPush", "Empurrar / lançar (física)", "pronto",
-                 "Dá um empurrão num corpo físico (tiles por segundo; Y negativo = para cima) e, se quiser, um giro.",
+                 "Dá um empurrão num corpo físico (tiles por segundo; Y negativo = para cima) e, se quiser, um giro. "
+                 "Em 3D: Y negativo = para o alto e Z = para frente/trás no chão.",
                  {pTarget(), pNum("dx", "Empurrão X", 0, -100, 100, 1), pNum("dy", "Empurrão Y", -5, -100, 100, 1),
+                  pNum("dz", "Empurrão Z (só 3D)", 0, -100, 100, 1),
                   pNum("spin", "Giro (graus/s)", 0, -3600, 3600, 30)}));
     a.push(entry("screenEffect", "Efeito de tela", "pronto",
                  "Muda um efeito de tela com transição. Ex.: preto e branco 1 quando a vida está baixa, brilho 1,5 numa "

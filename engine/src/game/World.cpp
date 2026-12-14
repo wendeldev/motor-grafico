@@ -655,6 +655,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
     explored.clear();
     ++exploredRev;
     skillFx.clear();
+    decals.clear();
     hordeTime = 0; hordeAcc_ = 0; eliteAcc_ = 0; kills = 0; spawnUid_ = 0;
     crowdHead_.clear();
     crowdNext_.clear();
@@ -728,6 +729,10 @@ bool World::loadScene(const std::string& id, std::string& err) {
         light3d.skyHorizon = Color::fromHex(lj.getStr("skyHorizon", "#c0def9").c_str(), light3d.skyHorizon);
         light3d.fogStart = std::max(0.f, f(lj, "fogStart", 0));
         light3d.fogEnd = std::max(0.f, f(lj, "fogEnd", 0));
+        light3d.hemisphere = lj.getBool("hemisphere", false);
+        light3d.groundColor = Color::fromHex(lj.getStr("groundColor", "#8c7359").c_str(), light3d.groundColor);
+        light3d.godRays = clampf(f(lj, "godRays", 0), 0.f, 1.f);
+        light3d.drawDistance = std::max(0.f, f(lj, "drawDistance", 0));
     }
     zoom = zoomTarget = 1;
     zoomRate = 0;
@@ -842,6 +847,7 @@ bool World::loadScene(const std::string& id, std::string& err) {
         for (auto& in : instances) {
             const TypeRT& t = types[(size_t)in.type];
             if (t.moves() && !t.projectile) in.z = std::max(in.z, groundUnder(in.box(t), 1e9f));
+            else if (t.physics) in.z += groundUnder(in.box(t), 1e9f);   // física 3D: altura própria a partir do chão
         }
     }
     compileRules();
@@ -1244,10 +1250,101 @@ void World::addPrefabParts(const Json& placed) {
 
 // ------------------------------------------------------------------ física
 
+// Física 3D simples: caixas e bolas caem, quicam no chão e nos blocos, batem umas nas outras (esferas) e são
+// empurradas por quem anda (herói, inimigos). Sem giro em 3 eixos: bolas "rolam" girando no sentido do movimento.
+void World::updatePhysics3D(float dt) {
+    const float ts = (float)tileSize, grav = 900.f * ts / 32.f;
+    std::vector<int> bodies, movers;
+    for (size_t i = 0; i < instances.size(); ++i) {
+        const Instance& in = instances[i];
+        if (in.dead) continue;
+        const TypeRT& t = types[(size_t)in.type];
+        if (t.physics) bodies.push_back((int)i);
+        else if ((t.moves() || t.movingPlatform) && !t.projectile) movers.push_back((int)i);
+    }
+    if (bodies.empty()) return;
+    auto radius = [&](const TypeRT& t) { return std::max(2.f, (t.phy.circle ? std::min(t.w, t.h) : std::max(t.w, t.h)) * 0.5f); };
+    for (int bi : bodies) {
+        Instance& in = instances[(size_t)bi];
+        const TypeRT& t = types[(size_t)in.type];
+        float damp = std::max(0.f, 1.f - t.phy.damping * dt);
+        in.vx *= damp; in.vy *= damp;
+        in.vz -= grav * t.phy.gravity * dt;
+        // Andar em x e y separados: bateu num bloco, quica (perde força conforme o "quique").
+        float ox = in.x;
+        in.x += in.vx * dt;
+        if (overlapsSolid(in.box(t), false, 0, &in)) { in.x = ox; in.vx = -in.vx * t.phy.bounce; }
+        float oy = in.y;
+        in.y += in.vy * dt;
+        if (overlapsSolid(in.box(t), false, 0, &in)) { in.y = oy; in.vy = -in.vy * t.phy.bounce; }
+        in.z += in.vz * dt;
+        float g = groundUnder(in.box(t), in.z + 0.5f);
+        if (in.z <= g) {
+            in.z = g;
+            in.vz = in.vz < -60.f * ts / 32.f ? -in.vz * t.phy.bounce : 0.f;
+            in.airborne = in.vz > 0;
+            float fr = std::max(0.f, 1.f - t.phy.friction * (t.phy.circle ? 0.6f : 6.f) * dt);
+            in.vx *= fr; in.vy *= fr;
+        } else in.airborne = true;
+        float sp = std::sqrt(in.vx * in.vx + in.vy * in.vy);
+        if (t.phy.circle && !t.phy.fixedRotation) in.rot += sp * dt / radius(t) * 57.2957795f;
+        if (sp > 5) in.heading = std::atan2(in.vx, in.vy) * 57.2957795f;
+        if (in.z < -ts * 20) in.dead = true;   // caiu do mapa
+    }
+    // Corpo com corpo: esferas (centro no meio da altura); separa pela massa e troca velocidade com o "quique".
+    for (size_t a = 0; a < bodies.size(); ++a)
+        for (size_t b = a + 1; b < bodies.size(); ++b) {
+            Instance& A = instances[(size_t)bodies[a]];
+            Instance& Bn = instances[(size_t)bodies[b]];
+            const TypeRT& ta = types[(size_t)A.type];
+            const TypeRT& tb = types[(size_t)Bn.type];
+            if (!collides(A.type, Bn.type)) continue;
+            float ra = radius(ta), rb = radius(tb);
+            float dx = Bn.x - A.x, dy = Bn.y - A.y, dz = (Bn.z + tb.h * 0.5f) - (A.z + ta.h * 0.5f);
+            float d2 = dx * dx + dy * dy + dz * dz, rr = ra + rb;
+            if (d2 >= rr * rr) continue;
+            float d = std::sqrt(d2);
+            float nx = d > 1e-4f ? dx / d : 1, ny = d > 1e-4f ? dy / d : 0, nz = d > 1e-4f ? dz / d : 0;
+            float ma = std::max(0.01f, ta.phy.density * ta.w * ta.h), mb = std::max(0.01f, tb.phy.density * tb.w * tb.h);
+            float ia = 1 / ma, ib = 1 / mb, pen = rr - d;
+            A.x -= nx * pen * ia / (ia + ib); A.y -= ny * pen * ia / (ia + ib);
+            Bn.x += nx * pen * ib / (ia + ib); Bn.y += ny * pen * ib / (ia + ib);
+            if (nz > 0.3f) Bn.z = std::max(Bn.z, Bn.z + nz * pen * 0.5f);
+            else if (nz < -0.3f) A.z = std::max(A.z, A.z - nz * pen * 0.5f);
+            float vn = (Bn.vx - A.vx) * nx + (Bn.vy - A.vy) * ny + (Bn.vz - A.vz) * nz;
+            if (vn >= 0) continue;
+            float e = std::max(ta.phy.bounce, tb.phy.bounce);
+            float j = -(1 + e) * vn / (ia + ib);
+            A.vx -= j * ia * nx; A.vy -= j * ia * ny; A.vz -= j * ia * nz;
+            Bn.vx += j * ib * nx; Bn.vy += j * ib * ny; Bn.vz += j * ib * nz;
+        }
+    // Quem anda empurra (círculo no chão, se as alturas se cruzam): mais leve = vai mais longe.
+    for (int mi : movers) {
+        const Instance& m = instances[(size_t)mi];
+        const TypeRT& tm = types[(size_t)m.type];
+        float rm = std::max(tm.w, tm.h) * 0.4f;
+        for (int bi : bodies) {
+            Instance& in = instances[(size_t)bi];
+            const TypeRT& t = types[(size_t)in.type];
+            if (!collides(m.type, in.type) || in.z > m.z + tm.h || in.z + t.h < m.z) continue;
+            float dx = in.x - m.x, dy = in.y - m.y, d = std::sqrt(dx * dx + dy * dy), rr = rm + radius(t) * 0.9f;
+            if (d >= rr) continue;
+            float nx = d > 1e-4f ? dx / d : 1, ny = d > 1e-4f ? dy / d : 0;
+            float ox = in.x, oy = in.y;
+            in.x += nx * (rr - d); in.y += ny * (rr - d);
+            if (overlapsSolid(in.box(t), false, 0, &in)) { in.x = ox; in.y = oy; }
+            float k = clampf(1.5f / std::max(0.05f, t.phy.density), 0.15f, 1.2f);
+            float vm = m.vx * nx + m.vy * ny, vb = in.vx * nx + in.vy * ny;
+            if (vm * k > vb) { in.vx += (vm * k - vb) * nx; in.vy += (vm * k - vb) * ny; }
+        }
+    }
+}
+
 void World::updatePhysics(float dt) {
     anyPhysics_ = false;
     for (const TypeRT& t : types) anyPhysics_ = anyPhysics_ || t.physics;
-    if (!anyPhysics_ || is3d) return;
+    if (!anyPhysics_) return;
+    if (is3d) { updatePhysics3D(dt); return; }
     using phys::Body;
     using phys::V2;
     const float ts = (float)tileSize;
@@ -1863,6 +1960,19 @@ void World::updateSkills(float dt) {
     }
     skillFx.erase(std::remove_if(skillFx.begin(), skillFx.end(), [](const SkillFx& f) { return f.life <= 0 && f.delay <= 0; }),
                   skillFx.end());
+    // Marcas no chão com tempo: somem no fim (as sem tempo ficam até sair a mais antiga).
+    for (Decal& d : decals) if (d.maxLife > 0) d.life -= dt;
+    decals.erase(std::remove_if(decals.begin(), decals.end(), [](const Decal& d) { return d.maxLife > 0 && d.life <= 0; }), decals.end());
+}
+
+void World::addDecal(float x, float y, float size, Color c, float seconds, int sheet, int frame) {
+    if (decals.size() >= kMaxDecals) decals.erase(decals.begin());
+    Decal d;
+    d.x = x; d.y = y; d.size = std::max(2.f, size); d.color = c;
+    d.maxLife = d.life = std::max(0.f, seconds);
+    d.sheet = sheet; d.frame = frame;
+    d.rot = (float)((decals.size() * 137 + (size_t)(x * 7 + y * 13)) % 360);   // giro "aleatório" estável
+    decals.push_back(d);
 }
 
 float World::effectiveMaxHp(const Instance& in) const {
@@ -3357,6 +3467,17 @@ void World::runAction(const Json& a, int self, int other) {
         timelines.erase(std::remove_if(timelines.begin(), timelines.end(), [&](const TimelinePlay& p) {
             return id.empty() || (p.timeline >= 0 && (size_t)p.timeline < tls.size() && tls[(size_t)p.timeline].getStr("id") == id);
         }), timelines.end());
+    } else if (ty == "leaveMark") {
+        int t = target();
+        if (t >= 0) {
+            const Instance& in = instances[(size_t)t];
+            std::string img = a.getStr("image");
+            int sh = img.empty() ? -1 : sheetIndex(img);
+            Color c = Color::fromHex(a.getStr("color", "#3a2a20").c_str(), Color(0.23f, 0.16f, 0.12f, 1));
+            c.a = clampf((float)a.getNum("opacity", 0.8), 0.f, 1.f);
+            addDecal(in.x, in.y - (is3d ? 0.f : 0.f), (float)a.getNum("size", 1) * tileSize, c, (float)a.getNum("seconds", 10), sh,
+                     (int)a.getNum("frame", 0));
+        }
     } else if (ty == "objectEffect") {
         int t = target();
         if (t >= 0) {
@@ -3399,7 +3520,9 @@ void World::runAction(const Json& a, int self, int other) {
         if (t >= 0) {
             Instance& in = instances[(size_t)t];
             in.vx += (float)a.getNum("dx", 0) * tileSize;
-            in.vy += (float)a.getNum("dy", -5) * tileSize;
+            // 3D: "para cima" (dy negativo) vira pulo (altura); dz empurra para frente/trás no chão.
+            if (is3d) { in.vz -= (float)a.getNum("dy", -5) * tileSize; in.vy += (float)a.getNum("dz", 0) * tileSize; in.airborne = true; }
+            else in.vy += (float)a.getNum("dy", -5) * tileSize;
             in.angVel += (float)a.getNum("spin", 0);
         }
     } else if (ty == "screenEffect") {

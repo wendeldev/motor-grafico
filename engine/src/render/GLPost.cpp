@@ -23,8 +23,9 @@ const char* kFSUber =
     "varying vec2 v_uv;\n"
     "uniform sampler2D u_scene, u_bloom, u_light;\n"
     "uniform vec2 u_res;\n"
-    "uniform float u_time, u_bloomK, u_vignette, u_bright, u_contrast, u_sat, u_pixel, u_crt, u_aberr, u_gray, u_sepia, u_wave, u_useLight;\n"
-    "uniform vec3 u_tint;\n"
+    "uniform float u_time, u_bloomK, u_vignette, u_bright, u_contrast, u_sat, u_pixel, u_crt, u_aberr, u_gray, u_sepia, u_wave, u_useLight, u_rays;\n"
+    "uniform vec3 u_tint, u_sunCol;\n"
+    "uniform vec2 u_sun;\n"
     "vec3 samp(vec2 uv) {\n"
     "  if (u_aberr > 0.0) {\n"
     "    vec2 d = (uv - 0.5) * u_aberr * 0.012;\n"
@@ -48,6 +49,22 @@ const char* kFSUber =
     "  vec3 c = samp(uv);\n"
     "  if (u_useLight > 0.0) c *= texture2D(u_light, uv).rgb * 2.0;\n"
     "  c += texture2D(u_bloom, uv).rgb * u_bloomK;\n"
+    // Raios de sol: caminha do pixel até o sol somando o que é bem claro (céu perto do sol); o que fica na frente
+    // (montanhas, árvores) interrompe a soma e forma os "feixes".
+    "  if (u_rays > 0.0) {\n"
+    "    vec2 d = (u_sun - uv) / 24.0;\n"
+    "    vec2 p = uv;\n"
+    "    float decay = 1.0;\n"
+    "    vec3 acc = vec3(0.0);\n"
+    "    for (int i = 0; i < 24; i++) {\n"
+    "      p += d;\n"
+    "      vec3 s = texture2D(u_scene, clamp(p, 0.0, 1.0)).rgb;\n"
+    "      acc += s * max(dot(s, vec3(0.333)) - 0.68, 0.0) * 3.0 * decay;\n"
+    "      decay *= 0.95;\n"
+    "    }\n"
+    "    float near = 1.0 - smoothstep(0.0, 1.2, distance(uv, u_sun));\n"
+    "    c += acc / 24.0 * u_rays * 3.0 * u_sunCol * (0.4 + 0.6 * near);\n"
+    "  }\n"
     "  c = (c - 0.5) * u_contrast + 0.5 + u_bright;\n"
     "  float l = dot(c, vec3(0.299, 0.587, 0.114));\n"
     "  c = mix(vec3(l), c, u_sat);\n"
@@ -421,6 +438,9 @@ void GLPost::end(const PostFx& fx, const Lighting2D* lights, int w, int h) {
     U("u_sepia", fx.sepia);
     U("u_wave", fx.wave);
     U("u_useLight", light ? 1.f : 0.f);
+    U("u_rays", fx.godRays);
+    glUniform2f(glGetUniformLocation(progUber_, "u_sun"), fx.sunX, fx.sunY);
+    glUniform3f(glGetUniformLocation(progUber_, "u_sunCol"), fx.sunColor.r, fx.sunColor.g, fx.sunColor.b);
     glUniform3f(glGetUniformLocation(progUber_, "u_tint"), fx.tint.r, fx.tint.g, fx.tint.b);
     drawFullscreen();
     if (toMid) {

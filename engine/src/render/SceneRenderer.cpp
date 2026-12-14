@@ -305,6 +305,28 @@ void drawParticles(Ctx& c, int layerIdx, bool weather, float ex, float ey) {
 
 } // namespace
 
+// Marcas no chão (decalques): por baixo dos objetos da camada do jogador.
+void drawDecals(Ctx& c, float ex, float ey) {
+    const World& w = c.w;
+    float s = c.cam.scale;
+    for (const World::Decal& d : w.decals) {
+        Vec2 pp = w.project(d.x, d.y);
+        float r = d.size * 0.5f, ry = w.iso ? r * 0.5f : r;
+        float fade = d.maxLife > 0 ? clampf(d.life / std::min(1.f, d.maxLife), 0.f, 1.f) : 1.f;
+        Color col(d.color.r, d.color.g, d.color.b, d.color.a * fade);
+        float x0 = (pp.x - r - ex) * s, y0 = (pp.y - ry - ey) * s, x1 = (pp.x + r - ex) * s, y1 = (pp.y + ry - ey) * s;
+        if (offscreen(c, x0, y0, x1, y1)) continue;
+        int tex = sheetTex(c, d.sheet);
+        if (tex >= 0) {
+            const SheetRT& sh = w.sheets[(size_t)d.sheet];
+            if (d.color.r > 0.99f && d.color.g > 0.99f && d.color.b > 0.99f) col = Color(1, 1, 1, col.a);
+            addSprite(c, tex, sh, d.frame, x0, y0, x1, y1, false, col);
+        } else {
+            c.out.quads.push_back(Quad{c.out.texture(kBuiltinShadow), x0, y0, x1, y1, 0, 0, 1, 1, col});
+        }
+    }
+}
+
 // Efeitos dos poderes (animação centrada no ponto do efeito; os que acabaram somem).
 void drawSkillFx(Ctx& c, float ex, float ey) {
     const World& w = c.w;
@@ -404,6 +426,10 @@ void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, con
             case LayerKind::Tiles: drawTiles(c, l, ex, ey, alpha); break;
             case LayerKind::Image: drawImage(c, l, ex, ey, alpha); break;
             case LayerKind::Objects:
+                if (!w.decals.empty()) {
+                    int pi = w.playerIndex();
+                    if ((pi >= 0 && w.instances[(size_t)pi].layer == (int)i) || (pi < 0 && (int)i == 0)) drawDecals(c, ex, ey);
+                }
                 drawObjects(c, (int)i, l, ex, ey, alpha, opt);
                 drawParticles(c, (int)i, false, ex, ey);
                 {   // poderes: por cima da camada do jogador

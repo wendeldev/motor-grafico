@@ -5755,6 +5755,104 @@ static void testAudioAndLanguages() {
 }
 
 // Caminho curvo (passa por todos os pontos, suave) e partículas que quicam, são atraídas e soltam outro efeito.
+static void testFeatures3D() {
+    TestGame g(false);
+    Json& sc = g.p["scenes"][0];
+    sc["projection"] = "3d";
+    Json& blocks = sc["layers"][1];
+    blocks["solid"] = true; blocks["height3d"] = 1.0;
+    for (int r = 0; r < 12; ++r) blocks["tiles"][(size_t)(r * 40 + 20)] = 0;   // parede na coluna 20
+    sc["lighting"] = Json::parse(R"({"hemisphere":true,"groundColor":"#ff0000","godRays":0.8,"drawDistance":8,"sunPitch":20})");
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string box = g.add("decoration", "Caixa");
+    std::string ball = g.add("decoration", "Bola");
+    std::string far = g.add("decoration", "Longe");
+    {
+        Json b = Json::object(); b["type"] = "physics"; b["shape"] = "box"; b["bounce"] = 0.0;
+        g.behavior(box, b);
+        Json c = Json::object(); c["type"] = "physics"; c["shape"] = "circle"; c["bounce"] = 0.6;
+        g.behavior(ball, c);
+    }
+    g.place(hero, 3 * 32, 5.5 * 32);
+    int boxUid = g.place(box, 4.3 * 32, 5.5 * 32);   // logo à direita do herói
+    int ballUid = g.place(ball, 18.5 * 32, 3.5 * 32);
+    g.place(far, 38 * 32, 11 * 32);
+    // Bola começa no alto (3 tiles) e é chutada para a parede.
+    for (auto& in : sc["instances"].items()) if (in.getInt("uid") == ballUid) in["z"] = 96.0;
+    g.rule(Json::parse(R"({"type":"start"})"), {},
+           {Json::parse(R"({"type":"leaveMark","target":"player","size":2,"seconds":0,"color":"#8a1010"})")});
+    World w;
+    g.start(w);
+    CHECK(w.is3d);
+    CHECK(w.light3d.hemisphere && w.light3d.godRays > 0.7f && w.light3d.drawDistance == 8);
+    auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid) return &in; return nullptr; };
+    // Física 3D: a bola cai e quica (sobe de novo pelo menos uma vez), depois para no chão.
+    Instance* bl = byUid(ballUid);
+    CHECK(bl && bl->z > 90);
+    float prevZ = bl->z, minZ = 1e9f;
+    bool bounced = false;
+    for (int i = 0; i < 60; ++i) {
+        w.step(1.f / 60);
+        bl = byUid(ballUid);
+        if (bl->z > prevZ + 0.01f && minZ < 5) bounced = true;
+        minZ = std::min(minZ, bl->z);
+        prevZ = bl->z;
+    }
+    CHECK(bounced);
+    for (int i = 0; i < 180; ++i) w.step(1.f / 60);
+    bl = byUid(ballUid);
+    CHECK_NEAR(bl->z, 0, 0.5);
+    // Empurrão para a parede: bate e volta, sem atravessar o bloco (coluna 20).
+    bl->vx = 400;
+    float maxX = 0;
+    for (int i = 0; i < 60; ++i) { w.step(1.f / 60); maxX = std::max(maxX, byUid(ballUid)->x); }
+    CHECK(maxX < 20 * 32);
+    CHECK(byUid(ballUid)->x < maxX - 1);
+    // O herói anda para a direita e empurra a caixa.
+    float bx0 = byUid(boxUid)->x;
+    w.setInput(In_Right, true);
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    w.setInput(In_Right, false);
+    CHECK(byUid(boxUid)->x > bx0 + 20);
+    CHECK_NEAR(byUid(boxUid)->z, 0, 0.5);
+    // Marca no chão deixada pela regra de início.
+    CHECK(w.decals.size() >= 1);
+    CHECK(w.decals[0].maxLife == 0 && w.decals[0].color.r > 0.5f);
+    for (int i = 0; i < 200; ++i) w.addDecal(10, 10, 16, Color(0, 0, 0, 1), 0.5f);
+    CHECK(w.decals.size() == World::kMaxDecals);
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    CHECK(w.decals.empty());   // as de 0,5 s sumiram (e empurraram a permanente para fora: limite de 128)
+    w.addDecal(byUid(boxUid)->x, byUid(boxUid)->y, 32, Color(1, 0, 0, 1), 0);
+    // Cena 3D: luz hemisférica (chão avermelhado embaixo), raios de sol, distância de desenho e a marca.
+    View3D v = makeView3D(World::to3D(3 * 32, 5.5f * 32, 0), 90, 15, 300, 60, 640, 400);
+    DrawList3D d;
+    buildScene3D(w, v, d);
+    CHECK(d.lighting.ambientGround.r > d.lighting.ambientGround.g * 2);
+    CHECK(d.lighting.ambient.b > d.lighting.ambientGround.b + 0.2f);   // de cima: céu (azulado)
+    bool decalQuad = false;
+    for (auto& b : d.batches)
+        for (auto& vx : b.verts) if (b.translucent && vx.r > 0.9f && vx.g < 0.1f && vx.a > 0.9f) decalQuad = true;
+    CHECK(decalQuad);
+    // O objeto "Longe" (35 tiles do centro) não é montado; sem limite, é.
+    auto countVerts = [&](const DrawList3D& dl) { size_t n = 0; for (auto& b : dl.batches) n += b.verts.size(); return n; };
+    size_t withLimit = countVerts(d);
+    w.light3d.drawDistance = 0;
+    DrawList3D d2;
+    buildScene3D(w, v, d2);
+    CHECK(countVerts(d2) > withLimit);
+    // Raios de sol: sol de frente para a câmera (yaw 90 = leste; câmera olhando para o leste).
+    View3D vs = makeView3D(World::to3D(3 * 32, 5.5f * 32, 0), 90, 10, 300, 60, 640, 400);
+    DrawList3D d3;
+    w.light3d.sunYaw = 90;
+    buildScene3D(w, vs, d3);
+    std::printf("    raios: %.2f sol %.2f,%.2f\n", d3.post.godRays, d3.post.sunX, d3.post.sunY);
+    CHECK(d3.post.godRays > 0.1f);
+    w.light3d.sunYaw = 270;   // sol nas costas: sem raios
+    DrawList3D d4;
+    buildScene3D(w, vs, d4);
+    CHECK(d4.post.godRays == 0);
+}
+
 static void testCurvesAndParticles() {
     Json p = newProject("curvas");
     normalizeProject(p);
@@ -6011,6 +6109,7 @@ int main(int argc, char** argv) {
         {"Linha do tempo de animação", testTimelines},
         {"Som (canais, música, efeito) e idiomas", testAudioAndLanguages},
         {"Caminhos curvos e partículas avançadas", testCurvesAndParticles},
+        {"3D: física, marcas, luz do céu, raios, distância", testFeatures3D},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
