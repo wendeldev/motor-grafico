@@ -5712,6 +5712,43 @@ static void testTimelines() {
     CHECK(catalogEntry("actions", "playTimeline") != nullptr);
 }
 
+// Som (canais, troca de música, efeito) e idiomas (diálogos, interface, mensagens).
+static void testAudioAndLanguages() {
+    Json p = newProject("idiomas");
+    normalizeProject(p);
+    p["sounds"].push(Json::parse(R"({"id":"m2","name":"batalha","file":"sounds/batalha.ogg"})"));
+    p["translations"] = Json::parse(R"({"Olá, viajante!":{"en":"Hello, traveler!","es":"¡Hola, viajero!"},
+        "Moedas: {moedas}":{"en":"Coins: {moedas}"},"saudacao":{"pt":"Bom dia","en":"Good morning"}})");
+    p["dialogs"].push(Json::parse(R"({"id":"d1","name":"guia","lines":[{"speaker":"Guia","text":"Olá, viajante!"}]})"));
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, "/jogo", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+    w.state.globals["moedas"] = 7;
+    CHECK(w.uiText("Moedas: {moedas}") == "Moedas: 7");   // sem idioma: o original
+    w.language = "en";
+    CHECK(w.uiText("Moedas: {moedas}") == "Coins: 7");
+    CHECK(w.tr("@saudacao") == "Good morning" && w.tr("Sem tradução") == "Sem tradução");
+    w.language = "es";
+    CHECK(w.tr("Olá, viajante!") == "¡Hola, viajero!");
+    CHECK(w.tr("@saudacao") == "Bom dia");   // sem espanhol: volta para o idioma de origem
+    w.runAction(Json::parse(R"({"type":"showDialog","dialog":"d1"})"), -1, -1);
+    CHECK(w.dialogText() == "¡Hola, viajero!");
+    // Canais de volume com transição e troca suave de música.
+    w.dialog.active = false;
+    w.runAction(Json::parse(R"({"type":"setBusVolume","bus":"music","volume":0.2,"seconds":1})"), -1, -1);
+    stepN(w, 30);
+    CHECK(w.bus[1] < 0.8f && w.bus[1] > 0.4f);
+    stepN(w, 40);
+    CHECK_NEAR(w.bus[1], 0.2, 1e-4);
+    w.runAction(Json::parse(R"({"type":"changeMusic","sound":"m2","seconds":2})"), -1, -1);
+    CHECK(w.music == "/jogo/sounds/batalha.ogg" && w.musicFade == 2);
+    w.runAction(Json::parse(R"({"type":"audioEffect","effect":"cave"})"), -1, -1);
+    CHECK(w.audioEffect == "cave");
+    w.runAction(Json::parse(R"({"type":"setLanguage","language":"en"})"), -1, -1);
+    CHECK(w.language == "en");
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5919,6 +5956,7 @@ int main(int argc, char** argv) {
         {"Biblioteca grátis: jogo montado com ela", testLibraryGame},
         {"Grupos, camadas, sinais, raio, áreas e filhos", testGroupsSignalsLayers},
         {"Linha do tempo de animação", testTimelines},
+        {"Som (canais, música, efeito) e idiomas", testAudioAndLanguages},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

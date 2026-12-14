@@ -92,6 +92,60 @@ public class PlaySession {
     public static final int QUALITY_AUTO = 3;
     /** Qualidade automática da partida atual (null = nível fixo escolhido). */
     private AutoQuality auto;
+    private String lang = "";
+
+    /** Opções de quem joga: volume da música e dos efeitos, e idioma (se o jogo tiver traduções). */
+    private void showSoundOptions() {
+        final android.content.SharedPreferences sp = ctx.getSharedPreferences("motorgrafico", android.content.Context.MODE_PRIVATE);
+        android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int p = (int) (20 * dp);
+        box.setPadding(p, p / 2, p, 0);
+        final String[][] chans = {{"volMusica", "Música"}, {"volEfeitos", "Efeitos sonoros"}};
+        for (final String[] ch : chans) {
+            TextView l = new TextView(ctx);
+            l.setText(ch[1]);
+            box.addView(l);
+            android.widget.SeekBar bar = new android.widget.SeekBar(ctx);
+            bar.setMax(100);
+            bar.setProgress((int) (sp.getFloat(ch[0], 1) * 100));
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar b, int v, boolean user) {
+                    sp.edit().putFloat(ch[0], v / 100f).apply();
+                    sound.setUserVolumes(sp.getFloat("volMusica", 1), sp.getFloat("volEfeitos", 1));
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
+            });
+            box.addView(bar);
+        }
+        final JSONArray langs = GameText.languages(project);
+        if (langs.length() > 1) {
+            TextView l = new TextView(ctx);
+            l.setText("Idioma / Language");
+            l.setPadding(0, p / 2, 0, 0);
+            box.addView(l);
+            for (int i = 0; i < langs.length(); i++) {
+                final String code = langs.optString(i);
+                android.widget.Button b = new android.widget.Button(ctx);
+                b.setAllCaps(false);
+                b.setText((code.equals(lang) ? "● " : "") + GameText.label(code));
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        lang = code;
+                        GameText.choose(ctx, project, code);
+                        command("{\"cmd\":\"language\",\"language\":" + JSONObject.quote(code) + "}");
+                        hud.setLanguage(code);
+                    }
+                });
+                box.addView(b);
+            }
+        }
+        new android.app.AlertDialog.Builder(ctx).setTitle("Som e idioma").setView(box).setPositiveButton("OK", null).show();
+    }
+
     /** Telas de interface do criador (menus, lojas, placares). */
     private UiScreensView uiScreens;
     /** Depurador visual: ligado pelo editor (nunca no jogo exportado). */
@@ -323,7 +377,8 @@ public class PlaySession {
         screen.setGravity(Gravity.CENTER);
         screen.setBackgroundColor(parse(title.optString("bgColor", "#1e3a5f"), 0xFF1E3A5F));
         TextView t = new TextView(ctx);
-        t.setText(title.optString("title", project.optString("name")));
+        String tl = GameText.current(ctx, project);
+        t.setText(GameText.tr(project, tl, title.optString("title", project.optString("name"))));
         t.setTextColor(Color.WHITE);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -332,7 +387,7 @@ public class PlaySession {
         screen.addView(t);
         if (!title.optString("subtitle").isEmpty()) {
             TextView s = new TextView(ctx);
-            s.setText(title.optString("subtitle"));
+            s.setText(GameText.tr(project, tl, title.optString("subtitle")));
             s.setTextColor(0xFFDDDDDD);
             s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
             s.setGravity(Gravity.CENTER);
@@ -373,6 +428,10 @@ public class PlaySession {
         this.project = project == null ? new JSONObject() : project;
         int q = savedQuality(ctx, this.project);
         applyQuality(view, q);
+        // Volumes de quem joga e idioma (do aparelho ou escolhido antes).
+        android.content.SharedPreferences sp = ctx.getSharedPreferences("motorgrafico", android.content.Context.MODE_PRIVATE);
+        sound.setUserVolumes(sp.getFloat("volMusica", 1), sp.getFloat("volEfeitos", 1));
+        lang = GameText.current(ctx, this.project);
         fontBody = GameFonts.body(this.project, dir);
         fontTitle = GameFonts.title(this.project, dir);
         auto = q == QUALITY_AUTO ? new AutoQuality(2) : null;
@@ -380,9 +439,11 @@ public class PlaySession {
         activeSession = this;
         String err = NativeBridge.startPlay(sceneId == null ? "" : sceneId);
         if (!err.isEmpty()) return err;
+        if (!lang.isEmpty()) command("{\"cmd\":\"language\",\"language\":" + JSONObject.quote(lang) + "}");
         view.setEditorTouch(false);
         controls.setControls(project.optJSONArray("touchControls"));
         hud.setProject(project, dir);
+        hud.setLanguage(lang);
         container.addView(controls, new FrameLayout.LayoutParams(-1, -1));
         container.addView(hud, new FrameLayout.LayoutParams(-1, -1));
         uiScreens = new UiScreensView(ctx);
@@ -637,6 +698,12 @@ public class PlaySession {
                         stats.setVisibility(showStats ? View.VISIBLE : View.GONE);
                     }
                 });
+            }
+        }));
+        pauseMenu.addView(bigButton("Som e idioma", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSoundOptions();
             }
         }));
         pauseMenu.addView(bigButton("Recomeçar", new View.OnClickListener() {
@@ -977,7 +1044,9 @@ public class PlaySession {
         sound.updateLoops(g.optJSONArray("loops"));
         JSONArray vib = g.optJSONArray("vibrate");
         if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
-        sound.setMusic(g.optString("music", ""));
+        sound.setBuses(g.optJSONArray("buses"));
+        sound.setMusic(g.optString("music", ""), (float) g.optDouble("musicFade", 0));
+        sound.setEffect(g.optString("audioEffect", ""));
         JSONObject video = g.optJSONObject("video");
         if (video != null) playVideo(video.optString("file"), video.optBoolean("skippable", true));
         String err = g.optString("error", "");

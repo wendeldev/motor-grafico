@@ -424,6 +424,8 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🏁", "Tela de título e transições", "Tela inicial com Jogar/Continuar e efeitos ao trocar de fase.",
                 new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } }));
+        items.add(new Ui.MenuItem("🌍", "Idiomas", "Traduza o jogo: ele abre no idioma do celular. Coleta todos os textos sozinho.",
+                new Runnable() { @Override public void run() { new LanguagesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🕹", "Botões na tela", "Posição e tamanho dos botões de andar, pular e atacar.",
                 new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🎒", "Itens", "Objetos que o jogador guarda e equipa (espada, poção, chave...).",

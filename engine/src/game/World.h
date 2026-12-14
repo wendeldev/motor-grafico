@@ -676,6 +676,14 @@ public:
     Color bgColor;
     float viewHeight = 288;
     std::string music;  // arquivo de música da fase (relativo ao projeto)
+    // Som: canais (0 geral, 1 música, 2 efeitos) com transição, troca suave de música e efeito de ambiente na música.
+    float bus[3] = {1, 1, 1};
+    float musicFade = 0;               // segundos de troca suave (0 = corte)
+    std::string audioEffect;           // "", "cave" (eco), "hall" (salão), "muffled" (abafado)
+    void setBus(int b, float v, float seconds);
+    // Idiomas: o texto passa pela tabela de traduções do projeto (language = "pt", "en"...).
+    std::string language;
+    std::string tr(const std::string& text) const;
     Camera2D camera;
 
     // ---- estado de jogo (persiste entre fases)
@@ -935,6 +943,8 @@ private:
     mutable const Instance* pcData_ = nullptr;
     mutable size_t pcSize_ = (size_t)-1;
     mutable int pcIdx_ = -1;
+    struct BusFade { int bus; float from, to, t, dur; };
+    std::vector<BusFade> busFades_;
     std::vector<std::pair<std::string, int>> signalQueue_;
     std::set<uint64_t> areaInside_;   // (regra, jogador, área) que estavam se tocando no passo anterior
     phys::World phys_;                 // física (só existe se algum tipo da fase tem Corpo físico)

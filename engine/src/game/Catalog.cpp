@@ -438,6 +438,20 @@ Json buildCatalog() {
     a.push(entry("playVideo", "Tocar vídeo", "pronto",
                  "Toca um vídeo em tela cheia (abertura, cena, final). O jogo espera o vídeo acabar. Importe em Arte → Vídeos.",
                  {pRef("video", "Vídeo", "video"), pBool("skippable", "Pode pular", true)}));
+    a.push(entry("setBusVolume", "Volume do canal de som", "pronto",
+                 "Muda o volume da música, dos efeitos ou de tudo, com transição (ex.: abaixar a música num diálogo).",
+                 {pChoice("bus", "Canal", {{"music", "Música"}, {"sfx", "Efeitos sonoros"}, {"master", "Tudo"}}, "music"),
+                  pNum("volume", "Volume (0 a 1)", 0.4, 0, 1, 0.1), pNum("seconds", "Transição (s)", 0.5, 0, 30, 0.1)}));
+    a.push(entry("changeMusic", "Trocar música (suave)", "pronto",
+                 "A música atual some enquanto a nova entra (ex.: exploração → batalha). Nenhuma = silêncio.",
+                 {pRef("sound", "Música", "sound"), pNum("seconds", "Tempo da troca (s)", 1.5, 0, 20, 0.5)}));
+    a.push(entry("audioEffect", "Efeito de ambiente no som", "pronto",
+                 "Eco de caverna, salão grande ou som abafado (debaixo d'água). Vale para a música.",
+                 {pChoice("effect", "Efeito", {{"none", "Nenhum"}, {"cave", "Caverna (eco)"}, {"hall", "Salão grande"},
+                                               {"muffled", "Abafado (debaixo d'água)"}}, "cave")}));
+    a.push(entry("setLanguage", "Trocar idioma", "pronto", "Troca o idioma dos textos (tabela em Jogo → Idiomas).",
+                 {pChoice("language", "Idioma", {{"pt", "Português"}, {"en", "Inglês"}, {"es", "Espanhol"}, {"fr", "Francês"},
+                                                 {"de", "Alemão"}, {"it", "Italiano"}, {"ja", "Japonês"}}, "en")}));
     a.push(entry("playTimeline", "Tocar linha do tempo", "pronto",
                  "Toca uma animação de Jogo → Linhas do tempo no objeto (mover, girar, crescer, sumir, zoom, ações no tempo certo).",
                  {pRef("timeline", "Linha do tempo", "timeline"), pTarget()}));

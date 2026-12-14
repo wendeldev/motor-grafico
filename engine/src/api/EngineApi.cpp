@@ -162,6 +162,11 @@ std::string EngineApi::pollGame() {
     r["scene"] = w->sceneId;
     r["sceneName"] = w->sceneName;
     r["music"] = w->music;
+    r["musicFade"] = w->musicFade;
+    r["audioEffect"] = w->audioEffect;
+    Json buses = Json::array();
+    for (float b : w->bus) buses.push(std::round(b * 1000) / 1000);
+    r["buses"] = buses;
     r["error"] = w->lastError;
     // Shader de tela com erro: mostra para quem está criando o jogo (a cena continua aparecendo sem ele).
     if (w->lastError.empty() && !gl_.shaderError().empty() && !w->post.shaderCode.empty())
@@ -428,7 +433,7 @@ std::string EngineApi::pollGame() {
         std::snprintf(hex, sizeof hex, "#%02x%02x%02x", (int)(w->fadeColor.r * 255), (int)(w->fadeColor.g * 255), (int)(w->fadeColor.b * 255));
         r["fadeColor"] = std::string(hex);
     }
-    r["endedText"] = w->endedText;
+    r["endedText"] = w->tr(w->endedText);
     {   // Minimapa: posição das marcas em células (a grade vem do comando "minimap").
         Json mm = Json::object();
         mm["scene"] = w->sceneId;
@@ -463,7 +468,7 @@ std::string EngineApi::pollGame() {
         r["transition"] = tj;
     }
     Json msgs = Json::array();
-    for (auto& m : w->messages) msgs.push(m.text);
+    for (auto& m : w->messages) msgs.push(w->tr(m.text));
     r["messages"] = msgs;
     Json snd = Json::array();
     for (auto& s : w->soundQueue) {
@@ -515,6 +520,7 @@ std::string EngineApi::gameCommand(const std::string& json) {
     World* w = editor_.play();
     if (!w) { r["ok"] = false; return r.dump(); }
     if (cmd == "pause") w->paused = c.getBool("on", true);
+    else if (cmd == "language") w->language = c.getStr("language");
     else if (cmd == "uiAction") r["ok"] = w->runUiButton(c.getStr("screen"), c.getInt("widget", -1));
     else if (cmd == "debugStep") { if (w->paused) w->step(1.f / 60); }   // pausado: avança um quadro
     else if (cmd == "debugSpeed") w->debugSpeed = clampf((float)c.getNum("speed", 1), 0.05f, 4.f);

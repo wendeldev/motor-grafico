@@ -913,6 +913,29 @@ void World::skeletonPose(const Instance& in, std::vector<BonePose>& out) const {
     }
 }
 
+// ------------------------------------------------------------------ som e idiomas
+
+void World::setBus(int b, float v, float seconds) {
+    if (b < 0 || b > 2) return;
+    v = clampf(v, 0.f, 1.f);
+    busFades_.erase(std::remove_if(busFades_.begin(), busFades_.end(), [&](const BusFade& f) { return f.bus == b; }),
+                    busFades_.end());
+    if (seconds <= 0.001f) { bus[b] = v; return; }
+    busFades_.push_back(BusFade{b, bus[b], v, 0, seconds});
+}
+
+std::string World::tr(const std::string& text) const {
+    if (text.empty() || language.empty() || !proj_) return text;
+    const Json& t = proj_->get("translations");
+    if (!t.isObject()) return text;
+    // Pela chave (texto "@chave") ou pelo próprio texto no idioma de origem.
+    std::string key = text[0] == '@' ? text.substr(1) : text;
+    const Json& e = t.get(key);
+    if (!e.isObject()) return text;
+    std::string v = e.getStr(language);
+    return v.empty() ? (text[0] == '@' ? e.getStr(proj_->get("settings").getStr("sourceLanguage", "pt"), key) : text) : v;
+}
+
 // ------------------------------------------------------------------ linhas do tempo
 
 int easeFromName(const std::string& n);
@@ -1109,7 +1132,8 @@ bool World::runUiButton(const std::string& screen, int widget) {
     return true;
 }
 
-std::string World::uiText(const std::string& text) const {
+std::string World::uiText(const std::string& raw) const {
+    const std::string text = tr(raw);
     std::string out;
     for (size_t i = 0; i < text.size(); ++i) {
         size_t close = text[i] == '{' ? text.find('}', i) : std::string::npos;
@@ -3264,6 +3288,18 @@ void World::runAction(const Json& a, int self, int other) {
         zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
         float secs = (float)a.getNum("seconds", 0.5);
         zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
+    } else if (ty == "setBusVolume") {
+        std::string b = a.getStr("bus", "music");
+        setBus(b == "master" ? 0 : b == "sfx" ? 2 : 1, (float)a.getNum("volume", 1), (float)a.getNum("seconds", 0.5));
+    } else if (ty == "changeMusic") {
+        const Json* m = findById(proj_->get("sounds"), a.getStr("sound"));
+        music = m && !m->getStr("file").empty() ? joinPath(dir_, m->getStr("file")) : std::string();
+        musicFade = (float)std::max(0.0, a.getNum("seconds", 1.5));
+    } else if (ty == "audioEffect") {
+        audioEffect = a.getStr("effect", "");
+        if (audioEffect == "none") audioEffect.clear();
+    } else if (ty == "setLanguage") {
+        language = a.getStr("language", "pt");
     } else if (ty == "playTimeline") {
         playTimeline(a.getStr("timeline"), target(), self);
     } else if (ty == "stopTimeline") {
@@ -4170,13 +4206,13 @@ bool World::dialogLastLine() const {
 std::string World::dialogSpeaker() const {
     const Json* d = dialogJson();
     if (!d || dialog.line < 0 || dialog.line >= (int)d->get("lines").size()) return "";
-    return interpolate(d->get("lines")[(size_t)dialog.line].getStr("speaker"));
+    return interpolate(tr(d->get("lines")[(size_t)dialog.line].getStr("speaker")));
 }
 
 std::string World::dialogText() const {
     const Json* d = dialogJson();
     if (!d || dialog.line < 0 || dialog.line >= (int)d->get("lines").size()) return "";
-    return interpolate(d->get("lines")[(size_t)dialog.line].getStr("text"));
+    return interpolate(tr(d->get("lines")[(size_t)dialog.line].getStr("text")));
 }
 
 std::vector<std::string> World::dialogChoiceTexts() const {
@@ -4186,7 +4222,7 @@ std::vector<std::string> World::dialogChoiceTexts() const {
     const Json& ch = dialog.legacyChoices ? d->get("choices") : d->get("lines")[(size_t)dialog.line].get("choices");
     for (int k : dialog.choices) {
         const Json& c = ch[(size_t)k];
-        out.push_back(interpolate(c.isObject() ? c.getStr("text") : c.str()));
+        out.push_back(interpolate(tr(c.isObject() ? c.getStr("text") : c.str())));
     }
     return out;
 }
@@ -4384,6 +4420,14 @@ void World::step(float dt) {
     forgetPlayerIndex();
     time += dt;
     updatePostFx(dt);
+    for (size_t k = 0; k < busFades_.size();) {   // canais de volume com transição
+        BusFade& f = busFades_[k];
+        f.t += dt;
+        float u = f.dur > 0 ? clampf(f.t / f.dur, 0.f, 1.f) : 1.f;
+        bus[f.bus] = f.from + (f.to - f.from) * u;
+        if (u >= 1) busFades_.erase(busFades_.begin() + (long)k);
+        else ++k;
+    }
     if (rpg.enabled) {
         float maxMp = rpgStats().maxMp;
         if (state.mp < 0) state.mp = maxMp;

@@ -62,6 +62,13 @@ public class HudView extends View {
         return e == null ? defaultElements() : e;
     }
 
+    private String lang = "";
+
+    public void setLanguage(String l) {
+        lang = l == null ? "" : l;
+        invalidate();
+    }
+
     public void setProject(JSONObject project, String dir) {
         this.project = project;
         this.dir = dir;
@@ -321,7 +328,7 @@ public class HudView extends View {
                 return out;
             }
             default:
-                return new String[]{e.optString("text")};
+                return new String[]{GameText.tr(project, lang, e.optString("text"))};
         }
     }
 
