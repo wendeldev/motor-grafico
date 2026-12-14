@@ -337,6 +337,17 @@ public class ObjectTypesDialog extends EditDialog {
     }
 
     /** Grupos (usados nas regras como "grupo:nome") e camadas de colisão (quem bate em quem). */
+    private static boolean isControlledPlayer(JSONObject t) {
+        JSONArray bs = t.optJSONArray("behaviors");
+        for (int i = 0; bs != null && i < bs.length(); i++) {
+            JSONObject b = bs.optJSONObject(i);
+            if (b == null) continue;
+            String ty = b.optString("type");
+            if ((ty.equals("platformer") || ty.equals("topdown")) && b.optBoolean("controlled", true)) return true;
+        }
+        return false;
+    }
+
     private void buildGroupsAndLayers(final JSONObject t, LinearLayout into) {
         JSONArray gs = t.optJSONArray("groups");
         StringBuilder sb = new StringBuilder();
@@ -350,6 +361,17 @@ public class ObjectTypesDialog extends EditDialog {
             }
         }));
         into.addView(Ui.hint(ctx, "Ex.: inimigos, coletáveis. Nas regras, \"grupo: inimigos\" vale para todos desse grupo."));
+        if (isControlledPlayer(t)) {
+            into.addView(Ui.check(ctx, "👥 Jogador 2 (segundo controle / metade direita da tela)", t.optBoolean("player2"),
+                    new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(t, "player2", v);
+                        }
+                    }));
+            into.addView(Ui.hint(ctx, "Coloque os dois personagens na fase. A câmera fica no meio deles. Em Botões na tela → "
+                    + "\"Botões para 2 jogadores\" divide a tela; com dois controles bluetooth, o segundo comanda o jogador 2."));
+        }
         into.addView(Ui.check(ctx, "Piscar branco ao levar dano", t.optBoolean("flashOnHit", true), new Ui.Callback<Boolean>() {
             @Override
             public void on(Boolean v) {

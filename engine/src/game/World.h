@@ -287,6 +287,7 @@ struct TypeRT {
     std::string hurtSound, deathSound, attackSound, pickupSound;
     // Corpo físico (caixas que giram, bolas): o motor de física move o objeto (Physics.cpp).
     std::vector<std::string> groups;   // grupos do tipo (ex.: "inimigos", "coletáveis")
+    bool player2 = false;           // controlado pelo jogador 2 (segundo controle) no modo de 2 jogadores
     uint32_t colLayer = 1, colMask = 0xFFFFFFFFu;   // camadas de colisão: em qual está e com quais colide
     int skeleton = -1;               // animação por ossos (índice em World::skeletons); -1 = sprite normal
     int skelAnims[16];               // animação do esqueleto por estado (-1 = a de "parado")
@@ -776,6 +777,7 @@ public:
     int layerIndex(const std::string& id) const;
     Instance* findInstance(int uid);
     int playerIndex() const;
+    int player2Index() const;   // jogador 2 vivo (-1 = nenhum)
     // Efeitos de tela (pós-processamento) e luzes 2D da fase atual; as regras mudam com transição.
     PostFx post;
     Lighting2D lighting2d;   // só "enabled" e "ambient"; as luzes vêm dos objetos com o comportamento Luz
@@ -931,6 +933,13 @@ private:
     std::vector<int> deathQueue_;
     bool held_[In_Count] = {};
     float axisX_ = 0, axisY_ = 0;
+    // Jogador 2: entradas próprias (setInput com input + 100). Trocadas com as do jogador 1 enquanto o objeto dele anda.
+    bool held2_[In_Count] = {}, pressed2_[In_Count] = {}, pressedLatch2_[In_Count] = {};
+    float axis2X_ = 0, axis2Y_ = 0;
+    void swapP2Inputs() {
+        for (int i = 0; i < In_Count; ++i) { std::swap(held_[i], held2_[i]); std::swap(pressed_[i], pressed2_[i]); }
+        std::swap(axisX_, axis2X_); std::swap(axisY_, axis2Y_);
+    }
     // Direção apertada: botão digital ou analógico inclinado mais da metade naquela direção.
     bool dirHeld(int input) const;
     // Analógico ativo: intensidade já sem a zona morta (0..1) e direção normalizada.

@@ -24,6 +24,9 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import java.io.File;
 
 /**
@@ -83,7 +86,42 @@ public class PlaySession {
             NativeBridge.setAxis(x, y);
         }
     });
+    // Segundo controle bluetooth = jogador 2 (quando o jogo tem um personagem marcado "Jogador 2").
+    private final Map<String, Boolean> p2Dirs = new HashMap<>();
+    private final InputMapper pad2 = new InputMapper(new InputMapper.Sink() {
+        @Override
+        public void set(String action, boolean down) {
+            NativeBridge.setInput("p2:" + action, down);
+        }
+
+        @Override
+        public void axis(float x, float y) {   // analógico do 2: vira direcional (o núcleo só tem analógico do 1)
+            p2Dir("left", x < -0.4f);
+            p2Dir("right", x > 0.4f);
+            p2Dir("up", y < -0.4f);
+            p2Dir("down", y > 0.4f);
+        }
+    });
+    private boolean twoPlayers;
+    private int p1Device = -1, p2Device = -1;
     private JSONObject project = new JSONObject();
+
+    private void p2Dir(String a, boolean down) {
+        Boolean was = p2Dirs.get(a);
+        if (was != null && was == down) return;
+        p2Dirs.put(a, down);
+        NativeBridge.setInput("p2:" + a, down);
+    }
+
+    /** Qual controle mandou o evento: o primeiro que aparece é o 1; outro aparelho, o 2. */
+    private InputMapper padFor(int source, int device) {
+        boolean gamepad = (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        if (!twoPlayers || !gamepad) return pad;
+        if (p1Device == -1) p1Device = device;
+        else if (device != p1Device && p2Device == -1) p2Device = device;
+        return device == p2Device ? pad2 : pad;
+    }
 
     // ---------------------------------------------------------------- qualidade gráfica
     /** Rótulos dos níveis (0 baixa, 1 média, 2 alta, 3 automática pelo FPS). */
@@ -426,6 +464,11 @@ public class PlaySession {
     /** Inicia o jogo na fase indicada ("" = fase atual do editor / fase inicial). */
     public String start(String sceneId, JSONObject project, String dir) {
         this.project = project == null ? new JSONObject() : project;
+        twoPlayers = false;
+        p1Device = p2Device = -1;
+        JSONArray tys = this.project.optJSONArray("objectTypes");
+        for (int i = 0; tys != null && i < tys.length(); i++)
+            if (tys.optJSONObject(i) != null && tys.optJSONObject(i).optBoolean("player2")) twoPlayers = true;
         int q = savedQuality(ctx, this.project);
         applyQuality(view, q);
         // Volumes de quem joga e idioma (do aparelho ou escolhido antes).
@@ -557,6 +600,7 @@ public class PlaySession {
         container.removeView(skipBtn);
         container.setOnTouchListener(null);
         pad.releaseAll();
+        pad2.releaseAll();
         hidePause(false);
         sound.stopMusic();
         sound.stopLoops();
@@ -567,6 +611,7 @@ public class PlaySession {
     public void onPause() {
         controls.releaseAll();
         pad.releaseAll();
+        pad2.releaseAll();
         sound.pause();
     }
 
@@ -625,7 +670,8 @@ public class PlaySession {
             if (menu.findFocus() == null) { focusFirst(menu); return true; }
             return false;      // direcional: o Android move o foco entre os botões
         }
-        String a = pad.key(code, down, repeat);
+        InputMapper which = padFor(e.getSource(), e.getDeviceId());
+        String a = which.key(code, down, repeat);
         if (a == null) return false;
         if (a.equals("pause")) {
             if (down && !repeat) showPause();
@@ -640,8 +686,9 @@ public class PlaySession {
         if (!running || pauseMenu != null) return false;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE)
             return false;
-        pad.axes(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), e.getAxisValue(MotionEvent.AXIS_HAT_X),
-                 e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+        padFor(e.getSource(), e.getDeviceId()).axes(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
+                e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+        pad2.takeUsed();
         if (pad.takeUsed() && controls.getVisibility() == View.VISIBLE) controls.setVisibility(View.GONE);
         return true;
     }
@@ -668,6 +715,7 @@ public class PlaySession {
         command("{\"cmd\":\"pause\",\"on\":true}");
         controls.releaseAll();
         pad.releaseAll();
+        pad2.releaseAll();
         pauseMenu = overlay();
         pauseMenu.addView(title("Pausa"));
         pauseMenu.addView(bigButton("Continuar", new View.OnClickListener() {
@@ -962,6 +1010,7 @@ public class PlaySession {
         if (videoBox != null) return;
         controls.releaseAll();
         pad.releaseAll();
+        pad2.releaseAll();
         sound.pause();
         videoBox = new FrameLayout(ctx);
         videoBox.setBackgroundColor(Color.BLACK);
@@ -1069,6 +1118,7 @@ public class PlaySession {
             inCutscene = cs;
             controls.releaseAll();
             pad.releaseAll();
+        pad2.releaseAll();
             controls.setVisibility(cs ? View.GONE : View.VISIBLE);
             gear.setVisibility(cs ? View.GONE : View.VISIBLE);
         }
@@ -1115,6 +1165,7 @@ public class PlaySession {
         if (lu != null && !levelUpView.isShowing()) {   // o jogo pausou: solta os botões e o joystick
             controls.releaseAll();
             pad.releaseAll();
+        pad2.releaseAll();
         }
         levelUpView.update(lu);
     }

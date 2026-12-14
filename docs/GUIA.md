@@ -648,6 +648,39 @@ Ações **Animar: mover / girar / tamanho / transparência** nas regras (e como 
 - Em **Exportar APK**, *Qualidade gráfica inicial* define o nível com que o jogo exportado começa (quem joga
   pode trocar no menu de pausa).
 
+## Dois jogadores no mesmo aparelho
+
+- Em **Personagens e objetos**, abra o personagem do segundo jogador e marque **👥 Jogador 2**. Coloque os dois
+  na fase: cada um anda, pula, ataca e atira com os próprios controles, e a câmera fica no meio deles.
+- **Botões na tela → 👥 Botões para 2 jogadores** divide a tela: metade esquerda para o jogador 1, direita para o 2.
+  Qualquer botão pode virar do jogador 2 (marque "Botão do jogador 2").
+- Com dois controles bluetooth, o primeiro que for usado comanda o jogador 1 e o outro, o jogador 2.
+- Limites desta versão: inimigos perseguem o jogador 1; a vida mostrada na tela é a do jogador 1.
+
+## Pacotes (levar objetos para outro jogo)
+
+- **🎮 Jogo → 🎁 Pacotes**: **Exportar** junta os personagens/objetos marcados com tudo o que usam (imagens,
+  animações, sons, modelos, poderes, itens, diálogos, outros objetos) e as regras que falam deles num arquivo
+  **.mgpack**. **Importar** junta um .mgpack ao jogo aberto.
+- Nada é apagado: o que já existe igual é reaproveitado; o que existe diferente ganha outro nome ("Slime (2)").
+  As regras do pacote valem em todas as fases.
+
+## Depurador: inspecionar ao vivo e medidor de desempenho
+
+- No teste pelo editor, abra o 🐞 depurador e toque em **🔎 Objetos**: aparecem os objetos mais perto do jogador.
+  Toque num para ver posição, velocidade, vida, grupos e variáveis; mude x, y, vida, velocidade, giro, opacidade ou
+  tamanho com − e + (só nesta partida), ou 🗑 para remover.
+- **DESEMPENHO** mostra quanto cada parte do jogo leva por passo (regras e scripts, movimento e IA, física,
+  colisões, partículas). O passo inteiro tem 16,7 ms; se a soma passar disso, o jogo fica lento.
+
+## 3D: física, marcas, luz do céu, raios de sol e distância
+
+- **Corpo físico** agora funciona em fases 3D (cai, quica, rola, bate em paredes e é empurrado).
+- Ação **Deixar marca no chão**: mancha, queimado, pegada (imagem opcional), no 2D e no 3D.
+- Em **Fases → luz 3D**: **Luz do céu e do chão** (faces para cima ganham a cor do céu, para baixo a do chão),
+  **Raios de sol** (feixes quando o sol aparece na tela) e **Distância de desenho** (objetos longe não aparecem;
+  combine com neblina).
+
 ## Backup
 
 Na tela inicial, **⋮ → Salvar cópia de segurança (.zip)** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

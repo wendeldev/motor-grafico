@@ -13,6 +13,7 @@
 #include "script/Script.h"
 #include "editor/Editor.h"
 #include "game/Catalog.h"
+#include "game/Pack.h"
 #include "game/Project.h"
 #include "game/Physics.h"
 #include "game/World.h"
@@ -5905,6 +5906,96 @@ end
     CHECK(cinza == 1);
 }
 
+static void testPacks() {
+    std::string src = prepareDemoDir("pacote_origem"), err;
+    CHECK(createDemoProject(src, err));
+    Json p;
+    CHECK(loadProject(src, p, err));
+    // Um tipo que aparece em alguma regra (o pacote leva as regras dele).
+    std::string typeId, typeName;
+    for (auto& t : p["objectTypes"].items()) {
+        std::string id = t.getStr("id");
+        for (auto& e : p["events"].items())
+            if (e.dump().find("\"" + id + "\"") != std::string::npos && !t.getStr("sheet").empty()) { typeId = id; typeName = t.getStr("name"); }
+        if (!typeId.empty()) break;
+    }
+    CHECK(!typeId.empty());
+    std::string out = g_out + "/pacote_pasta";
+    std::system(("rm -rf '" + out + "'").c_str());
+    Json ex = exportPack(p, src, {typeId}, "Meu pacote", out);
+    std::printf("    pacote: %d tipos, %d regras, %d arquivos, %d itens\n", ex.getInt("types"), ex.getInt("rules"), ex.getInt("files"),
+                ex.getInt("items"));
+    CHECK(ex.getBool("ok") && ex.getInt("types") >= 1 && ex.getInt("rules") >= 1 && ex.getInt("files") >= 1);
+    CHECK(!exportPack(p, src, {"nao_existe"}, "", out).getBool("ok"));
+    // Projeto novo vazio: recebe o tipo, as imagens e as regras.
+    std::string dst = g_out + "/pacote_destino";
+    std::system(("rm -rf '" + dst + "'").c_str());
+    makeDirs(dst);
+    Json q = newProject("destino");
+    normalizeProject(q);
+    size_t types0 = q["objectTypes"].size(), ev0 = q["events"].size();
+    Json im = importPack(q, dst, out);
+    CHECK(im.getBool("ok") && im.getInt("types") >= 1 && im.getInt("rules") == ex.getInt("rules"));
+    CHECK(q["objectTypes"].size() > types0 && q["events"].size() == ev0 + (size_t)ex.getInt("rules"));
+    const Json* t = findById(q["objectTypes"], typeId);
+    CHECK(t && findById(q["sheets"], t->getStr("sheet")));
+    std::string sheetFile = findById(q["sheets"], t->getStr("sheet"))->getStr("file"), data;
+    CHECK(readTextFile(joinPath(dst, sheetFile), data) && !data.empty());
+    // O projeto continua jogável (o tipo importado carrega no jogo).
+    CHECK(saveProject(dst, q, err));
+    // De novo no mesmo projeto: tudo igual, nada é duplicado.
+    size_t typesNow = q["objectTypes"].size();
+    Json im2 = importPack(q, dst, out);
+    CHECK(im2.getBool("ok") && im2.getInt("types") == 0 && q["objectTypes"].size() == typesNow);
+    // No projeto de origem com o tipo mudado: entra como cópia (id novo, nome " (2)").
+    findById(p["objectTypes"], typeId)->operator[]("w") = 77.0;
+    size_t before = p["objectTypes"].size();
+    Json im3 = importPack(p, src, out);
+    CHECK(im3.getBool("ok") && im3.getInt("types") >= 1 && p["objectTypes"].size() > before);
+    bool copy = false;
+    for (auto& tt : p["objectTypes"].items()) copy = copy || tt.getStr("name") == typeName + " (2)";
+    CHECK(copy);
+    // Pacote estragado.
+    CHECK(!importPack(q, dst, g_out + "/nao_existe").getBool("ok"));
+}
+
+static void testTwoPlayers() {
+    TestGame g(true);
+    std::string p1 = g.add("platformPlayer", "Herói");
+    std::string p2 = g.add("platformPlayer", "Amiga");
+    g.type(p2)["player2"] = true;
+    int u1 = g.place(p1, 10 * 32, 10 * 32);
+    int u2 = g.place(p2, 20 * 32, 10 * 32);
+    World w;
+    g.start(w);
+    auto byUid = [&](int uid) -> Instance& { for (auto& in : w.instances) if (in.uid == uid) return in; return w.instances[0]; };
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);   // pousam no chão
+    CHECK(w.playerIndex() >= 0 && w.instances[(size_t)w.playerIndex()].uid == u1);
+    CHECK(w.player2Index() >= 0 && w.instances[(size_t)w.player2Index()].uid == u2);
+    float x1 = byUid(u1).x, x2 = byUid(u2).x;
+    // Jogador 1 para a direita, jogador 2 para a esquerda, ao mesmo tempo.
+    w.setInput(In_Right, true);
+    w.setInput(100 + In_Left, true);
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);
+    w.setInput(In_Right, false);
+    w.setInput(100 + In_Left, false);
+    CHECK(byUid(u1).x > x1 + 20);
+    CHECK(byUid(u2).x < x2 - 20);
+    // Só o 2 pula.
+    float y1 = byUid(u1).y, y2 = byUid(u2).y;
+    w.setInput(100 + In_Jump, true);
+    for (int i = 0; i < 8; ++i) w.step(1.f / 60);
+    w.setInput(100 + In_Jump, false);
+    CHECK(byUid(u2).y < y2 - 10);
+    CHECK_NEAR(byUid(u1).y, y1, 0.5);
+    // Câmera entre os dois.
+    for (int i = 0; i < 120; ++i) w.step(1.f / 60);
+    float mid = (byUid(u1).x + byUid(u2).x) * 0.5f;
+    float center = w.camera.x + w.viewW() * 0.5f / w.camera.scale;
+    std::printf("    câmera: centro %.0f, meio dos jogadores %.0f (1: %.0f, 2: %.0f)\n", center, mid, byUid(u1).x, byUid(u2).x);
+    CHECK(std::fabs(center - mid) < 24);
+}
+
 static void testCurvesAndParticles() {
     Json p = newProject("curvas");
     normalizeProject(p);
@@ -6163,6 +6254,8 @@ int main(int argc, char** argv) {
         {"Caminhos curvos e partículas avançadas", testCurvesAndParticles},
         {"3D: física, marcas, luz do céu, raios, distância", testFeatures3D},
         {"Lua ampliado (sinais, grupos, raios, textos...)", testLuaExtended},
+        {"Pacotes de objetos (exportar e importar)", testPacks},
+        {"Dois jogadores no mesmo aparelho", testTwoPlayers},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

@@ -82,6 +82,7 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.invisible = t.getBool("invisible", false);
     o.groups.clear();
     for (auto& g : t.get("groups").items()) if (!g.str().empty()) o.groups.push_back(g.str());
+    o.player2 = t.getBool("player2", false);
     o.colLayer = t.has("collisionLayer") ? (1u << std::max(0, std::min(31, t.getInt("collisionLayer", 1) - 1))) : 1u;
     if (t.get("collisionMask").isArray()) {
         o.colMask = 0;
@@ -1602,12 +1603,12 @@ int World::playerIndex() const {
     if (pcData_ == instances.data() && pcSize_ == instances.size() && pcIdx_ < (int)instances.size()) {
         if (pcIdx_ < 0) return -1;
         const Instance& in = instances[(size_t)pcIdx_];
-        if (!in.dead && types[(size_t)in.type].isPlayer()) return pcIdx_;
+        if (!in.dead && types[(size_t)in.type].isPlayer() && !types[(size_t)in.type].player2) return pcIdx_;
     }
     int found = -1;
     for (size_t i = 0; i < instances.size(); ++i) {
         const Instance& in = instances[i];
-        if (!in.dead && types[(size_t)in.type].isPlayer()) { found = (int)i; break; }
+        if (!in.dead && types[(size_t)in.type].isPlayer() && !types[(size_t)in.type].player2) { found = (int)i; break; }
     }
     pcData_ = instances.data();
     pcSize_ = instances.size();
@@ -2243,7 +2244,21 @@ bool World::dirHeld(int input) const {
     }
 }
 
+int World::player2Index() const {
+    for (size_t i = 0; i < instances.size(); ++i) {
+        const Instance& in = instances[i];
+        if (!in.dead && types[(size_t)in.type].isPlayer() && types[(size_t)in.type].player2) return (int)i;
+    }
+    return -1;
+}
+
 void World::setInput(int input, bool down) {
+    if (input >= 100 && input < 100 + In_Count) {   // jogador 2
+        input -= 100;
+        if (down && !held2_[input]) pressedLatch2_[input] = true;
+        held2_[input] = down;
+        return;
+    }
     if (input < 0 || input >= In_Count) return;
     if (down && !held_[input]) pressedLatch_[input] = true;
     held_[input] = down;
@@ -2847,6 +2862,11 @@ void World::updateCamera(float dt) {
             const TypeRT& t = types[(size_t)in.type];
             if (!t.camera || in.dead) continue;
             Vec3 goal = to3D(in.x, in.y, in.z + t.h * 0.5f);
+            int p2 = t.isPlayer() ? player2Index() : -1;
+            if (p2 >= 0 && &instances[(size_t)p2] != &in) {
+                const Instance& o = instances[(size_t)p2];
+                goal = (goal + to3D(o.x, o.y, o.z + t.h * 0.5f)) * 0.5f;
+            }
             float k = 1.f - std::exp(-t.cam.smoothing * dt);
             cam3d.target = cam3d.target + (goal - cam3d.target) * k;
             break;
@@ -2878,7 +2898,10 @@ void World::updateCamera(float dt) {
         if (camOverride_) break;
         const TypeRT& t = types[(size_t)in.type];
         if (!t.camera || in.dead) continue;
-        Vec2 pp = project(in.x, in.y);
+        float fx = in.x, fy = in.y;
+        int p2 = t.isPlayer() ? player2Index() : -1;   // 2 jogadores: a câmera fica no meio dos dois
+        if (p2 >= 0 && &instances[(size_t)p2] != &in) { fx = (fx + instances[(size_t)p2].x) * 0.5f; fy = (fy + instances[(size_t)p2].y) * 0.5f; }
+        Vec2 pp = project(fx, fy);
         float tx = pp.x - vw * 0.5f, ty = pp.y - t.h * 0.5f + t.cam.offsetY - vh * 0.5f;
         float k = 1.f - std::exp(-t.cam.smoothing * dt);
         camBaseX_ += (tx - camBaseX_) * k;
@@ -4631,8 +4654,9 @@ void World::step(float dt) {
         state.mp = std::min(maxMp, state.mp + maxMp * rpg.mpRegen * dt);
     }
     for (int i = 0; i < In_Count; ++i) { pressed_[i] = pressedLatch_[i]; pressedLatch_[i] = false; }
+    for (int i = 0; i < In_Count; ++i) { pressed2_[i] = pressedLatch2_[i]; pressedLatch2_[i] = false; }
     if (cutscene.active)   // durante a cutscene o jogador não controla
-        for (int i = 0; i < In_Count; ++i) { pressed_[i] = false; held_[i] = false; }
+        for (int i = 0; i < In_Count; ++i) { pressed_[i] = false; held_[i] = false; pressed2_[i] = false; held2_[i] = false; }
 
     if (!started_) {
         started_ = true;
@@ -4696,8 +4720,10 @@ void World::step(float dt) {
             if (in.fx == 1) in.fxAmount = clampf(1 - in.fxTime / in.fxDur, 0.f, 1.f);
             if (in.fxTime >= in.fxDur) { in.fx = 0; in.fxAmount = 0; in.fxDur = 0; }
         }
+        if (t.player2) swapP2Inputs();   // o jogador 2 usa as entradas dele
         if (t.platformer) controlPlatformer(in, t, dt);
         else if (t.topdown) controlTopdown(in, t, dt);
+        if (t.player2) swapP2Inputs();
         if (in.dashTime > 0) {   // investida de um poder
             in.dashTime -= dt;
             in.vx = in.dashVx;
@@ -4736,13 +4762,21 @@ void World::step(float dt) {
     for (size_t i = 0; i < instances.size(); ++i) {
         const TypeRT& t = types[(size_t)instances[i].type];
         if (instances[i].dead) continue;
-        if (t.shooter) updateShooter(instances[i], t, dt);
+        if (t.shooter) {
+            if (t.player2) swapP2Inputs();
+            updateShooter(instances[i], t, dt);
+            if (t.player2) swapP2Inputs();
+        }
         if (t.projectile) updateProjectile((int)i, dt);
     }
     for (size_t i = 0; i < instances.size(); ++i) {
         Instance& in = instances[i];
         const TypeRT& t = types[(size_t)in.type];
-        if (!in.dead && t.melee) updateMelee(instances[i], t, dt);
+        if (!in.dead && t.melee) {
+            if (t.player2) swapP2Inputs();
+            updateMelee(instances[i], t, dt);
+            if (t.player2) swapP2Inputs();
+        }
     }
     // Dano por contato dos inimigos. Só quem tem vida pode levar dano: lista compacta (índice e time) montada uma vez,
     // em vez de cada inimigo percorrer todos os objetos (moedas, blocos, cenário...). Mesma ordem de antes.

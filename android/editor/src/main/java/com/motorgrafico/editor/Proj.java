@@ -381,6 +381,7 @@ public final class Proj {
     }
 
     public static String nameOfInput(String value) {
+        if (value.startsWith("p2:")) return "Jogador 2: " + nameOfInput(value.substring(3));
         JSONArray in = catalog().optJSONArray("inputs");
         for (int i = 0; in != null && i < in.length(); i++)
             if (value.equals(in.optJSONObject(i).optString("value"))) return in.optJSONObject(i).optString("label");
@@ -395,6 +396,20 @@ public final class Proj {
         put(b, "y", y);
         put(b, "r", r);
         return b;
+    }
+
+    /** Dois jogadores no mesmo tablet: metade esquerda para o jogador 1, direita para o 2. */
+    public static JSONArray twoPlayerControls() {
+        JSONArray a = new JSONArray();
+        a.put(button("◀", "left", 0.06, 0.84, 0.06));
+        a.put(button("▶", "right", 0.16, 0.84, 0.06));
+        a.put(button("A", "jump", 0.40, 0.80, 0.065));
+        a.put(button("B", "attack", 0.30, 0.88, 0.055));
+        a.put(button("◀", "p2:left", 0.60, 0.84, 0.06));
+        a.put(button("▶", "p2:right", 0.70, 0.84, 0.06));
+        a.put(button("A", "p2:jump", 0.94, 0.80, 0.065));
+        a.put(button("B", "p2:attack", 0.84, 0.88, 0.055));
+        return a;
     }
 
     /** Mesmo padrão do C++ (defaultTouchControls). */

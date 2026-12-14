@@ -62,6 +62,17 @@ public class ControlsDialog extends EditDialog {
                 select(items().length() - 1);
             }
         }));
+        into.addView(Ui.button(ctx, "👥 Botões para 2 jogadores (metade da tela cada)", new Runnable() {
+            @Override
+            public void run() {
+                Proj.put(project, "touchControls", Proj.twoPlayerControls());
+                selected = -1;
+                refresh();
+                Ui.explain(ctx, "2 jogadores", "Agora a metade direita da tela controla o JOGADOR 2. Em Personagens, abra o "
+                        + "personagem do segundo jogador e marque \"Jogador 2\". Com dois controles bluetooth, o segundo "
+                        + "controle ligado comanda o jogador 2.");
+            }
+        }));
         into.addView(Ui.button(ctx, "Restaurar padrão", new Runnable() {
             @Override
             public void run() {
@@ -105,13 +116,26 @@ public class ControlsDialog extends EditDialog {
             into.addView(Ui.hint(ctx, "Joystick: arraste a bolinha para andar em qualquer direção. Funciona junto com os "
                     + "botões e com o analógico do controle bluetooth. Dica: tire os botões ◀ ▶ se usar o joystick."));
         } else
-        into.addView(Proj.refChoice(ctx, project, "Ação", "input", b.optString("action"), new Ui.Callback<String>() {
-            @Override
-            public void on(String v) {
-                Proj.put(b, "action", v);
-                refreshLabels();
-            }
-        }));
+        {
+            final boolean[] p2 = {b.optString("action").startsWith("p2:")};
+            final String[] base = {p2[0] ? b.optString("action").substring(3) : b.optString("action")};
+            into.addView(Proj.refChoice(ctx, project, "Ação", "input", base[0], new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    base[0] = v;
+                    Proj.put(b, "action", (p2[0] ? "p2:" : "") + v);
+                    refreshLabels();
+                }
+            }));
+            into.addView(Ui.check(ctx, "Botão do jogador 2", p2[0], new Ui.Callback<Boolean>() {
+                @Override
+                public void on(Boolean v) {
+                    p2[0] = v;
+                    Proj.put(b, "action", (v ? "p2:" : "") + base[0]);
+                    refreshLabels();
+                }
+            }));
+        }
         into.addView(Ui.hint(ctx, "Posição em fração da tela: 0 = esquerda/topo, 1 = direita/base."));
         into.addView(Ui.stepper(ctx, "Posição horizontal", b.optDouble("x"), 0, 1, 0.02, ObjectTypesDialog.setter(b, "x")));
         into.addView(Ui.stepper(ctx, "Posição vertical", b.optDouble("y"), 0, 1, 0.02, ObjectTypesDialog.setter(b, "y")));

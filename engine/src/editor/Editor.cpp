@@ -6,6 +6,7 @@
 
 #include "../audio/Sfx.h"
 #include "../script/Script.h"
+#include "../game/Pack.h"
 #include "../game/Project.h"
 #include "../render/Model3D.h"
 #include "../render/Scene3D.h"
@@ -1320,6 +1321,15 @@ Json Editor::command(const Json& c) {
             }
             markChanged();
         } else r["ok"] = false;
+    } else if (cmd == "exportPack") {
+        // Pacote com os tipos escolhidos, o que eles usam e as regras deles (pasta "out"; o app faz o .zip).
+        std::vector<std::string> ids;
+        for (const Json& t : c.get("types").items()) ids.push_back(t.str(""));
+        r = exportPack(proj_, dir_, ids, c.getStr("name"), c.getStr("out"));
+    } else if (cmd == "importPack") {
+        pushUndo(snapshot());
+        r = importPack(proj_, dir_, c.getStr("dir"));
+        if (r.getBool("ok")) markChanged();
     } else if (cmd == "makePrefab") {
         // Junta o objeto selecionado e os que estão perto dele (raio em px) num composto novo, que fica no lugar deles.
         Json* s = sceneJson();

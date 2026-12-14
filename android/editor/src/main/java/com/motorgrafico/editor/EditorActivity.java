@@ -412,6 +412,8 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📦", "Objetos compostos", "Grupos de objetos reutilizáveis (casa com porta e luz...): "
                 + "mude um, mudam todas as cópias.", new Runnable() { @Override public void run() { new PrefabsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎁", "Pacotes (levar para outro jogo)", "Exporte personagens e objetos com as regras, "
+                + "imagens e sons deles; importe em outro jogo.", new Runnable() { @Override public void run() { PacksDialog.show(EditorActivity.this); } }));
         items.add(new Ui.MenuItem("🗺", "Fases e camadas", "Crie fases, mude o tamanho, a música, a câmera e o estilo (2D, isométrico, 3D).",
                 new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🎞", "Linhas do tempo", "Animações por quadros-chave: porta que abre, moeda que pula e some, "
@@ -1400,6 +1402,11 @@ public class EditorActivity extends Activity {
                 refreshStateKeepPanel();
             }
         };
+    }
+
+    /** Depois de importar um pacote: o projeto mudou por fora dos painéis. */
+    void refreshAfterImport() {
+        refreshState(true);
     }
 
     private void refreshStateKeepPanel() {

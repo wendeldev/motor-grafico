@@ -147,7 +147,13 @@ void EngineApi::setAxis(float x, float y) {
 
 void EngineApi::setInput(const std::string& action, bool down) {
     Lock l(m_);
-    if (World* p = editor_.play()) p->setInput(inputFromName(action), down);
+    if (World* p = editor_.play()) {
+        // "p2:jump" = jogador 2 (segundo controle).
+        if (action.compare(0, 3, "p2:") == 0) {
+            int i = inputFromName(action.substr(3));
+            if (i >= 0) p->setInput(100 + i, down);
+        } else p->setInput(inputFromName(action), down);
+    }
 }
 
 std::string EngineApi::pollGame() {
