@@ -5853,6 +5853,58 @@ static void testFeatures3D() {
     CHECK(d4.post.godRays == 0);
 }
 
+static void testLuaExtended() {
+    TestGame g(true);
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string en = g.add("decoration", "Slime");
+    g.type(en)["groups"] = Json::parse(R"(["inimigos"])");
+    g.place(hero, 3 * 32, 10 * 32);
+    int e1 = g.place(en, 8 * 32, 10 * 32);
+    g.place(en, 12 * 32, 10 * 32);
+    Json sc = Json::object();
+    sc["id"] = "lx"; sc["name"] = "estendido";
+    sc["code"] = R"LUA(
+ok = {}
+function testar()
+  local h = jogo.jogador()
+  local lista = jogo.doGrupo("inimigos")
+  ok.grupo = #lista == 2 and jogo.grupo(lista[1], "inimigos") and not jogo.grupo(h, "inimigos")
+  local acertou, alvo, dist = jogo.raio(h, 1, 0, 10, "group:inimigos")
+  ok.raio = acertou and alvo == lista[1] and dist > 3 and dist < 6
+  jogo.texto("nome", "Ana")
+  ok.texto = jogo.texto("nome") == "Ana"
+  jogo.girar(lista[1], 45)
+  ok.girar = jogo.girar(lista[1]) == 45
+  jogo.prender(lista[2], h)
+  jogo.marca(5, 9, 1, "#ff0000", 0)
+  jogo.efeito(lista[1], "gray", 2)
+  jogo.sinal("alarme")
+  return ok.grupo and ok.raio and ok.texto and ok.girar
+end
+)LUA";
+    g.p["scripts"].push(sc);
+    g.rule(blk("signal", {{"signal", "alarme"}}), {}, {blk("setGlobal", {{"name", "alarmes"}, {"value", 1}})});
+    World w;
+    g.start(w);
+    CHECK(w.scripts && w.scripts->errors().empty());
+    w.step(1.f / 60);
+    bool okCall = false;
+    bool res = w.scripts->call("testar", -1, -1, &okCall);
+    for (auto& e : w.scripts->errors()) std::printf("    erro lua: %s\n", e.c_str());
+    CHECK(okCall && res);
+    w.step(1.f / 60);
+    CHECK(w.state.globals["alarmes"] == 1);
+    CHECK(w.textVars["nome"] == "Ana");
+    CHECK(w.decals.size() == 1);
+    int filhos = 0, cinza = 0;
+    for (auto& in : w.instances) {
+        if (in.parentUid != 0) ++filhos;
+        if (in.uid == e1 && in.fx == 3) ++cinza;
+    }
+    CHECK(filhos == 1);
+    CHECK(cinza == 1);
+}
+
 static void testCurvesAndParticles() {
     Json p = newProject("curvas");
     normalizeProject(p);
@@ -6110,6 +6162,7 @@ int main(int argc, char** argv) {
         {"Som (canais, música, efeito) e idiomas", testAudioAndLanguages},
         {"Caminhos curvos e partículas avançadas", testCurvesAndParticles},
         {"3D: física, marcas, luz do céu, raios, distância", testFeatures3D},
+        {"Lua ampliado (sinais, grupos, raios, textos...)", testLuaExtended},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

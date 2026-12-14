@@ -4603,6 +4603,13 @@ void World::step(float dt) {
         float* out;
         ~Timer() { *out = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count(); }
     } timer{stepStart, &lastStepMs};
+    auto profT = stepStart;
+    auto mark = [&](int part) {
+        auto now = std::chrono::steady_clock::now();
+        float ms = std::chrono::duration<float, std::milli>(now - profT).count();
+        prof[part] = prof[part] * 0.9f + ms * 0.1f;
+        profT = now;
+    };
     if (transitioning()) {   // fechando/abrindo a tela entre fases: o jogo espera
         updateTransition(dt);
         return;
@@ -4642,6 +4649,7 @@ void World::step(float dt) {
     if (scripts) scripts->frame(dt);
     updateQuests();
     updateExplored();
+    mark(0);
 
     updatePlatforms(dt);
     updateSkills(dt);
@@ -4720,7 +4728,9 @@ void World::step(float dt) {
             if (std::fabs(mv.vx) + std::fabs(mv.vy) > 5) mv.heading = std::atan2(mv.vx, mv.vy) * 57.2957795f;
         }
     }
+    mark(1);
     updatePhysics(dt);
+    mark(2);
     updateTimelines(dt);
     updateAttached();
     for (size_t i = 0; i < instances.size(); ++i) {
@@ -4778,6 +4788,7 @@ void World::step(float dt) {
     }
     signalQueue_.clear();
     processDeaths();
+    mark(3);
 
     if (cutscene.active || fadeDur_ > 0) updateCutscene(dt);
     for (auto& in : instances) if (!in.dead) updateAnim(in, types[(size_t)in.type], dt);
@@ -4797,6 +4808,7 @@ void World::step(float dt) {
     applySceneChange();
     updateCamera(dt);
     updateParticles(dt);
+    mark(4);
 }
 
 // ---------------------------------------------------------------------------- cutscenes

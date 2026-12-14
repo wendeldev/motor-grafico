@@ -656,6 +656,10 @@ public:
     bool previewClock = false;
     // Estatísticas do último passo (para o contador de desempenho).
     float lastStepMs = 0;
+    // Medidor de desempenho do depurador: ms médios por passo em cada parte (regras/scripts, movimento/IA,
+    // física, colisões/mortes, partículas/câmera).
+    static constexpr int kProfParts = 5;
+    float prof[kProfParts] = {};
 
     // ---- dados para renderização e editor
     const Json& project() const { return *proj_; }

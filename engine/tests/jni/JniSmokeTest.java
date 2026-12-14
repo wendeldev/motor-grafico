@@ -83,6 +83,15 @@ public class JniSmokeTest {
         check(NativeBridge.gameCommand("{\"cmd\":\"useItem\",\"item\":\"pocao\"}").contains("\"ok\":false"), "usar item que não tem");
         String dbg = NativeBridge.gameCommand("{\"cmd\":\"debug\"}");
         check(dbg.contains("\"log\"") && dbg.contains("\"player\""), "depurador (debug)");
+        check(dbg.contains("\"prof\"") && dbg.contains("\"Física\""), "medidor de desempenho");
+        String lst = NativeBridge.gameCommand("{\"cmd\":\"inspectList\"}");
+        java.util.regex.Matcher um = java.util.regex.Pattern.compile("\"uid\":(\\d+)").matcher(lst);
+        check(um.find(), "lista de objetos para inspecionar");
+        String uidS = um.group(1);
+        String set = NativeBridge.gameCommand("{\"cmd\":\"setObject\",\"uid\":" + uidS + ",\"field\":\"hp\",\"value\":42}");
+        check(set.contains("\"ok\":true") && set.contains("\"hp\":42"), "mudar objeto com o jogo rodando");
+        check(NativeBridge.gameCommand("{\"cmd\":\"inspect\",\"uid\":" + uidS + "}").contains("\"hp\":42"), "inspecionar objeto");
+        check(NativeBridge.gameCommand("{\"cmd\":\"inspect\",\"uid\":987654}").contains("\"ok\":false"), "objeto inexistente");
         NativeBridge.stopPlay();
         check(NativeBridge.pollGame().contains("\"playing\":false"), "stopPlay");
 

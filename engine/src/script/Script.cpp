@@ -243,6 +243,102 @@ int j_print(lua_State* L) {
     return 0;
 }
 
+// ---- recursos novos: sinais, grupos, raios, textos, linhas do tempo, marcas e camadas
+int j_sinal(lua_State* L) {
+    ScriptHost* h = host(L);
+    h->world().emitSignal(luaL_checkstring(L, 1), lua_isnoneornil(L, 2) ? h->self : indexOfUid(h->world(), L, 2));
+    return 0;
+}
+int j_grupo(lua_State* L) {   // jogo.grupo(uid, "inimigos") -> verdadeiro/falso
+    Instance* in = inst(L, 1);
+    lua_pushboolean(L, in && in->type >= 0 && host(L)->world().inGroup(in->type, luaL_checkstring(L, 2)));
+    return 1;
+}
+int j_doGrupo(lua_State* L) {   // jogo.doGrupo("inimigos") -> lista de uids
+    World& w = host(L)->world();
+    std::string g = luaL_checkstring(L, 1);
+    lua_newtable(L);
+    int n = 0;
+    for (auto& in : w.instances) {
+        if (in.dead || in.type < 0 || !w.inGroup(in.type, g)) continue;
+        lua_pushinteger(L, in.uid);
+        lua_rawseti(L, -2, ++n);
+    }
+    return 1;
+}
+int j_raio(lua_State* L) {   // jogo.raio(uid, dx, dy, alcance_tiles, "wall"|"player"|"object"|"group:x") -> acertou, uid, distância
+    World& w = host(L)->world();
+    int i = indexOfUid(w, L, 1);
+    if (i < 0) { lua_pushboolean(L, 0); return 1; }
+    const Instance& in = w.instances[(size_t)i];
+    const TypeRT& t = w.types[(size_t)in.type];
+    float dx = (float)luaL_checknumber(L, 2), dy = (float)luaL_checknumber(L, 3);
+    float len = (float)luaL_optnumber(L, 4, 5) * ts(L);
+    std::string what = luaL_optstring(L, 5, "wall");
+    int hit = -1;
+    float dist = 0;
+    bool ok = w.raycast(in.x, in.y - t.h * 0.5f, dx, dy, len, what, i, &hit, &dist);
+    lua_pushboolean(L, ok);
+    pushUid(L, hit);
+    lua_pushnumber(L, dist / ts(L));
+    return 3;
+}
+int j_texto(lua_State* L) {   // jogo.texto("nome", "valor") define; jogo.texto("nome") lê
+    World& w = host(L)->world();
+    std::string k = luaL_checkstring(L, 1);
+    if (lua_isnoneornil(L, 2)) {
+        auto it = w.textVars.find(k);
+        lua_pushstring(L, it == w.textVars.end() ? "" : it->second.c_str());
+        return 1;
+    }
+    w.textVars[k] = std::string(luaL_tolstring(L, 2, nullptr)).substr(0, 200);
+    lua_pop(L, 1);
+    return 0;
+}
+int j_linhaDoTempo(lua_State* L) {   // jogo.linhaDoTempo("id ou nome", uid)
+    ScriptHost* h = host(L);
+    World& w = h->world();
+    int target = lua_isnoneornil(L, 2) ? h->self : indexOfUid(w, L, 2);
+    w.playTimeline(luaL_checkstring(L, 1), target, h->self);
+    return 0;
+}
+int j_marca(lua_State* L) {   // jogo.marca(x, y, tamanho_tiles, "#cor", segundos)
+    World& w = host(L)->world();
+    Color c = Color::fromHex(luaL_optstring(L, 4, "#3a2a20"), Color(0.23f, 0.16f, 0.12f, 1));
+    c.a = 0.8f;
+    w.addDecal((float)luaL_checknumber(L, 1) * ts(L), (float)luaL_checknumber(L, 2) * ts(L), (float)luaL_optnumber(L, 3, 1) * ts(L),
+               c, (float)luaL_optnumber(L, 5, 10));
+    return 0;
+}
+int j_efeito(lua_State* L) {   // jogo.efeito(uid, "flash"|"tint"|"gray"|"dissolve"|"hologram"|"invert"|"none", segundos)
+    ScriptHost* h = host(L);
+    World& w = h->world();
+    int i = indexOfUid(w, L, 1);
+    if (i < 0) return 0;
+    Json a = Json::object();
+    a["type"] = "objectEffect"; a["target"] = "self";
+    a["effect"] = std::string(luaL_optstring(L, 2, "flash"));
+    a["seconds"] = (double)luaL_optnumber(L, 3, 1);
+    a["amount"] = 1.0;
+    w.runAction(a, i, -1);
+    return 0;
+}
+int j_girar(lua_State* L) {   // jogo.girar(uid, graus) e jogo.girar(uid) -> graus
+    Instance* in = inst(L, 1);
+    if (!in) return 0;
+    if (lua_isnoneornil(L, 2)) { lua_pushnumber(L, in->rot); return 1; }
+    in->rot = (float)luaL_checknumber(L, 2);
+    return 0;
+}
+int j_prender(lua_State* L) {   // jogo.prender(filho, pai) / jogo.prender(filho) solta
+    World& w = host(L)->world();
+    int c = indexOfUid(w, L, 1);
+    if (c < 0) return 0;
+    if (lua_isnoneornil(L, 2)) w.instances[(size_t)c].parentUid = 0;
+    else { int p = indexOfUid(w, L, 2); if (p >= 0) w.attach(c, p); }
+    return 0;
+}
+
 }  // namespace
 
 ScriptHost::ScriptHost(World& w) : w_(w) {
@@ -266,7 +362,10 @@ ScriptHost::ScriptHost(World& w) : w_(w) {
                             {"acao", j_acao}, {"jogador", j_jogador}, {"objetos", j_objetos}, {"tipo", j_tipo},
                             {"posicao", j_posicao}, {"mover", j_mover}, {"velocidade", j_velocidade}, {"varobj", j_varobj},
                             {"vida", j_vida}, {"remover", j_remover}, {"criar", j_criar}, {"distancia", j_distancia},
-                            {"tempo", j_tempo}, {"botao", j_botao}, {nullptr, nullptr}};
+                            {"tempo", j_tempo}, {"botao", j_botao},
+                            {"sinal", j_sinal}, {"grupo", j_grupo}, {"doGrupo", j_doGrupo}, {"raio", j_raio},
+                            {"texto", j_texto}, {"linhaDoTempo", j_linhaDoTempo}, {"marca", j_marca}, {"efeito", j_efeito},
+                            {"girar", j_girar}, {"prender", j_prender}, {nullptr, nullptr}};
     luaL_newlib(L_, api);
     lua_setglobal(L_, "jogo");
     lua_sethook(L_, countHook, LUA_MASKCOUNT, 1000);

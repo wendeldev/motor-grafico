@@ -48,6 +48,10 @@ public class ScriptsDialog extends EditDialog {
             + "jogo.varobj(obj, nome [, valor]) / jogo.vida(obj [, valor])\n"
             + "jogo.criar(\"Tipo\", x, y) → obj / jogo.remover(obj) / jogo.distancia(a, b)\n"
             + "jogo.tempo() / jogo.botao(\"jump\") / print(...)\n"
+            + "jogo.sinal(\"nome\") / jogo.grupo(obj, \"inimigos\") / jogo.doGrupo(\"inimigos\") → lista\n"
+            + "jogo.raio(obj, dx, dy, alcance, \"wall\") → acertou, obj, distância\n"
+            + "jogo.texto(\"nome\", \"valor\") / jogo.linhaDoTempo(\"nome\", obj) / jogo.efeito(obj, \"flash\", s)\n"
+            + "jogo.marca(x, y, tamanho, \"#cor\", s) / jogo.girar(obj, graus) / jogo.prender(filho, pai)\n"
             + "Sem arquivos nem internet; laço infinito vira erro (o jogo não trava).";
 
     public ScriptsDialog(EditorActivity act) {

@@ -532,6 +532,11 @@ use o menu **Scripts (Lua)**:
   quest:id), mensagens, objetos (`jogo.jogador`, `jogo.objetos("Tipo")`, `jogo.posicao`, `jogo.mover`,
   `jogo.velocidade`, `jogo.vida`, `jogo.varobj`, `jogo.criar`, `jogo.remover`, `jogo.distancia`), tempo e botões.
   `jogo.acao({type = "...", ...})` executa **qualquer ação** das regras. Posições em tiles.
+- Também: `jogo.sinal("nome")` (avisa as regras "Quando receber um sinal"), `jogo.grupo(obj, "inimigos")`,
+  `jogo.doGrupo("inimigos")` (lista), `jogo.raio(obj, dx, dy, alcance, "wall"|"player"|"object"|"group:x")`
+  (acertou, objeto, distância), `jogo.texto("nome", "valor")` (texto {nome} nas telas), `jogo.linhaDoTempo("nome", obj)`,
+  `jogo.efeito(obj, "flash", segundos)`, `jogo.marca(x, y, tamanho, "#cor", segundos)`, `jogo.girar(obj, graus)` e
+  `jogo.prender(filho, pai)`.
 - **Verificar** acusa erros de escrita com a linha. Erros ao jogar aparecem em vermelho no canto da tela e o
   jogo continua.
 - Seguro: sem acesso a arquivos ou internet. Um laço infinito vira erro em vez de travar o jogo, e há limite de

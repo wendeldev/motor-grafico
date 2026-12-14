@@ -556,6 +556,89 @@ std::string EngineApi::gameCommand(const std::string& json) {
             pj["vars"] = iv;
             r["player"] = pj;
         }
+        // Medidor de desempenho: quanto cada parte do jogo leva por passo (ms, média).
+        static const char* profNames[World::kProfParts] = {"Regras e scripts", "Movimento e IA", "Física", "Colisões e mortes",
+                                                           "Partículas e câmera"};
+        Json prof = Json::array();
+        for (int k = 0; k < World::kProfParts; ++k) {
+            Json e = Json::object();
+            e["name"] = profNames[k];
+            e["ms"] = std::round(w->prof[k] * 100) / 100;
+            prof.push(e);
+        }
+        r["prof"] = prof;
+        r["stepMs"] = std::round(w->lastStepMs * 100) / 100;
+        r["particles"] = (int)w->particles.size();
+        return r.dump();
+    }
+    else if (cmd == "inspectList") {
+        // Objetos mais perto do jogador (ou do centro da câmera), para tocar e inspecionar.
+        float cx = w->camera.x + w->viewHeight * 0.8f, cy = w->camera.y + w->viewHeight * 0.5f;
+        int pi = w->playerIndex();
+        if (pi >= 0) { cx = w->instances[(size_t)pi].x; cy = w->instances[(size_t)pi].y; }
+        std::vector<std::pair<float, int>> near;
+        for (size_t i = 0; i < w->instances.size(); ++i) {
+            const Instance& in = w->instances[i];
+            if (in.dead) continue;
+            near.push_back({(in.x - cx) * (in.x - cx) + (in.y - cy) * (in.y - cy), (int)i});
+        }
+        std::sort(near.begin(), near.end());
+        Json list = Json::array();
+        float ts = (float)w->tileSize;
+        for (size_t k = 0; k < near.size() && k < 40; ++k) {
+            const Instance& in = w->instances[(size_t)near[k].second];
+            Json o = Json::object();
+            o["uid"] = in.uid;
+            o["name"] = w->types[(size_t)in.type].name;
+            o["dist"] = std::round(std::sqrt(near[k].first) / ts * 10) / 10;
+            o["hp"] = in.hp;
+            list.push(o);
+        }
+        r["objects"] = list;
+        return r.dump();
+    }
+    else if (cmd == "inspect" || cmd == "setObject") {
+        int uid = c.getInt("uid", 0);
+        Instance* in = nullptr;
+        for (auto& o : w->instances) if (o.uid == uid && !o.dead) in = &o;
+        if (!in) { r["ok"] = false; return r.dump(); }
+        float ts = (float)w->tileSize;
+        if (cmd == "setObject") {
+            // Mexer num objeto com o jogo rodando (só nesta partida; o projeto não muda).
+            std::string f = c.getStr("field");
+            float v = (float)c.getNum("value", 0);
+            if (f == "x") in->x = v * ts;
+            else if (f == "y") in->y = v * ts;
+            else if (f == "z") in->z = v * ts;
+            else if (f == "vx") in->vx = v * ts;
+            else if (f == "vy") in->vy = v * ts;
+            else if (f == "hp") in->hp = v;
+            else if (f == "rot") in->rot = v;
+            else if (f == "alpha") in->alpha = clampf(v, 0.f, 1.f);
+            else if (f == "scale") in->look = std::max(0.05f, v);
+            else if (f == "remove") in->dead = true;
+            else if (f.compare(0, 4, "var:") == 0) in->vars[f.substr(4)] = v;
+            else { r["ok"] = false; return r.dump(); }
+            r["ok"] = true;
+        }
+        const TypeRT& t = w->types[(size_t)in->type];
+        Json o = Json::object();
+        o["uid"] = in->uid;
+        o["name"] = t.name;
+        auto R = [](float v) { return std::round(v * 100) / 100; };
+        o["x"] = R(in->x / ts); o["y"] = R(in->y / ts); o["z"] = R(in->z / ts);
+        o["vx"] = R(in->vx / ts); o["vy"] = R(in->vy / ts);
+        o["hp"] = in->hp; o["rot"] = R(in->rot); o["alpha"] = R(in->alpha); o["scale"] = R(in->look);
+        o["state"] = animStateName(in->state);
+        o["onGround"] = in->onGround;
+        o["parent"] = in->parentUid;
+        Json groups = Json::array();
+        for (auto& g : t.groups) groups.push(g);
+        o["groups"] = groups;
+        Json iv = Json::object();
+        for (auto& kv : in->vars) iv[kv.first] = kv.second;
+        o["vars"] = iv;
+        r["object"] = o;
         return r.dump();
     }
     else if (cmd == "skipCutscene") w->skipCutscene();

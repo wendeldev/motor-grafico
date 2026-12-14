@@ -24,7 +24,14 @@ import java.util.Locale;
  */
 public final class DebugPanel extends LinearLayout {
     private final TextView body;
-    private final Button pauseBtn, speedBtn, boxesBtn;
+    private final Button pauseBtn, speedBtn, boxesBtn, inspectBtn, fieldBtn;
+    private final LinearLayout objList, editRow;
+    private boolean inspecting;
+    private int selUid;
+    private int fieldIdx;
+    private static final String[] FIELDS = {"x", "y", "hp", "vx", "vy", "rot", "alpha", "scale"};
+    private static final double[] STEPS = {0.5, 0.5, 1, 1, 1, 15, 0.1, 0.1};
+    private JSONObject selObj;
     private final float dp;
     private boolean paused, boxes;
     private float speed = 1;
@@ -87,12 +94,73 @@ public final class DebugPanel extends LinearLayout {
         });
         row2.addView(boxesBtn);
         addView(row2);
+        LinearLayout row3 = new LinearLayout(c);
+        inspectBtn = small(c, "", new Runnable() {
+            @Override
+            public void run() {
+                inspecting = !inspecting;
+                if (inspecting) refreshList();
+                objList.setVisibility(inspecting ? VISIBLE : GONE);
+                editRow.setVisibility(inspecting && selUid != 0 ? VISIBLE : GONE);
+                refreshButtons();
+            }
+        });
+        row3.addView(inspectBtn);
+        row3.addView(small(c, "🔄 Lista", new Runnable() {
+            @Override
+            public void run() {
+                if (inspecting) refreshList();
+            }
+        }));
+        addView(row3);
+        // Editar o objeto escolhido com o jogo rodando (só nesta partida).
+        editRow = new LinearLayout(c);
+        fieldBtn = small(c, "", new Runnable() {
+            @Override
+            public void run() {
+                fieldIdx = (fieldIdx + 1) % FIELDS.length;
+                refreshButtons();
+            }
+        });
+        editRow.addView(fieldBtn);
+        editRow.addView(small(c, "−", new Runnable() {
+            @Override
+            public void run() {
+                nudge(-1);
+            }
+        }));
+        editRow.addView(small(c, "+", new Runnable() {
+            @Override
+            public void run() {
+                nudge(1);
+            }
+        }));
+        editRow.addView(small(c, "🗑", new Runnable() {
+            @Override
+            public void run() {
+                if (selUid == 0) return;
+                cmd("{\"cmd\":\"setObject\",\"uid\":" + selUid + ",\"field\":\"remove\"}");
+                selUid = 0;
+                selObj = null;
+                editRow.setVisibility(GONE);
+                refreshList();
+            }
+        }));
+        editRow.setVisibility(GONE);
+        addView(editRow);
+        objList = new LinearLayout(c);
+        objList.setOrientation(VERTICAL);
+        objList.setVisibility(GONE);
         body = new TextView(c);
         body.setTextColor(0xFFE8E8EC);
         body.setTypeface(Typeface.MONOSPACE);
         body.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         ScrollView sv = new ScrollView(c);
-        sv.addView(body);
+        LinearLayout inner = new LinearLayout(c);
+        inner.setOrientation(VERTICAL);
+        inner.addView(objList);
+        inner.addView(body);
+        sv.addView(inner);
         addView(sv, new LayoutParams(-1, 0, 1));
         refreshButtons();
     }
@@ -118,6 +186,52 @@ public final class DebugPanel extends LinearLayout {
         pauseBtn.setText(paused ? "▶ Continuar" : "⏸ Pausar");
         speedBtn.setText("🐢 Velocidade " + (speed >= 1 ? "1x" : String.format(Locale.US, "%.2gx", speed)));
         boxesBtn.setText(boxes ? "⬚ Caixas: sim" : "⬚ Caixas: não");
+        inspectBtn.setText(inspecting ? "🔎 Objetos: sim" : "🔎 Objetos");
+        double cur = selObj == null ? 0 : selObj.optDouble(FIELDS[fieldIdx], 0);
+        fieldBtn.setText(FIELDS[fieldIdx] + " = " + num(cur));
+    }
+
+    /** Lista os objetos mais perto do jogador (botões: tocar escolhe). */
+    private void refreshList() {
+        objList.removeAllViews();
+        JSONArray arr;
+        try {
+            arr = new JSONObject(NativeBridge.gameCommand("{\"cmd\":\"inspectList\"}")).optJSONArray("objects");
+        } catch (Exception e) {
+            return;
+        }
+        if (arr == null) return;
+        for (int i = 0; i < arr.length() && i < 25; i++) {
+            final JSONObject o = arr.optJSONObject(i);
+            if (o == null) continue;
+            final int uid = o.optInt("uid");
+            Button b = small(getContext(), (uid == selUid ? "▶ " : "") + o.optString("name") + "  · " + num(o.optDouble("dist"))
+                    + " tiles", new Runnable() {
+                @Override
+                public void run() {
+                    selUid = uid;
+                    editRow.setVisibility(VISIBLE);
+                    refreshList();
+                    update();
+                }
+            });
+            b.setLayoutParams(new LayoutParams(-1, -2));
+            b.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            objList.addView(b);
+        }
+    }
+
+    private void nudge(int dir) {
+        if (selUid == 0 || selObj == null) return;
+        String f = FIELDS[fieldIdx];
+        double v = selObj.optDouble(f, 0) + dir * STEPS[fieldIdx];
+        try {
+            selObj = new JSONObject(NativeBridge.gameCommand("{\"cmd\":\"setObject\",\"uid\":" + selUid + ",\"field\":\"" + f
+                    + "\",\"value\":" + String.format(Locale.US, "%.3f", v) + "}")).optJSONObject("object");
+        } catch (Exception e) {
+            selObj = null;
+        }
+        refreshButtons();
     }
 
     private static void cmd(String json) {
@@ -144,7 +258,50 @@ public final class DebugPanel extends LinearLayout {
         }
         paused = d.optBoolean("paused", paused);
         StringBuilder sb = new StringBuilder();
-        sb.append(String.format(Locale.US, "tempo %.1fs · %d objetos\n", d.optDouble("time"), d.optInt("objects")));
+        sb.append(String.format(Locale.US, "tempo %.1fs · %d objetos · %d partículas\n", d.optDouble("time"), d.optInt("objects"),
+                d.optInt("particles")));
+        if (inspecting && selUid != 0) {
+            try {
+                selObj = new JSONObject(NativeBridge.gameCommand("{\"cmd\":\"inspect\",\"uid\":" + selUid + "}")).optJSONObject("object");
+            } catch (Exception e) {
+                selObj = null;
+            }
+            if (selObj == null) {
+                sb.append("\nOBJETO ESCOLHIDO: sumiu\n");
+                selUid = 0;
+                editRow.setVisibility(GONE);
+            } else {
+                sb.append("\nOBJETO: ").append(selObj.optString("name")).append(" #").append(selObj.optInt("uid")).append('\n');
+                sb.append(String.format(Locale.US, " pos (%.2f, %.2f, %.2f) tiles\n vel (%.1f, %.1f) tiles/s\n vida %s · %s%s\n",
+                        selObj.optDouble("x"), selObj.optDouble("y"), selObj.optDouble("z"), selObj.optDouble("vx"),
+                        selObj.optDouble("vy"), num(selObj.optDouble("hp")), selObj.optString("state"),
+                        selObj.optBoolean("onGround") ? " · no chão" : ""));
+                sb.append(String.format(Locale.US, " giro %s° · opacidade %s · tamanho %s\n", num(selObj.optDouble("rot")),
+                        num(selObj.optDouble("alpha")), num(selObj.optDouble("scale"))));
+                JSONArray g = selObj.optJSONArray("groups");
+                if (g != null && g.length() > 0) {
+                    sb.append(" grupos");
+                    for (int k = 0; k < g.length(); k++) sb.append(k == 0 ? " " : ", ").append(g.optString(k));
+                    sb.append('\n');
+                }
+                if (selObj.optInt("parent") != 0) sb.append(" preso em #").append(selObj.optInt("parent")).append('\n');
+                appendMap(sb, null, selObj.optJSONObject("vars"));
+            }
+        }
+        // Medidor de desempenho: tempo de cada parte do jogo por passo (o passo é 1/60 s = 16,7 ms ao todo).
+        JSONArray prof = d.optJSONArray("prof");
+        if (prof != null) {
+            sb.append(String.format(Locale.US, "\nDESEMPENHO (%.2f ms por passo)\n", d.optDouble("stepMs")));
+            for (int i = 0; i < prof.length(); i++) {
+                JSONObject e = prof.optJSONObject(i);
+                if (e == null) continue;
+                double ms = e.optDouble("ms");
+                int bars = (int) Math.min(12, Math.round(ms * 4));
+                StringBuilder bar = new StringBuilder();
+                for (int k = 0; k < bars; k++) bar.append('█');
+                sb.append(String.format(Locale.US, " %-20s %5.2f %s\n", e.optString("name"), ms, bar));
+            }
+        }
         JSONObject p = d.optJSONObject("player");
         if (p != null) {
             sb.append("\nJOGADOR\n");
