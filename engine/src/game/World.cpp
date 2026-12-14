@@ -1139,6 +1139,8 @@ std::string World::uiText(const std::string& raw) const {
         size_t close = text[i] == '{' ? text.find('}', i) : std::string::npos;
         if (close == std::string::npos) { out += text[i]; continue; }
         std::string name = text.substr(i + 1, close - i - 1);
+        auto tv = textVars.find(name);
+        if (tv != textVars.end()) { out += tv->second; i = close; continue; }
         double v;
         int p = playerIndex();
         if (name == "vida") v = p >= 0 ? instances[(size_t)p].hp : 0;
@@ -3298,6 +3300,8 @@ void World::runAction(const Json& a, int self, int other) {
     } else if (ty == "audioEffect") {
         audioEffect = a.getStr("effect", "");
         if (audioEffect == "none") audioEffect.clear();
+    } else if (ty == "setText") {
+        textVars[a.getStr("name", "nome")] = interpolate(a.getStr("value"));
     } else if (ty == "setLanguage") {
         language = a.getStr("language", "pt");
     } else if (ty == "playTimeline") {
@@ -4142,6 +4146,8 @@ std::string World::interpolate(const std::string& text) const {
     for (size_t i = 0; i < text.size(); ++i) {
         size_t e;
         if (text[i] == '{' && (e = text.find('}', i)) != std::string::npos && e - i < 64) {
+            auto tv = textVars.find(text.substr(i + 1, e - i - 1));
+            if (tv != textVars.end()) { out += tv->second; i = e; continue; }
             double v = varValue(text.substr(i + 1, e - i - 1));
             char buf[32];
             if (v == std::floor(v) && std::fabs(v) < 1e15) std::snprintf(buf, sizeof buf, "%lld", (long long)v);
@@ -4321,6 +4327,9 @@ bool World::saveGame() {
     for (auto& kv : state.quests) q[kv.first] = kv.second;
     for (auto& kv : state.equipped) eq[kv.first] = kv.second;
     j["globals"] = g; j["items"] = it; j["quests"] = q; j["equipped"] = eq;
+    Json tx = Json::object();
+    for (auto& kv : textVars) tx[kv.first] = kv.second;
+    j["texts"] = tx;
     j["class"] = state.cls; j["level"] = state.level; j["exp"] = state.exp; j["mp"] = state.mp;
     Json sl = Json::object(), pl = Json::object(), slots = Json::array();
     for (auto& kv : state.skillLv) sl[kv.first] = kv.second;
@@ -4340,6 +4349,7 @@ bool World::loadGame() {
     if (!err.empty() || !j.isObject()) return false;
     state = GameState();
     for (auto& m : j.get("globals").members()) state.globals[m.first] = m.second.num();
+    for (auto& m : j.get("texts").members()) textVars[m.first] = m.second.str();
     for (auto& m : j.get("items").members()) state.items[m.first] = m.second.integer();
     for (auto& m : j.get("quests").members()) state.quests[m.first] = m.second.integer();
     for (auto& m : j.get("equipped").members()) state.equipped[m.first] = m.second.str("");

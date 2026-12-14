@@ -205,6 +205,7 @@ public class UiScreensDialog extends EditDialog {
                         refreshPreview(screen);
                     }
                 }));
+        buildTheme(screen, into);
         into.addView(Ui.hint(ctx, "Para abrir: regra com a ação \"Mostrar tela de interface\" (ex.: QUANDO tocar no vendedor). "
                 + "Textos com variáveis: {moedas}, {vida}, {vidaMax}, {nivel}, {fase}, {item:chave}."));
         final JSONArray ws = Proj.list(screen, "widgets");
@@ -212,13 +213,17 @@ public class UiScreensDialog extends EditDialog {
         into.addView(Ui.button(ctx, "+ Peça…", new Runnable() {
             @Override
             public void run() {
-                final String[] kinds = {"text", "button", "image", "panel", "bar"};
-                Ui.pick(ctx, "Tipo de peça", Arrays.asList("Texto", "Botão", "Imagem", "Painel (fundo)", "Barra (vida, energia)"), null,
+                final String[] kinds = {"text", "button", "image", "panel", "bar", "group", "tabs", "input"};
+                Ui.pick(ctx, "Tipo de peça", Arrays.asList("Texto", "Botão", "Imagem", "Painel (fundo)", "Barra (vida, energia)",
+                        "Grupo (arruma as peças sozinho; pode rolar)", "Abas", "Campo de texto (digitar nome...)"), null,
                         new Ui.Callback<Integer>() {
                             @Override
                             public void on(Integer k) {
-                                JSONObject o = w(kinds[k], k == 1 ? "Botão" : k == 0 ? "Texto" : "", 0.35, 0.45, 0.3, 0.1);
+                                String txt = k == 1 ? "Botão" : k == 0 ? "Texto" : k == 6 ? "Itens|Mapa|Opções" : k == 7 ? "Seu nome" : "";
+                                JSONObject o = w(kinds[k], txt, 0.35, 0.45, 0.3, k == 5 ? 0.5 : 0.1);
                                 if (k == 4) Proj.put(o, "var", "vida");
+                                if (k == 5) Proj.put(o, "layout", "vertical");
+                                if (k == 7) Proj.put(o, "var", "nome");
                                 ws.put(o);
                                 select(index);
                             }
@@ -231,7 +236,8 @@ public class UiScreensDialog extends EditDialog {
     private void buildWidget(final JSONObject screen, final JSONArray ws, final int wi, final int index, LinearLayout into) {
         final JSONObject w = ws.optJSONObject(wi);
         String kind = w.optString("kind", "text");
-        String[] names = {"text", "Texto", "button", "Botão", "image", "Imagem", "panel", "Painel", "bar", "Barra"};
+        String[] names = {"text", "Texto", "button", "Botão", "image", "Imagem", "panel", "Painel", "bar", "Barra", "group", "Grupo",
+                "tabs", "Abas", "input", "Campo de texto"};
         String kname = kind;
         for (int k = 0; k < names.length; k += 2) if (names[k].equals(kind)) kname = names[k + 1];
         LinearLayout head = Ui.hbox(ctx);
@@ -250,7 +256,85 @@ public class UiScreensDialog extends EditDialog {
                 refreshPreview(screen);
             }
         };
+        if (kind.equals("group")) {
+            into.addView(Ui.choice(ctx, "Arrumar", Arrays.asList("vertical", "horizontal", "grid"),
+                    Arrays.asList("Um embaixo do outro", "Lado a lado", "Grade"), w.optString("layout", "vertical"), new Ui.Callback<String>() {
+                        @Override
+                        public void on(String v) {
+                            Proj.put(w, "layout", v);
+                            upd.run();
+                        }
+                    }));
+            into.addView(Ui.stepper(ctx, "Colunas (grade)", w.optInt("columns", 3), 1, 10, 1, new Ui.Callback<Double>() {
+                @Override
+                public void on(Double v) {
+                    Proj.put(w, "columns", v.intValue());
+                    upd.run();
+                }
+            }));
+            into.addView(Ui.check(ctx, "Rolar quando não couber", w.optBoolean("scroll"), new Ui.Callback<Boolean>() {
+                @Override
+                public void on(Boolean v) {
+                    Proj.put(w, "scroll", v);
+                    upd.run();
+                }
+            }));
+            into.addView(Ui.hint(ctx, "Coloque peças dentro com \"Dentro do grupo\" em cada uma: elas se arrumam sozinhas."));
+        }
+        if (kind.equals("tabs")) {
+            into.addView(Ui.textField(ctx, "Nomes das abas (separe com |)", w.optString("text"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(w, "text", v);
+                    upd.run();
+                }
+            }));
+            into.addView(Ui.hint(ctx, "Em cada peça, \"Aparece na aba\" escolhe em qual aba ela aparece (0 = primeira)."));
+        }
+        if (kind.equals("input")) {
+            into.addView(Ui.textField(ctx, "Texto de ajuda (some ao digitar)", w.optString("text"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(w, "text", v);
+                    upd.run();
+                }
+            }));
+            into.addView(Ui.textField(ctx, "Guardar em (variável de texto)", w.optString("var", "nome"), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    Proj.put(w, "var", v.trim());
+                }
+            }));
+            into.addView(Ui.hint(ctx, "Depois use {nome} em diálogos e textos."));
+        }
+        // Dentro de um grupo e em qual aba aparece.
+        java.util.List<String> gv = new java.util.ArrayList<>(), gl = new java.util.ArrayList<>();
+        gv.add("-1");
+        gl.add("(solta na tela)");
+        for (int g = 0; g < ws.length(); g++)
+            if (g != wi && "group".equals(ws.optJSONObject(g).optString("kind"))) {
+                gv.add(String.valueOf(g));
+                gl.add("Grupo " + (g + 1));
+            }
+        if (gv.size() > 1 && !kind.equals("group"))
+            into.addView(Ui.choice(ctx, "Dentro do grupo", gv, gl, String.valueOf(w.optInt("in", -1)), new Ui.Callback<String>() {
+                @Override
+                public void on(String v) {
+                    if (v.equals("-1")) w.remove("in");
+                    else Proj.put(w, "in", Integer.parseInt(v));
+                    upd.run();
+                }
+            }));
+        into.addView(Ui.stepper(ctx, "Aparece na aba (-1 = sempre)", w.optInt("tab", -1), -1, 20, 1, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                if (v < 0) w.remove("tab");
+                else Proj.put(w, "tab", v.intValue());
+                upd.run();
+            }
+        }));
         if (kind.equals("text") || kind.equals("button")) {
+            into.addView(Ui.hint(ctx, "Texto rico: [b]negrito[/b], [i]itálico[/i], [cor=#ff4040]vermelho[/cor], [tam=1.5]maior[/tam]."));
             into.addView(Ui.textField(ctx, "Texto", w.optString("text"), new Ui.Callback<String>() {
                 @Override
                 public void on(String v) {
@@ -389,5 +473,47 @@ public class UiScreensDialog extends EditDialog {
             }));
         }
         into.addView(Ui.divider(ctx));
+    }
+
+    /** Tema: estilo padrão de todas as telas (botões, textos, painéis, cantos, letra). */
+    private void buildTheme(final JSONObject screen, LinearLayout into) {
+        JSONObject th = project.optJSONObject("uiTheme");
+        if (th == null) {
+            th = new JSONObject();
+            Proj.put(project, "uiTheme", th);
+        }
+        final JSONObject theme = th;
+        into.addView(Ui.header(ctx, "🎨 Tema (vale para todas as telas)"));
+        java.util.List<String> cv = Arrays.asList("#4c8dff", "#c0404a", "#3aa856", "#8a5cf0", "#e08a2a", "#202430");
+        java.util.List<String> cl = Arrays.asList("Azul", "Vermelho", "Verde", "Roxo", "Laranja", "Grafite");
+        into.addView(Ui.choice(ctx, "Botões", cv, cl, theme.optString("buttonColor", "#4c8dff"), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                Proj.put(theme, "buttonColor", v);
+                refreshPreview(screen);
+            }
+        }));
+        into.addView(Ui.choice(ctx, "Painéis", Arrays.asList("#cc202430", "#cc2a1a10", "#cc10203a", "#ccf0e6d2"),
+                Arrays.asList("Grafite", "Madeira", "Azul noite", "Papel"), theme.optString("panelColor", "#cc202430"), new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(theme, "panelColor", v);
+                        refreshPreview(screen);
+                    }
+                }));
+        into.addView(Ui.stepper(ctx, "Cantos arredondados", theme.optDouble("radius", 12), 0, 40, 2, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                Proj.put(theme, "radius", v);
+                refreshPreview(screen);
+            }
+        }));
+        into.addView(Ui.stepper(ctx, "Tamanho da letra", theme.optDouble("fontScale", 1), 0.5, 2.5, 0.1, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                Proj.put(theme, "fontScale", v);
+                refreshPreview(screen);
+            }
+        }));
     }
 }

@@ -683,6 +683,8 @@ public:
     void setBus(int b, float v, float seconds);
     // Idiomas: o texto passa pela tabela de traduções do projeto (language = "pt", "en"...).
     std::string language;
+    // Variáveis de texto (nome do jogador, senha...): {nome} em diálogos e telas; preenchidas por campos de texto.
+    std::map<std::string, std::string> textVars;
     std::string tr(const std::string& text) const;
     Camera2D camera;
 

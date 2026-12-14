@@ -520,6 +520,7 @@ std::string EngineApi::gameCommand(const std::string& json) {
     World* w = editor_.play();
     if (!w) { r["ok"] = false; return r.dump(); }
     if (cmd == "pause") w->paused = c.getBool("on", true);
+    else if (cmd == "setText") w->textVars[c.getStr("name", "nome")] = c.getStr("value").substr(0, 200);
     else if (cmd == "language") w->language = c.getStr("language");
     else if (cmd == "uiAction") r["ok"] = w->runUiButton(c.getStr("screen"), c.getInt("widget", -1));
     else if (cmd == "debugStep") { if (w->paused) w->step(1.f / 60); }   // pausado: avança um quadro

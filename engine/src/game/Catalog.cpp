@@ -449,6 +449,8 @@ Json buildCatalog() {
                  "Eco de caverna, salão grande ou som abafado (debaixo d'água). Vale para a música.",
                  {pChoice("effect", "Efeito", {{"none", "Nenhum"}, {"cave", "Caverna (eco)"}, {"hall", "Salão grande"},
                                                {"muffled", "Abafado (debaixo d'água)"}}, "cave")}));
+    a.push(entry("setText", "Definir texto", "pronto", "Variável de texto (ex.: nome do herói), usada como {nome} em diálogos e telas.",
+                 {pText("name", "Variável", "nome"), pText("value", "Texto", "Herói")}));
     a.push(entry("setLanguage", "Trocar idioma", "pronto", "Troca o idioma dos textos (tabela em Jogo → Idiomas).",
                  {pChoice("language", "Idioma", {{"pt", "Português"}, {"en", "Inglês"}, {"es", "Espanhol"}, {"fr", "Francês"},
                                                  {"de", "Alemão"}, {"it", "Italiano"}, {"ja", "Japonês"}}, "en")}));

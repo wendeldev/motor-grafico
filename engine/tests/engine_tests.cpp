@@ -5279,6 +5279,11 @@ static void testUiScreens() {
     CHECK(!w.runUiButton("loja", 9) && !w.runUiButton("outra", 0));
     CHECK(w.runUiButton("loja", 3));
     CHECK(w.openScreens.empty() && !w.paused);   // fechou e o jogo continua
+    // Campo de texto: o que a pessoa digita vira {nome} nas telas e diálogos, e vai no progresso salvo.
+    w.textVars["nome"] = "Ana";
+    CHECK(w.uiText("Olá, {nome}! Moedas: {moedas}") == "Olá, Ana! Moedas: 1");
+    w.runAction(Json::parse(R"({"type":"setText","name":"titulo","value":"Rainha {nome}"})"), -1, -1);
+    CHECK(w.textVars["titulo"] == "Rainha Ana");
 }
 
 // Malha de navegação 3D: escada até a plataforma, sem escada não dá, passar por baixo da ponte e por cima dela.

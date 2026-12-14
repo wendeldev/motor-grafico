@@ -1136,7 +1136,7 @@ public class PlaySession {
         JSONArray ch = d.optJSONArray("choices");
         dialogChoices.removeAllViews();
         boolean hasChoices = ch != null && ch.length() > 0;
-        dialogText.setText(d.optString("text") + (hasChoices ? "" : "   ▼"));
+        dialogText.setText(RichText.parse(d.optString("text") + (hasChoices ? "" : "   ▼")));
         for (int i = 0; hasChoices && i < ch.length(); i++) {
             final int idx = i;
             Button b = bigButton(ch.optString(i), new View.OnClickListener() {
