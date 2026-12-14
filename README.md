@@ -132,7 +132,8 @@ O APK é compilado pelo GitHub Actions a cada push (workflow `build`):
 
 Os APKs são assinados com uma **chave de depuração fixa** (`android/keystore/debug-pessoal.jks`, senha pública
 `android`) para que cada versão nova instale por cima da anterior **sem apagar seus projetos**. Ela serve para uso
-pessoal; para publicar na Play Store será preciso uma chave privada (ver roteiro).
+pessoal. Para a **Play Store**, o workflow `play-store` gera o `.aab` assinado com a sua chave de envio, e o
+workflow `web` exporta o jogo para o navegador (passo a passo em `docs/GUIA.md`, seção "Publicar").
 
 Os projetos ficam em `Android/data/com.motorgrafico.editor/files/projetos/`. Faça **Backup .zip** na tela inicial
 antes de desinstalar o app.

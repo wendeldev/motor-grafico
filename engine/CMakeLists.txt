@@ -92,6 +92,21 @@ if(ANDROID)
     return()
 endif()
 
+if(EMSCRIPTEN)
+    # Web (navegador): o mesmo núcleo e renderer, com WebGL 1. tools/build_web.sh monta a página com um jogo.
+    target_compile_options(mgcore PRIVATE -O2 -fexceptions)
+    set_source_files_properties(${MG_LUA_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-O2;-fexceptions")
+    add_executable(motorgrafico_web web/main.cpp src/api/EngineApi.cpp src/render/GLRenderer.cpp src/render/GLPost.cpp)
+    target_compile_options(motorgrafico_web PRIVATE -O2 -fexceptions)
+    target_link_libraries(motorgrafico_web mgcore idbfs.js)
+    set_target_properties(motorgrafico_web PROPERTIES OUTPUT_NAME "motorgrafico" SUFFIX ".js")
+    target_link_options(motorgrafico_web PRIVATE -O2 -fexceptions -sFULL_ES2=1 -sMIN_WEBGL_VERSION=1 -sMAX_WEBGL_VERSION=1
+        -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=4194304 -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0
+        "-sEXPORTED_FUNCTIONS=['_main','_mg_input','_mg_axis','_mg_touch','_mg_poll','_mg_command','_mg_project','_mg_start']"
+        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','FS','UTF8ToString']")
+    return()
+endif()
+
 # ---------------------------------------------------------------- desktop
 if(MG_BUILD_MCP)
     # Servidor MCP: só o núcleo (desenho por software), sem OpenGL.

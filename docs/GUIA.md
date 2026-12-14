@@ -681,6 +681,27 @@ Ações **Animar: mover / girar / tamanho / transparência** nas regras (e como 
   **Raios de sol** (feixes quando o sol aparece na tela) e **Distância de desenho** (objetos longe não aparecem;
   combine com neblina).
 
+## Publicar: Play Store e navegador (Web)
+
+**Play Store (arquivo .aab)** — o GitHub Actions gera o pacote que a Google pede.
+1. Crie uma vez a sua **chave de envio** (guarde-a e a senha para sempre; sem ela não dá para atualizar o jogo):
+   `keytool -genkeypair -v -keystore envio.jks -alias envio -keyalg RSA -keysize 2048 -validity 10000`
+2. No GitHub: **Settings → Secrets and variables → Actions** e crie os segredos
+   `MG_UPLOAD_KEYSTORE_BASE64` (o arquivo em base64: `base64 -w0 envio.jks`), `MG_UPLOAD_STORE_PASSWORD`,
+   `MG_UPLOAD_KEY_ALIAS` (ex.: `envio`) e `MG_UPLOAD_KEY_PASSWORD`.
+3. **Actions → play-store → Run workflow**: escolha `jogo` (um projeto de `projetos/`, com identificador, nome e versão)
+   ou `editor` (o próprio app Motor Gráfico). Aumente o **número da versão** a cada envio.
+4. Baixe o artifact `play-store-aab` e envie o `.aab` no Play Console (ative a "Assinatura de apps do Google Play").
+
+**Navegador (Web)** — o mesmo motor compilado para WebAssembly/WebGL, com teclado, controle (2 jogadores), toque,
+sons, mensagens, diálogos e salvamento no próprio navegador.
+- Pelo GitHub: **Actions → web → Run workflow** com o nome do projeto; baixe o artifact `jogo-web`.
+- No computador: `source emsdk/emsdk_env.sh && tools/build_web.sh projetos/meu-jogo saida-web`.
+- Publique a pasta em qualquer site estático (GitHub Pages, itch.io como "HTML", Netlify). Abrir o `index.html`
+  direto do disco não funciona: precisa de um servidor (`python3 -m http.server -d saida-web`).
+- No endereço: `?qualidade=0` (rápido), `1` (padrão) ou `2` (bonito); `?fase=<id>` começa numa fase específica.
+- Teclas: setas/WASD andam, Espaço/Z pulam, X ataca, C/V são ações, K L I O U P são os poderes, Esc pausa.
+
 ## Backup
 
 Na tela inicial, **⋮ → Salvar cópia de segurança (.zip)** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.

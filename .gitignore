@@ -11,3 +11,4 @@ android/.idea/
 .DS_Store
 # Prints gerados pelo servidor MCP
 /projetos/.prints/
+build-web/
