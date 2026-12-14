@@ -21,7 +21,7 @@ int main(int argc, char** argv) {
     for (size_t s = 0; s < p["scenes"].size(); ++s) {
         const Json& sc = p["scenes"][s];
         if (sc.getStr("projection") != "3d") continue;
-        for (int q = 0; q <= 2; q += 2) {
+        for (int q = 0; q <= 2; ++q) {
             setGraphicsQuality(q);
             World w;
             if (!w.init(p, argv[1], true, err) || !w.loadScene(sc.getStr("id"), err)) {

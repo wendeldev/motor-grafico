@@ -106,6 +106,8 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.modelYaw = f(t, "modelYaw", 0);
     for (auto& m : t.get("modelAnims").members()) o.modelAnims[m.first] = m.second.str("");
     o.modelBlend = std::max(0.f, f(t, "modelBlend", 0.18f));
+    o.wind = clampf(f(t, "wind", 0), 0.f, 2.f);
+    o.detail = t.getBool("detail", false);
     o.shadowScale = std::max(0.1f, f(t, "shadowScale", 1));
     for (int s = 0; s < (int)AnimState::Count; ++s)
         o.anims[s] = animIndex(t.get("anims").getStr(animStateName((AnimState)s)));
@@ -1733,7 +1735,7 @@ void World::updateAbilities(Instance& in, const TypeRT& t, int target, float dt)
     // Fúria: abaixo de metade da vida (chefes marcados) as habilidades voltam mais rápido.
     if (t.rpgE.enrage && !in.enraged && in.maxHp > 0 && in.hp < in.maxHp * 0.5f) {
         in.enraged = true;
-        messages.push_back({t.name + " ficou furioso!", 2.f});
+        messages.push_back({"Fúria: " + t.name + "!", 2.f});
     }
     float cdRate = in.enraged ? 1.55f : 1.f;
     for (float& c : in.abCd) c = std::max(0.f, c - dt * cdRate);
@@ -1947,11 +1949,12 @@ void World::updateSkills(float dt) {
             o.invuln = 0;   // poderes acertam mesmo durante a piscada do golpe anterior
             damage((int)i, attackDamage(-1, (int)i, base, f.mul * furyMul, true), f.x - (f.flip ? -1.f : 1.f) * 8);
             if (f.knock > 0 && !o.dead) {
+                float knock = ot.rpgEnemy && ot.rpgE.boss ? f.knock * 0.15f : f.knock;
                 if (ot.topdown || (ot.ai && ot.aiP.gravity <= 0)) {   // no plano: empurra para longe do golpe
                     float kx = o.x - f.x, ky = (o.y - ot.h * 0.5f) - f.y, kl = std::sqrt(kx * kx + ky * ky);
-                    if (kl > 0.5f) { o.vx = kx / kl * f.knock; o.vy = ky / kl * f.knock; }
+                    if (kl > 0.5f) { o.vx = kx / kl * knock; o.vy = ky / kl * knock; }
                 } else {
-                    o.vx = (o.x >= f.x ? 1.f : -1.f) * f.knock;
+                    o.vx = (o.x >= f.x ? 1.f : -1.f) * knock;
                 }
             }
             if (f.projectile && !f.pierce) { f.life = 0; break; }
@@ -2638,7 +2641,7 @@ void World::damage(int idx, float amount, float fromX) {
     o.hurtTimer = 0.25f;
     if (t.flashOnHit) { o.fx = 1; o.fxAmount = 1; o.fxTime = 0; o.fxDur = 0.15f; }   // pisca branco e volta
     float dir = o.x >= fromX ? 1.f : -1.f;
-    float kb = 200;
+    float kb = t.rpgEnemy && t.rpgE.boss ? 30.f : 200.f;   // chefes quase não são empurrados
     o.vx = dir * kb;
     if (t.gravity() > 0) { o.vy = -180; o.onGround = false; }
     if (o.hp > 0) queueSound(t.hurtSound, t.isPlayer() ? 0.9f : 0.5f, o.x, o.y, !t.isPlayer());

@@ -346,6 +346,19 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
     float th = (in.heading + t.modelYaw + in.rot) * 3.14159265f / 180.f;
     const float fadeA = clampf(in.alpha, 0.f, 1.f);   // opacidade animada: abaixo de 1 vira transparente
     float c = std::cos(th), sn = std::sin(th);
+    // Vento: o modelo balança como uma haste presa no chão (deslocamento cresce com o quadrado da altura).
+    // Cada objeto tem a sua fase (pela posição), e rajadas lentas passam pelo mapa como ondas.
+    float windX = 0, windY = 0, windH = 1;
+    if (t.wind > 0) {
+        float tm = w.time;
+        float ph = in.x * 0.013f + in.y * 0.009f;
+        float gust = 0.6f + 0.4f * std::sin(tm * 0.35f + in.x * 0.004f - in.y * 0.002f);
+        float sway = (std::sin(tm * 1.9f + ph) * 0.75f + std::sin(tm * 3.7f + ph * 1.7f) * 0.25f) * gust;
+        windH = std::max(1.f, mh * s);
+        float amp = t.wind * 0.16f * windH;
+        windX = (0.35f + sway) * amp;   // o vento sopra para o leste, com vaivém
+        windY = std::sin(tm * 1.3f + ph * 0.7f) * 0.3f * amp;
+    }
     for (const ModelPart& p : *parts) {
         int tex = p.texture.empty() ? -1 : out.texture(p.texture);
         Material3D mat;
@@ -386,6 +399,12 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
             float lx = (v.pos.x - cx) * s, ly = (v.pos.z - cz) * s, lz = (v.pos.y - m.min.y) * s;
             float x = lx * c + ly * sn, y = -lx * sn + ly * c;
             Vec3 n = dir(v.normal), tg = dir(v.tangent);
+            if (t.wind > 0) {
+                float k = lz / windH;
+                k *= k;
+                x += windX * k;
+                y += windY * k;
+            }
             Vec3 pos = World::to3D(in.x + x, in.y + y, baseZ + lz);
             // As duas trocas de eixo (y<->z do arquivo e y -> -y do 3D) se anulam: o sinal da bitangente fica.
             b.verts.push_back(Vertex3D{pos.x, pos.y, pos.z, v.u, v.v, p.color.r, p.color.g, p.color.b, p.color.a * fadeA, n.x, n.y, n.z,
@@ -394,83 +413,209 @@ void drawModel(const World& w, const Model3D& m, const TypeRT& t, const Instance
     }
 }
 
-// Efeitos de poder em 3D: brilho somado (aditivo) — discos e anéis no chão, projéteis e lâminas como bolas de luz,
-// raio como faixa entre dois pontos. Os avisos dos chefes são anéis vermelhos.
+// Efeitos de poder em 3D, em camadas com brilho somado (aditivo) e texturas geradas pela engine (círculo mágico,
+// onda de choque, estrela, fumaça de energia, meia-lua, raio, faísca). A cor vem do poder; o miolo puxa para o branco
+// (parece quente). Os avisos dos chefes são selos vermelhos que enchem até o golpe.
+namespace {
+float fxRand(uint32_t seed, int i) {
+    uint32_t h = seed * 2654435761u + (uint32_t)i * 2246822519u;
+    h = (h ^ (h >> 15)) * 2246822519u;
+    return ((h ^ (h >> 13)) & 0xFFFF) / 65535.f;
+}
+float easeOut(float k) { return 1 - (1 - k) * (1 - k); }
+}  // namespace
+
 void buildSkillFx3D(const World& w, const View3D& view, DrawList3D& out) {
     if (w.skillFx.empty()) return;
-    int glowTex = out.texture(kBuiltinParticle), ringTex = out.texture(kBuiltinRing);
+    const int glowTex = out.texture(kBuiltinParticle), circleTex = out.texture(kFxCircle), shockTex = out.texture(kFxShock),
+              flareTex = out.texture(kFxFlare), wispTex = out.texture(kFxWisp), slashTex = out.texture(kFxSlash),
+              boltTex = out.texture(kFxBolt), sparkTex = out.texture(kFxSpark);
+    const bool rico = graphicsQuality() >= 1;   // qualidade baixa: menos camadas e faíscas
     Material3D glow;
     glow.additive = true;
     Material3D blend;
-    auto groundQuad = [&](float x, float y, float r, int tex, Color c, bool add) {
-        float z = w.cellTopAt(x, y) + 1.5f;
-        out.quad(tex, true, World::to3D(x - r, y + r, z), World::to3D(x + r, y + r, z), World::to3D(x + r, y - r, z),
-                 World::to3D(x - r, y - r, z), 0, 0, 1, 1, c, Vec3(0, 0, 1), false, false, nullptr, add ? &glow : &blend);
+    const float t = w.time;
+    auto hot = [](Color c, float a, float k = 0.55f) {
+        return Color(c.r + (1 - c.r) * k, c.g + (1 - c.g) * k, c.b + (1 - c.b) * k, a);
     };
-    auto billboard = [&](float x, float y, float z, float size, Color c) {
+    // Quadrado deitado no chão, girado (ang em radianos).
+    auto ground = [&](float x, float y, float r, float ang, int tex, Color c, bool add = true, float lift = 1.5f) {
+        if (c.a <= 0.01f || r <= 0.5f) return;
+        float z = w.cellTopAt(x, y) + lift;
+        float cs = std::cos(ang) * r, sn = std::sin(ang) * r;
+        auto P = [&](float a, float b) { return World::to3D(x + a * cs - b * sn, y + a * sn + b * cs, z); };
+        out.quad(tex, true, P(-1, 1), P(1, 1), P(1, -1), P(-1, -1), 0, 0, 1, 1, c, Vec3(0, 0, 1), false, false, nullptr,
+                 add ? &glow : &blend);
+    };
+    // De frente para a câmera, girado no plano da tela.
+    auto bill = [&](float x, float y, float z, float size, float ang, int tex, Color c) {
+        if (c.a <= 0.01f || size <= 0.5f) return;
         Vec3 c3 = World::to3D(x, y, z);
-        Vec3 r = view.right * (size * 0.5f), u = view.up * (size * 0.5f);
-        out.quad(glowTex, true, c3 - r - u, c3 + r - u, c3 + r + u, c3 - r + u, 0, 0, 1, 1, c, Vec3(0, 0, 1), false, false,
+        float cs = std::cos(ang) * size * 0.5f, sn = std::sin(ang) * size * 0.5f;
+        Vec3 r = view.right * cs + view.up * sn, u = view.up * cs - view.right * sn;
+        out.quad(tex, true, c3 - r - u, c3 + r - u, c3 + r + u, c3 - r + u, 0, 0, 1, 1, c, Vec3(0, 0, 1), false, false,
                  nullptr, &glow);
     };
-    for (const SkillFx& f : w.skillFx) {
-        if (f.delay > 0) {
-            if (!f.hostile) continue;
+    // Faixa entre dois pontos virada para a câmera (raios, colunas de luz).
+    auto strip = [&](Vec3 a, Vec3 b, float wdt, int tex, Color c, float u0, float u1) {
+        Vec3 dir = b - a, side = dir.cross(view.eye - a);
+        if (side.length() < 1e-4f) return;
+        side = side.normalized() * (wdt * 0.5f);
+        out.quad(tex, true, a - side, b - side, b + side, a + side, u0, 0, u1, 1, c, Vec3(0, 0, 1), false, false, nullptr,
+                 &glow);
+    };
+    // Faíscas que saem do centro e caem (impactos).
+    auto burst = [&](const SkillFx& f, float x, float y, float r, float k, Color c, int n) {
+        if (!rico) n = n / 2;
+        float h0 = w.cellTopAt(x, y);
+        for (int i = 0; i < n; ++i) {
+            float a = fxRand(f.seed, i) * 6.2831853f, sp = 0.5f + 0.5f * fxRand(f.seed, i + 50);
+            float d = r * sp * easeOut(k);
+            float z = h0 + 6 + 40 * sp * k * (1.3f - k);
+            bill(x + std::cos(a) * d, y + std::sin(a) * d, z, 9 + 6 * sp, a + t * 3, sparkTex, hot(c, (1 - k) * 0.95f, 0.4f));
         }
+    };
+    for (const SkillFx& f : w.skillFx) {
+        if (f.delay > 0 && !f.hostile) continue;
         float k = f.maxLife > 0 ? clampf(1.f - f.life / f.maxLife, 0.f, 1.f) : 1.f;
         Color c = f.hostile ? Color(1, 0.25f, 0.2f, 1) : f.color;
         float fade = 1.f - k * k;
         float hgt = w.cellTopAt(f.x, f.y);
-        if (f.warn) {   // aviso de golpe de chefe: anel vermelho pulsando
-            float pulse = 0.55f + 0.35f * std::sin(w.time * 14.f);
-            groundQuad(f.x, f.y, f.radius, ringTex, Color(1, 0.15f, 0.1f, pulse), false);
+        float spin = fxRand(f.seed, 99) * 6.2831853f;
+        if (f.warn) {   // aviso de golpe de chefe: selo vermelho girando, que enche até o golpe
+            float pulse = 0.6f + 0.3f * std::sin(t * 14.f);
+            Color red(1, 0.15f, 0.08f, 1);
+            ground(f.x, f.y, f.radius, t * 1.5f + spin, circleTex, Color(red.r, red.g, red.b, 0.75f * pulse));
+            ground(f.x, f.y, f.radius * std::max(0.08f, k), 0, glowTex, Color(1, 0.2f, 0.1f, 0.35f));
+            ground(f.x, f.y, f.radius * 1.02f, 0, shockTex, Color(1, 0.3f, 0.15f, 0.5f * pulse));
             continue;
         }
-        if (f.beam) {
-            // Raio: faixa entre os dois pontos, virada para a câmera, com um tremido.
+        if (f.beam) {   // raio: linha quebrada que muda de forma, brilho largo por baixo, estrelas nas pontas
             Vec3 a = World::to3D(f.x, f.y, hgt + 22), b = World::to3D(f.x2, f.y2, w.cellTopAt(f.x2, f.y2) + 22);
-            Vec3 mid = (a + b) * 0.5f + Vec3(0, 0, 6.f * std::sin(w.time * 50.f + f.x));
-            Color bc(c.r, c.g, c.b, fade);
-            for (int s = 0; s < 2; ++s) {
-                Vec3 p0 = s == 0 ? a : mid, p1 = s == 0 ? mid : b;
-                Vec3 dir = p1 - p0, side = dir.cross(view.eye - p0);
-                if (side.length() < 1e-4f) continue;
-                side = side.normalized() * 4.f;
-                out.quad(glowTex, true, p0 - side, p1 - side, p1 + side, p0 + side, 0.5f, 0, 0.5f, 1, bc, Vec3(0, 0, 1), false,
-                         false, nullptr, &glow);
+            int frame = (int)(t * 24);
+            const int segs = 4;
+            Vec3 prev = a;
+            Vec3 d = b - a;
+            Vec3 side = d.cross(Vec3(0, 0, 1));
+            if (side.length() > 1e-4f) side = side.normalized();
+            for (int s2 = 1; s2 <= segs; ++s2) {
+                Vec3 p = a + d * (s2 / (float)segs);
+                if (s2 < segs) p = p + side * ((fxRand(f.seed + frame, s2) - 0.5f) * 26.f) +
+                                   Vec3(0, 0, (fxRand(f.seed + frame, s2 + 9) - 0.5f) * 16.f);
+                float u0 = fxRand(f.seed + frame, s2 + 20);
+                strip(prev, p, 30, glowTex, Color(c.r, c.g, c.b, 0.45f * fade), 0.5f, 0.5f);
+                strip(prev, p, 14, boltTex, hot(c, fade, 0.6f), u0, u0 + 0.5f);
+                prev = p;
             }
-            billboard(f.x2, f.y2, w.cellTopAt(f.x2, f.y2) + 22, 30, Color(c.r, c.g, c.b, fade));
+            float zb = w.cellTopAt(f.x2, f.y2) + 22;
+            bill(f.x2, f.y2, zb, 46, t * 5, flareTex, hot(c, fade));
+            bill(f.x2, f.y2, zb, 60, 0, glowTex, Color(c.r, c.g, c.b, 0.5f * fade));
+            bill(f.x, f.y, hgt + 22, 26, -t * 5, flareTex, hot(c, 0.7f * fade));
             continue;
         }
-        if (f.projectile) {
-            // Tiro: bola de luz com rastro (tamanho limitado: o raio de acerto de tiros de chefe é bem maior que o desenho).
-            float sz = clampf(f.radius * 2.2f, 14.f, 34.f);
+        if (f.projectile) {   // tiro: halo, estrela girando, miolo branco e rastro de fumaça de energia
+            float sz = clampf(f.radius * 2.6f, 20.f, 40.f);
             if (f.hostile) c = Color(0.75f, 0.3f, 1.f, 1);   // sombra roxa
-            billboard(f.x, f.y, hgt + 20, sz, Color(c.r, c.g, c.b, 0.95f));
-            billboard(f.x - f.vx * 0.03f, f.y - f.vy * 0.03f, hgt + 20, sz * 0.7f, Color(c.r, c.g, c.b, 0.5f));
-            billboard(f.x - f.vx * 0.06f, f.y - f.vy * 0.06f, hgt + 20, sz * 0.45f, Color(c.r, c.g, c.b, 0.25f));
+            float z = hgt + 20;
+            float sp = std::sqrt(f.vx * f.vx + f.vy * f.vy);
+            float dx = sp > 1 ? f.vx / sp : 0, dy = sp > 1 ? f.vy / sp : 0;
+            int n = rico ? 6 : 3;
+            for (int i = n; i >= 1; --i) {
+                float back = i * sz * 0.38f, q = 1 - i / (float)(n + 1);
+                bill(f.x - dx * back, f.y - dy * back, z + std::sin(t * 9 + i) * 2, sz * (0.5f + 0.6f * q),
+                     spin + t * 2 + i * 1.3f, wispTex, Color(c.r, c.g, c.b, 0.55f * q));
+            }
+            bill(f.x, f.y, z, sz * 2.8f, 0, glowTex, Color(c.r, c.g, c.b, 0.4f));
+            bill(f.x, f.y, z, sz * 2.4f, spin + t * 6, flareTex, hot(c, 0.95f, 0.35f));
+            bill(f.x, f.y, z, sz * 0.9f, 0, glowTex, hot(c, 1.f, 0.8f));
             continue;
         }
-        if (f.orbit) {
-            billboard(f.x, f.y, hgt + 18, std::max(16.f, f.radius * 2.4f), Color(c.r, c.g, c.b, 0.9f));
-            groundQuad(f.x, f.y, std::max(10.f, f.radius * 1.4f), glowTex, Color(c.r, c.g, c.b, 0.35f), true);
+        if (f.orbit) {   // lâminas girando: estrela afiada, rastro em arco e brilho no chão
+            float R = f.orbitR, a0 = f.orbitA, dir = f.orbitW >= 0 ? 1.f : -1.f;
+            float cx = f.x - std::cos(a0) * R, cy = f.y - std::sin(a0) * R;
+            int n = rico ? 5 : 2;
+            for (int i = n; i >= 1; --i) {
+                float a = a0 - dir * i * 0.11f, q = 1 - i / (float)(n + 1);
+                bill(cx + std::cos(a) * R, cy + std::sin(a) * R, hgt + 18, std::max(14.f, f.radius * 2.f) * (0.6f + 0.4f * q),
+                     0, glowTex, Color(c.r, c.g, c.b, 0.45f * q));
+            }
+            bill(f.x, f.y, hgt + 18, std::max(18.f, f.radius * 2.8f), t * 14 + spin, flareTex, hot(c, 0.95f, 0.4f));
+            ground(f.x, f.y, std::max(10.f, f.radius * 1.5f), 0, glowTex, Color(c.r, c.g, c.b, 0.3f));
             continue;
         }
         const SkillKind kind = (SkillKind)f.kind;
         float r = f.radius;
-        if (kind == SkillKind::Aura) {
-            float pulse = 0.8f + 0.2f * std::sin(w.time * 6.f);
-            groundQuad(f.x, f.y, r, ringTex, Color(c.r, c.g, c.b, 0.55f * pulse * std::min(1.f, f.life * 3.f)), true);
-            groundQuad(f.x, f.y, r * 0.95f, glowTex, Color(c.r, c.g, c.b, 0.18f * std::min(1.f, f.life * 3.f)), true);
+        float in = std::min(1.f, f.life * 3.f);   // some no fim
+        if (kind == SkillKind::Aura) {   // aura: dois círculos mágicos girando em sentidos opostos e faíscas subindo
+            float pulse = 0.85f + 0.15f * std::sin(t * 5.f);
+            ground(f.x, f.y, r, t * 0.6f + spin, circleTex, Color(c.r, c.g, c.b, 0.6f * pulse * in));
+            if (rico) ground(f.x, f.y, r * 0.62f, -t * 1.1f, circleTex, hot(c, 0.35f * in, 0.3f));
+            ground(f.x, f.y, r * 0.95f, 0, glowTex, Color(c.r, c.g, c.b, 0.14f * in));
+            int n = rico ? 8 : 3;
+            for (int i = 0; i < n; ++i) {
+                float ph = std::fmod(t * (0.5f + 0.3f * fxRand(f.seed, i)) + fxRand(f.seed, i + 30), 1.f);
+                float a = fxRand(f.seed, i + 60) * 6.2831853f + t * 0.4f, d = r * (0.3f + 0.6f * fxRand(f.seed, i + 90));
+                bill(f.x + std::cos(a) * d, f.y + std::sin(a) * d, hgt + 4 + ph * 46, 9, t * 2 + i, sparkTex,
+                     hot(c, (1 - ph) * 0.9f * in, 0.4f));
+            }
             continue;
         }
-        if (kind == SkillKind::Rain) {   // coluna de luz caindo + impacto no chão
-            billboard(f.x, f.y, hgt + 10 + 60 * (1.f - std::min(1.f, k * 3.f)), r * 1.3f, Color(c.r, c.g, c.b, fade));
+        if (kind == SkillKind::Slash && f.ground) {   // corte: meia-lua virada para onde o herói golpeou
+            int pi = w.playerIndex();
+            float ang = 0;
+            if (pi >= 0) {
+                const Instance& pl = w.instances[(size_t)pi];
+                const TypeRT& pt = w.types[(size_t)pl.type];
+                ang = std::atan2(f.y - (pl.y - pt.h * 0.5f), f.x - pl.x);
+            }
+            float sw = r * (0.9f + 0.35f * easeOut(k));
+            // a textura abre para "cima" (v < 0 no quadro); gira para a frente do golpe, com um giro durante o corte
+            float rot = ang + 1.5707963f + (k - 0.5f) * 0.9f;
+            ground(f.x, f.y, sw, rot, slashTex, hot(c, fade, 0.45f), true, 8.f);
+            if (rico) ground(f.x, f.y, sw * 0.9f, rot - 0.25f, slashTex, Color(c.r, c.g, c.b, 0.5f * fade), true, 7.f);
+            burst(f, f.x, f.y, r * 0.9f, k, c, 6);
+            continue;
         }
-        // Golpes, áreas, curas: anel que cresce e some + brilho no meio.
-        float grow = 0.55f + 0.45f * std::min(1.f, k * 2.5f);
-        groundQuad(f.x, f.y, r * grow, ringTex, Color(c.r, c.g, c.b, 0.9f * fade), true);
-        groundQuad(f.x, f.y, r * grow * 0.8f, glowTex, Color(c.r, c.g, c.b, 0.35f * fade), true);
+        if (kind == SkillKind::Rain) {   // chuva de luz: coluna caindo do céu e impacto
+            float fall = std::min(1.f, k * 3.f);
+            float ztop = hgt + 180, zb = hgt + 10 + (1 - fall) * 160;
+            strip(World::to3D(f.x, f.y, ztop), World::to3D(f.x, f.y, zb), r * 0.6f, wispTex, Color(c.r, c.g, c.b, 0.55f * fade),
+                  0, 1);
+            strip(World::to3D(f.x, f.y, ztop), World::to3D(f.x, f.y, zb), r * 0.22f, glowTex, hot(c, 0.9f * fade), 0.5f, 0.5f);
+            if (fall >= 1) {
+                float kk = (k - 0.34f) / 0.66f;
+                ground(f.x, f.y, r * (0.4f + 0.9f * easeOut(kk)), spin, shockTex, hot(c, (1 - kk) * 0.9f, 0.3f));
+                bill(f.x, f.y, hgt + 12, r * 1.4f * (1 - kk * 0.5f), t * 3, flareTex, hot(c, (1 - kk)));
+                burst(f, f.x, f.y, r, kk, c, 8);
+            }
+            continue;
+        }
+        if (kind == SkillKind::Heal || kind == SkillKind::Shield) {   // cura/escudo: selo no chão e brilhos subindo
+            float a = (kind == SkillKind::Heal ? fade : in);
+            ground(f.x, f.y, r * (0.8f + 0.2f * easeOut(k)), t * 0.8f + spin, circleTex, Color(c.r, c.g, c.b, 0.7f * a));
+            ground(f.x, f.y, r, 0, glowTex, Color(c.r, c.g, c.b, 0.2f * a));
+            int n = rico ? 10 : 4;
+            for (int i = 0; i < n; ++i) {
+                float ph = std::fmod(k * 1.6f + fxRand(f.seed, i), 1.f);
+                float an = fxRand(f.seed, i + 40) * 6.2831853f, d = r * 0.7f * fxRand(f.seed, i + 80);
+                bill(f.x + std::cos(an) * d, f.y + std::sin(an) * d, hgt + 6 + ph * 60, 11, 0, sparkTex,
+                     hot(c, (1 - ph) * a, 0.5f));
+            }
+            if (kind == SkillKind::Shield) ground(f.x, f.y, r * 1.05f, 0, shockTex, hot(c, 0.55f * in, 0.3f));
+            continue;
+        }
+        if (kind == SkillKind::Dash) {   // investida: rastro de fumaça de energia
+            bill(f.x, f.y, hgt + 18, r * 2.2f, spin + t * 3, wispTex, Color(c.r, c.g, c.b, 0.55f * fade));
+            bill(f.x, f.y, hgt + 18, r * 1.2f, 0, glowTex, hot(c, 0.5f * fade));
+            continue;
+        }
+        // Área, golpe com fúria e o resto: onda de choque que cresce, selo rápido, estrela no meio e faíscas.
+        float grow = 0.35f + 0.75f * easeOut(std::min(1.f, k * 1.6f));
+        ground(f.x, f.y, r * grow, spin, shockTex, hot(c, 0.95f * fade, 0.3f));
+        if (rico) ground(f.x, f.y, r * 0.95f, spin + t * 2, circleTex, Color(c.r, c.g, c.b, 0.55f * (1 - k) * (1 - k)));
+        ground(f.x, f.y, r * grow * 0.8f, 0, glowTex, Color(c.r, c.g, c.b, 0.3f * fade));
+        bill(f.x, f.y, hgt + 14, r * 1.1f * (1 - 0.5f * k), spin + t * 4, flareTex, hot(c, (1 - k) * 0.9f));
+        burst(f, f.x, f.y, r, k, c, 10);
     }
 }
 
@@ -501,9 +646,12 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
     int shadowTex = -1;
     const float maxD = w.light3d.drawDistance * w.tileSize;
     const Vec3 tgt = view.target;
+    const int quality = graphicsQuality();
     for (const Instance& in : w.instances) {
         if (in.layer != layerIdx || in.dead) continue;
         const TypeRT& t = w.types[(size_t)in.type];
+        // Enfeites (grama, flores): nenhum na qualidade baixa, metade na média (o editor mostra todos).
+        if (t.detail && !w.previewClock && (quality == 0 || (quality == 1 && (in.uid & 1)))) continue;
         if (maxD > 0) {   // distância de desenho: longe do centro da câmera não é montado
             Vec3 p = World::to3D(in.x, in.y, 0);
             float dx = p.x - tgt.x, dy = p.y - tgt.y;
@@ -557,7 +705,7 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
         bool realShadow = out.lighting.shadows || !out.lighting.shadowLights.empty();
         // Sombra de contato: com sombras reais, uma mancha pequena e suave logo embaixo (o objeto "pisa" no
         // chão mesmo com o sol de lado). Some quando o objeto sobe (pulo).
-        if (realShadow && out.lighting.aoStrength > 0 && above < t.h * 0.6f + 4.f) {
+        if (realShadow && !t.detail && out.lighting.aoStrength > 0 && above < t.h * 0.6f + 4.f) {
             if (shadowTex < 0) shadowTex = out.texture(kBuiltinShadow);
             float fade = 1.f - clampf(above / (t.h * 0.6f + 4.f), 0.f, 1.f);
             float hx = std::max(6.f, t.w * 0.6f), hy = hx * 0.7f, z = gz + 0.5f;   // pegada = caixa de colisão

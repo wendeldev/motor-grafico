@@ -12,3 +12,4 @@ android/.idea/
 # Prints gerados pelo servidor MCP
 /projetos/.prints/
 build-web/
+__pycache__/

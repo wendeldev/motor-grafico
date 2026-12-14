@@ -42,9 +42,23 @@
 - **As Cisternas Afogadas (feita):** túneis alagados sob o poço (a água deixa mais lento), horda de **afogados** (e
   esqueletos, espectros, um Cavaleiro Ossudo de tempos em tempos); **3 alavancas** escoam a água, param a horda e erguem
   a grade do norte; numa sala lateral, a **fita vermelha de Nina**, ainda úmida.
-- **Próximas etapas:** As Catacumbas de Morvath (masmorra e a
-  mini-chefe **Afogada**, a mãe de Nina), O Coração do Abismo (o chefe **Sussurrante**); final: Nina salva, o Sussurrante
-  foge para o Abismo de Morvath (gancho do Ato III).
+- **As Catacumbas de Morvath (feita):** masmorra maior, com 3 baús, galerias alagadas e a **sala dos ossos**
+  (armadilha: a grade desce, 10 esqueletos se levantam; quando todos caem, a grade sobe e sobra saque raro). Um
+  **santuário verde** cura tudo uma vez. No fundo, **Mara, a Afogada**, a mãe de Nina: ela pede para ser libertada
+  (lágrimas em leque, onda de água, chama afogados). Liberta, conta que Nina está mais fundo, com **o Sussurrante**, e
+  avisa: "ele usa as nossas vozes".
+- **Próxima etapa:** O Coração do Abismo (o chefe **Sussurrante**); final: Nina salva, o Sussurrante foge para o Abismo de
+  Morvath (gancho do Ato III).
+- **Modelos da KayKit (feito):** os esqueletos, carniçais, espectros e Cavaleiros Ossudos agora são os personagens do
+  pacote KayKit Skeletons (CC0), com as animações juntadas e a malha simplificada para as hordas
+  (`tools/valtorre/kaykit.py`).
+- **Polimento 3D (feito):** capim, flores, capim seco e cogumelos espalhados pelas fases, balançando ao vento (árvores
+  também); texturas de 64 px com variações (grama, calçamento, muro com musgo e rachado); o Andarilho ganhou peitoral,
+  ombreiras, braçadeiras, cinto com bolsa e uma capa que esvoaça; zumbis (costelas, rasgos), afogados (algas), Aldric
+  (coroa de espinhos, runas, capa) e Mara (cabelo longo, lágrimas que brilham) com mais detalhe.
+- **Modelos do dono do projeto (feito):** o Andarilho virou o cavaleiro animado; zumbis, múmias (na cripta) e
+  fantasmas (espectros) são os modelos enviados pelo tablet; Gorm, Lyra e Dália usam os aventureiros da KayKit. O
+  Demônio fica guardado para ser o Sussurrante (`tools/valtorre/wendel/`).
 - **Sons e música (feitos):** efeitos sintetizados (espada, acertos, ossos, gemidos, espectros, gemas, saque, raro, nível,
   poderes, baú, rugido) e três músicas (vila, cemitério, cripta), em `tools/valtorre/sons.py`.
 

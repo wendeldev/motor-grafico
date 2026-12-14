@@ -3227,6 +3227,78 @@ static void testTerrain() {
     CHECK(std::fabs(hit.x - 6 * 32) < 12 && std::fabs(hit.y - 7 * 32) < 12);
 }
 
+// Texturas dos efeitos de poder (geradas pela engine): existem, têm desenho e a borda é transparente
+// (sem quadrado aparecendo em volta do brilho).
+static void testFxTextures() {
+    for (const char* n : {kFxCircle, kFxShock, kFxFlare, kFxWisp, kFxSlash, kFxBolt, kFxSpark}) {
+        Image im;
+        CHECK(loadImage(n, im) && im.ok());
+        size_t cheios = 0;
+        for (size_t i = 3; i < im.rgba.size(); i += 4) cheios += im.rgba[i] > 40;
+        CHECK(cheios > im.rgba.size() / 4 / 50);   // pelo menos 2% com desenho
+        if (std::string(n) != kFxBolt) {           // o raio repete na horizontal
+            CHECK(im.rgba[3] < 8);                                  // canto de cima, esquerda
+            CHECK(im.rgba[((size_t)im.w * im.h - 1) * 4 + 3] < 8);  // canto de baixo, direita
+        }
+    }
+}
+
+// Vento: o topo do modelo balança com o tempo, a base fica parada; sem vento, nada se mexe.
+static void testModelWind() {
+    std::string dir = prepareDemoDir("vento"), err;
+    clearModelCache();
+    size_t nVerts = 0;
+    bool detail = false;
+    auto build = [&](double wind, float time, float& topX, float& baseX) {
+        TestGame g(false);
+        g.p["scenes"][0]["projection"] = "3d";
+        Json md = Json::object();
+        md["id"] = "model_arvore"; md["name"] = "Árvore"; md["file"] = dir + "/models/arvore.glb";
+        g.p["models"].push(md);
+        std::string tree = g.add("decoration", "Árvore");
+        g.type(tree)["model"] = "model_arvore";
+        g.type(tree)["w"] = 30; g.type(tree)["h"] = 30;
+        g.type(tree)["wind"] = wind;
+        g.type(tree)["detail"] = detail;
+        g.place(tree, 200, 200);
+        World w;
+        g.start(w);
+        w.time = time;
+        DrawList3D d;
+        buildScene3D(w, makeView3D(Vec3(200, -200, 0), 0, 50, 300, 60, 800, 600), d);
+        float zmax = -1e9f, zmin = 1e9f;
+        topX = baseX = 0;
+        nVerts = 0;
+        for (auto& b : d.batches)
+            for (auto& v : b.verts) {
+                ++nVerts;
+                if (v.z > zmax) { zmax = v.z; topX = v.x; }
+                if (v.z < zmin) { zmin = v.z; baseX = v.x; }
+            }
+    };
+    float t0, b0, t1, b1, s0, sb0, s1, sb1, moveu = 0, baseMoveu = 0;
+    build(1, 0.f, t0, b0);
+    for (float tm : {0.4f, 0.8f, 1.2f, 1.6f, 2.0f}) {
+        build(1, tm, t1, b1);
+        moveu = std::max(moveu, std::fabs(t1 - t0));
+        baseMoveu = std::max(baseMoveu, std::fabs(b1 - b0));
+    }
+    CHECK(moveu > 1.f);           // o topo mexeu
+    CHECK(baseMoveu < 0.01f);     // a base não
+    build(0, 0.f, s0, sb0);
+    build(0, 0.8f, s1, sb1);
+    CHECK(std::fabs(s1 - s0) < 0.001f);    // sem vento: parado
+    // Enfeite: some na qualidade baixa, aparece na alta.
+    size_t comModelo = nVerts;
+    detail = true;
+    setGraphicsQuality(0);
+    build(0, 0.f, s0, sb0);
+    CHECK(nVerts < comModelo / 4);
+    setGraphicsQuality(2);
+    build(0, 0.f, s0, sb0);
+    CHECK(nVerts > comModelo / 2);   // (sem a sombrinha de contato, que enfeite não tem)
+}
+
 static void testModelCollision() {
     // Pedra do exemplo (octaedro achatado .obj) como sólido numa fase 3D.
     std::string dir = prepareDemoDir("colisao_modelo"), err;
@@ -4453,6 +4525,11 @@ static void testBossAbilities() {
         b->hp = b->maxHp * 0.4f;
         w.step(1.f / 60);
         CHECK(firstOf(w, "Rei")->enraged);
+        // Chefe quase não é empurrado pelos golpes (senão foge para longe do herói).
+        int bi = w.bossIndex();
+        w.instances[(size_t)bi].invuln = 0;
+        w.runAction(blk("damage", {{"target", "self"}, {"amount", 1}}), bi, w.playerIndex());
+        CHECK(std::fabs(w.instances[(size_t)bi].vx) <= 30.5f);
     }
     // Rajada: 3 tiros vão até o jogador longe e acertam.
     {
@@ -6217,6 +6294,8 @@ int main(int argc, char** argv) {
         {"Cutscenes", testCutscenes},
         {"Terreno com relevo", testTerrain},
         {"Colisão pela forma do modelo", testModelCollision},
+        {"Vento nos modelos 3D", testModelWind},
+        {"Texturas dos efeitos de poder", testFxTextures},
         {"Andar em 360° (analógico)", testAnalogMovement},
         {"Câmera lenta, congelar, vibrar e tremor", testGameFeel},
         {"Transições entre fases", testScreenTransitions},

@@ -36,6 +36,15 @@ constexpr const char* kBuiltinParticle = "builtin:particle";   // ponto branco c
 constexpr const char* kBuiltinDiamond = "builtin:diamond";
 constexpr const char* kBuiltinRing = "builtin:ring";           // anel suave (efeitos de poder no chão, 3D)
 constexpr const char* kBuiltinDiamondFill = "builtin:diamondfill";
+// Efeitos de poder em 3D (geradas pela engine): círculo mágico, onda de choque, estrela, fumaça de energia,
+// corte em meia-lua, raio e faísca.
+constexpr const char* kFxCircle = "builtin:fx_circle";
+constexpr const char* kFxShock = "builtin:fx_shock";
+constexpr const char* kFxFlare = "builtin:fx_flare";
+constexpr const char* kFxWisp = "builtin:fx_wisp";
+constexpr const char* kFxSlash = "builtin:fx_slash";
+constexpr const char* kFxBolt = "builtin:fx_bolt";
+constexpr const char* kFxSpark = "builtin:fx_spark";
 bool writePng(const std::string& path, int w, int h, const uint8_t* rgba);
 
 } // namespace mg
