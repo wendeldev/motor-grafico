@@ -851,6 +851,12 @@ public class EditorActivity extends Activity {
                         editPath(activeId, "loop", v);
                     }
                 }));
+        rightPanel.addView(Ui.check(this, "Curvo (passa suave pelos pontos)", activePath.optBoolean("curve"), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                editPath(activeId, "curve", v);
+            }
+        }));
         rightPanel.addView(Ui.button(this, "Apagar último ponto", new Runnable() {
             @Override
             public void run() {

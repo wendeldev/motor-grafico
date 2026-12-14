@@ -1073,10 +1073,10 @@ void Editor::buildDrawList3D(DrawList3D& out) {
             out.quad(-1, true, World::to3D(x - r, y + r, z), World::to3D(x + r, y + r, z), World::to3D(x + r, y - r, z),
                      World::to3D(x - r, y - r, z), 0, 0, 1, 1, pc, Vec3(0, 0, 1), false);
         };
+        for (size_t i = 0; i < pa.ctrl.size(); ++i) mark(pa.ctrl[i].x, pa.ctrl[i].y, i == 0 ? 7.f : 5.f);
         size_t n = pa.points.size();
         for (size_t i = 0; i < n; ++i) {
-            mark(pa.points[i].x, pa.points[i].y, i == 0 ? 7.f : 5.f);
-            if (i + 1 < n || (pa.loop && n > 2)) {
+            if (i + 1 < n || (pa.loop && n > 2 && !pa.curve)) {
                 Vec2 a = pa.points[i], b = pa.points[(i + 1) % n];
                 float len = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
                 for (float s = 8; s < len - 4; s += 10) mark(a.x + (b.x - a.x) * s / len, a.y + (b.y - a.y) * s / len, 1.6f);

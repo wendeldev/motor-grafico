@@ -12,6 +12,11 @@ cmake -S engine -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=
 cmake --build build -j"$(nproc)"
 echo "== Testes do núcleo"
 ./build/engine_tests build/test-out
+echo "== Shader por blocos (gerado pelo editor; o teste do OpenGL compila)"
+mkdir -p build/blocks && javac -encoding UTF-8 -d build/blocks \
+  android/editor/src/main/java/com/motorgrafico/editor/ShaderBlocks.java engine/tests/shaderblocks/ShaderBlocksTest.java
+java -cp build/blocks ShaderBlocksTest build/blocks/blocos.glsl
+export MG_BLOCKS_GLSL="$ROOT/build/blocks/blocos.glsl"
 echo "== Renderer OpenGL ES 2.0"
 if [ -x build/gl_render_test ]; then ./build/gl_render_test build/test-out; else echo "(pulado: sem EGL/GLES)"; fi
 

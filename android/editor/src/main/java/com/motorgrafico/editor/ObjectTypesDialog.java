@@ -350,6 +350,20 @@ public class ObjectTypesDialog extends EditDialog {
             }
         }));
         into.addView(Ui.hint(ctx, "Ex.: inimigos, coletáveis. Nas regras, \"grupo: inimigos\" vale para todos desse grupo."));
+        into.addView(Ui.check(ctx, "Piscar branco ao levar dano", t.optBoolean("flashOnHit", true), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(t, "flashOnHit", v);
+            }
+        }));
+        into.addView(Ui.choice(ctx, "Efeito fixo no desenho", java.util.Arrays.asList("", "hologram", "gray", "invert", "tint"),
+                java.util.Arrays.asList("Nenhum", "Holograma (fantasma)", "Preto e branco", "Negativo", "Tom vermelho"),
+                t.optString("effect"), new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        Proj.put(t, "effect", v);
+                    }
+                }));
         into.addView(Ui.check(ctx, "Animação de andar acompanha a velocidade", t.optBoolean("animBySpeed"), new Ui.Callback<Boolean>() {
             @Override
             public void on(Boolean v) {

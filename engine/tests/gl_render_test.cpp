@@ -1150,11 +1150,50 @@ int main(int argc, char** argv) {
         const uint8_t* c1 = px(lit, 200, 175), *d1 = px(lit, 900, 500);
         bool lightOk = c1[0] > 150 && d1[0] + d1[1] + d1[2] < 60;
         std::printf("luz 2D: centro %d,%d,%d, longe %d,%d,%d\n", c1[0], c1[1], c1[2], d1[0], d1[1], d1[2]);
+        // Sombras: parede à direita da luz; atrás dela fica escuro, do outro lado continua claro.
+        std::vector<uint8_t> shadowed;
+        Lighting2D LS = L;
+        LS.lights[0].radius = 400;
+        LS.shadows = true;
+        LS.occluders.push_back(Rect(300, 120, 30, 110));
+        renderWith(none, LS, shadowed);
+        const uint8_t* behind = px(shadowed, 420, 175), *front = px(shadowed, 60, 175), *beside = px(shadowed, 420, 330);
+        bool shadowOk = behind[0] + behind[1] + behind[2] < 80 && front[2] > 90 && beside[2] > behind[2] * 1.6;
+        std::printf("sombra 2D: atrás da parede %d,%d,%d, do outro lado %d,%d,%d, ao lado %d,%d,%d\n", behind[0], behind[1],
+                    behind[2], front[0], front[1], front[2], beside[0], beside[1], beside[2]);
+        // Efeitos por objeto: cinza e dissolver total.
+        std::vector<uint8_t> fxImg;
+        {
+            DrawList d;
+            d.clear = Color(0.2f, 0.4f, 0.8f, 1);
+            d.rect(100, 100, 200, 150, Color(1, 0.2f, 0.2f, 1));
+            d.quads.back().fx = 3; d.quads.back().fxAmount = 1;
+            d.rect(600, 300, 120, 120, Color(1, 1, 1, 1));
+            d.quads.back().fx = 4; d.quads.back().fxAmount = 1.1f;
+            gl.render(d, W, H);
+            fxImg.assign((size_t)W * H * 4, 0);
+            glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, fxImg.data());
+        }
+        const uint8_t* g1 = px(fxImg, 200, 175), *dz = px(fxImg, 660, 360);
+        bool fxOk = std::abs(g1[0] - g1[1]) < 6 && g1[0] > 60 && dz[2] > 180 && dz[0] < 80;   // cinza; dissolvido = fundo azul
+        std::printf("efeito por objeto: cinza %d,%d,%d, dissolvido (fundo) %d,%d,%d\n", g1[0], g1[1], g1[2], dz[0], dz[1], dz[2]);
         PostFx u; u.shaderCode = "vec4 efeito(vec2 uv) { vec4 c = cena(uv); return vec4(1.0 - c.rgb, 1.0); }";
         renderWith(u, noL, inv);
         const uint8_t* i1 = px(inv, 200, 175);
         bool userOk = gl.shaderError().empty() && i1[0] < 60 && i1[1] > 180;
         std::printf("shader do usuário (inverter): %d,%d,%d %s\n", i1[0], i1[1], i1[2], gl.shaderError().c_str());
+        // Shader montado pelos blocos do editor (todos os blocos de uma vez) compila e desenha.
+        bool blocksOk = true;
+        if (const char* bf = std::getenv("MG_BLOCKS_GLSL")) {
+            std::string code;
+            if (readTextFile(bf, code)) {
+                PostFx bl; bl.shaderCode = code; bl.time = 1.3f;
+                std::vector<uint8_t> bimg;
+                renderWith(bl, noL, bimg);
+                blocksOk = gl.shaderError().empty();
+                std::printf("shader por blocos (%zu bytes): %s\n", code.size(), blocksOk ? "compilou" : gl.shaderError().c_str());
+            }
+        }
         PostFx bs; bs.shaderCode = "vec4 efeito(vec2 uv) { return isso_nao_existe; }";
         renderWith(bs, noL, bad);
         const uint8_t* b1 = px(bad, 200, 175);
@@ -1188,7 +1227,7 @@ int main(int argc, char** argv) {
                    && glGetError() == GL_NO_ERROR;
             std::printf("3D com sépia, vinheta e brilho: centro %d,%d,%d, canto %d,%d,%d\n", m[0], m[1], m[2], corner[0], corner[1], corner[2]);
         }
-        okp = grayOk && bloomOk && lightOk && userOk && badOk && ok3d && glGetError() == GL_NO_ERROR;
+        okp = grayOk && bloomOk && lightOk && userOk && badOk && ok3d && shadowOk && fxOk && blocksOk && glGetError() == GL_NO_ERROR;
         std::printf("%s Efeitos de tela, luzes 2D e shader do usuário\n", okp ? "[ok]   " : "[FALHA]");
         ok = ok && okp;
     }

@@ -5754,6 +5754,54 @@ static void testAudioAndLanguages() {
     CHECK(w.language == "en");
 }
 
+// Caminho curvo (passa por todos os pontos, suave) e partículas que quicam, são atraídas e soltam outro efeito.
+static void testCurvesAndParticles() {
+    Json p = newProject("curvas");
+    normalizeProject(p);
+    Json& sc = p["scenes"][0];
+    p["paths"].push(Json::parse(R"({"id":"c1","name":"curva","scene":"","curve":true,"loop":false,
+        "points":[[0,0],[100,100],[200,0],[300,100]]})"));
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    std::string fonte = addPresetType(p, "decoration", "Fonte", "", 0);
+    Json& ft = *findById(p["objectTypes"], fonte);
+    Json pb = Json::parse(R"({"type":"particles","preset":"sparks","mode":"continuous","amount":3,"collide":true,"bounce":0.5,
+                              "attract":4,"onDeath":"smoke"})");
+    ft["behaviors"].push(pb);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json a = Json::object(); a["uid"] = 1; a["type"] = hero; a["layer"] = layer; a["x"] = 300; a["y"] = 200;
+    Json b = Json::object(); b["uid"] = 2; b["type"] = fonte; b["layer"] = layer; b["x"] = 100; b["y"] = 200;
+    sc["instances"].push(a); sc["instances"].push(b);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    CHECK(w.paths.size() == 1);
+    const PathRT& pa = w.paths[0];
+    CHECK(pa.ctrl.size() == 4 && pa.points.size() == 31);
+    // Passa exatamente pelos pontos colocados e fica entre eles (sem "pular" longe).
+    bool hits = true;
+    for (auto& c : pa.ctrl) {
+        bool any = false;
+        for (auto& q : pa.points) any = any || (std::fabs(q.x - c.x) < 0.01f && std::fabs(q.y - c.y) < 0.01f);
+        hits = hits && any;
+    }
+    float maxStep = 0;
+    for (size_t i = 1; i < pa.points.size(); ++i)
+        maxStep = std::max(maxStep, std::hypot(pa.points[i].x - pa.points[i - 1].x, pa.points[i].y - pa.points[i - 1].y));
+    CHECK(hits && maxStep < 25);
+    // Partículas: depois de um tempo, nenhuma abaixo do chão (quicam), e algumas foram para perto do jogador.
+    stepN(w, 120);
+    float minZ = 1e9f;
+    int nearHero = 0;
+    for (auto& q : w.particles) {
+        minZ = std::min(minZ, q.z);
+        if (std::fabs(q.x - 300) < 80) ++nearHero;
+    }
+    std::printf("partículas: %zu vivas, menor altura %.1f, %d perto do herói\n", w.particles.size(), minZ, nearHero);
+    CHECK(!w.particles.empty() && minZ >= -0.01f && nearHero > 0);
+}
+
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
 static void testBulletHeaven() {
     Json p = newProject("bh");
@@ -5962,6 +6010,7 @@ int main(int argc, char** argv) {
         {"Grupos, camadas, sinais, raio, áreas e filhos", testGroupsSignalsLayers},
         {"Linha do tempo de animação", testTimelines},
         {"Som (canais, música, efeito) e idiomas", testAudioAndLanguages},
+        {"Caminhos curvos e partículas avançadas", testCurvesAndParticles},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

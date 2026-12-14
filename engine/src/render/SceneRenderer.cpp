@@ -1,5 +1,7 @@
 #include "SceneRenderer.h"
 
+#include <set>
+
 #include <algorithm>
 #include <cmath>
 
@@ -33,6 +35,15 @@ void addSprite(Ctx& c, int tex, const SheetRT& s, int frame, float x0, float y0,
     float v0 = (fr.y + e) / s.imgH, v1 = (fr.bottom() - e) / s.imgH;
     if (flip) std::swap(u0, u1);
     c.out.quads.push_back(Quad{tex, x0, y0, x1, y1, u0, v0, u1, v1, col});
+}
+
+// Efeito do objeto (o da regra vence o fixo do tipo); "tom" usa a cor do quadrado como cor-alvo.
+void applyFx(Quad& q, const Instance& in, const TypeRT& t) {
+    int fx = in.fx ? in.fx : t.fxDefault;
+    if (!fx) return;
+    q.fx = (uint8_t)fx;
+    q.fxAmount = in.fx ? in.fxAmount : t.fxDefaultAmount;
+    if (fx == 2) { q.color.r = 1; q.color.g = 0.25f; q.color.b = 0.25f; }   // tom: vermelho (dano, fúria)
 }
 
 bool offscreen(const Ctx& c, float x0, float y0, float x1, float y1) {
@@ -211,6 +222,7 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
                 if (offscreen(c, cx - hw - hh, cy - hw - hh, cx + hw + hh, cy + hw + hh)) continue;
                 addSprite(c, tex, sh, b.frame, cx - hw, cy - hh, cx + hw, cy + hh, in->facingLeft, Color(1, 1, 1, a));
                 c.out.quads.back().rot = p.rot + rad;
+                applyFx(c.out.quads.back(), *in, t);
             }
             if (opt.editor && (opt.showHitboxes || prefabParent(in->uid) == opt.selectedUid)) {
                 Rect hb = in->box(t);
@@ -232,6 +244,7 @@ void drawObjects(Ctx& c, int layerIdx, const LayerRT& l, float ex, float ey, flo
             if (!offscreen(c, x0 - shh * s, y0 - shh * s, x0 + (sw + shh) * s, y0 + shh * 2 * s)) {
                 addSprite(c, tex, sh, frame, x0, y0, x0 + sw * s, y0 + shh * s, in->facingLeft, Color(1, 1, 1, a));
                 c.out.quads.back().rot = rad;
+                applyFx(c.out.quads.back(), *in, t);
             }
         } else {
             Color col = typeColor(in->type);
@@ -354,6 +367,31 @@ void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, con
             L.color = Color(t.lightColor.r * k, t.lightColor.g * k, t.lightColor.b * k, 1);
             out.lighting.lights.push_back(L);
         }
+        // Sombras: tiles sólidos perto das luzes, em faixas horizontais (menos retângulos), em pixels da tela.
+        if (w.lighting2d.shadows && !w.iso && !out.lighting.lights.empty()) {
+            out.lighting.shadows = true;
+            std::set<long long> seen;
+            const float ts = (float)w.tileSize;
+            for (const Instance& in : w.instances) {
+                const TypeRT& t = w.types[(size_t)in.type];
+                if (in.dead || !t.light) continue;
+                float cx = in.x, cy = in.y - t.h * 0.5f, R = t.lightRadius;
+                int c0 = std::max(0, (int)std::floor((cx - R) / ts)), c1 = std::min(w.cols - 1, (int)std::floor((cx + R) / ts));
+                int r0 = std::max(0, (int)std::floor((cy - R) / ts)), r1 = std::min(w.rows - 1, (int)std::floor((cy + R) / ts));
+                for (int r = r0; r <= r1; ++r)
+                    for (int col = c0; col <= c1; ++col) {
+                        bool ow = false;
+                        if (!w.tileSolidAt(col, r, &ow) || ow) continue;
+                        int e = col;
+                        while (e + 1 <= c1 && w.tileSolidAt(e + 1, r, &ow) && !ow) ++e;
+                        long long key = (long long)r * 100000 + col;
+                        if (seen.insert(key).second && out.lighting.occluders.size() < 600)
+                            out.lighting.occluders.push_back(Rect((col * ts - cam.x) * cam.scale, (r * ts - cam.y) * cam.scale,
+                                                                  (e - col + 1) * ts * cam.scale, ts * cam.scale));
+                        col = e;
+                    }
+            }
+        }
     }
     Ctx c{w, cam, vw, vh, out};
     for (size_t i = 0; i < w.layers.size(); ++i) {
@@ -382,12 +420,15 @@ void buildSceneDrawList(const World& w, const Camera2D& cam, int vw, int vh, con
         for (const PathRT& pa : w.paths) {
             Color pc = pa.id == opt.activePath ? Color(1, 0.85f, 0.1f, 1) : Color(0.3f, 0.85f, 1, 0.8f);
             auto at = [&](Vec2 m) { Vec2 q = w.project(m.x, m.y); return Vec2{(q.x - cam.x) * s2, (q.y - cam.y) * s2}; };
-            size_t n = pa.points.size();
-            for (size_t i = 0; i < n; ++i) {
-                Vec2 a = at(pa.points[i]);
+            for (size_t i = 0; i < pa.ctrl.size(); ++i) {   // pontos que a pessoa colocou
+                Vec2 a = at(pa.ctrl[i]);
                 float r = (i == 0 ? 6.f : 4.f) * px;
                 out.rect(a.x - r, a.y - r, 2 * r, 2 * r, pc);
-                if (i + 1 < n || (pa.loop && n > 2)) {
+            }
+            size_t n = pa.points.size();
+            for (size_t i = 0; i < n; ++i) {   // trilha (curva, se for curvo)
+                Vec2 a = at(pa.points[i]);
+                if (i + 1 < n || (pa.loop && n > 2 && !pa.curve)) {
                     Vec2 b = at(pa.points[(i + 1) % n]);
                     float len = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
                     for (float t = 7 * px; t < len - 4 * px; t += 7 * px)

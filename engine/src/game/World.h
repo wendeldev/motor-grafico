@@ -102,7 +102,7 @@ struct PlatformP { float dx, dy, speed; };
 struct FollowPathP { std::string path; float speed = 60, wait = 0; int mode = 0; };
 // Animação suave (tween): uma propriedade de um objeto indo de um valor a outro em N segundos, com curva.
 struct Tween {
-    enum Prop { X, Y, Z, Look, Rot, Alpha };
+    enum Prop { X, Y, Z, Look, Rot, Alpha, Fx };
     int uid = 0;
     Prop prop = X;
     float from = 0, to = 0, dur = 1, t = 0, delay = 0;
@@ -116,8 +116,10 @@ int easeFromName(const std::string& n);
 
 struct PathRT {
     std::string id, name;
-    std::vector<Vec2> points;
+    std::vector<Vec2> points;      // por onde o objeto passa (curvo: já suavizado)
+    std::vector<Vec2> ctrl;        // pontos que a pessoa colocou (o editor desenha e arrasta estes)
     bool loop = false;             // fechado: o último ponto liga no primeiro (no desenho do editor)
+    bool curve = false;            // curva suave pelos pontos (Catmull-Rom)
 };
 struct LadderP { float climbSpeed; };
 struct HealthP { float max; Team team; float invulnTime; bool destroyOnDeath; };
@@ -242,6 +244,8 @@ struct Particle {
     Color c0, c1;
     bool additive = false, streak = false, weather = false, dieOnGround = false;
     int layer = -1;
+    float bounce = -1, attract = 0;   // quica no chão (-1 = não colide) e atração para o jogador
+    int subPreset = -1;               // ao sumir, solta uma rajada deste efeito (ParticlePreset)
 };
 
 enum class ParticlePreset { Fire, Smoke, Dust, Sparks, Rain, Snow, Custom };
@@ -253,6 +257,8 @@ struct ParticleSpec {
     Color c0{1, 1, 1, 1}, c1{1, 1, 1, 0};
     bool additive = false, streak = false, weather = false, horizontal = false, dieOnGround = false;
     int burst = 12;
+    float bounce = -1, attract = 0;
+    int subPreset = -1;
 };
 ParticleSpec particlePreset(ParticlePreset p);
 
@@ -285,6 +291,9 @@ struct TypeRT {
     int skeleton = -1;               // animação por ossos (índice em World::skeletons); -1 = sprite normal
     int skelAnims[16];               // animação do esqueleto por estado (-1 = a de "parado")
     float skelScale = 1;
+    bool flashOnHit = true;          // pisca branco ao levar dano
+    int fxDefault = 0;               // efeito fixo do tipo (ex.: fantasma holograma)
+    float fxDefaultAmount = 1;
     bool animBySpeed = false;        // animação de andar acompanha a velocidade
     bool physics = false;
     struct PhysP { bool circle = false, fixedRotation = false; float density = 1, friction = 0.5f, bounce = 0.1f, gravity = 1, damping = 0.1f; } phy;
@@ -400,6 +409,9 @@ struct Instance {
     float look = 1, rot = 0, alpha = 1;
     // Física: giro (graus/s), velocidade que o objeto tentou ter antes de bater (empurrar caixas) e junta.
     float angVel = 0, wantVx = 0;
+    // Efeito no desenho (piscar, tom, cinza, dissolver, holograma, negativo) e por quanto tempo (0 = sempre).
+    int fx = 0;
+    float fxAmount = 0, fxTime = 0, fxDur = 0;
     int parentUid = 0;               // preso em outro objeto (segue ele, como um filho); 0 = solto
     float parentDx = 0, parentDy = 0, parentDz = 0;
     int jointKind = 0, jointTo = 0;  // 0 nenhuma, 1 dobradiça, 2 haste, 3 corda, 4 mola; to = uid (0 = preso no lugar)
@@ -945,6 +957,8 @@ private:
     mutable const Instance* pcData_ = nullptr;
     mutable size_t pcSize_ = (size_t)-1;
     mutable int pcIdx_ = -1;
+    struct NewParticle { ParticleSpec spec; float x, y, z; int layer; };
+    std::vector<NewParticle> newParticles_;
     struct BusFade { int bus; float from, to, t, dur; };
     std::vector<BusFade> busFades_;
     std::vector<std::pair<std::string, int>> signalQueue_;

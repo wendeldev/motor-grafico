@@ -114,6 +114,13 @@ void World::compileType(const Json& t, TypeRT& o) {
         if (!t.getStr("skeleton").empty() && skeletons[k].id == t.getStr("skeleton")) o.skeleton = (int)k;
     o.skelScale = std::max(0.05f, f(t, "skeletonScale", 1));
     o.animBySpeed = t.getBool("animBySpeed", false);
+    o.flashOnHit = t.getBool("flashOnHit", true);
+    {
+        static const char* fxNames[] = {"", "flash", "tint", "gray", "dissolve", "hologram", "invert"};
+        o.fxDefault = 0;
+        for (int k = 1; k < 7; ++k) if (t.getStr("effect") == fxNames[k]) o.fxDefault = k;
+        o.fxDefaultAmount = clampf(f(t, "effectAmount", 1), 0.f, 1.f);
+    }
     if (o.skeleton >= 0) {
         const SkeletonRT& sk = skeletons[(size_t)o.skeleton];
         for (int st = 0; st < 16 && st <= (int)AnimState::Climb; ++st) {
@@ -269,6 +276,10 @@ void World::compileType(const Json& t, TypeRT& o) {
             em.mode = md == "onJump" ? EmitMode::OnJump : md == "onLand" ? EmitMode::OnLand
                        : md == "onWalk" ? EmitMode::OnWalk : EmitMode::Continuous;
             ParticleSpec s = particlePreset(em.preset);
+            auto presetOf = [](const std::string& n) {
+                return n == "smoke" ? (int)ParticlePreset::Smoke : n == "dust" ? (int)ParticlePreset::Dust
+                       : n == "sparks" ? (int)ParticlePreset::Sparks : n == "fire" ? (int)ParticlePreset::Fire : -1;
+            };
             float amount = std::max(0.f, f(bb, "amount", 1));
             s.rate *= amount;
             s.burst = std::max(1, (int)std::lround(s.burst * amount));
@@ -290,6 +301,13 @@ void World::compileType(const Json& t, TypeRT& o) {
                 s.size1 = f(bb, "sizeEnd", 2) * sz;
                 s.additive = bb.getBool("glow", false);
                 s.rate = f(bb, "rate", 20) * amount;
+            }
+            // Comuns a todos: quicar no chão e paredes, atração para o jogador, efeito ao sumir, rastro.
+            if (bb.getBool("collide", false)) s.bounce = clampf(f(bb, "bounce", 0.4f), 0.f, 1.f);
+            s.attract = std::max(0.f, f(bb, "attract", 0));
+            s.subPreset = presetOf(bb.getStr("onDeath"));
+            if (bb.getBool("trail", false)) s.streak = true;
+            if (em.preset == ParticlePreset::Custom) {
             } else if (!bb.getStr("color").empty()) {
                 Color c = Color::fromHex(bb.getStr("color").c_str(), s.c0);
                 s.c0 = Color(c.r, c.g, c.b, s.c0.a);
@@ -648,6 +666,30 @@ bool World::loadScene(const std::string& id, std::string& err) {
         pr.loop = pa.getBool("loop", false);
         for (auto& pt : pa.get("points").items())
             if (pt.size() >= 2) pr.points.push_back(Vec2{(float)pt[0].num(), (float)pt[1].num()});
+        pr.ctrl = pr.points;
+        pr.curve = pa.getBool("curve", false);
+        // Curva: Catmull-Rom passando por todos os pontos, 10 pedacinhos por trecho.
+        if (pr.curve && pr.ctrl.size() >= 3) {
+            const std::vector<Vec2>& c = pr.ctrl;
+            size_t n = c.size(), segs = pr.loop ? n : n - 1;
+            auto P = [&](long i) {
+                if (pr.loop) return c[(size_t)((i % (long)n + (long)n) % (long)n)];
+                return c[(size_t)std::max(0L, std::min((long)n - 1, i))];
+            };
+            std::vector<Vec2> out;
+            for (size_t i = 0; i < segs; ++i) {
+                Vec2 p0 = P((long)i - 1), p1 = P((long)i), p2 = P((long)i + 1), p3 = P((long)i + 2);
+                for (int k = 0; k < 10; ++k) {
+                    float t = k / 10.f, t2 = t * t, t3 = t2 * t;
+                    auto cr = [&](float a, float b, float cc, float d) {
+                        return 0.5f * (2 * b + (-a + cc) * t + (2 * a - 5 * b + 4 * cc - d) * t2 + (-a + 3 * b - 3 * cc + d) * t3);
+                    };
+                    out.push_back(Vec2{cr(p0.x, p1.x, p2.x, p3.x), cr(p0.y, p1.y, p2.y, p3.y)});
+                }
+            }
+            if (!pr.loop) out.push_back(c.back());
+            pr.points = out;
+        }
         paths.push_back(std::move(pr));
     }
     const Json* s = findById(proj_->get("scenes"), id);
@@ -1424,6 +1466,7 @@ void World::loadPostFx(const Json& scene) {
     if (l.isObject() && l.getBool("enabled", false) && !is3d) {
         lighting2d.enabled = true;
         lighting2d.ambient = Color::fromHex(l.getStr("ambient", "#3a3a55").c_str(), lighting2d.ambient);
+        lighting2d.shadows = l.getBool("shadows", false);
     }
 }
 
@@ -2468,6 +2511,7 @@ void World::damage(int idx, float amount, float fromX) {
     o.hp -= amount;
     o.invuln = t.hp.invulnTime;
     o.hurtTimer = 0.25f;
+    if (t.flashOnHit) { o.fx = 1; o.fxAmount = 1; o.fxTime = 0; o.fxDur = 0.15f; }   // pisca branco e volta
     float dir = o.x >= fromX ? 1.f : -1.f;
     float kb = 200;
     o.vx = dir * kb;
@@ -2959,6 +3003,7 @@ void World::updateTweens(float dt) {
             case Tween::Y: in->y = v; break;
             case Tween::Z: in->z = v; break;
             case Tween::Look: in->look = std::max(0.f, v); break;
+            case Tween::Fx: in->fxAmount = clampf(v, 0.f, 1.f); break;
             case Tween::Rot: in->rot = v; break;
             case Tween::Alpha: in->alpha = clampf(v, 0.f, 1.f); break;
         }
@@ -3312,6 +3357,18 @@ void World::runAction(const Json& a, int self, int other) {
         timelines.erase(std::remove_if(timelines.begin(), timelines.end(), [&](const TimelinePlay& p) {
             return id.empty() || (p.timeline >= 0 && (size_t)p.timeline < tls.size() && tls[(size_t)p.timeline].getStr("id") == id);
         }), timelines.end());
+    } else if (ty == "objectEffect") {
+        int t = target();
+        if (t >= 0) {
+            static const char* fxNames[] = {"none", "flash", "tint", "gray", "dissolve", "hologram", "invert"};
+            Instance& in = instances[(size_t)t];
+            in.fx = 0;
+            for (int k = 1; k < 7; ++k) if (a.getStr("effect") == fxNames[k]) in.fx = k;
+            in.fxAmount = clampf((float)a.getNum("amount", 1), 0.f, 1.f);
+            in.fxTime = 0;
+            in.fxDur = (float)std::max(0.0, a.getNum("seconds", 0));
+            if (in.fx == 4 && in.fxDur > 0) { addTween(in.uid, Tween::Fx, 0, in.fxAmount, in.fxDur, 0, 0, 0); in.fxAmount = 0; }
+        }
     } else if (ty == "emitSignal") {
         if (signalQueue_.size() < 256) signalQueue_.push_back({a.getStr("signal"), self});
     } else if (ty == "attach") {
@@ -4503,6 +4560,11 @@ void World::step(float dt) {
         const TypeRT& t = types[(size_t)in.type];
         in.invuln = std::max(0.f, in.invuln - dt);
         in.hurtTimer = std::max(0.f, in.hurtTimer - dt);
+        if (in.fx && in.fxDur > 0) {   // efeito com tempo: piscar some aos poucos; os outros acabam no fim
+            in.fxTime += dt;
+            if (in.fx == 1) in.fxAmount = clampf(1 - in.fxTime / in.fxDur, 0.f, 1.f);
+            if (in.fxTime >= in.fxDur) { in.fx = 0; in.fxAmount = 0; in.fxDur = 0; }
+        }
         if (t.platformer) controlPlatformer(in, t, dt);
         else if (t.topdown) controlTopdown(in, t, dt);
         if (in.dashTime > 0) {   // investida de um poder
@@ -4890,6 +4952,7 @@ void World::spawnParticle(const ParticleSpec& s, float x, float y, float z, int 
     p.size0 = s.size0; p.size1 = s.size1; p.az = s.az; p.drag = s.drag; p.wobble = s.wobble;
     p.c0 = s.c0; p.c1 = s.c1; p.additive = s.additive; p.streak = s.streak; p.weather = s.weather;
     p.dieOnGround = s.dieOnGround; p.layer = layer;
+    p.bounce = s.bounce; p.attract = s.attract; p.subPreset = s.subPreset;
     float speed = frand(seed, s.speedMin, s.speedMax);
     if (s.weather) {   // chuva/neve: caem
         p.vx = frand(seed, -10, 10); p.vy = 0; p.vz = -speed;
@@ -4979,6 +5042,7 @@ void World::updateParticles(float dt) {
         }
         in.wasGrounded = grounded;
     }
+    const int pl = playerIndex();
     for (Particle& p : particles) {
         p.age += dt;
         float k = std::max(0.f, 1.f - p.drag * dt);
@@ -4992,9 +5056,37 @@ void World::updateParticles(float dt) {
             float g = is3d ? cellTopAt(p.x, p.y) : 0.f;
             if (p.z <= g) p.age = p.life;
         }
+        if (p.bounce >= 0) {   // colide: quica no chão e volta das paredes
+            float g = is3d ? cellTopAt(p.x, p.y) : 0.f;
+            if (p.z < g && p.vz < 0) { p.z = g; p.vz = -p.vz * p.bounce; p.vx *= 0.8f; p.vy *= 0.8f; }
+            bool ow = false;
+            if (!is3d && tileSolidAt((int)std::floor(p.x / tileSize), (int)std::floor((p.y - p.z) / tileSize), &ow) && !ow) {
+                p.x -= (p.vx + wob) * dt;
+                p.vx = -p.vx * p.bounce;
+            }
+        }
+        if (p.attract > 0 && pl >= 0) {   // atraída para o jogador (almas, gemas magnéticas)
+            const Instance& P = instances[(size_t)pl];
+            float tz = types[(size_t)P.type].h * 0.5f + P.z;
+            float dx = P.x - p.x, dy = P.y - p.y, dz = tz - p.z, d = std::sqrt(dx * dx + dy * dy + dz * dz) + 1e-3f;
+            float acc = p.attract * tileSize * 20.f;
+            p.vx += dx / d * acc * dt; p.vy += dy / d * acc * dt; p.vz += dz / d * acc * dt;
+            if (d < tileSize * 0.4f) p.age = p.life;   // chegou
+        }
+    }
+    // Ao sumir: rajada do sub-efeito (faísca que vira fumaça...), com limite para não multiplicar sem fim.
+    int subs = 0;
+    for (const Particle& p : particles) {
+        if (p.age < p.life || p.subPreset < 0 || subs >= 24) continue;
+        ParticleSpec sp = particlePreset((ParticlePreset)p.subPreset);
+        sp.subPreset = -1;
+        for (int k = 0; k < 3; ++k) newParticles_.push_back({sp, p.x, p.y, p.z, p.layer});
+        ++subs;
     }
     particles.erase(std::remove_if(particles.begin(), particles.end(), [](const Particle& p) { return p.age >= p.life; }),
                     particles.end());
+    for (auto& np : newParticles_) spawnParticle(np.spec, np.x, np.y, np.z, np.layer);
+    newParticles_.clear();
 }
 
 } // namespace mg

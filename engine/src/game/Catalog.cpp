@@ -232,7 +232,12 @@ Json buildCatalog() {
                   pNum("gravity", "Personalizado: gravidade (negativo sobe)", 0, -2000, 2000, 10),
                   pNum("sizeStart", "Personalizado: tamanho inicial", 6, 0, 200, 1),
                   pNum("sizeEnd", "Personalizado: tamanho final", 2, 0, 200, 1),
-                  pBool("glow", "Personalizado: brilho (soma luz)", false)}));
+                  pBool("glow", "Personalizado: brilho (soma luz)", false),
+                  pBool("collide", "Quicar no chão e nas paredes", false), pNum("bounce", "Quique (0 a 1)", 0.4, 0, 1, 0.1),
+                  pNum("attract", "Atração para o jogador (0 = não)", 0, 0, 10, 0.5),
+                  pChoice("onDeath", "Ao sumir, soltar", {{"", "nada"}, {"smoke", "fumaça"}, {"sparks", "faíscas"}, {"dust", "poeira"},
+                                                          {"fire", "fogo"}}, ""),
+                  pBool("trail", "Rastro (risco na direção do movimento)", false)}));
     b.push(entry("ladder", "Escada (área para subir)", "pronto",
                  "O personagem de plataforma que tocar nesta área sobe e desce com Cima/Baixo; Pular sai da escada.",
                  {pNum("climbSpeed", "Velocidade para subir", 100, 10, 2000, 10)}));
@@ -459,6 +464,13 @@ Json buildCatalog() {
                  {pRef("timeline", "Linha do tempo", "timeline"), pTarget()}));
     a.push(entry("stopTimeline", "Parar linha do tempo", "pronto", "Para a linha do tempo (nenhuma = todas).",
                  {pRef("timeline", "Linha do tempo", "timeline")}));
+    a.push(entry("objectEffect", "Efeito no objeto", "pronto",
+                 "Muda o desenho do objeto: piscar branco, tom vermelho, preto e branco, dissolver (sumindo em pedacinhos), "
+                 "holograma ou negativo. Tempo 0 = fica até mudar de novo.",
+                 {pTarget(), pChoice("effect", "Efeito", {{"flash", "Piscar branco"}, {"tint", "Tom vermelho"}, {"gray", "Preto e branco"},
+                                                          {"dissolve", "Dissolver"}, {"hologram", "Holograma"}, {"invert", "Negativo"},
+                                                          {"none", "Nenhum (normal)"}}, "dissolve"),
+                  pNum("amount", "Intensidade (0 a 1)", 1, 0, 1, 0.1), pNum("seconds", "Tempo (s)", 1, 0, 60, 0.1)}));
     a.push(entry("emitSignal", "Enviar sinal", "pronto",
                  "Avisa as regras \"Quando receber um sinal\" com o mesmo nome (no mesmo instante).",
                  {pText("signal", "Nome do sinal", "abrir")}));

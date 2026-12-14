@@ -49,6 +49,9 @@ struct Lighting2D {
     bool enabled = false;
     Color ambient{0.25f, 0.25f, 0.35f, 1};   // luz do "escuro" (0 = preto total)
     std::vector<Light2D> lights;
+    // Sombras: paredes (retângulos em pixels da tela) bloqueiam a luz.
+    bool shadows = false;
+    std::vector<Rect> occluders;
 };
 
 } // namespace mg

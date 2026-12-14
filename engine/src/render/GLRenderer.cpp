@@ -13,22 +13,43 @@ static const char* kVS =
     "attribute vec2 a_pos;\n"
     "attribute vec2 a_uv;\n"
     "attribute vec4 a_color;\n"
+    "attribute vec2 a_fx;\n"
     "uniform vec2 u_screen;\n"
     "varying vec2 v_uv;\n"
     "varying vec4 v_color;\n"
+    "varying vec2 v_fx;\n"
     "void main() {\n"
     "  v_uv = a_uv;\n"
     "  v_color = a_color;\n"
+    "  v_fx = a_fx;\n"
     "  gl_Position = vec4(a_pos.x / u_screen.x * 2.0 - 1.0, 1.0 - a_pos.y / u_screen.y * 2.0, 0.0, 1.0);\n"
     "}\n";
 
+// Efeitos por objeto (v_fx.x = tipo, v_fx.y = intensidade): piscar, tom, cinza, dissolver, holograma, negativo.
 static const char* kFS =
     "precision mediump float;\n"
     "uniform sampler2D u_tex;\n"
+    "uniform float u_time;\n"
     "varying vec2 v_uv;\n"
     "varying vec4 v_color;\n"
+    "varying vec2 v_fx;\n"
     "void main() {\n"
-    "  gl_FragColor = texture2D(u_tex, v_uv) * v_color;\n"
+    "  vec4 t = texture2D(u_tex, v_uv);\n"
+    "  float k = v_fx.x;\n"
+    "  if (k < 0.5) { gl_FragColor = t * v_color; return; }\n"
+    "  vec4 c = t * v_color;\n"
+    "  if (k < 1.5) c.rgb = mix(c.rgb, vec3(1.0), v_fx.y);\n"
+    "  else if (k < 2.5) c = vec4(mix(t.rgb, v_color.rgb, v_fx.y), t.a * v_color.a);\n"
+    "  else if (k < 3.5) c.rgb = mix(c.rgb, vec3(dot(c.rgb, vec3(0.299, 0.587, 0.114))), v_fx.y);\n"
+    "  else if (k < 4.5) {\n"
+    "    float n = fract(sin(dot(floor(gl_FragCoord.xy / 3.0), vec2(12.9898, 78.233))) * 43758.5453);\n"
+    "    if (n < v_fx.y) discard;\n"
+    "    if (n < v_fx.y + 0.08) c.rgb = vec3(1.0, 0.65, 0.2);\n"
+    "  } else if (k < 5.5) {\n"
+    "    c.rgb = mix(c.rgb, vec3(0.3, 0.9, 1.0), 0.55 * v_fx.y);\n"
+    "    c.a *= 1.0 - v_fx.y * (0.35 + 0.25 * sin(gl_FragCoord.y * 1.4 + u_time * 8.0));\n"
+    "  } else c.rgb = mix(c.rgb, 1.0 - c.rgb, v_fx.y);\n"
+    "  gl_FragColor = c;\n"
     "}\n";
 
 static const char* kVS3 =
@@ -422,6 +443,8 @@ bool GLRenderer::init(std::string& err) {
     aPos_ = glGetAttribLocation(p, "a_pos");
     aUv_ = glGetAttribLocation(p, "a_uv");
     aColor_ = glGetAttribLocation(p, "a_color");
+    aFx_ = glGetAttribLocation(p, "a_fx");
+    uTime_ = glGetUniformLocation(p, "u_time");
     uScreen_ = glGetUniformLocation(p, "u_screen");
     uTex_ = glGetUniformLocation(p, "u_tex");
     // Programas do modo 3D: cena (luz, sombra, neblina) e passada de sombra.
@@ -564,10 +587,12 @@ void GLRenderer::renderList(const DrawList& list, int w, int h) {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glBindBuffer(GL_ARRAY_BUFFER, vbo_);
-    const GLsizei stride = 8 * sizeof(float);
+    const GLsizei stride = 10 * sizeof(float);
     glEnableVertexAttribArray((GLuint)aPos_);
     glEnableVertexAttribArray((GLuint)aUv_);
     glEnableVertexAttribArray((GLuint)aColor_);
+    if (aFx_ >= 0) glEnableVertexAttribArray((GLuint)aFx_);
+    glUniform1f(uTime_, list.post.time);
 
     // Resolve a textura (página do atlas) de cada imagem usada neste quadro.
     std::vector<const Entry*> ents(list.textures.size());
@@ -601,7 +626,7 @@ void GLRenderer::renderList(const DrawList& list, int w, int h) {
                 }
             }
             for (auto& p : v) {
-                verts_.insert(verts_.end(), {p[0], p[1], p[2], p[3], q.color.r, q.color.g, q.color.b, q.color.a});
+                verts_.insert(verts_.end(), {p[0], p[1], p[2], p[3], q.color.r, q.color.g, q.color.b, q.color.a, (float)q.fx, q.fxAmount});
             }
             ++j;
         }
@@ -611,13 +636,15 @@ void GLRenderer::renderList(const DrawList& list, int w, int h) {
         glVertexAttribPointer((GLuint)aPos_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)0);
         glVertexAttribPointer((GLuint)aUv_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(2 * sizeof(float)));
         glVertexAttribPointer((GLuint)aColor_, 4, GL_FLOAT, GL_FALSE, stride, (const void*)(4 * sizeof(float)));
-        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(verts_.size() / 8));
+        if (aFx_ >= 0) glVertexAttribPointer((GLuint)aFx_, 2, GL_FLOAT, GL_FALSE, stride, (const void*)(8 * sizeof(float)));
+        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(verts_.size() / 10));
         ++drawCalls_;
         i = j;
     }
     glDisableVertexAttribArray((GLuint)aPos_);
     glDisableVertexAttribArray((GLuint)aUv_);
     glDisableVertexAttribArray((GLuint)aColor_);
+    if (aFx_ >= 0) glDisableVertexAttribArray((GLuint)aFx_);
 }
 
 void GLRenderer::setQuality(int q) { quality_ = q < 0 ? 0 : q > 2 ? 2 : q; }
