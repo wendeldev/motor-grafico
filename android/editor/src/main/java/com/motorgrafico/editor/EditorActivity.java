@@ -414,6 +414,8 @@ public class EditorActivity extends Activity {
                 + "mude um, mudam todas as cópias.", new Runnable() { @Override public void run() { new PrefabsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🗺", "Fases e camadas", "Crie fases, mude o tamanho, a música, a câmera e o estilo (2D, isométrico, 3D).",
                 new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎞", "Linhas do tempo", "Animações por quadros-chave: porta que abre, moeda que pula e some, "
+                + "câmera que aproxima; com ações no momento certo.", new Runnable() { @Override public void run() { new TimelinesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🌈", "Efeitos de tela e luzes", "Noite, filme antigo, retrô, TV antiga, brilho mágico, "
                 + "fase escura com tochas (luzes 2D) e shaders.", new Runnable() { @Override public void run() { new PostFxDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🪟", "Telas de interface", "Menus, lojas, placares e telas de vitória com botões que fazem "
@@ -1130,6 +1132,7 @@ public class EditorActivity extends Activity {
         }), Ui.weight(1));
         if (state.optBoolean("hasClipboard")) clip.addView(pasteButton(), Ui.weight(1));
         rightPanel.addView(clip);
+        buildParentChoice(project, scene, sel);
         buildPhysicsPanel(project, scene, sel);
         buildPrefabPanel(sel);
         buildInstanceVars(project, sel);
@@ -1190,6 +1193,29 @@ public class EditorActivity extends Activity {
                 });
             }
         }));
+    }
+
+    /** Preso em outro objeto (filho): segue o pai — chapéu na cabeça, tocha na mão, arma do inimigo. */
+    private void buildParentChoice(JSONObject project, JSONObject scene, final JSONObject sel) {
+        if (sel.has("prefab")) return;
+        List<String> vals = new ArrayList<>(), labels = new ArrayList<>();
+        vals.add("0");
+        labels.add("(solto)");
+        JSONArray ins = Proj.list(scene, "instances");
+        for (int i = 0; i < ins.length(); i++) {
+            JSONObject o = ins.optJSONObject(i);
+            if (o.optInt("uid") == sel.optInt("uid") || o.has("prefab")) continue;
+            JSONObject ot = Proj.findById(project.optJSONArray("objectTypes"), o.optString("type"));
+            vals.add(String.valueOf(o.optInt("uid")));
+            labels.add((ot == null ? "?" : ot.optString("name")) + " #" + o.optInt("uid"));
+        }
+        rightPanel.addView(Ui.choice(this, "Preso em (segue)", vals, labels, String.valueOf(sel.optInt("parent", 0)),
+                new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        sendSelected("parent", v.equals("0") ? null : (Object) Integer.parseInt(v));
+                    }
+                }));
     }
 
     private static boolean hasBehavior(JSONObject type, String b) {

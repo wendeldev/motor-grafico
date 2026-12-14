@@ -1312,7 +1312,7 @@ Json Editor::command(const Json& c) {
         Json* in = instanceJson(selected_);
         if (in) {
             pushUndo(snapshot());
-            const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type", "rot", "joint"};
+            const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type", "rot", "joint", "parent"};
             for (auto k : keys) {
                 if (!c.has(k)) continue;
                 if (c.get(k).isNull()) in->remove(k);   // null = tira (ex.: junta)

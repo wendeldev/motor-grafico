@@ -5443,6 +5443,12 @@ static void testSkeleton2D() {
     stepN(w, 3);
     Instance& h = w.instances[0];
     CHECK(h.state == AnimState::Walk);
+    // Mistura: logo depois de trocar de estado, a pose ainda está perto da de "parado" (braço quase sem giro).
+    h.stateTime = 0.25f;
+    h.blendTime = 0;
+    w.skeletonPose(h, pose);
+    CHECK(std::fabs(pose[2].rot) < 0.05f);
+    h.blendTime = 1;   // depois da mistura
     h.stateTime = 0;
     w.skeletonPose(h, pose);
     float a0 = pose[2].rot;
@@ -5567,6 +5573,143 @@ static void testLibraryGame() {
     std::printf("biblioteca: jogo com %zu tipos, %d moedas pegas, %d imagens da biblioteca na tela\n", w.types.size(),
                 (int)w.varValue("item:moeda"), fromLib);
     CHECK(fromLib >= 3 && h->state == AnimState::Walk);
+}
+
+// Lote A: grupos, camadas de colisão, sinais, raio, sair/ficar na área, objetos presos.
+static void testGroupsSignalsLayers() {
+    Json p = newProject("logica");
+    Json& sc = p["scenes"][0];
+    normalizeProject(p);
+    sc["layers"][1]["solid"] = true;
+    for (int c = 0; c < 40; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+    sc["layers"][1]["tiles"][(size_t)(9 * 40 + 12)] = 0;   // parede baixa na coluna 12
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    std::string slime = addPresetType(p, "decoration", "Slime", "", 0);
+    std::string bat = addPresetType(p, "decoration", "Morcego", "", 0);
+    std::string area = addPresetType(p, "decoration", "Água", "", 0);
+    std::string hat = addPresetType(p, "decoration", "Chapéu", "", 0);
+    std::string wall = addPresetType(p, "solidBlock", "Parede mágica", "", 0);
+    std::string ghost = addPresetType(p, "decoration", "Fantasma", "", 0);
+    for (auto& id : {slime, bat}) (*findById(p["objectTypes"], id))["groups"] = Json::parse(R"(["inimigos"])");
+    (*findById(p["objectTypes"], wall))["collisionLayer"] = 2;
+    (*findById(p["objectTypes"], ghost))["collisionMask"] = Json::parse("[1]");   // não colide com a camada 2
+    (*findById(p["objectTypes"], area))["w"] = 64;
+    auto rule = [&](const char* name, Json trig, Json acts) {
+        Json r = Json::object(); r["id"] = name; r["name"] = name; r["enabled"] = true; r["scene"] = "";
+        r["trigger"] = trig; r["conditions"] = Json::array(); r["actions"] = acts;
+        p["events"].push(r);
+    };
+    Json t1 = Json::object(); t1["type"] = "collision"; t1["a"] = hero; t1["b"] = "grupo:inimigos";
+    rule("toca inimigo", t1, Json::parse(R"([{"type":"addGlobal","name":"toques","amount":1}])"));
+    rule("liga", Json::parse(R"({"type":"start"})"), Json::parse(R"([{"type":"emitSignal","signal":"abrir"}])"));
+    rule("recebe", Json::parse(R"({"type":"signal","signal":"abrir"})"), Json::parse(R"([{"type":"setGlobal","name":"aberto","value":1}])"));
+    Json te = Json::object(); te["type"] = "exitArea"; te["area"] = area;
+    rule("saiu", te, Json::parse(R"([{"type":"addGlobal","name":"saidas","amount":1}])"));
+    Json ti = Json::object(); ti["type"] = "inArea"; ti["area"] = area;
+    rule("dentro", ti, Json::parse(R"([{"type":"addGlobal","name":"dentro","amount":1}])"));
+    normalizeProject(p);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    int uid = 1;
+    auto put = [&](const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid++; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+        return (size_t)sc["instances"].size() - 1;
+    };
+    put(hero, 100, 320);                  // uid 1
+    put(slime, 160, 320);                 // 2
+    put(bat, 220, 320);                   // 3
+    put(area, 280, 320);                  // 4
+    size_t hi = put(hat, 100, 290);       // 5 (preso no herói)
+    sc["instances"][hi]["parent"] = 1;
+    put(wall, 600, 320);                  // 6
+    put(ghost, 500, 320);                 // 7
+    sc["nextUid"] = uid;
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(960, 540);
+    stepN(w, 2);
+    CHECK_NEAR(w.varValue("aberto"), 1, 1e-9);   // sinal recebido
+    // Herói anda: toca nos dois inimigos (grupo), entra e sai da água; o chapéu vai junto.
+    w.setInput(In_Right, true);
+    float hatOk = 0;
+    for (int i = 0; i < 150; ++i) {
+        w.step(1.f / 60);
+        Instance* h = w.findInstance(1);
+        Instance* c = w.findInstance(5);
+        if (h && c && std::fabs(c->x - h->x) < 0.5f && std::fabs((h->y - c->y) - 30) < 0.5f) hatOk += 1;
+        if (h && h->x > 330) w.setInput(In_Right, false);
+    }
+    std::printf("lógica: toques %.0f, dentro %.0f passos, saídas %.0f, chapéu junto em %.0f/150 passos\n", w.varValue("toques"),
+                w.varValue("dentro"), w.varValue("saidas"), hatOk);
+    CHECK_NEAR(w.varValue("toques"), 2, 1e-9);
+    CHECK(w.varValue("dentro") > 5 && w.varValue("saidas") == 1);
+    CHECK(hatOk > 140);
+    // Raio: do herói para a frente, a parede baixa (coluna 12) está a ~2 tiles.
+    Instance* h = w.findInstance(1);
+    h->x = 10 * 32; h->y = 320; h->facingLeft = false;
+    int hIdx = -1;
+    for (size_t k = 0; k < w.instances.size(); ++k) if (w.instances[k].uid == 1) hIdx = (int)k;
+    CHECK(w.raycast(h->x, 300, 1, 0, 3 * 32, "wall", hIdx));
+    CHECK(!w.raycast(h->x, 300, 1, 0, 1 * 32, "wall", hIdx));
+    CHECK(w.raycast(h->x, 312, -1, 0, 10 * 32, "object", hIdx));   // atrás: os objetos que ficaram para trás
+    // Camadas: o fantasma (só camada 1) atravessa a parede mágica (camada 2); o herói não.
+    Rect at(590, 300, 20, 20);
+    int gi = -1;
+    for (size_t k = 0; k < w.instances.size(); ++k) if (w.instances[k].uid == 7) gi = (int)k;
+    CHECK(w.solidAt(at, &w.instances[(size_t)hIdx]));
+    CHECK(!w.solidAt(at, &w.instances[(size_t)gi]));
+    // Pai some: o filho some junto.
+    w.findInstance(1)->dead = true;
+    stepN(w, 2);
+    CHECK(w.findInstance(5) == nullptr);
+    CHECK(catalogEntry("triggers", "signal") && catalogEntry("conditions", "raycast") && catalogEntry("actions", "attach"));
+}
+
+// Linha do tempo (AnimationPlayer): propriedades por quadros-chave, ação no tempo certo, repetir, parar.
+static void testTimelines() {
+    Json p = newProject("linha");
+    normalizeProject(p);
+    std::string box = addPresetType(p, "decoration", "Caixa", "", 0);
+    Json& sc = p["scenes"][0];
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = box; in["layer"] = layer; in["x"] = 100; in["y"] = 200;
+    sc["instances"].push(in);
+    p["timelines"].push(Json::parse(R"({"id":"tl1","name":"Pular e sumir","length":2,"loop":false,
+      "tracks":[{"prop":"x","keys":[{"t":0,"v":0},{"t":1,"v":3,"ease":"linear"}]},
+                {"prop":"rot","keys":[{"t":0,"v":0},{"t":2,"v":360,"ease":"linear"}]},
+                {"prop":"alpha","keys":[{"t":1,"v":1},{"t":2,"v":0,"ease":"linear"}]},
+                {"prop":"zoom","keys":[{"t":0,"v":1},{"t":2,"v":2,"ease":"linear"}]}],
+      "events":[{"t":0.5,"actions":[{"type":"addGlobal","name":"ev","amount":1}]}]})"));
+    p["timelines"].push(Json::parse(R"({"id":"tl2","name":"Balançar","length":1,"loop":true,
+      "tracks":[{"prop":"y","keys":[{"t":0,"v":0},{"t":0.5,"v":-1},{"t":1,"v":0}]}],
+      "events":[{"t":0.1,"actions":[{"type":"addGlobal","name":"voltas","amount":1}]}]})"));
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.playTimeline("tl1", 0, 0);
+    stepN(w, 30);   // 0,5 s
+    Instance* b = w.findInstance(1);
+    CHECK_NEAR(b->x, 100 + 1.5 * 32, 2);
+    CHECK_NEAR(b->rot, 90, 3);
+    CHECK_NEAR(w.varValue("ev"), 1, 1e-9);   // ação no tempo 0,5 s
+    stepN(w, 92);   // fim (2 s)
+    b = w.findInstance(1);
+    CHECK_NEAR(b->x, 100 + 3 * 32, 0.5);
+    CHECK(b->alpha < 0.02f && w.zoom > 1.95f);
+    CHECK(w.timelines.empty());   // sem repetir: acabou
+    // Repetindo: o evento acontece a cada volta; parar encerra.
+    w.playTimeline("tl2", 0, 0);
+    stepN(w, 150);   // 2,5 s
+    CHECK_NEAR(w.varValue("voltas"), 3, 1e-9);
+    Json stop = Json::parse(R"({"type":"stopTimeline","timeline":"tl2"})");
+    w.runAction(stop, 0, -1);
+    CHECK(w.timelines.empty());
+    CHECK(catalogEntry("actions", "playTimeline") != nullptr);
 }
 
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
@@ -5774,6 +5917,8 @@ int main(int argc, char** argv) {
         {"Malha de navegação 3D (escada, beirada, ponte)", testNavMesh3D},
         {"Animação 2D por ossos", testSkeleton2D},
         {"Biblioteca grátis: jogo montado com ela", testLibraryGame},
+        {"Grupos, camadas, sinais, raio, áreas e filhos", testGroupsSignalsLayers},
+        {"Linha do tempo de animação", testTimelines},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

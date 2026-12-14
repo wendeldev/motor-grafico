@@ -217,6 +217,7 @@ public final class Proj {
             case "uiScreen": key = "uiScreens"; break;
             case "video": key = "videos"; break;
             case "prefab": key = "prefabs"; break;
+            case "timeline": key = "timelines"; break;
             case "input": {
                 values.clear();
                 labels.clear();
@@ -234,6 +235,18 @@ public final class Proj {
             JSONObject o = l.optJSONObject(i);
             values.add(o.optString("id"));
             labels.add(o.optString("name", o.optString("id")));
+        }
+        // Tipos: os grupos também servem (regras para "todos os inimigos").
+        if (kind.equals("type")) {
+            java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+            for (int i = 0; l != null && i < l.length(); i++) {
+                JSONArray gs = l.optJSONObject(i).optJSONArray("groups");
+                for (int k = 0; gs != null && k < gs.length(); k++) seen.add(gs.optString(k));
+            }
+            for (String g : seen) {
+                values.add("grupo:" + g);
+                labels.add("👥 grupo: " + g);
+            }
         }
     }
 

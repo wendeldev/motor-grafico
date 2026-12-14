@@ -258,6 +258,7 @@ void World::broadphase() {
         for (size_t j = i + 1; j < n; ++j) {
             const Body& bj = bodies[j];
             if (bi.invMass == 0 && bj.invMass == 0) continue;
+            if (!(bi.mask & bj.layer) || !(bj.mask & bi.layer)) continue;
             if (lo[i].x > hi[j].x || lo[j].x > hi[i].x || lo[i].y > hi[j].y || lo[j].y > hi[i].y) continue;
             // Ordem estável pela chave: o mesmo par sempre na mesma ordem (warm starting).
             size_t a = bi.key < bj.key ? i : j, b = a == i ? j : i;

@@ -80,6 +80,15 @@ void World::compileType(const Json& t, TypeRT& o) {
     o.scale = std::max(0.05f, f(t, "scale", 1));
     o.shadow = t.getBool("shadow", false);
     o.invisible = t.getBool("invisible", false);
+    o.groups.clear();
+    for (auto& g : t.get("groups").items()) if (!g.str().empty()) o.groups.push_back(g.str());
+    o.colLayer = t.has("collisionLayer") ? (1u << std::max(0, std::min(31, t.getInt("collisionLayer", 1) - 1))) : 1u;
+    if (t.get("collisionMask").isArray()) {
+        o.colMask = 0;
+        for (auto& m : t.get("collisionMask").items()) o.colMask |= 1u << std::max(0, std::min(31, m.integer() - 1));
+    } else {
+        o.colMask = 0xFFFFFFFFu;
+    }
     o.hurtSound = soundFile(t.getStr("hurtSound"));
     o.deathSound = soundFile(t.getStr("deathSound"));
     o.attackSound = soundFile(t.getStr("attackSound"));
@@ -104,6 +113,7 @@ void World::compileType(const Json& t, TypeRT& o) {
     for (size_t k = 0; k < skeletons.size(); ++k)
         if (!t.getStr("skeleton").empty() && skeletons[k].id == t.getStr("skeleton")) o.skeleton = (int)k;
     o.skelScale = std::max(0.05f, f(t, "skeletonScale", 1));
+    o.animBySpeed = t.getBool("animBySpeed", false);
     if (o.skeleton >= 0) {
         const SkeletonRT& sk = skeletons[(size_t)o.skeleton];
         for (int st = 0; st < 16 && st <= (int)AnimState::Climb; ++st) {
@@ -515,8 +525,20 @@ void World::compileRules() {
         else if (ty == "everyFrame") r.kind = TriggerKind::EveryFrame;
         else if (ty == "collision") {
             r.kind = TriggerKind::Collision;
-            r.typeA = typeIndex(tr.getStr("a"));
-            r.typeB = typeIndex(tr.getStr("b"));
+            auto ref = [&](const std::string& v, int& type, std::string& group) {
+                if (v.compare(0, 6, "grupo:") == 0) group = v.substr(6);
+                else type = typeIndex(v);
+            };
+            ref(tr.getStr("a"), r.typeA, r.groupA);
+            ref(tr.getStr("b"), r.typeB, r.groupB);
+        } else if (ty == "exitArea" || ty == "inArea") {
+            r.kind = ty == "exitArea" ? TriggerKind::ExitArea : TriggerKind::InArea;
+            std::string a = tr.getStr("area");
+            if (a.compare(0, 6, "grupo:") == 0) r.groupB = a.substr(6);
+            else r.typeB = typeIndex(a);
+        } else if (ty == "signal") {
+            r.kind = TriggerKind::Signal;
+            r.str = tr.getStr("signal");
         } else if (ty == "button") {
             r.kind = TriggerKind::Button;
             r.input = inputFromName(tr.getStr("input"));
@@ -528,7 +550,9 @@ void World::compileRules() {
             r.typeA = typeIndex(tr.getStr("object"));
         } else if (ty == "enterArea") {
             r.kind = TriggerKind::EnterArea;
-            r.typeB = typeIndex(tr.getStr("area"));
+            std::string a = tr.getStr("area");
+            if (a.compare(0, 6, "grupo:") == 0) r.groupB = a.substr(6);
+            else r.typeB = typeIndex(a);
         } else if (ty == "animationEnd") {
             r.kind = TriggerKind::AnimationEnd;
             r.typeA = typeIndex(tr.getStr("object"));
@@ -584,6 +608,7 @@ Instance World::makeInstance(const Json& j) {
     }
     for (auto& m : j.get("vars").members()) in.vars[m.first] = m.second.num();
     in.rot = f(j, "rot", 0);
+    in.parentUid = j.getInt("parent", 0);   // offset calculado ao carregar a fase (attach)
     if (const Json& jt = j.get("joint"); jt.isObject()) {
         std::string k = jt.getStr("kind");
         in.jointKind = k == "hinge" ? 1 : k == "rod" ? 2 : k == "rope" ? 3 : k == "spring" ? 4 : 0;
@@ -756,6 +781,13 @@ bool World::loadScene(const std::string& id, std::string& err) {
         Instance in = makeInstance(j);
         if (in.type >= 0) instances.push_back(in);
     }
+    // Objetos presos em outro (filhos): guardam a distância até o pai como está no editor.
+    for (size_t k = 0; k < instances.size(); ++k)
+        if (instances[k].parentUid) {
+            int pu = instances[k].parentUid;
+            instances[k].parentUid = 0;
+            for (size_t q = 0; q < instances.size(); ++q) if (instances[q].uid == pu && q != k) { attach((int)k, (int)q); break; }
+        }
     // Instâncias apontando para camadas que não são de objetos vão para a primeira camada de objetos.
     int firstObj = -1;
     for (size_t i = 0; i < layers.size(); ++i) if (layers[i].kind == LayerKind::Objects) { firstObj = (int)i; break; }
@@ -772,6 +804,9 @@ bool World::loadScene(const std::string& id, std::string& err) {
     }
     compileRules();
     contacts_.clear();
+    areaInside_.clear();
+    timelines.clear();
+    signalQueue_.clear();
     animEnds_.clear();
     oneWayRects_.clear();
     pending_.clear();
@@ -790,32 +825,19 @@ bool World::loadScene(const std::string& id, std::string& err) {
 
 // ------------------------------------------------------------------ animação por ossos
 
-void World::skeletonPose(const Instance& in, std::vector<BonePose>& out) const {
-    out.clear();
-    const TypeRT& t = types[(size_t)in.type];
-    if (t.skeleton < 0) return;
-    const SkeletonRT& sk = skeletons[(size_t)t.skeleton];
-    int ai = t.skelAnims[(int)in.state];
-    if (ai < 0 && in.state == AnimState::Fall) ai = t.skelAnims[(int)AnimState::Jump];
-    if (ai < 0) ai = t.skelAnims[(int)AnimState::Idle];
-    if (ai < 0 && !sk.anims.empty()) ai = 0;   // sem escolha: a primeira animação
-    const SkelAnimRT* an = ai >= 0 ? &sk.anims[(size_t)ai] : nullptr;
-    float time = previewClock ? this->time : in.stateTime;
+// Giro e deslocamento locais de cada osso numa animação e instante (sem os pais).
+static void skelLocal(const SkeletonRT& sk, const SkelAnimRT* an, float time, std::vector<BoneKey>& out) {
+    out.resize(sk.bones.size());
     float tt = 0;
     if (an) tt = an->loop ? std::fmod(time, an->length) : std::min(time, an->length);
-    const float d2r = 3.14159265f / 180.f;
-    const float sc = t.skelScale;
-    const float dir = in.facingLeft ? -1.f : 1.f;
-    out.resize(sk.bones.size());
     for (size_t i = 0; i < sk.bones.size(); ++i) {
         const BoneRT& b = sk.bones[i];
-        float rot = b.rot, bx = b.x, by = b.y;
+        BoneKey r{0, b.rot, b.x, b.y};
         if (an && !an->tracks[i].empty()) {
             const std::vector<BoneKey>& ks = an->tracks[i];
             BoneKey k;
             if (tt <= ks.front().t) k = ks.front();
             else if (tt >= ks.back().t) {
-                // Repetindo: do último quadro-chave volta suave para o primeiro.
                 if (an->loop && ks.size() > 1) {
                     float span = an->length - ks.back().t + ks.front().t, u = span > 1e-4f ? (tt - ks.back().t) / span : 0;
                     k = BoneKey{0, ks.back().rot + (ks.front().rot - ks.back().rot) * u, ks.back().x + (ks.front().x - ks.back().x) * u,
@@ -827,12 +849,54 @@ void World::skeletonPose(const Instance& in, std::vector<BonePose>& out) const {
                 const BoneKey& a = ks[j - 1];
                 const BoneKey& c = ks[j];
                 float u = (tt - a.t) / std::max(1e-4f, c.t - a.t);
-                u = u * u * (3 - 2 * u);   // suave (entra e sai devagar)
+                u = u * u * (3 - 2 * u);
                 k = BoneKey{0, a.rot + (c.rot - a.rot) * u, a.x + (c.x - a.x) * u, a.y + (c.y - a.y) * u};
             }
-            rot += k.rot; bx += k.x; by += k.y;
+            r.rot += k.rot; r.x += k.x; r.y += k.y;
         }
-        float r = rot * d2r * dir;
+        out[i] = r;
+    }
+}
+
+static int skelAnimFor(const TypeRT& t, const SkeletonRT& sk, AnimState s) {
+    int ai = t.skelAnims[(int)s];
+    if (ai < 0 && s == AnimState::Fall) ai = t.skelAnims[(int)AnimState::Jump];
+    if (ai < 0) ai = t.skelAnims[(int)AnimState::Idle];
+    if (ai < 0 && !sk.anims.empty()) ai = 0;   // sem escolha: a primeira animação
+    return ai;
+}
+
+void World::skeletonPose(const Instance& in, std::vector<BonePose>& out) const {
+    out.clear();
+    const TypeRT& t = types[(size_t)in.type];
+    if (t.skeleton < 0) return;
+    const SkeletonRT& sk = skeletons[(size_t)t.skeleton];
+    int ai = skelAnimFor(t, sk, in.state);
+    float time = previewClock ? this->time : in.stateTime;
+    static thread_local std::vector<BoneKey> cur, prev;
+    skelLocal(sk, ai >= 0 ? &sk.anims[(size_t)ai] : nullptr, time, cur);
+    // Mistura: nos primeiros 0,15 s de um estado novo, a pose sai suave da anterior (sem "pulo" de pose).
+    const float kBlend = 0.15f;
+    if (!previewClock && in.blendTime < kBlend && in.prevState != in.state) {
+        int pa = skelAnimFor(t, sk, in.prevState);
+        if (pa != ai) {
+            skelLocal(sk, pa >= 0 ? &sk.anims[(size_t)pa] : nullptr, in.prevStateTime + in.blendTime, prev);
+            float w = in.blendTime / kBlend;
+            w = w * w * (3 - 2 * w);
+            for (size_t i = 0; i < cur.size(); ++i) {
+                cur[i].rot = prev[i].rot + (cur[i].rot - prev[i].rot) * w;
+                cur[i].x = prev[i].x + (cur[i].x - prev[i].x) * w;
+                cur[i].y = prev[i].y + (cur[i].y - prev[i].y) * w;
+            }
+        }
+    }
+    const float d2r = 3.14159265f / 180.f;
+    const float sc = t.skelScale;
+    const float dir = in.facingLeft ? -1.f : 1.f;
+    out.resize(sk.bones.size());
+    for (size_t i = 0; i < sk.bones.size(); ++i) {
+        const BoneRT& b = sk.bones[i];
+        float r = cur[i].rot * d2r * dir, bx = cur[i].x, by = cur[i].y;
         BonePose p;
         if (b.parent < 0) {
             p.x = bx * sc * dir;
@@ -846,6 +910,164 @@ void World::skeletonPose(const Instance& in, std::vector<BonePose>& out) const {
             p.rot = pp.rot + r;
         }
         out[i] = p;
+    }
+}
+
+// ------------------------------------------------------------------ linhas do tempo
+
+int easeFromName(const std::string& n);
+float easeValue(int ease, float t);
+
+void World::playTimeline(const std::string& id, int target, int self) {
+    const Json& tls = proj_->get("timelines");
+    int ti = indexById(tls, id);
+    if (ti < 0) return;
+    TimelinePlay p;
+    p.timeline = ti;
+    p.self = self;
+    if (target >= 0) {
+        const Instance& in = instances[(size_t)target];
+        p.uid = in.uid;
+        p.baseX = in.x; p.baseY = in.y; p.baseRot = in.rot;
+        // A mesma linha do tempo no mesmo objeto recomeça (não acumula).
+        timelines.erase(std::remove_if(timelines.begin(), timelines.end(),
+                                       [&](const TimelinePlay& o) { return o.timeline == ti && o.uid == p.uid; }), timelines.end());
+    }
+    timelines.push_back(p);
+}
+
+void World::updateTimelines(float dt) {
+    const Json& tls = proj_->get("timelines");
+    for (size_t k = 0; k < timelines.size();) {
+        TimelinePlay& p = timelines[k];
+        if (p.timeline < 0 || (size_t)p.timeline >= tls.size()) { timelines.erase(timelines.begin() + (long)k); continue; }
+        const Json& tl = tls[(size_t)p.timeline];
+        float len = std::max(0.01f, (float)tl.getNum("length", 1));
+        bool loop = tl.getBool("loop", false);
+        p.t += dt;
+        Instance* in = p.uid ? findInstance(p.uid) : nullptr;
+        if (p.uid && (!in || in->dead)) { timelines.erase(timelines.begin() + (long)k); continue; }
+        int selfIdx = in ? (int)(in - instances.data()) : p.self;
+        // Eventos (ações) no tempo marcado.
+        const Json& evs = tl.get("events");
+        while (p.nextEvent < evs.size() && evs[p.nextEvent].getNum("t", 0) <= p.t) {
+            for (auto& a : evs[p.nextEvent].get("actions").items()) runAction(a, selfIdx, -1);
+            ++p.nextEvent;
+            in = p.uid ? findInstance(p.uid) : nullptr;   // a ação pode ter criado objetos (lista realocada)
+        }
+        float t = std::min(p.t, len);
+        for (auto& tr : tl.get("tracks").items()) {
+            const Json& keys = tr.get("keys");
+            if (keys.size() == 0) continue;
+            // Valor no tempo t: entre dois quadros-chave, com a curva (ease) do quadro de chegada.
+            float v;
+            if (t <= keys[0].getNum("t", 0)) v = (float)keys[0].getNum("v", 0);
+            else if (t >= keys[keys.size() - 1].getNum("t", 0)) v = (float)keys[keys.size() - 1].getNum("v", 0);
+            else {
+                size_t j = 1;
+                while (j < keys.size() && keys[j].getNum("t", 0) < t) ++j;
+                const Json& a = keys[j - 1];
+                const Json& b = keys[j];
+                float u = (t - (float)a.getNum("t")) / std::max(1e-4f, (float)(b.getNum("t") - a.getNum("t")));
+                u = easeValue(easeFromName(b.getStr("ease", "inOut")), u);
+                v = (float)a.getNum("v") + ((float)b.getNum("v") - (float)a.getNum("v")) * u;
+            }
+            std::string prop = tr.getStr("prop");
+            if (prop == "zoom") { zoom = zoomTarget = clampf(v, 0.25f, 4.f); zoomRate = 0; continue; }
+            if (!in) continue;
+            if (prop == "x") in->x = p.baseX + v * tileSize;                // tiles a partir de onde começou
+            else if (prop == "y") in->y = p.baseY + v * tileSize;
+            else if (prop == "rot") in->rot = p.baseRot + v;                // graus somados
+            else if (prop == "scale") in->look = std::max(0.f, v);          // 1 = normal
+            else if (prop == "alpha") in->alpha = clampf(v, 0.f, 1.f);
+            else if (prop == "z") in->z = v * tileSize;
+        }
+        if (p.t >= len) {
+            if (loop) { p.t = std::fmod(p.t, len); p.nextEvent = 0; }
+            else { timelines.erase(timelines.begin() + (long)k); continue; }
+        }
+        ++k;
+    }
+}
+
+// ------------------------------------------------------------------ grupos, camadas, sinais, raios, filhos
+
+bool World::inGroup(int typeIdx, const std::string& group) const {
+    if (typeIdx < 0 || group.empty()) return false;
+    for (const std::string& g : types[(size_t)typeIdx].groups) if (g == group) return true;
+    return false;
+}
+
+bool World::collides(int a, int b) const {
+    if (a < 0 || b < 0) return true;
+    const TypeRT& A = types[(size_t)a];
+    const TypeRT& B = types[(size_t)b];
+    return (A.colMask & B.colLayer) && (B.colMask & A.colLayer);
+}
+
+void World::emitSignal(const std::string& name, int from) {
+    if (signalQueue_.size() < 256) signalQueue_.push_back({name, from});
+}
+
+bool World::raycast(float x, float y, float dx, float dy, float len, const std::string& what, int self, int* hit,
+                    float* dist) const {
+    float l = std::sqrt(dx * dx + dy * dy);
+    if (l < 1e-6f || len <= 0) return false;
+    dx /= l; dy /= l;
+    const float stepLen = std::max(2.f, tileSize * 0.125f);
+    std::string group = what.compare(0, 6, "group:") == 0 ? what.substr(6) : "";
+    for (float s = 0; s <= len; s += stepLen) {
+        float px = x + dx * s, py = y + dy * s;
+        int c = (int)std::floor(px / tileSize), r = (int)std::floor(py / tileSize);
+        bool ow = false;
+        bool wall = tileSolidAt(c, r, &ow) && !ow;
+        if (!wall)
+            for (size_t i = 0; i < solidRects_.size(); ++i)
+                if ((int)solidOwners_[i] != self && solidRects_[i].contains(px, py)) { wall = true; break; }
+        if (wall) {
+            if (dist) *dist = s;
+            return what == "wall" || what == "ground";   // bateu numa parede antes de achar o que procurava
+        }
+        if (what == "wall" || what == "ground") continue;
+        for (size_t i = 0; i < instances.size(); ++i) {
+            const Instance& in = instances[i];
+            if ((int)i == self || in.dead) continue;
+            const TypeRT& t = types[(size_t)in.type];
+            bool want = what == "object" || (what == "player" && t.isPlayer()) || (!group.empty() && inGroup(in.type, group));
+            if (!want || !in.box(t).contains(px, py)) continue;
+            if (hit) *hit = (int)i;
+            if (dist) *dist = s;
+            return true;
+        }
+    }
+    return false;
+}
+
+void World::attach(int child, int parent) {
+    Instance& c = instances[(size_t)child];
+    const Instance& p = instances[(size_t)parent];
+    c.parentUid = p.uid;
+    c.parentDx = (c.x - p.x) * (p.facingLeft ? -1.f : 1.f);
+    c.parentDy = c.y - p.y;
+    c.parentDz = c.z - p.z;
+}
+
+void World::updateAttached() {
+    for (Instance& c : instances) {
+        if (!c.parentUid || c.dead) continue;
+        const Instance* p = nullptr;
+        for (const Instance& q : instances) if (q.uid == c.parentUid) { p = &q; break; }
+        if (!p || p->dead) {   // o pai sumiu: o filho some junto (como na Godot)
+            c.dead = true;
+            continue;
+        }
+        float dir = p->facingLeft ? -1.f : 1.f;
+        c.x = p->x + c.parentDx * dir;
+        c.y = p->y + c.parentDy;
+        c.z = p->z + c.parentDz;
+        c.facingLeft = p->facingLeft;
+        c.vx = p->vx;
+        c.vy = p->vy;
     }
 }
 
@@ -986,6 +1208,7 @@ void World::updatePhysics(float dt) {
         b.linearDamping = t.phy.damping;
         b.fixedRotation = t.phy.fixedRotation;
         b.setMass(t.phy.density, ts);
+        b.layer = t.colLayer; b.mask = t.colMask;
         bodyOfUid[in.uid] = (int)B.size();
         owner.push_back((int)i);
         B.push_back(b);
@@ -1012,6 +1235,7 @@ void World::updatePhysics(float dt) {
         Body k;
         k.key = (3ull << 40) | (uint32_t)in.uid;
         k.kinematic = true;
+        k.layer = t.colLayer; k.mask = t.colMask;
         k.half = V2(t.w * 0.5f, t.h * 0.5f);
         k.pos = V2(in.x, in.y - t.h * 0.5f);
         k.vel = V2(in.vx, in.vy);
@@ -1039,6 +1263,7 @@ void World::updatePhysics(float dt) {
         const Rect& r = solidRects_[s];
         Body k;
         k.key = (2ull << 40) | (uint32_t)in.uid;
+        k.layer = t.colLayer; k.mask = t.colMask;
         k.half = V2(r.w * 0.5f, r.h * 0.5f);
         k.pos = V2(r.x + r.w * 0.5f, r.y + r.h * 0.5f);
         k.friction = 0.8f;
@@ -1774,6 +1999,7 @@ bool World::overlapsSolid(const Rect& r, bool movingDown, float prevBottom, cons
     }
     for (size_t i = 0; i < solidRects_.size(); ++i) {
         if (self && &instances[(size_t)solidOwners_[i]] == self) continue;
+        if (self && !collides(self->type, instances[(size_t)solidOwners_[i]].type)) continue;   // camadas de colisão
         if (solidRects_[i].overlaps(r)) return true;
     }
     // Sólidos com a forma do modelo: só barram quem está abaixo do topo (menos o degrau) e acima da base;
@@ -2390,7 +2616,13 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
         if (a != in.curAnim) { in.curAnim = a; in.animTime = 0; in.animEndFired = false; }
     }
     // Escada parada: animação congelada.
-    if (!(in.climbing && std::fabs(in.vy) < 1 && std::fabs(in.vx) < 1)) in.animTime += dt;
+    // Andar mais devagar = animação mais devagar (como o "blend" por velocidade da Godot), se o tipo pedir.
+    float adt = dt;
+    if (t.animBySpeed && s == AnimState::Walk) {
+        float sp = std::sqrt(in.vx * in.vx + in.vy * in.vy), ref = std::max(1.f, t.platformer ? t.plat.speed : t.topdown ? t.td.speed : 100.f);
+        adt *= clampf(sp / ref, 0.3f, 2.f);
+    }
+    if (!(in.climbing && std::fabs(in.vy) < 1 && std::fabs(in.vx) < 1)) in.animTime += adt;
     // Fim de animação (só as que não repetem).
     if (a >= 0 && !anims[(size_t)a].loop && !in.animEndFired && !anims[(size_t)a].frames.empty() &&
         in.animTime * anims[(size_t)a].fps >= (float)anims[(size_t)a].frames.size()) {
@@ -2536,6 +2768,32 @@ bool World::evalCondition(const Json& c, int& self, int& other) {
     } else if (ty == "health") {
         int t = resolveTarget(c.getStr("target", "self"), self, other);
         r = t >= 0 && compare(instances[(size_t)t].hp, op, c.getNum("value"));
+    } else if (ty == "inGroup") {
+        int t = resolveTarget(c.getStr("target", "other"), self, other);
+        r = t >= 0 && inGroup(instances[(size_t)t].type, c.getStr("group"));
+    } else if (ty == "raycast") {
+        // Raio a partir do meio do objeto: parede, chão à frente, jogador, objetos ou um grupo.
+        int t = resolveTarget(c.getStr("target", "self"), self, other);
+        if (t >= 0) {
+            const Instance& in = instances[(size_t)t];
+            const TypeRT& tt = types[(size_t)in.type];
+            float len = (float)c.getNum("distance", 3) * tileSize;
+            std::string dir = c.getStr("direction", "front"), what = c.getStr("what", "wall");
+            float fx = in.facingLeft ? -1.f : 1.f;
+            float x = in.x, y = in.y - tt.h * 0.5f, dx = fx, dy = 0;
+            if (dir == "up") { dx = 0; dy = -1; }
+            else if (dir == "down") { dx = 0; dy = 1; y = in.y - 2; }
+            else if (dir == "frontDown") { x = in.x + fx * (tt.w * 0.5f + 4); y = in.y - 2; dx = 0; dy = 1; }   // chão à frente
+            else if (dir == "player") {
+                int p = playerIndex();
+                if (p >= 0) {
+                    float px = instances[(size_t)p].x - x, py = instances[(size_t)p].y - types[(size_t)instances[(size_t)p].type].h * 0.5f - y;
+                    float l = std::sqrt(px * px + py * py);
+                    if (l > 1e-3f) { dx = px / l; dy = py / l; }
+                }
+            }
+            r = raycast(x, y, dx, dy, len, what, t);
+        }
     } else if (ty == "onGround") {
         int t = resolveTarget(c.getStr("target", "self"), self, other);
         r = t >= 0 && instances[(size_t)t].onGround;
@@ -3006,6 +3264,24 @@ void World::runAction(const Json& a, int self, int other) {
         zoomTarget = clampf((float)a.getNum("zoom", 1), 0.25f, 4.f);
         float secs = (float)a.getNum("seconds", 0.5);
         zoomRate = secs > 0.001f ? std::fabs(zoomTarget - zoom) / secs : 0;
+    } else if (ty == "playTimeline") {
+        playTimeline(a.getStr("timeline"), target(), self);
+    } else if (ty == "stopTimeline") {
+        std::string id = a.getStr("timeline");
+        const Json& tls = proj_->get("timelines");
+        timelines.erase(std::remove_if(timelines.begin(), timelines.end(), [&](const TimelinePlay& p) {
+            return id.empty() || (p.timeline >= 0 && (size_t)p.timeline < tls.size() && tls[(size_t)p.timeline].getStr("id") == id);
+        }), timelines.end());
+    } else if (ty == "emitSignal") {
+        if (signalQueue_.size() < 256) signalQueue_.push_back({a.getStr("signal"), self});
+    } else if (ty == "attach") {
+        int c = resolveTarget(a.getStr("child", "other"), self, other), p = resolveTarget(a.getStr("parent", "self"), self, other);
+        if (c >= 0 && p >= 0 && c != p) attach(c, p);
+    } else if (ty == "detach") {
+        int t = target();
+        if (t >= 0) instances[(size_t)t].parentUid = 0;
+    } else if (ty == "destroyGroup") {
+        for (auto& in : instances) if (!in.dead && inGroup(in.type, a.getStr("group"))) in.dead = true;
     } else if (ty == "showScreen") {
         showScreen(a.getStr("screen"), true);
     } else if (ty == "hideScreen") {
@@ -3144,11 +3420,11 @@ void World::detectCollisions() {
     std::set<uint64_t> now;
     for (size_t ri = 0; ri < rules_.size(); ++ri) {
         RuleRT& r = rules_[ri];
-        if (r.kind != TriggerKind::Collision || r.typeA < 0 || r.typeB < 0) continue;
+        if (r.kind != TriggerKind::Collision || (r.typeA < 0 && r.groupA.empty()) || (r.typeB < 0 && r.groupB.empty())) continue;
         for (size_t i = 0; i < instances.size(); ++i) {
-            if (instances[i].dead || instances[i].type != r.typeA) continue;
+            if (instances[i].dead || !typeMatches(instances[i].type, r.typeA, r.groupA)) continue;
             for (size_t j = 0; j < instances.size(); ++j) {
-                if (i == j || instances[j].dead || instances[j].type != r.typeB) continue;
+                if (i == j || instances[j].dead || !typeMatches(instances[j].type, r.typeB, r.groupB)) continue;
                 Instance& a = instances[i];
                 Instance& b = instances[j];
                 if (!a.box(types[(size_t)a.type]).overlaps(b.box(types[(size_t)b.type]))) continue;
@@ -3159,23 +3435,38 @@ void World::detectCollisions() {
             }
         }
     }
-    // Entrar numa área: o jogador começa a tocar num objeto do tipo da área.
+    // Áreas: o jogador entra, fica dentro (a cada passo) ou sai de um objeto do tipo (ou grupo) da área.
+    std::set<uint64_t> inside;
     for (size_t ri = 0; ri < rules_.size(); ++ri) {
         RuleRT& r = rules_[ri];
-        if (r.kind != TriggerKind::EnterArea || r.typeB < 0) continue;
+        bool area = r.kind == TriggerKind::EnterArea || r.kind == TriggerKind::ExitArea || r.kind == TriggerKind::InArea;
+        if (!area || (r.typeB < 0 && r.groupB.empty())) continue;
         for (size_t i = 0; i < instances.size(); ++i) {
             Instance& a = instances[i];
             if (a.dead || !types[(size_t)a.type].isPlayer()) continue;
             for (size_t j = 0; j < instances.size(); ++j) {
                 Instance& b = instances[j];
-                if (i == j || b.dead || b.type != r.typeB) continue;
+                if (i == j || b.dead || !typeMatches(b.type, r.typeB, r.groupB)) continue;
                 if (!a.box(types[(size_t)a.type]).overlaps(b.box(types[(size_t)b.type]))) continue;
                 uint64_t key = ((uint64_t)ri << 48) | ((uint64_t)(a.uid & 0xFFFFFF) << 24) | (uint64_t)(b.uid & 0xFFFFFF);
-                now.insert(key);
-                if (!contacts_.count(key)) runRule(r, (int)i, (int)j);
+                inside.insert(key);
+                bool was = areaInside_.count(key) > 0;
+                if ((r.kind == TriggerKind::EnterArea && !was) || r.kind == TriggerKind::InArea) runRule(r, (int)i, (int)j);
             }
         }
     }
+    for (uint64_t key : areaInside_) {   // saiu: estava dentro e agora não está
+        if (inside.count(key)) continue;
+        size_t ri = (size_t)(key >> 48);
+        if (ri >= rules_.size() || rules_[ri].kind != TriggerKind::ExitArea) continue;
+        int pu = (int)((key >> 24) & 0xFFFFFF), au = (int)(key & 0xFFFFFF), pi = -1, ai = -1;
+        for (size_t k = 0; k < instances.size(); ++k) {
+            if ((instances[k].uid & 0xFFFFFF) == pu) pi = (int)k;
+            if ((instances[k].uid & 0xFFFFFF) == au) ai = (int)k;
+        }
+        if (pi >= 0) runRule(rules_[ri], pi, ai);
+    }
+    areaInside_.swap(inside);
     contacts_.swap(now);
 }
 
@@ -3461,7 +3752,7 @@ void World::updateProjectile(int idx, float dt) {
     for (size_t i = 0; i < instances.size(); ++i) {
         Instance& o = instances[i];
         const TypeRT& ot = types[(size_t)o.type];
-        if ((int)i == idx || o.dead || !ot.health) continue;
+        if ((int)i == idx || o.dead || !ot.health || !collides(p.type, o.type)) continue;   // camadas de colisão
         Team other = ot.hp.team;
         if (other == mine) continue;
         if (!b.overlaps(o.box(ot))) continue;
@@ -4191,6 +4482,8 @@ void World::step(float dt) {
         }
     }
     updatePhysics(dt);
+    updateTimelines(dt);
+    updateAttached();
     for (size_t i = 0; i < instances.size(); ++i) {
         const TypeRT& t = types[(size_t)instances[i].type];
         if (instances[i].dead) continue;
@@ -4222,7 +4515,7 @@ void World::step(float dt) {
         Team myTeam = et.health ? et.hp.team : Team::Enemy;
         Rect eb = e.box(et);
         for (const ContactVictim& vi : victims) {
-            if (vi.team == myTeam) continue;
+            if (vi.team == myTeam || !collides(e.type, instances[(size_t)vi.idx].type)) continue;
             size_t j = (size_t)vi.idx;
             Instance& o = instances[j];
             const TypeRT& ot = types[(size_t)o.type];
@@ -4236,6 +4529,15 @@ void World::step(float dt) {
     }
 
     detectCollisions();
+    // Sinais emitidos neste passo: cada regra "Quando receber o sinal" roda (o outro = quem emitiu).
+    for (int guard = 0; !signalQueue_.empty() && guard < 8; ++guard) {
+        std::vector<std::pair<std::string, int>> q;
+        q.swap(signalQueue_);
+        for (auto& sg : q)
+            for (auto& r : rules_)
+                if (r.kind == TriggerKind::Signal && r.str == sg.first) runRule(r, playerIndex(), sg.second);
+    }
+    signalQueue_.clear();
     processDeaths();
 
     if (cutscene.active || fadeDur_ > 0) updateCutscene(dt);

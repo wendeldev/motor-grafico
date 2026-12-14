@@ -280,9 +280,12 @@ struct TypeRT {
     // Sons automáticos do tipo (arquivos já resolvidos): ao levar dano, ao morrer, ao atacar e ao ser pego.
     std::string hurtSound, deathSound, attackSound, pickupSound;
     // Corpo físico (caixas que giram, bolas): o motor de física move o objeto (Physics.cpp).
+    std::vector<std::string> groups;   // grupos do tipo (ex.: "inimigos", "coletáveis")
+    uint32_t colLayer = 1, colMask = 0xFFFFFFFFu;   // camadas de colisão: em qual está e com quais colide
     int skeleton = -1;               // animação por ossos (índice em World::skeletons); -1 = sprite normal
     int skelAnims[16];               // animação do esqueleto por estado (-1 = a de "parado")
     float skelScale = 1;
+    bool animBySpeed = false;        // animação de andar acompanha a velocidade
     bool physics = false;
     struct PhysP { bool circle = false, fixedRotation = false; float density = 1, friction = 0.5f, bounce = 0.1f, gravity = 1, damping = 0.1f; } phy;
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
@@ -397,6 +400,8 @@ struct Instance {
     float look = 1, rot = 0, alpha = 1;
     // Física: giro (graus/s), velocidade que o objeto tentou ter antes de bater (empurrar caixas) e junta.
     float angVel = 0, wantVx = 0;
+    int parentUid = 0;               // preso em outro objeto (segue ele, como um filho); 0 = solto
+    float parentDx = 0, parentDy = 0, parentDz = 0;
     int jointKind = 0, jointTo = 0;  // 0 nenhuma, 1 dobradiça, 2 haste, 3 corda, 4 mola; to = uid (0 = preso no lugar)
     float jointAx = 0, jointAy = 0, jointLen = 0, jointStiff = 30, jointWx = 0, jointWy = 0;
     // RPG: inimigo com atributos no nível da fase; combo do golpe.
@@ -449,12 +454,14 @@ struct Camera2D {
     float scale = 1;        // pixels de tela por pixel do mundo
 };
 
-enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, QuestDone, LevelUp, Unknown };
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, QuestDone, LevelUp,
+                         ExitArea, InArea, Signal, Unknown };
 
 struct RuleRT {
     const Json* json = nullptr;
     TriggerKind kind = TriggerKind::Unknown;
     int typeA = -1, typeB = -1;
+    std::string groupA, groupB;     // "grupo:nome" no lugar de um tipo (vale para todos do grupo)
     int input = -1;
     float seconds = 1, timer = 0;
     std::string str;                // animationEnd: estado; dialogChoice: id do diálogo
@@ -679,6 +686,30 @@ public:
     std::vector<SoundCmd> soundQueue;
     // Vídeo pedido por uma regra (caminho completo) — o app toca em tela cheia e despausa o jogo no fim.
     // Telas de interface abertas (ids de uiScreens), na ordem em que abriram.
+    // Linhas do tempo (como o AnimationPlayer da Godot): animam posição, giro, tamanho, transparência do objeto e o
+    // zoom da câmera por quadros-chave, e disparam ações em momentos marcados.
+    struct TimelinePlay {
+        int timeline = -1;          // índice em project.timelines
+        int uid = 0;                // objeto animado (0 = só câmera/eventos)
+        float t = 0, baseX = 0, baseY = 0, baseRot = 0;
+        size_t nextEvent = 0;
+        int self = -1;
+    };
+    std::vector<TimelinePlay> timelines;
+    void playTimeline(const std::string& id, int target, int self);
+    void updateTimelines(float dt);
+    // Grupos, camadas de colisão, sinais, raios e objetos presos (filhos).
+    bool inGroup(int typeIdx, const std::string& group) const;
+    bool typeMatches(int typeIdx, int ref, const std::string& group) const {
+        return group.empty() ? typeIdx == ref : inGroup(typeIdx, group);
+    }
+    bool collides(int typeA, int typeB) const;   // camadas: A colide com B?
+    void emitSignal(const std::string& name, int from);
+    // Raio de (x,y) na direção (dx,dy) até len px: o que acerta primeiro. what: "wall", "player", "object", "group:x".
+    bool raycast(float x, float y, float dx, float dy, float len, const std::string& what, int self, int* hit = nullptr,
+                 float* dist = nullptr) const;
+    void attach(int child, int parent);
+    void updateAttached();
     std::vector<std::string> openScreens;
     bool runUiButton(const std::string& screen, int widget);
     std::string uiText(const std::string& text) const;     // troca {variavel} pelo valor
@@ -904,6 +935,8 @@ private:
     mutable const Instance* pcData_ = nullptr;
     mutable size_t pcSize_ = (size_t)-1;
     mutable int pcIdx_ = -1;
+    std::vector<std::pair<std::string, int>> signalQueue_;
+    std::set<uint64_t> areaInside_;   // (regra, jogador, área) que estavam se tocando no passo anterior
     phys::World phys_;                 // física (só existe se algum tipo da fase tem Corpo físico)
     bool anyPhysics_ = false;
     std::map<int, std::pair<phys::V2, float>> jointImpulse_;   // warm starting das juntas (por uid)

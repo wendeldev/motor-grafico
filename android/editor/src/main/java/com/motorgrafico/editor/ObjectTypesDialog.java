@@ -79,6 +79,7 @@ public class ObjectTypesDialog extends EditDialog {
                 refreshLabels();
             }
         }));
+        buildGroupsAndLayers(t, into);
 
         // ---- Aparência
         into.addView(Ui.header(ctx, "Aparência"));
@@ -333,5 +334,58 @@ public class ObjectTypesDialog extends EditDialog {
                 Proj.put(o, key, v);
             }
         };
+    }
+
+    /** Grupos (usados nas regras como "grupo:nome") e camadas de colisão (quem bate em quem). */
+    private void buildGroupsAndLayers(final JSONObject t, LinearLayout into) {
+        JSONArray gs = t.optJSONArray("groups");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; gs != null && i < gs.length(); i++) sb.append(i > 0 ? ", " : "").append(gs.optString(i));
+        into.addView(Ui.textField(ctx, "Grupos (separe por vírgula)", sb.toString(), new Ui.Callback<String>() {
+            @Override
+            public void on(String v) {
+                JSONArray a = new JSONArray();
+                for (String g : v.split(",")) if (!g.trim().isEmpty()) a.put(g.trim());
+                Proj.put(t, "groups", a);
+            }
+        }));
+        into.addView(Ui.hint(ctx, "Ex.: inimigos, coletáveis. Nas regras, \"grupo: inimigos\" vale para todos desse grupo."));
+        into.addView(Ui.check(ctx, "Animação de andar acompanha a velocidade", t.optBoolean("animBySpeed"), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                Proj.put(t, "animBySpeed", v);
+            }
+        }));
+        if (Ui.simpleMode(ctx)) return;
+        into.addView(Ui.stepper(ctx, "Camada de colisão (1 a 8)", t.optInt("collisionLayer", 1), 1, 8, 1, new Ui.Callback<Double>() {
+            @Override
+            public void on(Double v) {
+                Proj.put(t, "collisionLayer", v.intValue());
+            }
+        }));
+        into.addView(Ui.label(ctx, "Colide com as camadas:"));
+        final JSONArray mask = t.optJSONArray("collisionMask");
+        LinearLayout row = Ui.hbox(ctx);
+        for (int k = 1; k <= 8; k++) {
+            final int layer = k;
+            boolean on = mask == null;
+            for (int i = 0; mask != null && i < mask.length(); i++) if (mask.optInt(i) == k) on = true;
+            row.addView(Ui.check(ctx, String.valueOf(k), on, new Ui.Callback<Boolean>() {
+                @Override
+                public void on(Boolean v) {
+                    JSONArray m = t.optJSONArray("collisionMask");
+                    if (m == null) {
+                        m = new JSONArray();
+                        for (int i = 1; i <= 8; i++) m.put(i);
+                    }
+                    JSONArray out = new JSONArray();
+                    for (int i = 0; i < m.length(); i++) if (m.optInt(i) != layer) out.put(m.optInt(i));
+                    if (v) out.put(layer);
+                    Proj.put(t, "collisionMask", out);
+                }
+            }));
+        }
+        into.addView(row);
+        into.addView(Ui.hint(ctx, "Ex.: fantasma na camada 3 sem marcar a 2 (paredes mágicas) atravessa elas."));
     }
 }

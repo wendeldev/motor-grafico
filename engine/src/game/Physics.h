@@ -43,6 +43,7 @@ struct Body {
     float gravityScale = 1;
     float linearDamping = 0, angularDamping = 0.05f;
     bool fixedRotation = false;
+    uint32_t layer = 1, mask = 0xFFFFFFFFu;   // camadas de colisão (só batem se um estiver na máscara do outro)
     bool kinematic = false;      // move por conta própria (herói, plataforma): empurra sem ser empurrado
     V2 force;                    // acumulada no passo (zerada depois)
     float torque = 0;

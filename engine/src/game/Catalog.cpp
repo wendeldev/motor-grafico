@@ -251,6 +251,16 @@ Json buildCatalog() {
     t.push(entry("enterArea", "Quando o jogador entrar numa área", "pronto",
                  "A área é um objeto (pode ser invisível). 'O próprio' = jogador, 'o outro' = a área.",
                  {pRef("area", "Objeto da área", "type")}));
+    t.push(entry("exitArea", "Quando o jogador sair de uma área", "pronto",
+                 "Quando para de tocar no objeto da área (pode ser um grupo). 'O próprio' = jogador, 'o outro' = a área.",
+                 {pRef("area", "Objeto da área", "type")}));
+    t.push(entry("inArea", "Enquanto o jogador estiver numa área", "pronto",
+                 "Roda a cada passo do jogo (60 vezes por segundo) enquanto o jogador toca na área. Ex.: água que tira vida.",
+                 {pRef("area", "Objeto da área", "type")}));
+    t.push(entry("signal", "Quando receber um sinal", "pronto",
+                 "Sinal enviado pela ação \"Enviar sinal\" (ex.: a alavanca envia \"abrir\", a porta recebe). "
+                 "'O outro' = quem enviou.",
+                 {pText("signal", "Nome do sinal", "abrir")}));
     t.push(entry("animationEnd", "Quando uma animação terminar", "pronto",
                  "Só para animações sem repetição (loop desligado). 'O próprio' = o objeto.",
                  {pRef("object", "Tipo de objeto", "type"),
@@ -283,6 +293,15 @@ Json buildCatalog() {
                  {pRef("object", "Tipo de objeto", "type"), pOp(), pNum("value", "Quantidade", 0, 0, 1e6, 1)}));
     k.push(entry("health", "Vida do objeto", "pronto", "",
                  {pTarget(), pOp(), pNum("value", "Vida", 1, 0, 1e6, 1)}));
+    k.push(entry("inGroup", "Objeto é do grupo", "pronto", "Ex.: o outro objeto é do grupo \"inimigos\".",
+                 {pTarget("target", "Objeto", "other"), pText("group", "Grupo", "inimigos")}));
+    k.push(entry("raycast", "Raio de visão / sensor", "pronto",
+                 "Um raio invisível sai do objeto. Ex.: \"chão à frente\" + parede = não cair da beirada; \"para o jogador\" + "
+                 "jogador = enxerga o jogador sem parede no meio.",
+                 {pTarget(), pChoice("direction", "Direção", {{"front", "para a frente"}, {"frontDown", "chão à frente (para baixo)"},
+                                                             {"up", "para cima"}, {"down", "para baixo"}, {"player", "para o jogador"}}, "front"),
+                  pNum("distance", "Distância (tiles)", 3, 0.25, 100, 0.25),
+                  pChoice("what", "Acerta", {{"wall", "parede / chão"}, {"player", "o jogador"}, {"object", "qualquer objeto"}}, "wall")}));
     k.push(entry("onGround", "Objeto está no chão", "pronto", "", {pTarget()}));
     k.push(entry("buttonHeld", "Botão está pressionado", "pronto", "", {pRef("input", "Botão", "input", "action1")}));
     k.push(entry("questState", "Estado da missão", "pronto", "",
@@ -419,6 +438,21 @@ Json buildCatalog() {
     a.push(entry("playVideo", "Tocar vídeo", "pronto",
                  "Toca um vídeo em tela cheia (abertura, cena, final). O jogo espera o vídeo acabar. Importe em Arte → Vídeos.",
                  {pRef("video", "Vídeo", "video"), pBool("skippable", "Pode pular", true)}));
+    a.push(entry("playTimeline", "Tocar linha do tempo", "pronto",
+                 "Toca uma animação de Jogo → Linhas do tempo no objeto (mover, girar, crescer, sumir, zoom, ações no tempo certo).",
+                 {pRef("timeline", "Linha do tempo", "timeline"), pTarget()}));
+    a.push(entry("stopTimeline", "Parar linha do tempo", "pronto", "Para a linha do tempo (nenhuma = todas).",
+                 {pRef("timeline", "Linha do tempo", "timeline")}));
+    a.push(entry("emitSignal", "Enviar sinal", "pronto",
+                 "Avisa as regras \"Quando receber um sinal\" com o mesmo nome (no mesmo instante).",
+                 {pText("signal", "Nome do sinal", "abrir")}));
+    a.push(entry("attach", "Prender um objeto no outro", "pronto",
+                 "O filho passa a seguir o pai (posição, lado e altura), como um chapéu na cabeça ou uma tocha na mão. "
+                 "Se o pai sumir, o filho some junto.",
+                 {pTarget("child", "Filho (que vai seguir)", "other"), pTarget("parent", "Pai", "self")}));
+    a.push(entry("detach", "Soltar objeto preso", "pronto", "O objeto deixa de seguir o pai.", {pTarget()}));
+    a.push(entry("destroyGroup", "Remover todos do grupo", "pronto", "Ex.: remover todos os \"inimigos\" ao vencer o chefe.",
+                 {pText("group", "Grupo", "inimigos")}));
     a.push(entry("physicsPush", "Empurrar / lançar (física)", "pronto",
                  "Dá um empurrão num corpo físico (tiles por segundo; Y negativo = para cima) e, se quiser, um giro.",
                  {pTarget(), pNum("dx", "Empurrão X", 0, -100, 100, 1), pNum("dy", "Empurrão Y", -5, -100, 100, 1),
