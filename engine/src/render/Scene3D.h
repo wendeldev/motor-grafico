@@ -22,6 +22,10 @@ struct View3D {
 
 // Câmera em órbita: yaw/pitch em graus, distância em px do mundo.
 View3D makeView3D(Vec3 target, float yawDeg, float pitchDeg, float distance, float fovDeg, int vw, int vh);
+// Câmera em primeira pessoa: nos olhos (eye), olhando para yaw (graus, como a órbita) e look (graus, + = cima).
+View3D makeViewFirstPerson(Vec3 eye, float yawDeg, float lookDeg, float fovDeg, int vw, int vh);
+// A câmera do jogo (órbita ou primeira pessoa, com o tremor).
+View3D gameView3D(const World& w, int vw, int vh);
 
 void buildScene3D(const World& w, const View3D& view, DrawList3D& out);
 

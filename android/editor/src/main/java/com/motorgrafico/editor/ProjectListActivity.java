@@ -260,10 +260,13 @@ public class ProjectListActivity extends Activity {
     /** Passo 1: escolher o estilo de jogo. Passo 2: dar um nome. O jogo abre já pronto para jogar. */
     private void newGameWizard() {
         List<Ui.MenuItem> items = new ArrayList<>();
-        items.add(template("🏃", "Plataforma", "Correr, pular e pegar moedas, visto de lado (2 fases).", "platform"));
-        items.add(template("🗺", "Aventura vista de cima", "Explorar o mapa em 8 direções, fugir de inimigos (isométrico).",
+        // Modalidades: 2D (de lado), 2,5D (vista de cima/isométrica), 3D (câmera de fora) e 3D em primeira pessoa.
+        items.add(template("🏃", "2D · Plataforma", "Correr, pular e pegar moedas, visto de lado (2 fases).", "platform"));
+        items.add(template("🗺", "2,5D · Aventura vista de cima", "Explorar o mapa em 8 direções, fugir de inimigos (isométrico).",
                 "topdown"));
-        items.add(template("🧊", "Mundo 3D", "Blocos, luzes e sombras em 3D, com morros e vales (2 fases).", "3d"));
+        items.add(template("🧊", "3D · Mundo 3D", "Blocos, luzes e sombras em 3D, com morros e vales (2 fases).", "3d"));
+        items.add(template("🎯", "3D · Tiro em primeira pessoa", "Você vê pelos olhos do herói: arraste para olhar, toque 🔫 "
+                + "para atirar nos inimigos (2 fases).", "fps"));
         items.add(template("⭐", "Exemplo completo", "Todas as fases de demonstração juntas: ótimo para aprender.", "demo"));
         items.add(new Ui.MenuItem("📄", "Em branco", "Mapa vazio, para quem já sabe usar o editor.", new Runnable() {
             @Override

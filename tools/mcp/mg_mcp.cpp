@@ -421,7 +421,7 @@ std::string render3DPng(const World& w, const View3D& v, int W, int H, const std
 std::string renderGameView(World& w, const std::string& name) {
 #ifdef MG_MCP_GL
     if (w.is3d && glReady()) {
-        View3D v = makeView3D(w.cam3d.target + w.cam3d.shake, w.cam3d.yaw, w.cam3d.pitch, w.cam3d.distance, w.cam3d.fov, 960, 540);
+        View3D v = gameView3D(w, 960, 540);
         return render3DPng(w, v, 960, 540, name);
     }
 #endif
@@ -561,6 +561,12 @@ Json toolCriar(const Json& a) {
         Json p = ed->project();
         p["name"] = nome;
         if (!ed->setProjectJson(p.dump(), err)) fail(err);
+    } else if (tipo == "plataforma" || tipo == "visto_de_cima" || tipo == "3d" || tipo == "fps") {
+        // Modelos prontos (os mesmos da tela inicial do app): 2D, 2,5D, 3D e tiro em primeira pessoa.
+        std::string kind = tipo == "plataforma" ? "platform" : tipo == "visto_de_cima" ? "topdown" : tipo;
+        makeDirs(dir);
+        copyDemo();
+        if (!ed->createTemplate(dir, kind, nome, err)) fail(err);
     } else {
         if (!ed->createProject(dir, nome, err)) fail(err);
         if (a.getBool("arte_de_exemplo")) copyDemo();
@@ -1033,6 +1039,12 @@ Json toolTestar(const Json& a, Json& content) {
                 int id = inputFromName(b.str());
                 if (id >= 0) in[id] = true;
             }
+            // Primeira pessoa: "girar" (graus/s para a direita) e "olhar_cima" (graus/s) giram a câmera como o arrasto.
+            float gy = (float)step.getNum("girar", 0), gl = (float)step.getNum("olhar_cima", 0);
+            if (gy != 0 || gl != 0) {
+                float sens = w.cam3d.sensitivity > 0 ? w.cam3d.sensitivity : 1;
+                w.lookBy(gy / 60.f / (180.f * sens), -gl / 60.f / (120.f * sens));
+            }
         }
         for (auto& tp : a.get("teleportes").items()) {
             if ((int)std::lround(tp.getNum("t") * 60) != f) continue;
@@ -1304,10 +1316,11 @@ std::vector<ToolDef> toolDefs() {
     return {
         {"listar_projetos", "Lista os projetos da pasta de projetos (os que o editor do tablet pode baixar).", {}, {}},
         {"criar_projeto",
-         "Cria um projeto novo. tipo 'vazio' (uma fase 40x12 sem nada) ou 'exemplo' (o projeto de demonstração com 5 fases, "
-         "herói, slimes, moedas). arte_de_exemplo=true copia as imagens e sons do exemplo para usar no vazio.",
+         "Cria um projeto novo. tipo 'vazio' (uma fase 40x12 sem nada), 'exemplo' (o projeto de demonstração com 5 fases, "
+         "herói, slimes, moedas) ou um modelo pronto: 'plataforma' (2D), 'visto_de_cima' (2,5D), '3d' ou 'fps' (tiro em "
+         "primeira pessoa). arte_de_exemplo=true copia as imagens e sons do exemplo para usar no vazio.",
          {{"nome", schemaProp("string", "nome do jogo")}, {"pasta", schemaProp("string", "nome da pasta (padrão: derivado do nome)")},
-          {"tipo", schemaProp("string", "'vazio' ou 'exemplo'")}, {"arte_de_exemplo", schemaProp("boolean", "")}},
+          {"tipo", schemaProp("string", "'vazio', 'exemplo', 'plataforma', 'visto_de_cima', '3d' ou 'fps'")}, {"arte_de_exemplo", schemaProp("boolean", "")}},
          {"nome"}},
         {"resumo", "Resumo do projeto: fases (tamanho, camadas, objetos), tipos de objeto, sheets e contagens.",
          {{"projeto", proj}}, {"projeto"}},
@@ -1372,7 +1385,7 @@ std::vector<ToolDef> toolDefs() {
          {{"projeto", proj}}, {"projeto"}},
         {"testar",
          "Joga uma fase sem tela. roteiro: [{de, ate (segundos), botoes: [left,right,up,down,jump,attack,action1,action2,"
-         "skill1..skill4]}]. Responde onde o herói chegou, vida, itens, variáveis, missões, trocas de fase, mortes, mensagens "
+         "skill1..skill4], girar (graus/s para a direita, 1ª pessoa), olhar_cima (graus/s)}]. Responde onde o herói chegou, vida, itens, variáveis, missões, trocas de fase, mortes, mensagens "
          "e um print do fim (e dos segundos em 'prints'). Diálogos avançam sozinhos (1ª escolha) se avancar_dialogos. "
          "piloto_automatico=true (plataforma): anda para a direita pulando buracos, paredes e inimigos e atacando — bom para "
          "saber se dá para atravessar a fase.",

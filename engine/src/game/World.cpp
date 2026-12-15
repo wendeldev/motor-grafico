@@ -715,6 +715,11 @@ bool World::loadScene(const std::string& id, std::string& err) {
         cam3d.distance = std::max(16.f, f(c3, "distance", 7) * tileSize);
         cam3d.fov = clampf(f(c3, "fov", 60), 20, 110);
         cam3d.target = to3D(cols * tileSize * 0.5f, rows * tileSize * 0.5f, 0);
+        cam3d.firstPerson = is3d && c3.getStr("mode", "orbit") == "firstPerson";
+        cam3d.look = 0;
+        cam3d.bob = 0;
+        cam3d.sensitivity = clampf(f(c3, "sensitivity", 1), 0.1f, 5);
+        cam3d.eyeHeight = clampf(f(c3, "eyeHeight", 0.6f), 0.1f, 4);
         const Json& lj = s->get("lighting");
         light3d = Light3D();
         light3d.sunYaw = f(lj, "sunYaw", 135);
@@ -2829,8 +2834,36 @@ void World::updateAnim(Instance& in, const TypeRT& t, float dt) {
     }
 }
 
+// Primeira pessoa: quem é o "dono" dos olhos (o jogador; senão quem a câmera segue).
+static int fpOwner(const World& w) {
+    int p = w.playerIndex();
+    if (p >= 0) return p;
+    for (size_t i = 0; i < w.instances.size(); ++i)
+        if (!w.instances[i].dead && w.types[(size_t)w.instances[i].type].camera) return (int)i;
+    return -1;
+}
+
+void World::lookBy(float dx, float dy) {
+    if (!cam3d.firstPerson) return;
+    cam3d.yaw = std::fmod(cam3d.yaw + dx * 180.f * cam3d.sensitivity + 360.f, 360.f);
+    cam3d.look = clampf(cam3d.look - dy * 120.f * cam3d.sensitivity, -70.f, 70.f);
+}
+
+Vec3 World::lookDir() const {
+    const float d2r = 3.14159265f / 180.f;
+    float y = cam3d.yaw * d2r, l = cam3d.look * d2r;
+    return Vec3(std::sin(y) * std::cos(l), std::cos(y) * std::cos(l), std::sin(l));
+}
+
 void World::snapCamera() {
-    if (is3d) {
+    if (is3d && cam3d.firstPerson) {
+        int o = fpOwner(*this);
+        if (o >= 0) {
+            Instance& in = instances[(size_t)o];
+            cam3d.target = to3D(in.x, in.y, in.z + cam3d.eyeHeight * tileSize);
+            in.heading = 180.f - cam3d.yaw;
+        }
+    } else if (is3d) {
         for (auto& in : instances) {
             const TypeRT& t = types[(size_t)in.type];
             if (t.camera && !in.dead) { cam3d.target = to3D(in.x, in.y, in.z + t.h * 0.5f); break; }
@@ -2858,7 +2891,21 @@ void World::snapCamera() {
 }
 
 void World::updateCamera(float dt) {
-    if (is3d && camOverride_) {
+    if (is3d && cam3d.firstPerson && !camOverride_) {
+        int o = fpOwner(*this);
+        if (o >= 0) {
+            Instance& in = instances[(size_t)o];
+            in.heading = 180.f - cam3d.yaw;   // o personagem vira para onde a câmera olha (tiro e golpe vão para lá)
+            float sp = std::sqrt(in.vx * in.vx + in.vy * in.vy);
+            if (sp > 5 && !in.airborne) cam3d.bob += dt * (6.f + sp / std::max(1.f, (float)tileSize) * 2.f);
+            else cam3d.bob *= std::max(0.f, 1.f - dt * 6.f);
+            float bobZ = std::sin(cam3d.bob * 2.f) * tileSize * 0.025f * std::min(1.f, sp / std::max(1.f, (float)tileSize * 2.f));
+            Vec3 goal = to3D(in.x, in.y, in.z + cam3d.eyeHeight * tileSize + bobZ);
+            // x/y seguem na hora (a mira não pode "arrastar"); a altura suaviza degraus.
+            float kz = 1.f - std::exp(-18.f * dt);
+            cam3d.target = Vec3(goal.x, goal.y, cam3d.target.z + (goal.z - cam3d.target.z) * kz);
+        }
+    } else if (is3d && camOverride_) {
         cam3d.target = to3D(camOx_, camOy_, cellTopAt(camOx_, camOy_) + tileSize * 0.5f);
     } else if (is3d) {
         for (auto& in : instances) {
@@ -3432,6 +3479,11 @@ void World::runAction(const Json& a, int self, int other) {
         cam3d.yaw = std::fmod(cam3d.yaw + (float)a.getNum("turn", 0) + 360.f, 360.f);
         if (a.getNum("pitch", 0) > 0) cam3d.pitch = clampf((float)a.getNum("pitch"), 5, 89);
         if (a.getNum("distance", 0) > 0) cam3d.distance = (float)a.getNum("distance") * tileSize;
+        std::string md = a.getStr("mode", "keep");
+        if (is3d && (md == "orbit" || md == "firstPerson")) {
+            bool fp = md == "firstPerson";
+            if (fp != cam3d.firstPerson) { cam3d.firstPerson = fp; cam3d.look = 0; snapCamera(); }
+        }
     } else if (ty == "emitParticles") {
         int t = target();
         if (t >= 0) {
@@ -3935,14 +3987,28 @@ void World::spawnProjectile(const Instance& s, const TypeRT& st) {
     j["uid"] = maxUid + 1;
     j["type"] = t.id;
     float dir = s.facingLeft ? -1.f : 1.f;
-    j["x"] = s.x + dir * (st.w * 0.5f + t.w * 0.5f + 1);
-    j["y"] = is3d ? s.y : s.y - st.shoot.offsetY + t.h * 0.5f;   // 3D: a altura vai em z
+    // 3D: o tiro sai na direção em que o atirador olha (heading; em primeira pessoa, a da câmera).
+    float hx = dir, hy = 0;
+    if (is3d) {
+        float h = s.heading * 3.14159265f / 180.f;
+        hx = std::sin(h); hy = std::cos(h);
+    }
+    float off = st.w * 0.5f + t.w * 0.5f + 1;
+    j["x"] = s.x + hx * off;
+    j["y"] = is3d ? s.y + hy * off : s.y - st.shoot.offsetY + t.h * 0.5f;   // 3D: a altura vai em z
     Instance p = makeInstance(j);
-    if (is3d) p.z = s.z + st.shoot.offsetY - t.h * 0.5f;
+    if (is3d) {
+        p.z = s.z + st.shoot.offsetY - t.h * 0.5f;
+        // Primeira pessoa: o tiro do jogador sai um pouco abaixo dos olhos (aparece no meio da tela).
+        if (cam3d.firstPerson && &s == (playerIndex() >= 0 ? &instances[(size_t)playerIndex()] : nullptr))
+            p.z = std::max(0.f, s.z + cam3d.eyeHeight * tileSize - t.h * 0.5f - tileSize * 0.12f);
+        p.heading = s.heading;
+    }
     p.layer = s.layer;
     p.facingLeft = s.facingLeft;
     float speed = t.projectile ? t.proj.speed : 300;
-    p.vx = dir * speed;
+    p.vx = hx * speed;
+    p.vy = hy * speed;
     p.life = t.projectile ? t.proj.lifetime : 2;
     int team = t.projectile ? t.proj.team : -1;
     p.ownerTeam = team >= 0 ? team : (int)teamOf(s);
@@ -3971,7 +4037,15 @@ void World::updateShooter(Instance& in, const TypeRT& t, float dt) {
     } else {
         // Inimigo atira quando o alvo está no alcance e mais ou menos na mesma altura.
         int tg = findTarget(in, t.ai ? t.aiP.targetType : -1);
-        if (tg >= 0) {
+        if (tg >= 0 && is3d) {   // 3D: mira no alvo em qualquer direção do chão
+            const Instance& o = instances[(size_t)tg];
+            float dx = o.x - in.x, dy = o.y - in.y;
+            if (dx * dx + dy * dy <= t.shoot.range * t.shoot.range) {
+                in.heading = std::atan2(dx, dy) * 57.2957795f;
+                in.facingLeft = dx < 0;
+                fire = true;
+            }
+        } else if (tg >= 0) {
             const Instance& o = instances[(size_t)tg];
             const TypeRT& ot = types[(size_t)o.type];
             float dx = o.x - in.x, dy = (o.y - ot.h * 0.5f) - (in.y - t.shoot.offsetY);
@@ -4754,7 +4828,8 @@ void World::step(float dt) {
                 }
                 if (t.topdown) mv.onGround = !mv.airborne;
             }
-            if (std::fabs(mv.vx) + std::fabs(mv.vy) > 5) mv.heading = std::atan2(mv.vx, mv.vy) * 57.2957795f;
+            if (is3d && cam3d.firstPerson && t.isPlayer() && !t.player2) mv.heading = 180.f - cam3d.yaw;   // olha para a mira
+            else if (std::fabs(mv.vx) + std::fabs(mv.vy) > 5) mv.heading = std::atan2(mv.vx, mv.vy) * 57.2957795f;
         }
     }
     mark(1);

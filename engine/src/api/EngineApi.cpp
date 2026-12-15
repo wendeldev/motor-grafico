@@ -167,6 +167,7 @@ std::string EngineApi::pollGame() {
     r["playing"] = true;
     r["scene"] = w->sceneId;
     r["sceneName"] = w->sceneName;
+    r["firstPerson"] = w->is3d && w->cam3d.firstPerson;   // a tela mostra a mira e arrastar gira o olhar
     r["music"] = w->music;
     r["musicFade"] = w->musicFade;
     r["audioEffect"] = w->audioEffect;
@@ -280,8 +281,7 @@ std::string EngineApi::pollGame() {
         float sc = w->camera.scale > 0 ? w->camera.scale : 1;
         View3D v3;
         if (w->is3d)
-            v3 = makeView3D(w->cam3d.target + w->cam3d.shake, w->cam3d.yaw, w->cam3d.pitch, w->cam3d.distance, w->cam3d.fov,
-                            std::max(1, w_), std::max(1, h_));
+            v3 = gameView3D(*w, std::max(1, w_), std::max(1, h_));
         for (auto& pp : w->popups) {
             float fx, fy;
             if (w->is3d) {   // 3D: projeta o ponto acima do inimigo na tela
@@ -525,7 +525,12 @@ std::string EngineApi::gameCommand(const std::string& json) {
     }
     World* w = editor_.play();
     if (!w) { r["ok"] = false; return r.dump(); }
-    if (cmd == "pause") w->paused = c.getBool("on", true);
+    if (cmd == "look") {   // primeira pessoa: arrastar na tela gira o olhar (dx/dy = fração da tela)
+        w->lookBy((float)c.getNum("dx", 0), (float)c.getNum("dy", 0));
+        r["yaw"] = w->cam3d.yaw;
+        r["look"] = w->cam3d.look;
+    }
+    else if (cmd == "pause") w->paused = c.getBool("on", true);
     else if (cmd == "setText") w->textVars[c.getStr("name", "nome")] = c.getStr("value").substr(0, 200);
     else if (cmd == "language") w->language = c.getStr("language");
     else if (cmd == "uiAction") r["ok"] = w->runUiButton(c.getStr("screen"), c.getInt("widget", -1));

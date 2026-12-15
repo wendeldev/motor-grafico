@@ -512,11 +512,58 @@ static void dropSceneRefs(Json& j, const std::vector<std::string>& gone) {
     }
 }
 
+// Modelo "Tiro em primeira pessoa": as fases 3D do exemplo com a câmera nos olhos do herói, que atira
+// bolas de energia para onde olha (o botão de ataque). Os inimigos já perseguem; o giro de câmera por botão sai.
+static void makeFirstPerson(Json& p) {
+    for (auto& sc : p["scenes"].items()) {
+        Json c3 = sc.get("camera3d").isObject() ? sc.get("camera3d") : Json::object();
+        c3["mode"] = "firstPerson";
+        c3["fov"] = 75.0;
+        c3["eyeHeight"] = 0.6;
+        c3["sensitivity"] = 1.0;
+        sc["camera3d"] = c3;
+    }
+    // Sem o "girar câmera" por botão (quem gira é o dedo arrastando na tela).
+    Json evs = Json::array();
+    for (auto& e : p["events"].items()) if (e.getStr("name") != "Girar câmera (3D)") evs.push(e);
+    p["events"] = evs;
+    Json tc = Json::array();
+    for (auto& b : p["touchControls"].items()) if (b.getStr("label") != "⟳") tc.push(b);
+    p["touchControls"] = tc;
+    // O tiro: bola de energia pequena e rápida, com luz.
+    std::string coinSheet;
+    for (auto& sh : p["sheets"].items()) if (sh.getStr("name") == "Moeda") coinSheet = sh.getStr("id");
+    std::string shot = addPresetType(p, "decoration", "Bola de energia", coinSheet, 0);
+    std::string hero = typeIndexByName(p, "Herói (visto de cima)");
+    for (auto& t : p["objectTypes"].items()) {
+        if (t.getStr("id") == shot) {
+            t["w"] = 8; t["h"] = 8; t["scale"] = 0.6;
+            Json pr = behavior("projectile");
+            pr["speed"] = 520; pr["lifetime"] = 1.4; pr["damage"] = 1;
+            Json li = behavior("light");
+            li["color"] = "#80b0ff"; li["radius"] = 2.0;
+            Json bs = Json::array(); bs.push(pr); bs.push(li);
+            t["behaviors"] = bs;
+        }
+        if (t.getStr("id") == hero) {
+            t["name"] = "Herói (primeira pessoa)";
+            Json bs = Json::array();
+            for (auto& b : t["behaviors"].items()) if (b.getStr("type") != "meleeAttack") bs.push(b);
+            Json sh = behavior("shooter");
+            sh["projectile"] = shot; sh["input"] = "attack"; sh["cooldown"] = 0.25;
+            bs.push(sh);
+            t["behaviors"] = bs;
+        }
+    }
+    for (auto& b : p["touchControls"].items()) if (b.getStr("action") == "attack") b["label"] = "🔫";
+}
+
 bool createTemplateProject(const std::string& dir, const std::string& kind, const std::string& name, std::string& err) {
     if (!createDemoProject(dir, err)) return false;
     Json p;
     if (!loadProject(dir, p, err)) return false;
-    if (kind != "platform" && kind != "topdown" && kind != "3d") { err = "Modelo desconhecido: " + kind; return false; }
+    if (kind != "platform" && kind != "topdown" && kind != "3d" && kind != "fps") { err = "Modelo desconhecido: " + kind; return false; }
+    const bool fps = kind == "fps";
     Json& scenes = p["scenes"];
     // Quais fases do exemplo ficam (pela projeção) e o nome que ganham.
     std::vector<std::string> gone;
@@ -525,7 +572,7 @@ bool createTemplateProject(const std::string& dir, const std::string& kind, cons
     for (size_t i = 0; i < scenes.size(); ++i) {
         Json& sc = scenes[i];
         std::string proj = sc.getStr("projection", "ortho");
-        bool k = kind == "3d" ? proj == "3d" : kind == "topdown" ? proj == "iso" : (proj != "3d" && proj != "iso");
+        bool k = (kind == "3d" || fps) ? proj == "3d" : kind == "topdown" ? proj == "iso" : (proj != "3d" && proj != "iso");
         if (!k) { gone.push_back(sc.getStr("id")); continue; }
         sc["name"] = "Fase " + std::to_string(++n);
         keep.push(sc);
@@ -534,6 +581,7 @@ bool createTemplateProject(const std::string& dir, const std::string& kind, cons
     p["scenes"] = keep;
     p["settings"]["startScene"] = keep[0].getStr("id");
     dropSceneRefs(p, gone);
+    if (fps) makeFirstPerson(p);
     p["name"] = name.empty() ? std::string("Meu jogo") : name;
     normalizeProject(p);
     return saveProject(dir, p, err);

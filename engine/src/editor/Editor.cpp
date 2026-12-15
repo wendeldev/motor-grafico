@@ -1033,7 +1033,7 @@ bool Editor::wants3D() {
 void Editor::buildDrawList3D(DrawList3D& out) {
     if (play_) {
         World& w = *play_;
-        View3D v = makeView3D(w.cam3d.target + w.cam3d.shake, w.cam3d.yaw, w.cam3d.pitch, w.cam3d.distance, w.cam3d.fov, vw_, vh_);
+        View3D v = gameView3D(w, vw_, vh_);
         buildScene3D(w, v, out);
         return;
     }

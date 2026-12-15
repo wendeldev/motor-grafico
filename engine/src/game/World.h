@@ -611,9 +611,19 @@ public:
         float pitch = 50;     // graus acima do horizonte
         float distance = 224; // px do mundo
         float fov = 60;
-        Vec3 target;          // ponto olhado (coordenadas 3D)
+        Vec3 target;          // ponto olhado (coordenadas 3D); em primeira pessoa = posição dos olhos
         Vec3 shake;           // deslocamento do tremor (somar ao alvo ao desenhar)
+        // Primeira pessoa (FPS): a câmera fica nos olhos do jogador; yaw = para onde ele olha, look = cima/baixo.
+        bool firstPerson = false;
+        float look = 0;          // graus (+ = para cima), limitado a ±70
+        float sensitivity = 1;   // multiplica o arrasto para olhar
+        float eyeHeight = 0.6f;  // altura dos olhos, em tiles
+        float bob = 0;           // fase do balanço da cabeça ao andar
     } cam3d;
+    // Primeira pessoa: girar o olhar. dx/dy = fração da tela arrastada (1 = a largura toda).
+    void lookBy(float dx, float dy);
+    // Primeira pessoa: direção do olhar (3D, normalizada).
+    Vec3 lookDir() const;
     // Iluminação da fase 3D (painel Fases): sol, ambiente, sombras.
     struct Light3D {
         float sunYaw = 135, sunPitch = 50;   // graus (yaw: 0 = sol ao norte, 90 = leste)

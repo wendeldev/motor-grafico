@@ -36,6 +36,31 @@ View3D makeView3D(Vec3 target, float yawDeg, float pitchDeg, float distance, flo
     return v;
 }
 
+View3D makeViewFirstPerson(Vec3 eye, float yawDeg, float lookDeg, float fovDeg, int vw, int vh) {
+    const float d2r = 3.14159265f / 180.f;
+    float yaw = yawDeg * d2r, look = lookDeg * d2r;
+    Vec3 f(std::sin(yaw) * std::cos(look), std::cos(yaw) * std::cos(look), std::sin(look));
+    View3D v;
+    v.eye = eye;
+    // O "alvo" fica alguns metros à frente: sombras, luzes e a distância de desenho se centram ali.
+    v.target = eye + f * 96.f;
+    v.right = f.cross(Vec3(0, 0, 1)).normalized();
+    v.up = v.right.cross(f);
+    float aspect = vh > 0 ? (float)vw / (float)vh : 1.f;
+    v.tanHalfFov = std::tan(fovDeg * d2r * 0.5f);
+    v.aspect = aspect;
+    v.vw = std::max(1, vw);
+    v.vh = std::max(1, vh);
+    v.viewProj = Mat4::perspective(fovDeg * d2r, aspect, 1.5f, 6000.f) * Mat4::lookAt(v.eye, v.target, Vec3(0, 0, 1));
+    return v;
+}
+
+View3D gameView3D(const World& w, int vw, int vh) {
+    if (w.cam3d.firstPerson)
+        return makeViewFirstPerson(w.cam3d.target + w.cam3d.shake * 0.35f, w.cam3d.yaw, w.cam3d.look, w.cam3d.fov, vw, vh);
+    return makeView3D(w.cam3d.target + w.cam3d.shake, w.cam3d.yaw, w.cam3d.pitch, w.cam3d.distance, w.cam3d.fov, vw, vh);
+}
+
 static std::atomic<int> g_quality{2};
 void setGraphicsQuality(int q) { g_quality = q < 0 ? 0 : q > 2 ? 2 : q; }
 int graphicsQuality() { return g_quality; }
@@ -647,8 +672,11 @@ void buildObjects(const World& w, const View3D& view, int layerIdx, DrawList3D& 
     const float maxD = w.light3d.drawDistance * w.tileSize;
     const Vec3 tgt = view.target;
     const int quality = graphicsQuality();
+    // Primeira pessoa: o próprio jogador não é desenhado (a câmera está dentro dele).
+    const int hidden = w.cam3d.firstPerson && !w.previewClock ? w.playerIndex() : -1;
     for (const Instance& in : w.instances) {
         if (in.layer != layerIdx || in.dead) continue;
+        if (hidden >= 0 && &in == &w.instances[(size_t)hidden]) continue;
         const TypeRT& t = w.types[(size_t)in.type];
         // Enfeites (grama, flores): nenhum na qualidade baixa, metade na média (o editor mostra todos).
         if (t.detail && !w.previewClock && (quality == 0 || (quality == 1 && (in.uid & 1)))) continue;

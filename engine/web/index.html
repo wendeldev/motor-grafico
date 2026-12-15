@@ -27,6 +27,10 @@
     color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; pointer-events: auto;
     transform: translate(-50%, -50%); font-size: 22px; }
   .tbtn.on { background: rgba(255, 255, 255, 0.38); }
+  /* Primeira pessoa: mira no centro. */
+  #cross { left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); display: none;
+    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+    filter: drop-shadow(0 0 2px #000); opacity: 0.85; }
 </style>
 </head>
 <body>
@@ -36,6 +40,7 @@
 <div id="msgs" class="layer"></div>
 <div id="dialog" class="layer"><div class="who"></div><div class="txt"></div><div class="ch"></div></div>
 <div id="touch"></div>
+<div id="cross" class="layer"></div>
 <div id="center" class="layer"><h1>MG_TITULO</h1><p id="status">Carregando…</p></div>
 <script>
 "use strict";
@@ -106,6 +111,31 @@ window.addEventListener("keydown", (e) => key(e, true));
 window.addEventListener("keyup", (e) => key(e, false));
 window.addEventListener("blur", () => { if (api) for (const a of new Set(Object.values(KEYS))) api.input(a, 0); });
 
+// ---- primeira pessoa: o mouse olha (clique trava o ponteiro; Esc solta), o dedo arrasta na área livre, o
+// analógico direito gira. O motor gira 180° por largura de tela arrastada (vezes a sensibilidade da fase).
+let firstPerson = false, lookTouch = null;
+function look(dx, dy) { if (firstPerson && (dx || dy)) api.command({ cmd: "look", dx: dx, dy: dy }); }
+$("canvas").addEventListener("click", () => { if (firstPerson && !document.pointerLockElement && $("canvas").requestPointerLock)
+  $("canvas").requestPointerLock(); });
+window.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement === $("canvas")) look(e.movementX / innerWidth, e.movementY / innerWidth);
+});
+window.addEventListener("mousedown", (e) => {   // com o ponteiro travado, o botão esquerdo atira
+  if (document.pointerLockElement === $("canvas") && e.button === 0) api.input("attack", 1);
+});
+window.addEventListener("mouseup", (e) => { if (api && e.button === 0) api.input("attack", 0); });
+$("canvas").addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch" && firstPerson && !lookTouch) lookTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+window.addEventListener("pointermove", (e) => {
+  if (!lookTouch || e.pointerId !== lookTouch.id) return;
+  look((e.clientX - lookTouch.x) / innerWidth, (e.clientY - lookTouch.y) / innerWidth);
+  lookTouch.x = e.clientX; lookTouch.y = e.clientY;
+});
+const endLook = (e) => { if (lookTouch && e.pointerId === lookTouch.id) lookTouch = null; };
+window.addEventListener("pointerup", endLook);
+window.addEventListener("pointercancel", endLook);
+
 // ---- controles (Gamepad API): o 1º controle é o jogador 1; o 2º, o jogador 2.
 const padHeld = [{}, {}];
 function pads() {
@@ -121,6 +151,10 @@ function pads() {
       down: b(13) || (n === 1 && ay > 0.4) };
     for (const a in want) if (!!h[a] !== want[a]) { h[a] = want[a]; api.input(pre + a, want[a] ? 1 : 0); }
     if (n === 0) api.axis(Math.abs(ax) > 0.15 ? ax : 0, Math.abs(ay) > 0.15 ? ay : 0);
+    if (n === 0) {   // analógico direito: olhar (zona morta e curva ao quadrado, como no app)
+      const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
+      if (rx * rx + ry * ry > 0.0225) look(Math.sign(rx) * rx * rx * 0.02, Math.sign(ry) * ry * ry * 0.02);
+    }
     if (b(9) && !h.start) api.command({ cmd: "pause", on: !lastPaused });
     h.start = b(9);
     n++;
@@ -215,6 +249,11 @@ function tick() {
   try { r = api.poll(); } catch (e) { return; }
   if (!r.playing) return;
   lastPaused = !!r.paused;
+  if (!!r.firstPerson !== firstPerson) {
+    firstPerson = !!r.firstPerson;
+    $("cross").style.display = firstPerson ? "block" : "none";
+    if (!firstPerson && document.pointerLockElement) document.exitPointerLock();
+  }
   const bus = r.buses || [1, 1, 1];
   for (const s of r.sounds || []) play(s.file, s.vol * (bus[0] ?? 1) * (bus[2] ?? 1), s.pan || 0, false);
   if ((r.music || "") !== musicPath) {

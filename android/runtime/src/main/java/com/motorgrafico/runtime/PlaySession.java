@@ -681,6 +681,17 @@ public class PlaySession {
         return true;
     }
 
+    private float padLookX, padLookY;
+
+    /**
+     * Analógico direito -> giro por quadro (fração de tela, como o arrasto). Zona morta de 0,15 e curva ao quadrado
+     * para mirar com precisão; no máximo ~3,6° por quadro (216°/s com sensibilidade 1). Puro, para o teste.
+     */
+    static float[] padLook(float x, float y) {
+        if (Float.isNaN(x) || Float.isNaN(y) || x * x + y * y < 0.15f * 0.15f) return new float[] {0, 0};
+        return new float[] {Math.signum(x) * x * x * 0.02f, Math.signum(y) * y * y * 0.02f};
+    }
+
     /** Analógico/direcional do controle (chamar em dispatchGenericMotionEvent da Activity). */
     public boolean handleMotion(MotionEvent e) {
         if (!running || pauseMenu != null) return false;
@@ -688,6 +699,9 @@ public class PlaySession {
             return false;
         padFor(e.getSource(), e.getDeviceId()).axes(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
                 e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+        // Analógico direito: olhar em primeira pessoa (aplicado a cada quadro em update()).
+        padLookX = e.getAxisValue(MotionEvent.AXIS_Z);
+        padLookY = e.getAxisValue(MotionEvent.AXIS_RZ);
         pad2.takeUsed();
         if (pad.takeUsed() && controls.getVisibility() == View.VISIBLE) controls.setVisibility(View.GONE);
         return true;
@@ -1084,6 +1098,12 @@ public class PlaySession {
             return;
         }
         if (!g.optBoolean("playing")) return;
+        boolean fp = g.optBoolean("firstPerson");
+        controls.setFirstPerson(fp);
+        if (fp) {
+            float[] d = padLook(padLookX, padLookY);
+            if (d[0] != 0 || d[1] != 0) NativeBridge.gameCommand("{\"cmd\":\"look\",\"dx\":" + d[0] + ",\"dy\":" + d[1] + "}");
+        }
         JSONArray sounds = g.optJSONArray("sounds");
         for (int i = 0; sounds != null && i < sounds.length(); i++) {
             JSONObject so = sounds.optJSONObject(i);

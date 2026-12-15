@@ -513,9 +513,12 @@ Json buildCatalog() {
     a.push(entry("lights2d", "Luzes 2D (escuridão)", "pronto",
                  "Fases 2D e isométricas: liga a escuridão (só os objetos com o comportamento Luz iluminam) ou desliga.",
                  {pBool("enabled", "Ligado", true), pText("ambient", "Cor do escuro (#rrggbb)", "#3a3a55")}));
-    a.push(entry("camera3d", "Câmera 3D", "pronto", "Só em fases 3D. Girar soma graus; altura e distância 0 = não mudar.",
+    a.push(entry("camera3d", "Câmera 3D", "pronto", "Só em fases 3D. Girar soma graus; altura e distância 0 = não mudar. "
+                 "Modo: trocar entre a câmera de fora (órbita) e a dos olhos do jogador (primeira pessoa).",
                  {pNum("turn", "Girar (graus)", 90, -360, 360, 15), pNum("pitch", "Inclinação (graus)", 0, 0, 89, 5),
-                  pNum("distance", "Distância (tiles)", 0, 0, 100, 1)}));
+                  pNum("distance", "Distância (tiles)", 0, 0, 100, 1),
+                  pChoice("mode", "Modo", {{"keep", "Não mudar"}, {"orbit", "De fora (órbita)"},
+                                           {"firstPerson", "Primeira pessoa (olhos do jogador)"}}, "keep")}));
     a.push(entry("modelMorph", "Deformação do modelo 3D (expressão)", "pronto",
                  "Morph target do modelo (ex.: Sorriso, Piscar): 0 = sem, 1 = completo. Os nomes aparecem em Modelos 3D.",
                  {pTarget(), pText("morph", "Nome da deformação", "Sorriso"), pNum("weight", "Intensidade (0 a 1)", 1, 0, 1, 0.1),

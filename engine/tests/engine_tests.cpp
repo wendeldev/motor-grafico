@@ -144,7 +144,7 @@ static void testDemoProject() {
 
 // Modelos de jogo (tela "Criar novo jogo"): cada um abre jogável, sem fases nem regras sobrando.
 static void testTemplates() {
-    const char* kinds[][3] = {{"platform", "ortho", "2"}, {"topdown", "iso", "1"}, {"3d", "3d", "2"}};
+    const char* kinds[][3] = {{"platform", "ortho", "2"}, {"topdown", "iso", "1"}, {"3d", "3d", "2"}, {"fps", "3d", "2"}};
     for (auto& k : kinds) {
         std::string dir = prepareDemoDir(std::string("modelo_") + k[0]), err;
         CHECK(createTemplateProject(dir, k[0], "Meu jogo", err));
@@ -6073,6 +6073,92 @@ static void testTwoPlayers() {
     CHECK(std::fabs(center - mid) < 24);
 }
 
+// Primeira pessoa: a câmera nos olhos, arrastar gira o olhar, "cima" anda para onde se olha e o tiro vai na mira.
+static void testFirstPerson() {
+    TestGame g(false);
+    Json& sc = g.p["scenes"][0];
+    sc["projection"] = "3d";
+    sc["camera3d"] = Json::parse(R"({"mode":"firstPerson","yaw":0,"fov":70,"eyeHeight":0.6,"sensitivity":1})");
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string shot = g.add("decoration", "Tiro");
+    g.type(shot)["w"] = 8; g.type(shot)["h"] = 8;
+    g.behavior(shot, Json::parse(R"({"type":"projectile","speed":600,"lifetime":1.5,"damage":1})"));
+    g.behavior(hero, blk("shooter", {{"input", "attack"}, {"cooldown", 0.2}, {"projectile", shot}}));
+    std::string foe = g.add("enemy", "Alvo");
+    for (auto& b : g.type(foe)["behaviors"].items()) if (b.getStr("type") == "enemyAI") { b["mode"] = "idle"; b["gravity"] = 0; }
+    int uh = g.place(hero, 5 * 32, 6 * 32);
+    int ue = g.place(foe, 14 * 32, 6 * 32);
+    World w;
+    g.start(w);
+    auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid && !in.dead) return &in; return nullptr; };
+    CHECK(w.is3d && w.cam3d.firstPerson);
+    stepN(w, 10);
+    Instance* h = byUid(uh);
+    CHECK(h != nullptr);
+    // Olhos na altura configurada, em cima do herói.
+    CHECK_NEAR(w.cam3d.target.z, h->z + 0.6f * 32, 1.5);
+    CHECK_NEAR(w.cam3d.target.x, h->x, 0.5);
+    // yaw 0 = olha para o norte (-y do mapa): "cima" anda para o norte.
+    float y0 = h->y;
+    w.setInput(In_Up, true); stepN(w, 30); w.setInput(In_Up, false);
+    h = byUid(uh);
+    CHECK(h->y < y0 - 20);
+    // Arrastar meia tela para a direita = 90°: agora olha para o leste, onde está o alvo.
+    w.lookBy(0.5f, 0);
+    CHECK_NEAR(w.cam3d.yaw, 90, 0.01);
+    float x0 = h->x;
+    w.setInput(In_Up, true); stepN(w, 20); w.setInput(In_Up, false);
+    h = byUid(uh);
+    CHECK(h->x > x0 + 15);
+    // Andar de lado (direita = sul quando se olha para o leste) não muda a mira.
+    float ys = h->y;
+    w.setInput(In_Right, true); stepN(w, 10); w.setInput(In_Right, false);
+    h = byUid(uh);
+    CHECK(h->y > ys + 5);
+    CHECK_NEAR(h->heading, 90, 0.5);
+    // Volta para a linha do alvo e atira: o tiro voa para o leste e acerta.
+    h->y = 6 * 32; h->vx = h->vy = 0;
+    stepN(w, 5);
+    CHECK(byUid(ue) != nullptr);
+    if (!byUid(ue)) return;
+    float hp0 = byUid(ue)->hp;
+    w.setInput(In_Attack, true); w.step(1.f / 60); w.setInput(In_Attack, false);
+    w.step(1.f / 60);
+    const Instance* sh = nullptr;
+    for (auto& in : w.instances) if (w.types[(size_t)in.type].projectile && !in.dead) sh = &in;
+    CHECK(sh != nullptr);
+    if (sh) { CHECK(sh->vx > 500); CHECK(std::fabs(sh->vy) < 1); CHECK(sh->z > 8); }
+    stepN(w, 60);
+    Instance* e = byUid(ue);
+    CHECK(e == nullptr || e->hp < hp0);
+    // Olhar para cima/baixo tem limite.
+    w.lookBy(0, -10);
+    CHECK_NEAR(w.cam3d.look, 70, 0.01);
+    w.lookBy(0, 20);
+    CHECK_NEAR(w.cam3d.look, -70, 0.01);
+    // A vista sai dos olhos; um ponto à frente aparece no meio da tela.
+    w.cam3d.look = 0;
+    View3D v = gameView3D(w, 960, 540);
+    CHECK_NEAR(v.eye.x, w.cam3d.target.x, 0.01);
+    float sx, sy, d;
+    Vec3 ahead = v.eye + w.lookDir() * 200.f;
+    CHECK(v.toScreen(ahead, sx, sy, d));
+    CHECK_NEAR(sx, 480, 1); CHECK_NEAR(sy, 270, 1);
+    // O herói não é desenhado (a câmera está dentro dele); na órbita ele aparece.
+    DrawList3D fp, orb;
+    buildScene3D(w, v, fp);
+    w.cam3d.firstPerson = false;
+    buildScene3D(w, gameView3D(w, 960, 540), orb);
+    auto nv = [](const DrawList3D& d) { size_t n = 0; for (auto& b : d.batches) n += b.verts.size(); return n; };
+    std::printf("    primeira pessoa: %zu vértices; órbita: %zu (com o herói)\n", nv(fp), nv(orb));
+    CHECK(nv(orb) > nv(fp));
+    // A ação "Câmera 3D" troca o modo.
+    Json act = blk("camera3d", {{"turn", 0}, {"mode", "firstPerson"}});
+    w.cam3d.firstPerson = false;
+    w.runAction(act, -1, -1);
+    CHECK(w.cam3d.firstPerson);
+}
+
 static void testCurvesAndParticles() {
     Json p = newProject("curvas");
     normalizeProject(p);
@@ -6335,6 +6421,7 @@ int main(int argc, char** argv) {
         {"Lua ampliado (sinais, grupos, raios, textos...)", testLuaExtended},
         {"Pacotes de objetos (exportar e importar)", testPacks},
         {"Dois jogadores no mesmo aparelho", testTwoPlayers},
+        {"Primeira pessoa (FPS): olhar, andar, mirar e atirar", testFirstPerson},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
