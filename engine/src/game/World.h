@@ -98,7 +98,16 @@ struct SMState {
 };
 struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; bool pathfinding; bool needSight; };
 struct ProjectileP { float speed, gravity, lifetime, damage; int team; bool destroyOnHit, destroyOnWall; };  // team: -1 = do atirador
-struct ShooterP { int projectileType; float cooldown, offsetY, range; int input; };
+// Arma (comportamento "Atira"). Um tipo pode ter várias: o jogador troca entre as que tem.
+// magazine 0 = sem pente (tiros sem fim); reserve -1 = reserva sem fim.
+struct ShooterP {
+    int projectileType = -1; float cooldown = 0.5f, offsetY = 14, range = 240; int input = -1;
+    std::string name, projectileId;
+    int magazine = 0, reserve = -1; float reloadTime = 1.2f; int reloadInput = -1, switchInput = -1; bool owned = true;
+    bool automatic = false;          // atira sem parar enquanto segura o botão
+};
+// Munição de uma arma do jogador guardada entre fases e no progresso salvo.
+struct WeaponSave { int mag = 0, reserve = 0; bool owned = false; };
 struct PlatformP { float dx, dy, speed; };
 // Seguir caminho: modo 0 = dar a volta (do último volta ao primeiro), 1 = ir e voltar, 2 = uma vez (para no fim).
 struct FollowPathP { std::string path; float speed = 60, wait = 0; int mode = 0; };
@@ -319,7 +328,8 @@ struct TypeRT {
     bool detail = false;            // 3D: enfeite (grama, flores): some na qualidade baixa, metade na média
     float shadowScale = 1;
     ProjectileP proj{};
-    ShooterP shoot{};
+    ShooterP shoot{};               // primeira arma (atalho)
+    std::vector<ShooterP> weapons;  // todas as armas do tipo, na ordem dos comportamentos
     PlatformP plt{};
     bool followPath = false;
     FollowPathP fpath;
@@ -384,6 +394,11 @@ struct Instance {
     float life = 0;                 // projétil: tempo restante
     int ownerTeam = -1;             // projétil: time de quem atirou (Team) ou -1
     float shootCooldown = 0;
+    // Armas: a atual, balas no pente e na reserva de cada uma, se tem a arma, e a recarga em andamento.
+    int weapon = 0;
+    std::vector<int> wMag, wReserve;
+    std::vector<char> wOwned;
+    float reloadT = 0;              // > 0: recarregando (segundos restantes)
     bool climbing = false;          // na escada
     float ox = 0, oy = 0;           // plataforma móvel: posição inicial
     float travel = 0;               // plataforma móvel: distância percorrida (vai e volta)
@@ -465,6 +480,11 @@ struct GameState {
     // Itens gerados (saque): id -> definição (como os itens do projeto, mais raridade/cor/nível).
     std::map<std::string, Json> loot;
     int lootSeq = 0;
+    // FPS: munição de cada arma do jogador e a arma na mão.
+    std::map<std::string, WeaponSave> weapons;
+    std::string weapon;
+    // Blueprint: listas globais (números, textos, sim/não ou objetos).
+    std::map<std::string, Json> lists;
 };
 
 struct Message { std::string text; float timeLeft; };
@@ -515,9 +535,10 @@ struct BpCtx {
     int g = 0, self = -1, other = -1, gen = 0;
     int budget = 20000, depth = 0;
     bool warned = false;
-    std::map<int, double> locals;   // repetir/para cada: (bloco*2) = vez, (bloco*2+1) = objeto
+    std::map<int, Json> locals;     // repetir/para cada: (bloco*2) = vez, (bloco*2+1) = objeto/item
+    std::map<std::string, Json> vars;   // variáveis locais (e listas locais) desta execução
 };
-struct BpDelay { int g = 0, n = 0, selfUid = -1, otherUid = -1; float t = 0; std::map<int, double> locals; };
+struct BpDelay { int g = 0, n = 0, selfUid = -1, otherUid = -1; float t = 0; std::map<int, Json> locals; std::map<std::string, Json> vars; };
 
 class World {
 public:
@@ -800,6 +821,10 @@ public:
     struct LoopCmd { int uid; std::string path; float vol, pan; };
     std::vector<LoopCmd> ambientLoops() const;
     bool sceneChanged = false;             // ficou true após troca/reinício de fase
+    int sceneSerial = 0;                   // +1 a cada fase carregada (o app pré-carrega as imagens dela)
+    // Imagens (caminhos completos) e modelos 3D que a fase atual usa: tiles, sprites e animações dos objetos
+    // presentes (e dos tiros/invocações deles). Para o carregamento em segundo plano.
+    void sceneAssets(std::vector<std::string>& images, std::vector<std::string>& models) const;
     float time = 0;
     std::string lastError;
 
@@ -915,6 +940,9 @@ private:
     Json bpEval(BpCtx& c, int n, const std::string& pin);
     Json bpInput(BpCtx& c, int n, const std::string& pin, const Json& def);
     int bpObject(BpCtx& c, int n, const std::string& pin, const char* def);
+    Json bpObjVal(int idx) const;            // objeto como valor: {"uid", "i"} (null se não existe)
+    int bpObjIdx(const Json& v) const;       // valor -> índice do objeto vivo (-1 se não é objeto ou sumiu)
+    Json* bpList(BpCtx& c, int n);           // a lista do bloco (local ou global; criada vazia)
     int bpObjParam(const Json& params, const std::string& name, const char* def, const BpCtx& c) const;
     int bpValid(int idx) const;
     Json bpBuildBlock(BpCtx& c, int n, int& self);
@@ -964,6 +992,14 @@ private:
     void updatePlatforms(float dt);
     void updateProjectile(int idx, float dt);
     void updateShooter(Instance& in, const TypeRT& t, float dt);
+    void initWeapons(Instance& in, const TypeRT& t);
+    void syncWeapons(const Instance& in, const TypeRT& t);
+public:
+    int weaponSlot(const Instance& in, const std::string& name) const;
+private:
+    std::map<std::string, WeaponSave> weaponsEntry_;   // munição ao entrar na fase (recomeçar volta a ela)
+    std::string weaponEntry_;
+    bool weaponsEntryValid_ = false;
     int findTarget(const Instance& in, int targetType) const;
 public:
     bool findPath(const Instance& in, const TypeRT& t, float tx, float ty, std::vector<int>& out) const;
@@ -979,7 +1015,7 @@ private:
     mutable uint64_t navKey_ = 0;
     void ensureNav() const;
     bool cellBlocked(int c, int r) const;
-    void spawnProjectile(const Instance& shooter, const TypeRT& st);
+    void spawnProjectile(const Instance& shooter, const TypeRT& st, const ShooterP& weapon);
     Team teamOf(const Instance& in) const;
     void runAnimationEnd(int idx, AnimState s);
 

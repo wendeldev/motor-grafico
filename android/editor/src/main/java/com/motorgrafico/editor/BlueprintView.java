@@ -88,6 +88,7 @@ public class BlueprintView extends View {
             case "bool": return 0xFFE0605A;
             case "text": return 0xFFE07AD0;
             case "object": return 0xFF5AA9E6;
+            case "any": return 0xFFC8C8C8;   // qualquer (listas e variáveis locais)
             default: return 0xFFAAAAAA;
         }
     }
@@ -95,7 +96,9 @@ public class BlueprintView extends View {
     /** Mesma regra do núcleo (Blueprint.cpp typeCompatible). */
     static boolean compatible(String from, String to) {
         if (from.equals(to)) return true;
-        if (from.equals("exec") || to.equals("exec") || from.equals("object") || to.equals("object")) return false;
+        if (from.equals("exec") || to.equals("exec")) return false;
+        if (from.equals("any") || to.equals("any")) return true;
+        if (from.equals("object") || to.equals("object")) return false;
         if (to.equals("text")) return true;
         return (from.equals("number") && to.equals("bool")) || (from.equals("bool") && to.equals("number"));
     }

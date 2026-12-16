@@ -431,3 +431,13 @@ Detalhes, papéis, decisões e limitações em [`docs/AUDITORIA.md`](AUDITORIA.m
 - **Versões anteriores automáticas** do projeto (a cada 10 min, as 15 últimas).
 
 Falta testar no tablet: o editor de blocos por toque (arrastar, ligar, pinça) e o botão 🏃.
+
+## Etapa 11 — Armas do FPS, listas no Blueprint e carregamento em segundo plano ✅
+
+Detalhes em [`docs/AUDITORIA.md`](AUDITORIA.md) (seção 13).
+
+- **Munição, recarga e troca de arma** no FPS (pente, reserva, automática, 🔄/🔁, R/Q, dar arma/munição, HUD).
+- **Blueprint**: variáveis locais e listas (globais e locais, com objetos), pino "qualquer".
+- **Carregamento em segundo plano** de imagens e modelos, com barra de carregamento (Android, APK e Web).
+
+Falta testar no tablet: botões 🔄/🔁, HUD de munição e a barra de carregamento num projeto grande.

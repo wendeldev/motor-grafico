@@ -160,6 +160,45 @@ Json buildNodes() {
                   objChoice("object", "Objeto", "self")},
                  {pin("in", "", "exec"), pin("value", "Valor", "number"), pin("object", "Objeto", "object")},
                  {pin("out", "", "exec")}));
+    all.push(def("getLocal", "Ler variável local", "variaveis",
+                 "Valor guardado com \"Mudar variável local\" nesta execução do evento (ou da função). Some quando o "
+                 "evento termina; continua depois de \"Esperar\". Guarda número, texto, sim/não, objeto ou lista.",
+                 {prm("name", "Nome", "text", "temp")}, {}, {pin("value", "valor", "any")}));
+    all.push(def("setLocal", "Mudar variável local", "variaveis",
+                 "Guarda um valor só para esta execução (não aparece para outros eventos). \"Somar\" soma números.",
+                 {prm("name", "Nome", "text", "temp"), choice("op", "Como", {{"set", "definir ="}, {"add", "somar +"}}, "set"),
+                  prm("value", "Valor", "text", "0")},
+                 {pin("in", "", "exec"), pin("value", "Valor", "any")}, {pin("out", "", "exec")}));
+
+    // Listas: locais (desta execução) ou globais (do jogo: ficam entre fases e no progresso salvo).
+    auto scope = [] { return choice("scope", "Onde", {{"global", "global (do jogo)"}, {"local", "local (desta execução)"}}, "global"); };
+    auto lname = [] { return prm("list", "Lista", "text", "lista"); };
+    all.push(def("listAdd", "Lista: adicionar", "listas", "Põe um valor (número, texto, sim/não ou objeto) no fim da lista.",
+                 {scope(), lname(), prm("value", "Valor", "text", "0")},
+                 {pin("in", "", "exec"), pin("value", "Valor", "any")}, {pin("out", "", "exec")}));
+    all.push(def("listSet", "Lista: trocar item", "listas", "Troca o item na posição (0 = primeiro; -1 = último).",
+                 {scope(), lname(), num("index", "Posição", 0, -1e6, 1e6), prm("value", "Valor", "text", "0")},
+                 {pin("in", "", "exec"), pin("index", "Posição", "number"), pin("value", "Valor", "any")}, {pin("out", "", "exec")}));
+    all.push(def("listRemove", "Lista: tirar item", "listas",
+                 "Tira o item da posição (0 = primeiro; -1 = último) ou o primeiro item igual ao valor.",
+                 {scope(), lname(), choice("by", "Tirar", {{"index", "pela posição"}, {"value", "pelo valor"}}, "index"),
+                  num("index", "Posição", 0, -1e6, 1e6), prm("value", "Valor", "text", "0")},
+                 {pin("in", "", "exec"), pin("index", "Posição", "number"), pin("value", "Valor", "any")}, {pin("out", "", "exec")}));
+    all.push(def("listClear", "Lista: esvaziar", "listas", "Tira todos os itens.", {scope(), lname()},
+                 {pin("in", "", "exec")}, {pin("out", "", "exec")}));
+    all.push(def("listGet", "Lista: item", "listas", "O item na posição (0 = primeiro; -1 = último). Fora da lista: vazio.",
+                 {scope(), lname(), num("index", "Posição", 0, -1e6, 1e6)},
+                 {pin("index", "Posição", "number")}, {pin("value", "item", "any")}));
+    all.push(def("listLength", "Lista: tamanho", "listas", "Quantos itens a lista tem.", {scope(), lname()}, {},
+                 {pin("value", "", "number")}));
+    all.push(def("listFind", "Lista: procurar", "listas", "Posição do primeiro item igual ao valor (-1 se não tem).",
+                 {scope(), lname(), prm("value", "Valor", "text", "0")}, {pin("value", "Valor", "any")},
+                 {pin("index", "posição", "number"), pin("found", "tem", "bool")}));
+    all.push(def("forEachList", "Para cada item da lista", "listas",
+                 "Roda \"cada um\" para cada item (o item sai em \"item\" e a posição em \"posição\").",
+                 {scope(), lname()}, {pin("in", "", "exec")},
+                 {pin("body", "cada um", "exec"), pin("done", "terminou", "exec"), pin("item", "item", "any"),
+                  pin("index", "posição", "number")}));
     all.push(def("getItem", "Quantidade do item", "inventario", "Quantos o jogador tem do item.",
                  {prm("item", "Item", "item", "")}, {}, {pin("value", "quantidade", "number")}));
 
@@ -270,7 +309,7 @@ Json buildCategories() {
         {"fisica", "Física", "🧲"}, {"colisao", "Colisão", "💥"}, {"camera", "Câmera", "🎥"}, {"ia", "IA", "🧠"},
         {"inventario", "Inventário", "🎒"}, {"missoes", "Missões e diálogos", "📜"}, {"interface", "Interface", "🪧"},
         {"som", "Som", "🔊"}, {"efeitos", "Efeitos", "✨"}, {"condicoes", "Condições", "❓"}, {"fase", "Fase e jogo", "🗺"},
-        {"funcoes", "Funções", "🧩"}};
+        {"funcoes", "Funções", "🧩"}, {"listas", "Listas", "📋"}};
     Json c = Json::array();
     for (auto& e : cats) {
         Json j = Json::object();
@@ -287,7 +326,9 @@ const Json* findPin(const Json& list, const std::string& name) {
 
 bool typeCompatible(const std::string& from, const std::string& to) {
     if (from == to) return true;
-    if (from == "exec" || to == "exec" || from == "object" || to == "object") return false;
+    if (from == "exec" || to == "exec") return false;
+    if (from == "any" || to == "any") return true;      // "qualquer" (listas e variáveis locais) liga em tudo
+    if (from == "object" || to == "object") return false;
     if (to == "text") return true;                      // números e sim/não viram texto
     if (from == "number" && to == "bool") return true;  // 0 = não
     if (from == "bool" && to == "number") return true;  // sim = 1
@@ -402,6 +443,13 @@ Json validateBlueprint(const Json& project, const Json& bp) {
     for (auto& id : roots) feed(id);
     if (cycle) add("erro", "", "Há um círculo de ligações de dados (um bloco depende dele mesmo).");
 
+    std::set<std::string> localSet, localLists;   // variáveis locais que algum bloco guarda; listas locais que recebem itens
+    for (auto& n : nodes.items()) {
+        const std::string type = n.getStr("type");
+        if (type == "setLocal") localSet.insert(n.get("params").getStr("name"));
+        if ((type == "listAdd" || type == "listSet") && n.get("params").getStr("scope", "global") == "local")
+            localLists.insert(n.get("params").getStr("list"));
+    }
     for (auto& n : nodes.items()) {
         const std::string id = n.getStr("id"), type = n.getStr("type");
         const Json* d = blueprintNodeDef(type);
@@ -414,6 +462,17 @@ Json validateBlueprint(const Json& project, const Json& bp) {
                                   : "Bloco solto: não está ligado a nenhum evento e não vai rodar.");
         if (type == "branch" && !linkedIn.count(id + ".cond"))
             add("aviso", id, "\"Se\" sem condição ligada: sempre segue por \"não\".");
+        if ((type == "getLocal" || type == "setLocal") && ps.getStr("name").empty())
+            add("erro", id, "Dê um nome para a variável local.");
+        if (type.compare(0, 4, "list") == 0 || type == "forEachList") {
+            if (ps.getStr("list").empty()) add("erro", id, "Dê um nome para a lista.");
+            else if (ps.getStr("scope", "global") == "local" && !localLists.count(ps.getStr("list")) &&
+                     (type == "listGet" || type == "listLength" || type == "listFind" || type == "forEachList" ||
+                      type == "listRemove" || type == "listSet"))
+                add("aviso", id, "A lista local \"" + ps.getStr("list") + "\" nunca recebe itens neste blueprint (fica vazia).");
+        }
+        if (type == "getLocal" && !ps.getStr("name").empty() && !localSet.count(ps.getStr("name")))
+            add("aviso", id, "Nenhum bloco \"Mudar variável local\" guarda \"" + ps.getStr("name") + "\" (vale 0).");
         if (type == "callFunction" && !functions.count(ps.getStr("name")))
             add("erro", id, "Não existe função chamada \"" + ps.getStr("name") + "\".");
         // Referências dos parâmetros (só quando a entrada não vem de uma ligação).
@@ -686,6 +745,28 @@ Json blueprintExamples(const Json& project) {
         push("ataque_area", "Ataque em área", "No botão de ação, todo inimigo a menos de 120 px leva dano e a câmera treme.",
              b.build());
     }
+    {   // Lista local: marca os inimigos perto, espera e acerta todos os marcados (mesmo se andaram para longe).
+        BlueprintBuilder b("bp_marcar", "Ataque marcado (lista)");
+        auto ev = b.node("event:button", obj({{"input", "skill1"}}), 40, 40);
+        auto each = b.node("forEach", obj({{"object", enemy}}), 300, 40);
+        auto dist = b.node("distance", obj({{"b", "player"}}), 300, 260);
+        auto cmp = b.node("compare", obj({{"op", "<"}, {"b", 250}}), 560, 260);
+        auto br = b.node("branch", Json::object(), 560, 40);
+        auto add = b.node("listAdd", obj({{"scope", "local"}, {"list", "marcados"}}), 820, 40);
+        auto fx = b.node("action:emitParticles", obj({{"target", "self"}, {"preset", "sparks"}, {"count", 8}}), 1080, 40);
+        auto wait = b.node("delay", obj({{"seconds", 0.6}}), 300, 480);
+        auto hit = b.node("forEachList", obj({{"scope", "local"}, {"list", "marcados"}}), 560, 480);
+        auto dmg = b.node("action:damage", obj({{"amount", 2}}), 820, 480);
+        auto cnt = b.node("listLength", obj({{"scope", "local"}, {"list", "marcados"}}), 820, 700);
+        auto txt = b.node("join", obj({{"a", "Acertos: "}}), 1080, 700);
+        auto msg = b.node("action:message", obj({{"seconds", 1.2}}), 1080, 480);
+        b.then(ev, each).then(each, br, "body").then(br, add, "true").then(add, fx).then(each, wait, "done").then(wait, hit)
+         .then(hit, dmg, "body").then(hit, msg, "done");
+        b.link(each, "item", dist, "a").link(dist, "value", cmp, "a").link(cmp, "result", br, "cond").link(each, "item", add, "value")
+         .link(each, "item", fx, "target").link(hit, "item", dmg, "target").link(cnt, "value", txt, "b").link(txt, "result", msg, "text");
+        push("marcar", "Ataque marcado (lista)",
+             "No Poder 1: marca os inimigos a menos de 250 px numa lista local, espera 0,6 s e acerta todos os marcados.", b.build());
+    }
     return ex;
 }
 
@@ -718,7 +799,33 @@ std::string toText(const Json& v) {
     if (v.isString()) return v.str();
     if (v.isBool()) return v.boolean() ? "sim" : "não";
     if (v.isNumber()) return numText(v.num());
+    if (v.isObject()) return "objeto";
+    if (v.isArray()) {
+        std::string r;
+        for (size_t i = 0; i < v.size(); ++i) r += (i ? ", " : "") + toText(v[i]);
+        return r;
+    }
     return "";
+}
+// Valor digitado num campo de "qualquer" tipo: "12" vira número; o resto fica texto.
+Json literal(const Json& v) {
+    if (!v.isString()) return v;
+    const std::string& s = v.str();
+    if (s.empty()) return v;
+    char* end = nullptr;
+    double d = std::strtod(s.c_str(), &end);
+    while (end && *end == ' ') ++end;
+    if (end && *end == 0 && s[0] != ' ') return Json(d);
+    return v;
+}
+// Igualdade para "procurar"/"tirar pelo valor": objetos pelo uid, números com folga, o resto pelo texto.
+bool sameValue(const Json& a, const Json& b) {
+    if (a.isObject() || b.isObject())
+        return a.isObject() && b.isObject() && a.getInt("uid", -1) == b.getInt("uid", -2);
+    if ((a.isNumber() || a.isBool()) && (b.isNumber() || b.isBool())) return std::fabs(a.num() - b.num()) < 1e-9;
+    if (a.isNumber() && b.isString()) return std::fabs(a.num() - toNum(b)) < 1e-9 && !b.str().empty();
+    if (b.isNumber() && a.isString()) return std::fabs(b.num() - toNum(a)) < 1e-9 && !a.str().empty();
+    return toText(a) == toText(b);
 }
 } // namespace
 
@@ -806,6 +913,32 @@ int World::bpValid(int idx) const {
     return idx >= 0 && idx < (int)instances.size() && !instances[(size_t)idx].dead ? idx : -1;
 }
 
+Json World::bpObjVal(int idx) const {
+    if (bpValid(idx) < 0) return Json();
+    Json o = Json::object();
+    o["uid"] = instances[(size_t)idx].uid;
+    o["i"] = idx;   // dica: onde estava (confere pelo uid)
+    return o;
+}
+
+int World::bpObjIdx(const Json& v) const {
+    if (!v.isObject()) return -1;
+    int uid = v.getInt("uid", -1), i = v.getInt("i", -1);
+    if (uid < 0) return -1;
+    if (i >= 0 && i < (int)instances.size() && instances[(size_t)i].uid == uid) return bpValid(i);
+    for (size_t k = 0; k < instances.size(); ++k)
+        if (instances[k].uid == uid) return bpValid((int)k);
+    return -1;
+}
+
+Json* World::bpList(BpCtx& c, int n) {
+    const Json& p = bps_[(size_t)c.g].nodes[(size_t)n].params;
+    const std::string name = p.getStr("list", "lista");
+    Json& l = p.getStr("scope", "global") == "local" ? c.vars[name] : state.lists[name];
+    if (!l.isArray()) l = Json::array();
+    return &l;
+}
+
 int World::bpObjParam(const Json& params, const std::string& name, const char* def, const BpCtx& c) const {
     const std::string v = params.getStr(name, def);
     if (v == "none") return -1;
@@ -825,8 +958,7 @@ int World::bpObject(BpCtx& c, int n, const std::string& pin, const char* def) {
     const BpNodeRT& node = bps_[(size_t)c.g].nodes[(size_t)n];
     for (auto& d : node.dataIn)
         if (d.pin == pin) {
-            Json v = bpEval(c, d.src, d.srcPin);
-            return v.isNumber() ? bpValid((int)v.num()) : -1;
+            return bpObjIdx(bpEval(c, d.src, d.srcPin));
         }
     return bpObjParam(node.params, pin, def, c);
 }
@@ -838,14 +970,31 @@ Json World::bpEval(BpCtx& c, int n, const std::string& pin) {
     const std::string& t = node.type;
     const Json& p = node.params;
     if (t.compare(0, 6, "event:") == 0 || t == "function") {
-        if (pin == "self") return Json(bpValid(c.self));
-        if (pin == "other") return Json(bpValid(c.other));
+        if (pin == "self") return bpObjVal(c.self);
+        if (pin == "other") return bpObjVal(c.other);
         return Json();
     }
     if (t == "number" || t == "bool" || t == "text") return p.get("value");
-    if (t == "repeat" || t == "forEach") {
+    if (t == "repeat" || t == "forEach" || t == "forEachList") {
         auto it = c.locals.find(n * 2 + (pin == "item" ? 1 : 0));
-        return it == c.locals.end() ? Json(pin == "item" ? -1 : 0) : Json(it->second);
+        return it == c.locals.end() ? (pin == "item" ? Json() : Json(0)) : it->second;
+    }
+    if (t == "getLocal") {
+        auto it = c.vars.find(p.getStr("name"));
+        return it == c.vars.end() ? Json(0) : it->second;
+    }
+    if (t == "listGet" || t == "listLength" || t == "listFind") {
+        const Json l = *bpList(c, n);   // cópia: a lista pode mudar enquanto o valor é usado
+        if (t == "listLength") return Json((double)l.size());
+        if (t == "listGet") {
+            long i = (long)std::floor(toNum(bpInput(c, n, "index", Json(0))));
+            if (i < 0) i += (long)l.size();
+            return i >= 0 && i < (long)l.size() ? l[(size_t)i] : Json();
+        }
+        Json v = literal(bpInput(c, n, "value", Json(0)));
+        int found = -1;
+        for (size_t i = 0; i < l.size(); ++i) if (sameValue(l[i], v)) { found = (int)i; break; }
+        return pin == "found" ? Json(found >= 0) : Json(found);
     }
     if (t == "getVar") {
         const std::string name = p.getStr("name");
@@ -904,7 +1053,7 @@ Json World::bpEval(BpCtx& c, int n, const std::string& pin) {
     }
     if (t == "join") return Json(toText(bpInput(c, n, "a", Json(""))) + toText(bpInput(c, n, "b", Json(""))));
     if (t == "time") return Json(time);
-    if (t == "object") return Json(bpObjParam(p, "which", "player", c));
+    if (t == "object") return bpObjVal(bpObjParam(p, "which", "player", c));
     if (t == "count") {
         int ref = -1;
         std::string group;
@@ -943,7 +1092,7 @@ Json World::bpEval(BpCtx& c, int n, const std::string& pin) {
             }
         }
         if (pin == "found") return Json(r >= 0);
-        return Json(r);
+        return bpObjVal(r);
     }
     if (t == "getProp") {
         int o = bpObject(c, n, "object", "self");
@@ -974,8 +1123,7 @@ Json World::bpBuildBlock(BpCtx& c, int n, int& self) {
     for (auto& d : node.dataIn) {
         if (d.type == "object") {
             if (d.pin != "target") continue;
-            Json v = bpEval(c, d.src, d.srcPin);
-            self = v.isNumber() ? bpValid((int)v.num()) : -1;
+            self = bpObjIdx(bpEval(c, d.src, d.srcPin));
             a["target"] = "self";
             if (self < 0) a["_skip"] = true;
             continue;
@@ -1039,7 +1187,7 @@ void World::bpExec(BpCtx& c, int n) {
     } else if (t == "repeat") {
         int count = std::max(0, std::min(1000, (int)toNum(bpInput(c, n, "count", Json(3)))));
         for (int i = 0; i < count && c.budget > 0; ++i) {
-            c.locals[n * 2] = i;
+            c.locals[n * 2] = Json(i);
             bpFollow(c, n, "body");
         }
         bpFollow(c, n, "done");
@@ -1056,11 +1204,45 @@ void World::bpExec(BpCtx& c, int n) {
         for (int i : list) {
             if (c.budget <= 0) break;
             if (bpValid(i) < 0) continue;
-            c.locals[n * 2] = k++;
-            c.locals[n * 2 + 1] = i;
+            c.locals[n * 2] = Json(k++);
+            c.locals[n * 2 + 1] = bpObjVal(i);
             bpFollow(c, n, "body");
         }
         bpFollow(c, n, "done");
+    } else if (t == "forEachList") {
+        const Json l = *bpList(c, n);   // cópia: mexer na lista dentro do laço não atrapalha a volta
+        for (size_t i = 0; i < l.size() && c.budget > 0; ++i) {
+            c.locals[n * 2] = Json((double)i);
+            c.locals[n * 2 + 1] = l[i];
+            bpFollow(c, n, "body");
+        }
+        bpFollow(c, n, "done");
+    } else if (t == "setLocal") {
+        Json v = literal(bpInput(c, n, "value", Json(0)));
+        Json& x = c.vars[p.getStr("name")];
+        if (p.getStr("op", "set") == "add") x = Json(toNum(x) + toNum(v));
+        else x = v;
+        bpFollow(c, n, "out");
+    } else if (t == "listAdd" || t == "listSet" || t == "listRemove" || t == "listClear") {
+        Json* l = bpList(c, n);
+        if (t == "listClear") *l = Json::array();
+        else if (t == "listAdd") {
+            if (l->size() < 100000) l->push(literal(bpInput(c, n, "value", Json(0))));
+        } else {
+            long sz = (long)l->size();
+            if (t == "listRemove" && p.getStr("by", "index") == "value") {
+                Json v = literal(bpInput(c, n, "value", Json(0)));
+                for (size_t i = 0; i < l->size(); ++i) if (sameValue((*l)[i], v)) { l->erase(i); break; }
+            } else {
+                long i = (long)std::floor(toNum(bpInput(c, n, "index", Json(0))));
+                if (i < 0) i += sz;
+                if (i >= 0 && i < sz) {
+                    if (t == "listSet") (*l)[(size_t)i] = literal(bpInput(c, n, "value", Json(0)));
+                    else l->erase((size_t)i);
+                }
+            }
+        }
+        bpFollow(c, n, "out");
     } else if (t == "doOnce") {
         if (!node.once) { node.once = true; bpFollow(c, n, "out"); }
     } else if (t == "delay") {
@@ -1070,6 +1252,7 @@ void World::bpExec(BpCtx& c, int n) {
         d.selfUid = bpValid(c.self) >= 0 ? instances[(size_t)c.self].uid : -1;
         d.otherUid = bpValid(c.other) >= 0 ? instances[(size_t)c.other].uid : -1;
         d.locals = c.locals;
+        d.vars = c.vars;
         bpDelays_.push_back(d);
     } else if (t == "callFunction") {
         auto it = bpFunctions_.find(p.getStr("name"));
@@ -1077,6 +1260,7 @@ void World::bpExec(BpCtx& c, int n) {
             BpCtx f = c;
             f.g = it->second.first;
             f.locals.clear();
+            f.vars.clear();   // a função tem as variáveis locais dela
             bpFollow(f, it->second.second, "out");
             c.budget = f.budget;
         }
@@ -1171,6 +1355,7 @@ void World::updateBlueprints(float dt) {
         BpCtx c;
         c.g = d.g; c.self = idxOf(d.selfUid); c.other = idxOf(d.otherUid); c.gen = bpGen_;
         c.locals = d.locals;
+        c.vars = d.vars;
         bpFollow(c, d.n, "out");
     }
 }

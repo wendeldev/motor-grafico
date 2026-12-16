@@ -1160,6 +1160,21 @@ Json stateReport(World& w, int heroUid) {
     if (h) {
         Json hj = Json::object();
         hj["x"] = std::round(h->x); hj["y"] = std::round(h->y); hj["vida"] = h->hp; hj["vidaMax"] = h->maxHp;
+        // Armas (FPS): na mão, pente e reserva de cada uma (-1 = sem fim).
+        const TypeRT& ht = w.types[(size_t)h->type];
+        if (!ht.weapons.empty() && h->wMag.size() == ht.weapons.size()) {
+            Json ws = Json::array();
+            for (size_t k = 0; k < ht.weapons.size(); ++k) {
+                Json wj = Json::object();
+                wj["nome"] = ht.weapons[k].name;
+                wj["pente"] = ht.weapons[k].magazine > 0 ? h->wMag[k] : -1;
+                wj["reserva"] = h->wReserve[k];
+                wj["tem"] = h->wOwned[k] != 0;
+                wj["naMao"] = (int)k == h->weapon;
+                ws.push(wj);
+            }
+            hj["armas"] = ws;
+        }
         r["heroi"] = hj;
     } else {
         r["heroi"] = nullptr;
@@ -1562,8 +1577,10 @@ std::vector<ToolDef> toolDefs() {
          "substitui pelo id), exemplo (exemplo = id de acao=listar), apagar (id). Tipos de bloco: event:<gatilho>, "
          "action:<ação>, cond:<condição> (saídas true/false/result) e os próprios (branch, sequence, repeat, forEach, "
          "doOnce, delay, function, callFunction, getVar, setVar, math, compare, and, or, not, random, join, object, "
-         "findObject, getProp, setProp, distance, count, moveToward, lookAt...). Pinos exec ligam a ordem; os de dado "
-         "(number, bool, text, object) viram parâmetros.",
+         "findObject, getProp, setProp, distance, count, moveToward, lookAt, getLocal, setLocal, listAdd, listSet, "
+         "listRemove, listClear, listGet, listLength, listFind, forEachList...). Pinos exec ligam a ordem; os de dado "
+         "(number, bool, text, object, any) viram parâmetros. Listas: scope global (fica entre fases e no save) ou local; "
+         "variáveis locais valem só na execução do evento/função (seguem depois de delay).",
          {{"projeto", proj}, {"acao", schemaProp("string", "")}, {"categoria", schemaProp("string", "")},
           {"id", schemaProp("string", "")}, {"exemplo", schemaProp("string", "")},
           {"blueprint", schemaProp("object", "")}},
@@ -1572,7 +1589,7 @@ std::vector<ToolDef> toolDefs() {
          {{"projeto", proj}}, {"projeto"}},
         {"testar",
          "Joga uma fase sem tela. roteiro: [{de, ate (segundos), botoes: [left,right,up,down,jump,attack,action1,action2,"
-         "skill1..skill4], girar (graus/s para a direita, 1ª pessoa), olhar_cima (graus/s)}]. Responde onde o herói chegou, vida, itens, variáveis, missões, trocas de fase, mortes, mensagens "
+         "skill1..skill6], girar (graus/s para a direita, 1ª pessoa), olhar_cima (graus/s)}]. Responde onde o herói chegou, vida, itens, variáveis, missões, trocas de fase, mortes, mensagens "
          "e um print do fim (e dos segundos em 'prints'). Diálogos avançam sozinhos (1ª escolha) se avancar_dialogos. "
          "piloto_automatico=true (plataforma): anda para a direita pulando buracos, paredes e inimigos e atacando — bom para "
          "saber se dá para atravessar a fase.",

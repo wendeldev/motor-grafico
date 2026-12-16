@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "AssetLoader.h"
 #include "Image.h"
 
 namespace mg {
@@ -514,7 +515,8 @@ const GLRenderer::Entry& GLRenderer::entryFor(const std::string& path) {
     auto it = entries_.find(path);
     if (it != entries_.end()) return it->second;
     Image img;
-    loadImage(path, img);
+    // Já decodificada em segundo plano (AssetLoader)? Só falta enviar para a GPU.
+    if (!AssetLoader::get().takeImage(path, img)) loadImage(path, img);
     const int pad = 2;
     int w = img.w + 2 * pad, h = img.h + 2 * pad;
     Entry e;

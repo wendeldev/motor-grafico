@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <set>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -19,6 +21,7 @@
 #include "game/Project.h"
 #include "game/Physics.h"
 #include "game/World.h"
+#include "render/AssetLoader.h"
 #include "render/Image.h"
 #include "render/Model3D.h"
 #include "render/Scene3D.h"
@@ -6182,7 +6185,7 @@ static void testBlueprint() {
         for (auto* l : {"inputs", "outputs"})
             for (auto& pn : d.get(l).items()) {
                 const std::string t = pn.getStr("type");
-                CHECK(t == "exec" || t == "number" || t == "bool" || t == "text" || t == "object");
+                CHECK(t == "exec" || t == "number" || t == "bool" || t == "text" || t == "object" || t == "any");
             }
     }
     for (auto* grp : {"triggers", "actions", "conditions"})
@@ -6199,6 +6202,118 @@ static void testBlueprint() {
         g.behavior(zombie, blk("health", {{"max", 3}}));
         for (auto& b : g.type(hero)["behaviors"].items()) b["gravity"] = 0;
     };
+    {   // Listas (globais e locais) e variáveis locais: adicionar, item, tamanho, procurar, tirar, trocar, para cada,
+        // objetos guardados na lista (continuam valendo depois que outros somem), variáveis locais em funções e depois de Esperar.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        g.place(hero, 100, 100);
+        g.place(zombie, 200, 100);
+        int z2 = g.place(zombie, 300, 100);
+        g.place(zombie, 400, 100);
+        BlueprintBuilder b("bpl", "Listas");
+        auto st = b.node("event:start");
+        auto clr = b.node("listClear", Json::parse(R"({"list":"nums"})"));
+        auto rep = b.node("repeat", Json::parse(R"({"count":4})"));
+        auto sq = b.node("math", Json::parse(R"({"op":"*"})"));
+        auto add = b.node("listAdd", Json::parse(R"({"list":"nums"})"));
+        auto addTxt = b.node("listAdd", Json::parse(R"({"list":"nums","value":"7"})"));          // texto "7" vira número
+        auto setL = b.node("listSet", Json::parse(R"({"list":"nums","index":-1,"value":"oito"})"));
+        auto rem = b.node("listRemove", Json::parse(R"({"list":"nums","by":"value","value":"4"})"));
+        auto len = b.node("listLength", Json::parse(R"({"list":"nums"})"));
+        auto setLen = b.node("setVar", Json::parse(R"({"name":"tam"})"));
+        auto find = b.node("listFind", Json::parse(R"({"list":"nums","value":"9"})"));
+        auto setFind = b.node("setVar", Json::parse(R"({"name":"pos9"})"));
+        auto last = b.node("listGet", Json::parse(R"({"list":"nums","index":-1})"));
+        auto msg = b.node("action:message");
+        // Soma com variável local + para cada item.
+        auto zero = b.node("setLocal", Json::parse(R"({"name":"soma","op":"set","value":"0"})"));
+        auto each = b.node("forEachList", Json::parse(R"({"list":"nums"})"));
+        auto acc = b.node("setLocal", Json::parse(R"({"name":"soma","op":"add"})"));
+        auto getSum = b.node("getLocal", Json::parse(R"({"name":"soma"})"));
+        auto setSum = b.node("setVar", Json::parse(R"({"name":"soma"})"));
+        // Objetos numa lista local: guarda os zumbis, dá dano em todos depois de esperar.
+        auto fe = b.node("forEach", Json::parse(("{\"object\":\"" + zombie + "\"}").c_str()));
+        auto addZ = b.node("listAdd", Json::parse(R"({"list":"zs","scope":"local"})"));
+        auto wait = b.node("delay", Json::parse(R"({"seconds":0.2})"));
+        auto eachZ = b.node("forEachList", Json::parse(R"({"list":"zs","scope":"local"})"));
+        auto dmg = b.node("action:damage", Json::parse(R"({"amount":1})"));
+        auto lenZ = b.node("listLength", Json::parse(R"({"list":"zs","scope":"local"})"));
+        auto setZ = b.node("setVar", Json::parse(R"({"name":"zs"})"));
+        // Função com variável local própria (não mexe na "soma" de quem chamou).
+        auto fn = b.node("function", Json::parse(R"({"name":"f"})"));
+        auto fset = b.node("setLocal", Json::parse(R"({"name":"soma","value":"100"})"));
+        auto fget = b.node("getLocal", Json::parse(R"({"name":"soma"})"));
+        auto fvar = b.node("setVar", Json::parse(R"({"name":"dentro"})"));
+        auto call = b.node("callFunction", Json::parse(R"({"name":"f"})"));
+        auto getSum2 = b.node("getLocal", Json::parse(R"({"name":"soma"})"));
+        auto setSum2 = b.node("setVar", Json::parse(R"({"name":"depois"})"));
+        b.then(st, clr).then(clr, rep).then(rep, add, "body").then(rep, addTxt, "done").then(addTxt, setL).then(setL, rem)
+         .then(rem, setLen).then(setLen, setFind).then(setFind, msg).then(msg, zero).then(zero, each).then(each, acc, "body")
+         .then(each, setSum, "done").then(setSum, call).then(call, setSum2).then(setSum2, fe).then(fe, addZ, "body")
+         .then(fe, wait, "done").then(wait, eachZ).then(eachZ, dmg, "body").then(eachZ, setZ, "done");
+        b.then(fn, fset).then(fset, fvar);
+        b.link(rep, "index", sq, "a").link(rep, "index", sq, "b").link(sq, "result", add, "value")
+         .link(len, "value", setLen, "value").link(find, "index", setFind, "value").link(last, "value", msg, "text")
+         .link(each, "item", acc, "value").link(getSum, "value", setSum, "value").link(fe, "item", addZ, "value")
+         .link(eachZ, "item", dmg, "target").link(lenZ, "value", setZ, "value").link(fget, "value", fvar, "value")
+         .link(getSum2, "value", setSum2, "value");
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        const Json probs = validateBlueprint(g.p, g.p["blueprints"][0]);
+        for (auto& e : probs.items()) std::printf("    %s: %s\n", e.getStr("level").c_str(), e.getStr("message").c_str());
+        CHECK(probs.size() == 0);
+        World w;
+        g.start(w);
+        // Mata um zumbi antes do "Esperar" terminar: a lista guarda pelo uid, os outros continuam certos.
+        stepN(w, 2);
+        for (auto& in : w.instances) if (in.uid == z2) { in.hp = 0; in.dead = true; }
+        stepN(w, 30);
+        const Json& nums = w.state.lists["nums"];   // 0,1,4,9,7 -> tira 4 -> 0,1,9,"oito"
+        CHECK(nums.size() == 4);
+        CHECK(w.state.globals["tam"] == 4);
+        CHECK(w.state.globals["pos9"] == 2);
+        CHECK(nums.size() == 4 && nums[3].isString() && nums[3].str() == "oito");
+        bool shown = false;
+        for (auto& m : w.messages) if (m.text == "oito") shown = true;
+        CHECK(shown);
+        CHECK(w.state.globals["soma"] == 10);       // 0+1+9 + "oito"(0)
+        CHECK(w.state.globals["dentro"] == 100);
+        CHECK(w.state.globals["depois"] == 10);     // a função não mexeu na variável local de fora
+        CHECK(w.state.globals["zs"] == 3);           // lista local sobreviveu ao "Esperar"
+        int hurt = 0;
+        for (auto& in : w.instances) if (in.type == w.typeIndex(zombie) && !in.dead && in.hp < in.maxHp) ++hurt;
+        CHECK(hurt == 2);                            // os dois vivos levaram dano; o morto foi pulado
+        // Lista global fica no progresso salvo.
+        w.savePath = "build/test-out/bp_lists_save.json";
+        CHECK(w.saveGame());
+        w.state.lists.clear();
+        CHECK(w.loadGame());
+        CHECK(w.state.lists["nums"].size() == 4);
+        // Avisos: nome vazio é erro; variável local nunca guardada e lista local vazia são avisos.
+        BlueprintBuilder b2("bpw", "Avisos");
+        auto s2 = b2.node("event:start");
+        auto bad = b2.node("listAdd", Json::parse(R"({"list":""})"));
+        auto gl = b2.node("getLocal", Json::parse(R"({"name":"nada"})"));
+        auto ln = b2.node("listLength", Json::parse(R"({"list":"vazia","scope":"local"})"));
+        auto sv = b2.node("setVar", Json::parse(R"({"name":"a"})"));
+        auto sv2 = b2.node("setVar", Json::parse(R"({"name":"b"})"));
+        b2.then(s2, bad).then(bad, sv).then(sv, sv2).link(gl, "value", sv, "value").link(ln, "value", sv2, "value");
+        Json bp2 = b2.build();
+        const Json p2 = validateBlueprint(g.p, bp2);
+        int errs = 0, warns = 0;
+        for (auto& e : p2.items()) (e.getStr("level") == "erro" ? errs : warns)++;
+        CHECK(errs == 1 && warns == 2);
+        // "Qualquer" liga em número, texto e objeto; exec continua separado.
+        BlueprintBuilder b3("bpa", "Qualquer");
+        auto s3 = b3.node("event:start");
+        auto g3 = b3.node("listGet", Json::parse(R"({"list":"x"})"));
+        auto d3 = b3.node("action:destroy");
+        b3.then(s3, d3).link(g3, "value", d3, "target").link(g3, "value", s3, "out");
+        Json fixes = Json::array();
+        Json bp3 = repairBlueprint(g.p, b3.build(), fixes);
+        CHECK(bp3["links"].size() == 2);             // tirou só a ligação de dado em exec
+    }
     {   // Contas, variáveis, se/senão e dados ligados em parâmetros de ação.
         TestGame g(false);
         std::string hero, coin, zombie;
@@ -6276,6 +6391,21 @@ static void testBlueprint() {
         CHECK(byUid(uz1) == nullptr || byUid(uz1)->hp < hp0);
         CHECK(byUid(uz2)->hp == byUid(uz2)->maxHp);
         CHECK(!w.ended);
+        // Ataque marcado (lista local): marca o zumbi perto, espera, acerta 2 e mostra quantos acertou.
+        if (Instance* zz = byUid(uz1)) {
+            zz->x = byUid(uh)->x + 40; zz->y = byUid(uh)->y; zz->hp = zz->maxHp;
+            stepN(w, 30);
+            zz = byUid(uz1);
+            if (zz) { zz->x = byUid(uh)->x + 40; zz->y = byUid(uh)->y; }
+            float before = zz ? zz->hp : 0;
+            w.setInput(In_Skill1, true); w.step(1.f / 60); w.setInput(In_Skill1, false);
+            stepN(w, 45);
+            CHECK(byUid(uz1) == nullptr || byUid(uz1)->hp <= before - 2);
+            bool shown = false;
+            for (auto& m : w.messages) if (m.text == "Acertos: 1") shown = true;
+            CHECK(shown);
+            CHECK(byUid(uz2)->hp == byUid(uz2)->maxHp);
+        }
         // Vitória: sem zumbis, a tela de fim aparece (uma vez).
         for (auto& in : w.instances) if (in.type == w.typeIndex(zombie)) in.dead = true;
         stepN(w, 3);
@@ -6437,6 +6567,177 @@ static void testSprint() {
     for (auto& t : p["objectTypes"].items())
         for (auto& b : t["behaviors"].items()) if (b.getStr("type") == "topdown" && b.getNum("runSpeed") > 1) run2 = true;
     CHECK(btn && run2);
+}
+
+// FPS: pente, reserva, recarga (sozinha e no botão), sem munição, troca de arma, dar arma/munição,
+// condição de munição, munição entre fases / ao recomeçar e no progresso salvo; o modelo FPS vem com 2 armas.
+static void testWeapons() {
+    TestGame g(false);
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string shot = g.add("decoration", "Tiro");
+    g.behavior(shot, blk("projectile", {{"speed", 300}, {"lifetime", 0.2}}));
+    g.behavior(hero, blk("shooter", {{"weapon", "Pistola"}, {"projectile", shot}, {"input", "attack"}, {"cooldown", 0.1},
+                                     {"magazine", 3}, {"reserve", 4}, {"reloadTime", 0.5}, {"reloadInput", "action1"},
+                                     {"switchInput", "skill6"}}));
+    g.behavior(hero, blk("shooter", {{"weapon", "Rajada"}, {"projectile", shot}, {"input", "attack"}, {"cooldown", 0.05},
+                                     {"magazine", 5}, {"reserve", -1}, {"owned", false}, {"switchInput", "skill6"}}));
+    g.rule(blk("button", {{"input", "skill5"}}), {}, {blk("giveWeapon", {{"weapon", "rajada"}, {"select", false}})});
+    g.rule(blk("button", {{"input", "jump"}}), {}, {blk("addAmmo", {{"weapon", "Pistola"}, {"amount", 10}})});
+    g.rule(blk("everyFrame", {}), {blk("ammo", {{"weapon", "Pistola"}, {"what", "total"}, {"op", "=="}, {"value", 0}})},
+           {blk("setGlobal", {{"name", "vazio"}, {"value", 1}})});
+    int uh = g.place(hero, 100, 200);
+    World w;
+    g.start(w);
+    auto H = [&]() -> Instance& { for (auto& in : w.instances) if (in.uid == uh) return in; return w.instances[0]; };
+    auto press = [&](Input i) { w.setInput(i, true); stepN(w, 1); w.setInput(i, false); stepN(w, 12); };
+    auto shots = [&]() { return countType(w, "Tiro"); };
+    CHECK(H().wMag.size() == 2 && H().weapon == 0);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 4 && !H().wOwned[1]);
+    press(In_Attack);
+    CHECK(H().wMag[0] == 2);
+    CHECK(shots() >= 1);
+    press(In_Attack); press(In_Attack);
+    CHECK(H().wMag[0] == 0);
+    stepN(w, 2);
+    CHECK(H().reloadT > 0);                          // pente vazio: recarrega sozinha
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 1);
+    press(In_Attack);
+    CHECK(H().wMag[0] == 2);
+    press(In_Action1);                               // botão de recarregar
+    CHECK(H().reloadT > 0);
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 0);
+    press(In_Attack); press(In_Attack); press(In_Attack);
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 0 && H().reloadT <= 0);     // sem reserva: não recarrega
+    CHECK(w.state.globals["vazio"] == 1);            // condição "munição da arma"
+    stepN(w, 30);
+    int before = shots();
+    press(In_Attack);
+    CHECK(shots() == before);                        // sem balas: não sai tiro
+    bool warn = false;
+    for (auto& m : w.messages) if (m.text == "Sem munição!") warn = true;
+    CHECK(warn);
+    press(In_Skill6);
+    CHECK(H().weapon == 0);                          // ainda não tem a Rajada
+    press(In_Skill5);                                // ganha a Rajada (sem pegar na mão)
+    CHECK(H().wOwned[1] && H().weapon == 0);
+    press(In_Skill6);
+    CHECK(H().weapon == 1);                          // trocou (a arma nova demora um pouco para atirar)
+    stepN(w, 15);
+    press(In_Attack);
+    CHECK(H().wMag[1] == 4);
+    press(In_Skill6);
+    CHECK(H().weapon == 0);
+    press(In_Jump);                                  // +10 na reserva da pistola
+    CHECK(H().wReserve[0] == 10);
+    stepN(w, 2);
+    CHECK(H().reloadT > 0);
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 7);
+    // Guardado no estado do jogo (passa para a próxima fase) e no progresso salvo.
+    CHECK(w.state.weapons["Pistola"].mag == 3 && w.state.weapons["Pistola"].reserve == 7);
+    CHECK(w.state.weapons["Rajada"].owned && w.state.weapons["Rajada"].mag == 4);
+    std::string err;
+    w.savePath = "build/test-out/weapons_save.json";
+    CHECK(w.saveGame());
+    press(In_Attack); press(In_Attack);
+    CHECK(H().wMag[0] == 1);
+    // Recomeçar a fase: volta à munição de quando entrou nela (pente cheio, reserva 4, sem a Rajada).
+    w.loadScene(g.scene, err);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 4 && !H().wOwned[1]);
+    CHECK(w.loadGame());
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 7 && H().wOwned[1]);
+    // Modelo FPS: duas armas com pente, botões 🔄/🔁, caixas de munição e a regra de pegar.
+    std::string dir = "build/test-out/weapons_fps";
+    CHECK(createTemplateProject(dir, "fps", "FPS", err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    int weapons = 0, boxes = 0;
+    bool reloadBtn = false, switchBtn = false, rule = false;
+    std::string boxId;
+    for (auto& t : p["objectTypes"].items()) {
+        for (auto& b : t["behaviors"].items()) if (b.getStr("type") == "shooter" && b.getInt("magazine") > 0) ++weapons;
+        if (t.getStr("name") == "Caixa de munição") boxId = t.getStr("id");
+    }
+    for (auto& sc : p["scenes"].items()) for (auto& in : sc["instances"].items()) if (in.getStr("type") == boxId) ++boxes;
+    for (auto& b : p["touchControls"].items()) {
+        if (b.getStr("action") == "action1" && b.getStr("label") == "🔄") reloadBtn = true;
+        if (b.getStr("action") == "skill6" && b.getStr("label") == "🔁") switchBtn = true;
+    }
+    for (auto& e : p["events"].items()) if (e.getStr("name") == "Pegar munição") rule = true;
+    std::printf("    modelo FPS: %d armas, %d caixas de munição\n", weapons, boxes);
+    CHECK(weapons == 2 && boxes > 0 && reloadBtn && switchBtn && rule);
+}
+
+// Carregamento em segundo plano: a fase lista o que usa, a thread decodifica, o jogo pega pronto; o mesmo modelo
+// pedido pelas duas threads é lido uma vez; sem thread (Web) o trabalho é feito aos poucos com limite de tempo.
+static void testAssetLoader() {
+    std::string dir = prepareDemoDir("asset_loader"), err;
+    CHECK(createDemoProject(dir, err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    std::string s3d;
+    for (auto& sc : p["scenes"].items()) if (s3d.empty() && sc.getStr("projection") == "3d") s3d = sc.getStr("id");
+    World w;
+    CHECK(w.init(p, dir, true, err));
+    int serial0 = w.sceneSerial;
+    CHECK(w.loadScene(s3d, err));
+    CHECK(w.sceneSerial == serial0 + 1);
+    std::vector<std::string> imgs, mdl;
+    w.sceneAssets(imgs, mdl);
+    std::set<std::string> um(mdl.begin(), mdl.end());
+    std::printf("    fase 3D: %d imagens, %d modelos\n", (int)imgs.size(), (int)um.size());
+    CHECK(!imgs.empty());
+    CHECK(!um.empty());
+    clearModelCache();
+    AssetLoader& al = AssetLoader::get();
+    al.clear();
+    al.setThreaded(true);
+    int m0 = al.loadedModels();
+    al.request(imgs, mdl);
+    auto a = loadModel(*um.begin());   // o jogo pede o mesmo modelo enquanto a thread lê
+    al.waitIdle();
+    auto b = loadModel(*um.begin());
+    CHECK(a.get() == b.get());
+    CHECK(!al.busy() && al.progress() == 1.f);
+    CHECK(al.loadedModels() - m0 == (int)um.size());
+    for (auto& f : imgs) {
+        Image im, ref;
+        bool got = al.takeImage(f, im);
+        loadImage(f, ref);
+        CHECK(got && im.w == ref.w && im.h == ref.h && im.rgba == ref.rgba);
+    }
+    Image again;
+    CHECK(!al.takeImage(imgs[0], again));   // já foi entregue
+    // Sem thread (como na Web): cada pump faz só o que cabe no tempo; a barra anda.
+    al.setThreaded(false);
+    std::vector<std::string> two = imgs;
+    if (two.size() < 2) two.push_back(dir + "/images/coin.png");
+    al.request(two, {});
+    CHECK(al.busy());
+    al.pump(0.0001f);
+    CHECK(al.pending() == (int)two.size() - 1);
+    CHECK(al.progress() > 0 && al.progress() < 1);
+    for (int k = 0; k < 100 && al.busy(); ++k) al.pump(5);
+    CHECK(!al.busy() && al.progress() == 1.f);
+    for (auto& f : two) { Image im; CHECK(al.takeImage(f, im) && im.w > 2); }
+    // Arquivo que não existe: não trava, vira a imagem de "faltando" (2x2).
+    al.setThreaded(true);
+    const std::string miss = dir + "/images/nao-existe.png";
+    al.request({miss, miss}, {});
+    al.waitIdle();
+    Image mi;
+    CHECK(al.takeImage(miss, mi) && mi.w == 2);
+    // Várias threads pedindo ao mesmo tempo (o editor e o jogo): sem corrida, tudo pronto no fim.
+    clearModelCache();
+    std::vector<std::thread> th;
+    for (int k = 0; k < 4; ++k) th.emplace_back([&] { al.request(imgs, mdl); for (auto& m : um) loadModel(m); });
+    for (auto& t : th) t.join();
+    al.waitIdle();
+    CHECK(!al.busy());
+    al.clear();
 }
 
 static void testFirstPerson() {
@@ -6788,6 +7089,8 @@ int main(int argc, char** argv) {
         {"Dois jogadores no mesmo aparelho", testTwoPlayers},
         {"Primeira pessoa (FPS): olhar, andar, mirar e atirar", testFirstPerson},
         {"Correr segurando um botão (FPS e visto de cima)", testSprint},
+        {"Armas do FPS: munição, recarga e troca", testWeapons},
+        {"Carregamento em segundo plano (imagens e modelos)", testAssetLoader},
         {"Assistente: frase vira jogo pronto (2D, 2,5D, 3D, FPS)", testAssistant},
         {"Blueprint: blocos ligados (eventos, fluxo, dados, funções, exemplos, erros)", testBlueprint},
         {"Saque estilo Diablo (itens gerados)", testLoot},
@@ -6810,7 +7113,10 @@ int main(int argc, char** argv) {
         {"Etapa 6: pulo em 3D e chão com alturas", testJump3D},
         {"Etapa 6: transição suave entre animações", testAnimationBlend},
     };
+    // MG_TESTE=texto: roda só os testes cujo nome contém o texto (ex.: sanitizador de threads só no carregador).
+    const char* only = std::getenv("MG_TESTE");
     for (auto& t : tests) {
+        if (only && *only && std::string(t.name).find(only) == std::string::npos) continue;
         int before = g_fail;
         t.fn();
         std::printf("%s %s\n", g_fail == before ? "[ok]   " : "[FALHA]", t.name);

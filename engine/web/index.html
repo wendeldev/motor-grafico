@@ -95,7 +95,7 @@ window.addEventListener("keydown", (e) => { if (!started) begin(); });
 
 // ---- teclado: as mesmas teclas do app (setas/WASD, espaço/Z pula, X ataca, C/V ações, K L I O U P poderes)
 const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up",
-  ArrowDown: "down", KeyS: "down", Space: "jump", KeyZ: "jump", KeyX: "attack", KeyC: "action1", KeyV: "action2", ShiftLeft: "action2",
+  ArrowDown: "down", KeyS: "down", Space: "jump", KeyZ: "jump", KeyX: "attack", KeyC: "action1", KeyR: "action1", KeyV: "action2", ShiftLeft: "action2", KeyQ: "skill6",
   KeyK: "skill1", KeyL: "skill2", KeyI: "skill3", KeyO: "skill4", KeyU: "skill5", KeyP: "skill6" };
 function key(e, down) {
   if (!started) return;
@@ -265,7 +265,12 @@ function tick() {
     music = musicPath ? play(musicPath, 0.6 * (bus[0] ?? 1) * (bus[1] ?? 1), 0, true) : null;
   }
   const hud = r.hud || {};
-  $("hud").textContent = hud.maxHealth > 0 ? "❤ " + Math.max(0, Math.ceil(hud.health)) + " / " + Math.ceil(hud.maxHealth) : "";
+  let hudText = hud.maxHealth > 0 ? "❤ " + Math.max(0, Math.ceil(hud.health)) + " / " + Math.ceil(hud.maxHealth) : "";
+  const wp = hud.weapon;   // FPS: arma e munição (R recarrega, Q troca)
+  if (wp) hudText += (hudText ? "   " : "") + "🔫 " + wp.name + "  " + (wp.mag < 0 ? "∞" : wp.mag + " / " + (wp.reserve < 0 ? "∞" : wp.reserve))
+    + (wp.reload >= 0 ? "  ⟳ " + Math.round(wp.reload * 100) + "%" : "");
+  if (r.loading >= 0) hudText = "Carregando… " + Math.round(r.loading * 100) + "%";
+  $("hud").textContent = hudText;
   $("msgs").innerHTML = "";
   for (const m of r.messages || []) { const d = document.createElement("div"); d.textContent = m; $("msgs").appendChild(d); }
   $("fade").style.opacity = r.fade || 0;

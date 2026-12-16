@@ -83,13 +83,20 @@ vitória ao derrotar todos, contagem regressiva, ataque em área) e toque em **�
 - **⚡ Eventos** começam tudo: os mesmos gatilhos das Regras (*quando a fase começar*, *quando A tocar em B*, *botão*,
   *a cada X segundos*, *quando morrer*, *área*, *sinal*...). Cada evento entrega **o próprio** e **o outro** (azul).
 - **Linha branca ▶** é a ordem: ligue a saída ▶ de um bloco na entrada ▶ do próximo.
-- **Bolinhas coloridas** são dados: 🟢 número, 🔴 sim/não, 🟣 texto, 🔵 objeto. Uma entrada ligada usa o valor que chega
+- **Bolinhas coloridas** são dados: 🟢 número, 🔴 sim/não, 🟣 texto, 🔵 objeto, ⚪ qualquer (listas e variáveis
+  locais; liga em todas). Uma entrada ligada usa o valor que chega
   (ex.: *Conta 2 × 3* → *Mudar variável*); sem ligação, vale o número escrito no bloco.
 - **Blocos**: Fluxo (*se/senão, sequência, repetir N vezes, para cada objeto, só uma vez, esperar*), Variáveis (ler e
   mudar, globais ou do objeto), Matemática (contas, comparar, E/OU/NÃO, sorteio, juntar textos, tempo), Objetos (achar
   o mais perto, ler/mudar posição, vida e velocidade, distância, contar), IA (*andar até*, *virar para*), Funções suas
   (*definir* e *chamar*) e **todas** as ações e condições das Regras (movimento, combate, animação, física, câmera,
   inventário, missões e diálogos, som, interface, efeitos, fase).
+- **Variáveis locais** (*Ler / Mudar variável local*): valem só enquanto aquele evento roda (cada função tem as suas)
+  e continuam depois de *Esperar*. Boas para contas no meio do caminho sem criar variável global.
+- **📋 Listas**: *adicionar*, *trocar item*, *tirar item* (pela posição ou pelo valor), *esvaziar*, *item*, *tamanho*,
+  *procurar* e *para cada item*. Guardam números, textos, sim/não e **objetos** (ex.: marcar inimigos e acertar todos
+  depois). Posição 0 = primeiro, -1 = último. **Global** fica entre fases e no progresso salvo; **local** some quando
+  o evento termina. Exemplo pronto: *Ataque marcado (lista)*.
 - **Toque**: arraste um bloco para mover; arraste o fundo para andar; **dois dedos** aproximam/afastam; arraste de uma
   bolinha até outra para ligar; puxe uma entrada ligada para soltar; **segure** numa bolinha para apagar as ligações
   dela; **segure** num espaço vazio para colocar um bloco ali. Toque num bloco para ver as opções (duplicar, apagar).
@@ -114,6 +121,13 @@ vitória ao derrotar todos, contagem regressiva, ataque em área) e toque em **�
   início**. O herói não é desenhado (a câmera está nos olhos dele); inimigos atiradores também miram em 3D.
 - **Correr**: segure **🏃** (no navegador, Shift; no controle, Y/R1). No comportamento *Movimento visto de cima*:
   *Correr: velocidade x* (1 = não corre; o modelo FPS vem com 1,7) e o botão.
+- **Armas e munição**: no comportamento *Atirar projéteis* escolha *Balas no pente* (0 = sem fim), *Balas de
+  reserva* (-1 = sem fim), *Tempo de recarga* e *Automática* (atira segurando). Para ter **várias armas**, adicione o
+  comportamento mais de uma vez, cada uma com seu nome. O pente vazio recarrega sozinho; **🔄** recarrega antes
+  (teclado **R**) e **🔁** troca de arma (teclado **Q**). Desmarque *Começa com esta arma* para o jogador ganhá-la
+  depois com a ação **Dar arma**; a ação **Dar munição** (caixas de munição) e a condição **Munição da arma** completam.
+  A arma e as balas aparecem no alto da tela; a munição passa para a próxima fase e fica no progresso salvo.
+  O modelo FPS já vem com *Pistola de energia*, *Rajada* e caixas de munição.
 - Regra **Câmera 3D** ganhou *Modo*: troque entre "De fora" e "Primeira pessoa" durante o jogo (ex.: ao entrar num
   veículo ou numa cutscene).
 

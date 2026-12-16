@@ -241,8 +241,23 @@ void World::compileType(const Json& t, TypeRT& o) {
                       bb.getBool("destroyOnHit", true), bb.getBool("destroyOnWall", true)};
         } else if (ty == "shooter") {
             o.shooter = true;
-            o.shoot = {-1, std::max(0.05f, f(bb, "cooldown", 0.5f)), f(bb, "offsetY", 14), f(bb, "range", 240),
-                       inputFromName(bb.getStr("input", "action1"))};
+            ShooterP w;
+            w.cooldown = std::max(0.05f, f(bb, "cooldown", 0.5f));
+            w.offsetY = f(bb, "offsetY", 14);
+            w.range = f(bb, "range", 240);
+            w.input = inputFromName(bb.getStr("input", "action1"));
+            w.projectileId = bb.getStr("projectile");
+            w.name = bb.getStr("weapon");
+            if (w.name.empty()) w.name = o.weapons.empty() ? "Arma" : "Arma " + std::to_string(o.weapons.size() + 1);
+            w.magazine = std::max(0, bb.getInt("magazine", 0));
+            w.reserve = std::max(-1, bb.getInt("reserve", -1));
+            w.reloadTime = clampf(f(bb, "reloadTime", 1.2f), 0.f, 10.f);
+            w.reloadInput = inputFromName(bb.getStr("reloadInput", "action1"));
+            w.switchInput = inputFromName(bb.getStr("switchInput", "skill6"));
+            w.owned = bb.getBool("owned", true);
+            w.automatic = bb.getBool("automatic", false);
+            o.weapons.push_back(w);
+            o.shoot = o.weapons[0];
             // projectileType é resolvido em init (depende de todos os tipos).
         } else if (ty == "movingPlatform") {
             o.movingPlatform = true;
@@ -418,8 +433,9 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
     for (size_t i = 0; i < tl.size(); ++i) {
         for (auto& b : tl[i].get("behaviors").items()) {
             if (b.getStr("type") == "enemyAI") types[i].aiP.targetType = typeIndex(b.getStr("targetType"));
-            if (b.getStr("type") == "shooter") types[i].shoot.projectileType = typeIndex(b.getStr("projectile"));
         }
+        for (auto& w : types[i].weapons) w.projectileType = typeIndex(w.projectileId);
+        if (!types[i].weapons.empty()) types[i].shoot = types[i].weapons[0];
         for (size_t k = 0; k < types[i].abilities.size(); ++k)
             types[i].abilities[k].summonType = typeIndex(types[i].abSummonIds[k]);
         // Marca no minimapa: "auto" = jogador e inimigos; ou escolhida no tipo.
@@ -623,6 +639,7 @@ Instance World::makeInstance(const Json& j) {
         const TypeRT& t = types[(size_t)in.type];
         in.vars = t.vars;
         if (t.health) in.hp = in.maxHp = t.hp.max;
+        initWeapons(in, t);
         if (rpg.enabled && t.rpgEnemy) {
             // Atributos no nível da fase (ou no nível da instância, se tiver a variável "nivel").
             int lv = sceneLevel;
@@ -662,6 +679,16 @@ Instance World::makeInstance(const Json& j) {
 }
 
 bool World::loadScene(const std::string& id, std::string& err) {
+    // Munição do jogador: recomeçar a mesma fase volta à que tinha ao entrar nela.
+    if (weaponsEntryValid_ && id == sceneId) {
+        state.weapons = weaponsEntry_;
+        state.weapon = weaponEntry_;
+    } else {
+        weaponsEntry_ = state.weapons;
+        weaponEntry_ = state.weapon;
+    }
+    weaponsEntryValid_ = true;
+    ++sceneSerial;
     particles.clear();
     paths.clear();
     tweens.clear();
@@ -887,6 +914,27 @@ bool World::loadScene(const std::string& id, std::string& err) {
     snapCamera();
     err.clear();
     return true;
+}
+
+void World::sceneAssets(std::vector<std::string>& images, std::vector<std::string>& models) const {
+    std::vector<char> useSheet(sheets.size(), 0), useType(types.size(), 0);
+    auto sheet = [&](int s) { if (s >= 0 && s < (int)sheets.size()) useSheet[(size_t)s] = 1; };
+    for (auto& l : layers) sheet(l.sheet);
+    std::vector<int> todo;
+    auto type = [&](int t) { if (t >= 0 && t < (int)types.size() && !useType[(size_t)t]) { useType[(size_t)t] = 1; todo.push_back(t); } };
+    for (auto& in : instances) type(in.type);
+    for (auto& in : pending_) type(in.type);
+    while (!todo.empty()) {
+        const TypeRT& t = types[(size_t)todo.back()];
+        todo.pop_back();
+        sheet(t.sheet);
+        for (int a : t.anims) if (a >= 0 && a < (int)anims.size()) sheet(anims[(size_t)a].sheet);
+        for (auto& w : t.weapons) type(w.projectileType);
+        for (auto& ab : t.abilities) type(ab.summonType);
+        if (!t.modelPath.empty()) models.push_back(t.modelPath);
+    }
+    for (size_t i = 0; i < sheets.size(); ++i)
+        if (useSheet[i] && !sheets[i].file.empty()) images.push_back(joinPath(dir_, sheets[i].file));
 }
 
 // ------------------------------------------------------------------ animação por ossos
@@ -3032,6 +3080,20 @@ bool World::evalCondition(const Json& c, int& self, int& other) {
     } else if (ty == "health") {
         int t = resolveTarget(c.getStr("target", "self"), self, other);
         r = t >= 0 && compare(instances[(size_t)t].hp, op, c.getNum("value"));
+    } else if (ty == "ammo") {
+        int t = resolveTarget(c.getStr("target", "player"), self, other);
+        double v = 0;
+        if (t >= 0) {
+            const Instance& in = instances[(size_t)t];
+            int k = weaponSlot(in, c.getStr("weapon"));
+            if (k >= 0) {
+                const ShooterP& w = types[(size_t)in.type].weapons[(size_t)k];
+                double m = w.magazine > 0 ? in.wMag[(size_t)k] : 9999, rs = in.wReserve[(size_t)k] < 0 ? 9999 : in.wReserve[(size_t)k];
+                std::string what = c.getStr("what", "total");
+                v = what == "mag" ? m : what == "reserve" ? rs : std::min(9999.0, m + rs);
+            }
+        }
+        r = t >= 0 && compare(v, op, c.getNum("value", 1));
     } else if (ty == "inGroup") {
         int t = resolveTarget(c.getStr("target", "other"), self, other);
         r = t >= 0 && inGroup(instances[(size_t)t].type, c.getStr("group"));
@@ -3386,6 +3448,28 @@ void World::runAction(const Json& a, int self, int other) {
         if (t >= 0) {
             Instance& in = instances[(size_t)t];
             in.hp = std::min(effectiveMaxHp(in), in.hp + (float)a.getNum("amount", 1));
+        }
+    } else if (ty == "addAmmo" || ty == "giveWeapon") {
+        int t = resolveTarget(a.getStr("target", "player"), self, other);
+        if (t >= 0) {
+            Instance& in = instances[(size_t)t];
+            const TypeRT& tt = types[(size_t)in.type];
+            int k = weaponSlot(in, a.getStr("weapon"));
+            if (k >= 0) {
+                const ShooterP& w = tt.weapons[(size_t)k];
+                if (ty == "addAmmo") {
+                    int n = std::max(0, (int)a.getNum("amount", 30));
+                    if (in.wReserve[(size_t)k] >= 0) in.wReserve[(size_t)k] += n;
+                    else if (w.magazine > 0) in.wMag[(size_t)k] = w.magazine;
+                    if (tt.isPlayer() && n > 0) messages.push_back({"+" + std::to_string(n) + " balas (" + w.name + ")", 1.2f});
+                } else {
+                    bool had = in.wOwned[(size_t)k] != 0;
+                    in.wOwned[(size_t)k] = 1;
+                    if (a.getBool("select", true) && in.weapon != k) { in.weapon = k; in.reloadT = 0; }
+                    if (tt.isPlayer() && !had) messages.push_back({"Nova arma: " + w.name, 1.6f});
+                }
+                syncWeapons(in, tt);
+            }
         }
     } else if (ty == "setGlobal") {
         state.globals[a.getStr("name")] = a.getNum("value");
@@ -3989,8 +4073,8 @@ void World::updatePlatforms(float dt) {
     }
 }
 
-void World::spawnProjectile(const Instance& s, const TypeRT& st) {
-    int pt = st.shoot.projectileType;
+void World::spawnProjectile(const Instance& s, const TypeRT& st, const ShooterP& wp) {
+    int pt = wp.projectileType;
     if (pt < 0) return;
     const TypeRT& t = types[(size_t)pt];
     Json j = Json::object();
@@ -4007,13 +4091,16 @@ void World::spawnProjectile(const Instance& s, const TypeRT& st) {
         hx = std::sin(h); hy = std::cos(h);
     }
     float off = st.w * 0.5f + t.w * 0.5f + 1;
+    // Primeira pessoa: o tiro do jogador nasce um pouco à frente (colado na câmera ele cobriria a tela).
+    const bool fpShooter = is3d && cam3d.firstPerson && playerIndex() >= 0 && &s == &instances[(size_t)playerIndex()];
+    if (fpShooter) off += tileSize * 0.6f;
     j["x"] = s.x + hx * off;
-    j["y"] = is3d ? s.y + hy * off : s.y - st.shoot.offsetY + t.h * 0.5f;   // 3D: a altura vai em z
+    j["y"] = is3d ? s.y + hy * off : s.y - wp.offsetY + t.h * 0.5f;   // 3D: a altura vai em z
     Instance p = makeInstance(j);
     if (is3d) {
-        p.z = s.z + st.shoot.offsetY - t.h * 0.5f;
+        p.z = s.z + wp.offsetY - t.h * 0.5f;
         // Primeira pessoa: o tiro do jogador sai um pouco abaixo dos olhos (aparece no meio da tela).
-        if (cam3d.firstPerson && &s == (playerIndex() >= 0 ? &instances[(size_t)playerIndex()] : nullptr))
+        if (fpShooter)
             p.z = std::max(0.f, s.z + cam3d.eyeHeight * tileSize - t.h * 0.5f - tileSize * 0.12f);
         p.heading = s.heading;
     }
@@ -4041,19 +4128,117 @@ int World::findTarget(const Instance& in, int targetType) const {
     return best;
 }
 
+// Armas de um objeto que atira: pente cheio, reserva inicial e quais ele já tem.
+// O jogador continua com a munição que tinha (entre fases e no progresso salvo).
+void World::initWeapons(Instance& in, const TypeRT& t) {
+    size_t n = t.weapons.size();
+    in.wMag.assign(n, 0); in.wReserve.assign(n, 0); in.wOwned.assign(n, 0);
+    in.weapon = 0; in.reloadT = 0;
+    if (!n) return;
+    bool player = t.isPlayer();
+    int first = -1;
+    for (size_t k = 0; k < n; ++k) {
+        const ShooterP& w = t.weapons[k];
+        in.wMag[k] = w.magazine;
+        in.wReserve[k] = w.reserve;
+        in.wOwned[k] = w.owned || !player;   // inimigos usam qualquer arma que tenham
+        if (player) {
+            auto it = state.weapons.find(w.name);
+            if (it != state.weapons.end()) {
+                in.wMag[k] = std::min(it->second.mag, w.magazine);
+                in.wReserve[k] = w.reserve < 0 ? -1 : it->second.reserve;
+                in.wOwned[k] = it->second.owned;
+            }
+            if (in.wOwned[k] && w.name == state.weapon) in.weapon = (int)k;
+        }
+        if (in.wOwned[k] && first < 0) first = (int)k;
+    }
+    if (!in.wOwned[(size_t)in.weapon] && first >= 0) in.weapon = first;
+}
+
+// Arma pelo nome (vazio = a da mão); -1 se o objeto não tem essa arma.
+int World::weaponSlot(const Instance& in, const std::string& name) const {
+    if (in.type < 0) return -1;
+    const TypeRT& t = types[(size_t)in.type];
+    if (t.weapons.empty() || in.wMag.size() != t.weapons.size()) return -1;
+    if (name.empty()) return in.weapon;
+    for (size_t k = 0; k < t.weapons.size(); ++k) if (t.weapons[k].name == name) return (int)k;
+    std::string low = name;
+    for (auto& ch : low) ch = (char)std::tolower((unsigned char)ch);
+    for (size_t k = 0; k < t.weapons.size(); ++k) {
+        std::string n = t.weapons[k].name;
+        for (auto& ch : n) ch = (char)std::tolower((unsigned char)ch);
+        if (n == low) return (int)k;
+    }
+    return -1;
+}
+
+void World::syncWeapons(const Instance& in, const TypeRT& t) {
+    if (!t.isPlayer() || t.weapons.empty() || in.wMag.size() != t.weapons.size()) return;
+    for (size_t k = 0; k < t.weapons.size(); ++k)
+        state.weapons[t.weapons[k].name] = WeaponSave{in.wMag[k], in.wReserve[k], in.wOwned[k] != 0};
+    state.weapon = t.weapons[(size_t)in.weapon].name;
+}
+
 void World::updateShooter(Instance& in, const TypeRT& t, float dt) {
     in.shootCooldown -= dt;
-    if (in.shootCooldown > 0 || in.hurtTimer > 0 || t.shoot.projectileType < 0) return;
+    if (t.weapons.empty()) return;
+    if (in.wMag.size() != t.weapons.size()) initWeapons(in, t);
+    size_t n = t.weapons.size();
+    bool player = t.isPlayer();
+    bool changed = false;
+    // Trocar de arma: vai para a próxima que o jogador tem (cancela a recarga).
+    if (player && n > 1) {
+        int sw = t.weapons[(size_t)in.weapon].switchInput;
+        if (sw >= 0 && pressed_[sw]) {
+            for (size_t k = 1; k < n; ++k) {
+                size_t c = ((size_t)in.weapon + k) % n;
+                if (in.wOwned[c]) {
+                    in.weapon = (int)c;
+                    in.reloadT = 0;
+                    in.shootCooldown = std::max(in.shootCooldown, 0.25f);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+    }
+    const ShooterP& w = t.weapons[(size_t)in.weapon];
+    int& mag = in.wMag[(size_t)in.weapon];
+    int& res = in.wReserve[(size_t)in.weapon];
+    // Recarga: ao apertar o botão (pente não cheio) ou sozinha quando o pente acaba.
+    if (w.magazine > 0) {
+        if (in.reloadT > 0) {
+            in.reloadT -= dt;
+            if (in.reloadT <= 0) {
+                in.reloadT = 0;
+                int need = w.magazine - mag;
+                int take = res < 0 ? need : std::min(need, res);
+                mag += take;
+                if (res >= 0) res -= take;
+                changed = true;
+            }
+        } else {
+            bool want = mag <= 0 || (player && w.reloadInput >= 0 && w.reloadInput != w.input && pressed_[w.reloadInput]);
+            if (want && mag < w.magazine && res != 0) {
+                in.reloadT = std::max(0.01f, w.reloadTime);
+                if (player) messages.push_back({"Recarregando…", std::max(0.6f, w.reloadTime)});
+            }
+        }
+    }
+    if (changed) syncWeapons(in, t);
+    if (in.shootCooldown > 0 || in.hurtTimer > 0 || w.projectileType < 0 || in.reloadT > 0) return;
+    if (!in.wOwned[(size_t)in.weapon]) return;
     bool fire = false;
-    if (t.isPlayer()) {
-        fire = t.shoot.input >= 0 && pressed_[t.shoot.input];
+    if (player) {
+        fire = w.input >= 0 && (pressed_[w.input] || (w.automatic && held_[w.input]));
     } else {
         // Inimigo atira quando o alvo está no alcance e mais ou menos na mesma altura.
         int tg = findTarget(in, t.ai ? t.aiP.targetType : -1);
         if (tg >= 0 && is3d) {   // 3D: mira no alvo em qualquer direção do chão
             const Instance& o = instances[(size_t)tg];
             float dx = o.x - in.x, dy = o.y - in.y;
-            if (dx * dx + dy * dy <= t.shoot.range * t.shoot.range) {
+            if (dx * dx + dy * dy <= w.range * w.range) {
                 in.heading = std::atan2(dx, dy) * 57.2957795f;
                 in.facingLeft = dx < 0;
                 fire = true;
@@ -4061,16 +4246,24 @@ void World::updateShooter(Instance& in, const TypeRT& t, float dt) {
         } else if (tg >= 0) {
             const Instance& o = instances[(size_t)tg];
             const TypeRT& ot = types[(size_t)o.type];
-            float dx = o.x - in.x, dy = (o.y - ot.h * 0.5f) - (in.y - t.shoot.offsetY);
-            if (std::fabs(dx) <= t.shoot.range && std::fabs(dy) <= std::max(24.f, ot.h)) {
+            float dx = o.x - in.x, dy = (o.y - ot.h * 0.5f) - (in.y - w.offsetY);
+            if (std::fabs(dx) <= w.range && std::fabs(dy) <= std::max(24.f, ot.h)) {
                 in.facingLeft = dx < 0;
                 fire = true;
             }
         }
     }
-    if (fire) {
-        spawnProjectile(in, t);
-        in.shootCooldown = t.shoot.cooldown;
+    if (!fire) return;
+    if (w.magazine > 0 && mag <= 0) {   // sem balas e sem reserva: só avisa
+        if (player && res == 0) messages.push_back({"Sem munição!", 1.f});
+        in.shootCooldown = w.cooldown;
+        return;
+    }
+    spawnProjectile(in, t, w);
+    in.shootCooldown = w.cooldown;
+    if (w.magazine > 0) {
+        --mag;
+        syncWeapons(in, t);
     }
 }
 
@@ -4632,6 +4825,16 @@ bool World::saveGame() {
     Json loot = Json::object();
     for (auto& kv : state.loot) loot[kv.first] = kv.second;
     j["loot"] = loot; j["lootSeq"] = state.lootSeq;
+    Json wp = Json::object();
+    for (auto& kv : state.weapons) {
+        Json o = Json::object();
+        o["mag"] = kv.second.mag; o["reserve"] = kv.second.reserve; o["owned"] = kv.second.owned;
+        wp[kv.first] = o;
+    }
+    j["weapons"] = wp; j["weapon"] = state.weapon;
+    Json lists = Json::object();
+    for (auto& kv : state.lists) lists[kv.first] = kv.second;
+    j["lists"] = lists;
     return writeTextFile(savePath, j.dump(1));
 }
 
@@ -4655,6 +4858,11 @@ bool World::loadGame() {
     for (auto& s : j.get("slots").items()) state.slots.push_back(s.str(""));
     for (auto& m : j.get("loot").members()) state.loot[m.first] = m.second;
     state.lootSeq = j.getInt("lootSeq", (int)state.loot.size());
+    for (auto& m : j.get("weapons").members())
+        state.weapons[m.first] = WeaponSave{m.second.getInt("mag"), m.second.getInt("reserve"), m.second.getBool("owned", true)};
+    state.weapon = j.getStr("weapon");
+    for (auto& m : j.get("lists").members()) if (m.second.isArray()) state.lists[m.first] = m.second;
+    weaponsEntryValid_ = false;
     std::string scene = j.getStr("scene");
     if (!findById(proj_->get("scenes"), scene)) scene = proj_->get("settings").getStr("startScene");
     dialog = DialogState();
@@ -4668,6 +4876,7 @@ bool World::loadGame() {
 void World::newGame() {
     transition = Transition();
     state = GameState();
+    weaponsEntryValid_ = false;
     state.cls = proj_->get("rpg").getStr("startClass", rpg.classes.empty() ? "" : rpg.classes[0].id);
     messages.clear();
     dialog = DialogState();

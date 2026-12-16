@@ -1,5 +1,7 @@
 #include "EngineApi.h"
 
+#include "../render/AssetLoader.h"
+
 #include "../game/Assistant.h"
 
 #include <cstdio>
@@ -156,6 +158,44 @@ bool EngineApi::buildFrame3D(DrawList3D& out, float dt) {
     return true;
 }
 
+// Fase nova (começo do jogo ou troca): pede as imagens/modelos dela ao AssetLoader e, enquanto não ficam prontos,
+// o jogo fica parado e a tela mostra a barra de carregamento (escura nos primeiros instantes, para não piscar).
+bool EngineApi::loadingFrame(float dt) {
+    AssetLoader& al = AssetLoader::get();
+    al.pump(8);   // Web (sem threads): decodifica um pouco a cada quadro
+    World* w = editor_.play();
+    if (!w) { loading_ = false; loadSerial_ = -1; return false; }
+    if (w->sceneSerial != loadSerial_) {
+        loadSerial_ = w->sceneSerial;
+        std::vector<std::string> images, models;
+        w->sceneAssets(images, models);
+        al.request(images, models);
+        loading_ = al.busy();
+        loadingT_ = 0;
+    }
+    if (!loading_) return false;
+    loadingT_ += std::min(dt, 0.1f);
+    if (!al.busy() || loadingT_ > 20.f) {   // pronto (ou demorou demais: segue carregando ao usar)
+        loading_ = false;
+        loadingShown_ = loadingT_;
+        hasLast_ = false;                    // o primeiro passo do jogo não conta o tempo carregando
+        return false;
+    }
+    DrawList& out = list_;
+    out.clearAll();
+    out.post = PostFx();
+    out.lighting = Lighting2D();
+    out.clear = Color(0.06f, 0.07f, 0.09f, 1);
+    if (loadingT_ > 0.3f) {
+        float bw = std::min(w_ * 0.6f, 520.f * std::max(1.f, density_ * 0.5f)), bh = std::max(6.f, 6.f * density_);
+        float x = (w_ - bw) * 0.5f, y = h_ * 0.62f;
+        out.rect(x - 2, y - 2, bw + 4, bh + 4, Color(1, 1, 1, 0.25f));
+        out.rect(x, y, bw * std::max(0.02f, al.progress()), bh, Color(1.f, 0.82f, 0.38f, 1));
+    }
+    gl_.render(out, w_, h_);
+    return true;
+}
+
 void EngineApi::drawFrame() {
     Lock l(m_);
     auto now = std::chrono::steady_clock::now();
@@ -163,6 +203,7 @@ void EngineApi::drawFrame() {
     last_ = now;
     hasLast_ = true;
     if (editor_.takeTexturesDirty()) gl_.releaseTextures();
+    if (loadingFrame(dt)) return;
     if (buildFrame3D(list3d_, dt)) {
         gl_.render3D(list3d_, w_, h_);
     } else {
@@ -178,6 +219,7 @@ std::string EngineApi::startPlay(const std::string& sceneId) {
     Lock l(m_);
     std::string err;
     hasLast_ = false;
+    loadSerial_ = -1;   // pré-carrega a fase inicial
     if (!editor_.startPlay(sceneId, err)) return err;
     editor_.play()->savePath = savePath_;
     return "";
@@ -213,6 +255,8 @@ std::string EngineApi::pollGame() {
         return r.dump();
     }
     r["playing"] = true;
+    // Carregando a fase em segundo plano: 0..1 (o app mostra "Carregando…"); -1 = pronto.
+    r["loading"] = loading_ && loadingT_ > 0.3f ? std::round(AssetLoader::get().progress() * 100) / 100 : -1.0;
     r["scene"] = w->sceneId;
     r["sceneName"] = w->sceneName;
     r["firstPerson"] = w->is3d && w->cam3d.firstPerson;   // a tela mostra a mira e arrastar gira o olhar
@@ -227,11 +271,30 @@ std::string EngineApi::pollGame() {
     if (w->lastError.empty() && !gl_.shaderError().empty() && !w->post.shaderCode.empty())
         r["error"] = "Shader de tela \"" + w->post.shaderId + "\" com erro: " + gl_.shaderError();
     Json hud = Json::object();
+    hud["loading"] = r.get("loading");
     int p = w->playerIndex();
     if (p >= 0) {
         const Instance& in = w->instances[(size_t)p];
         hud["health"] = in.hp;
         hud["maxHealth"] = w->effectiveMaxHp(in);
+        // FPS: arma na mão, balas no pente / reserva e recarga (só quando a arma tem pente ou há mais de uma).
+        const TypeRT& pt = w->types[(size_t)in.type];
+        int k = w->weaponSlot(in, "");
+        if (k >= 0) {
+            const ShooterP& wp = pt.weapons[(size_t)k];
+            int owned = 0;
+            for (char o : in.wOwned) owned += o ? 1 : 0;
+            if (wp.magazine > 0 || owned > 1) {
+                Json wj = Json::object();
+                wj["name"] = wp.name;
+                wj["mag"] = wp.magazine > 0 ? in.wMag[(size_t)k] : -1;
+                wj["magSize"] = wp.magazine;
+                wj["reserve"] = in.wReserve[(size_t)k];
+                wj["reload"] = in.reloadT > 0 && wp.reloadTime > 0 ? std::round((1 - in.reloadT / wp.reloadTime) * 100) / 100 : -1;
+                wj["weapons"] = owned;
+                hud["weapon"] = wj;
+            }
+        }
     } else {
         hud["health"] = 0;
         hud["maxHealth"] = 0;

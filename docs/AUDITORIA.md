@@ -107,10 +107,10 @@ Desempenho medido (CPU, build otimizado, `tools/run_tests.sh`): plataforma com 8
 quadro; isométrico com 200 inimigos usando A* ≈ 1,8 ms; vila 3D de 33 mil triângulos ≈ 2,2 ms para montar a cena na
 qualidade alta (orçamento de 16,6 ms a 60 FPS).
 
-Não feito nesta etapa (de propósito, para não arriscar a estabilidade sem testar num aparelho):
-**carregamento assíncrono** de texturas/modelos. Hoje a fase carrega tudo ao abrir (é rápido nos projetos de
-exemplo). Se projetos grandes demorarem para abrir, o próximo passo é decodificar PNG/GLB numa thread de fundo e só
-enviar à GPU na thread do OpenGL.
+**Carregamento em segundo plano** (feito na rodada seguinte, seção 13): ao começar ou trocar de fase, a fase lista
+as imagens e modelos que usa (`World::sceneAssets`), uma thread (`AssetLoader`) decodifica PNG/GLB e a thread do
+OpenGL só envia os pixels prontos para a GPU. Enquanto isso o jogo fica parado com uma barra (e "Carregando… N%" no
+HUD); na Web, sem threads, o mesmo trabalho é feito aos poucos a cada quadro (8 ms por quadro).
 
 ## 6. Testes (Etapa 8)
 
@@ -174,7 +174,7 @@ nem criar conflitos entre partes feitas em paralelo:
   **objeto** ligada no *alvo* faz a ação agir naquele objeto (ex.: *para cada zumbi* → *causar dano* nele).
 - Blocos próprios: fluxo (*se/senão, sequência, repetir, para cada objeto, só uma vez, esperar*), variáveis,
   matemática e lógica, objetos (achar, ler/mudar propriedades, distância, contar), IA (*andar até*, *virar para*),
-  funções (*definir* / *chamar*). 131 blocos ao todo, em 20 categorias.
+  funções (*definir* / *chamar*). 144 blocos ao todo, em 21 categorias (eram 131 em 20 antes das listas e das armas).
 - *Esperar* guarda a continuação com os **uid** dos objetos (sobrevive a objetos criados/removidos); trocar de fase
   descarta esperas e "só uma vez". Laço sem fim: o evento para e o depurador mostra o aviso.
 - Roda igual no editor, no APK exportado e na Web (mesmo núcleo).
@@ -208,11 +208,11 @@ regra **e** bloco automaticamente.
 | Interface por toque, ícones, modo simples, tour, salvamento automático, desfazer | ✅ (já existia) |
 | Histórico / backups | ✅ desfazer no editor e no Blueprint; **versões automáticas** novas; cópia .zip manual |
 | 2D, 2,5D, 3D (blocos, modelos .glb, relevo, luz, sombras, física) | ✅ (já existia) |
-| FPS: andar, pular, **correr** (novo), olhar, colisão, armas (atirador), inimigos que perseguem e atiram, HUD, toque | ✅ — sem munição/recarga nem troca de armas |
-| Blueprint: eventos, condições, variáveis, funções, matemática, todos os blocos das regras, toque, zoom, duplicar, apagar, exemplos, erros, integrado ao jogo | ✅ |
+| FPS: andar, pular, **correr**, olhar, colisão, armas, **munição, recarga e troca de arma**, inimigos que perseguem e atiram, HUD, toque | ✅ |
+| Blueprint: eventos, condições, variáveis (globais, do objeto e **locais**), **listas**, funções, matemática, todos os blocos das regras, toque, zoom, duplicar, apagar, exemplos, erros, integrado ao jogo | ✅ |
 | Assistente: frase → fase, terreno, luz, inimigos, câmera; **gera blueprint**; **conserta blueprints** | ✅ — não acrescenta fase a um jogo existente nem gera comportamentos novos de NPC por frase |
 | Otimização pelo aparelho (memória, núcleos, GPU, resolução, temperatura) | ✅ |
-| Carregamento assíncrono | ❌ não feito (seção 5) |
+| Carregamento assíncrono | ✅ imagens e modelos em segundo plano, barra de carregamento (seção 13) |
 | Exportar APK/AAB/Web, importar modelos, abrir projetos antigos | ✅ |
 | Testes em celulares diferentes | ❌ sem aparelho nem emulador neste ambiente |
 
@@ -235,6 +235,47 @@ regra **e** bloco automaticamente.
 tentei simular com Robolectric, mas a rede deste ambiente bloqueia o download), o botão 🏃 na tela e a tela de versões
 anteriores.
 
-**Limitações conhecidas**: sem carregamento assíncrono; sem munição/recarga/troca de armas no FPS; o Blueprint não tem
-variáveis locais tipadas nem listas; o assistente cria jogos novos mas não edita os existentes; versões automáticas
-guardam só o `project.json`.
+**Limitações conhecidas** (desta rodada; as três primeiras foram resolvidas na seção 13): sem carregamento
+assíncrono; sem munição/recarga/troca de armas no FPS; o Blueprint não tem variáveis locais nem listas; o assistente
+cria jogos novos mas não edita os existentes; versões automáticas guardam só o `project.json`.
+
+## 13. Rodada seguinte: armas do FPS, listas e variáveis locais, carregamento em segundo plano
+
+**Armas (FPS)** — o comportamento *Atirar projéteis* ganhou: nome da arma, *balas no pente* (0 = sem fim),
+*reserva* (-1 = sem fim), *tempo de recarga*, *automática* (atira segurando), *botão de recarregar*, *botão de trocar*
+e *começa com esta arma*. Várias armas = o mesmo comportamento mais de uma vez no tipo (sem sistema novo).
+- O pente vazio recarrega sozinho; o botão recarrega antes; sem reserva aparece "Sem munição!".
+- Trocar passa para a próxima arma que o jogador tem (a arma nova demora 0,25 s para atirar).
+- Ações novas **Dar munição** e **Dar arma**; condição nova **Munição da arma** (pente, reserva ou total). Como todo
+  item do catálogo, viram regra **e** bloco de Blueprint automaticamente.
+- A munição do jogador fica no estado do jogo: passa para a próxima fase, volta à da entrada ao recomeçar a fase e
+  entra no progresso salvo. Inimigos com pente também recarregam.
+- HUD: arma e "pente / reserva" com barra de recarga (Android, no alto à direita; Web, na linha do HUD).
+  Teclado: **R** recarrega, **Q** troca (Android e Web).
+- O modelo FPS vem com **Pistola de energia** (12 / 48) e **Rajada** (automática, 30 / 60), botões 🔄 e 🔁 e caixas
+  de munição ao lado das moedas. O tiro em primeira pessoa nasce um pouco à frente (não cobre mais a tela).
+
+**Blueprint: variáveis locais e listas** — pino novo **qualquer** (cinza), que liga em número, texto, sim/não e objeto.
+- *Ler / Mudar variável local*: vale só durante aquela execução do evento (cada função tem as suas); continua depois
+  de *Esperar*.
+- Listas (📋): *adicionar, trocar item, tirar item (pela posição ou pelo valor), esvaziar, item, tamanho, procurar,
+  para cada item*. Posição 0 = primeiro, -1 = último. Lista **global** fica entre fases e no progresso salvo; lista
+  **local** some no fim da execução.
+- Objetos agora são guardados pelo **uid** (e não pela posição na lista de objetos): um objeto guardado numa lista
+  continua certo mesmo se outros forem criados ou removidos; o que morreu é pulado.
+- Conferência: nome vazio de lista/variável é erro; ler variável local que nenhum bloco guarda e lista local que
+  nunca recebe itens são avisos. Exemplo novo: **Ataque marcado (lista)**. 144 blocos em 21 categorias.
+
+**Carregamento em segundo plano** — `engine/src/render/AssetLoader` (uma thread; na Web, por quadro com limite de
+tempo). `loadModel` passou a ler o arquivo sem segurar a trava (duas threads pedindo o mesmo modelo: uma lê, a outra
+espera; testado com ThreadSanitizer). O GLRenderer pega a imagem pronta (`takeImage`) e só envia à GPU; o que não foi
+pré-carregado continua sendo lido na hora, como antes. Limite de 192 MB de imagens esperando a GPU.
+
+**Testado**: armas (pente, recarga sozinha e no botão, sem munição, troca, dar arma/munição, condição, entre fases,
+recomeçar, progresso salvo, modelo FPS), listas e locais (globais e locais, objetos que morrem no meio, funções,
+esperar, salvar, avisos, conserto), o exemplo novo jogando, o carregador (com e sem thread, várias threads, arquivo
+faltando) e o fluxo do jogo pelo `EngineApi` com OpenGL de verdade (EGL). Na Web (Chromium): tiros 12→9, R recarrega
+para 12/45, Q troca, segurar X esvazia a Rajada. Projeto de exemplo: `projetos/fps-armas`.
+
+**Não testado** (precisa do aparelho): os botões 🔄/🔁 e o HUD de munição no tablet, a barra de carregamento num
+projeto grande de verdade.

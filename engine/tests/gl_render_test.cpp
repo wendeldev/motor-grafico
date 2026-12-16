@@ -5,15 +5,19 @@
 #include <GLES2/gl2.h>
 
 #include <chrono>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
+#include "api/EngineApi.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
 #include "editor/Editor.h"
+#include "render/AssetLoader.h"
 #include "render/GLRenderer.h"
+#include "render/Model3D.h"
 #include "render/Scene3D.h"
 #include "render/Image.h"
 #include "render/SceneRenderer.h"
@@ -1245,6 +1249,53 @@ int main(int argc, char** argv) {
         okp = grayOk && bloomOk && raysOk && lightOk && userOk && badOk && ok3d && shadowOk && fxOk && blocksOk && glGetError() == GL_NO_ERROR;
         std::printf("%s Efeitos de tela, luzes 2D e shader do usuário\n", okp ? "[ok]   " : "[FALHA]");
         ok = ok && okp;
+    }
+    // Jogo de verdade pelo EngineApi (como no aparelho): ao começar, a fase é carregada em segundo plano
+    // (AssetLoader) com a barra na tela; o jogo só anda depois, e as imagens vêm prontas da thread.
+    {
+        clearModelCache();
+        AssetLoader& al = AssetLoader::get();
+        al.clear();
+        al.setThreaded(true);
+        int img0 = al.loadedImages(), mdl0 = al.loadedModels();
+        EngineApi& api = EngineApi::get();
+        bool oka = api.openProject(dir).empty() && api.surfaceCreated().empty();
+        api.surfaceChanged(W, H, 1);
+        Json scenes = Json::parse(api.getProject()).get("scenes");
+        std::string s3d;
+        for (auto& sc : scenes.items()) if (s3d.empty() && sc.getStr("projection") == "3d") s3d = sc.getStr("id");
+        oka = oka && api.startPlay(s3d).empty();
+        api.drawFrame();
+        Json p1 = Json::parse(api.pollGame());
+        bool hasKey = p1.has("loading");
+        int frames = 0;
+        bool sawBar = false;
+        double timeWhileLoading = -1;
+        auto t0 = std::chrono::steady_clock::now();
+        while (al.busy() && std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < 60) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));   // ~60 quadros por segundo
+            api.drawFrame();
+            ++frames;
+            double ld = Json::parse(api.pollGame()).getNum("loading", -1);
+            if (ld >= 0) sawBar = true;
+            if (al.busy() && api.editor().play()) timeWhileLoading = std::max(timeWhileLoading, (double)api.editor().play()->time);
+        }
+        for (int i = 0; i < 30; ++i) api.drawFrame();
+        Json p2 = Json::parse(api.pollGame());
+        std::vector<uint8_t> img((size_t)W * H * 4);
+        glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, img.data());
+        writePng(out + "/screenshot_carregado.png", W, H, img.data());
+        long sum = 0;
+        for (size_t i = 0; i < img.size(); i += 4 * 97) sum += img[i] + img[i + 1] + img[i + 2];
+        int di = al.loadedImages() - img0, dm = al.loadedModels() - mdl0;
+        // Enquanto carregava o jogo não andou (o tempo da fase continuou 0).
+        oka = oka && hasKey && (frames < 20 || sawBar) && timeWhileLoading <= 0.001 && p2.getNum("loading") < 0 && di > 0 && dm > 0 && sum > 1000 && glGetError() == GL_NO_ERROR;
+        std::printf("carregamento: %d imagens e %d modelos em segundo plano, %d quadros com a barra (barra vista: %d, "
+                    "tempo do jogo enquanto carregava: %.3f, depois: %.2f, brilho %ld)\n", di, dm, frames, (int)sawBar,
+                    timeWhileLoading, api.editor().play() ? api.editor().play()->time : -1.0, sum);
+        std::printf("%s Carregamento em segundo plano no jogo (EngineApi)\n", oka ? "[ok]   " : "[FALHA]");
+        api.stopPlay();
+        ok = ok && oka;
     }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);

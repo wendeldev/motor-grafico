@@ -175,10 +175,21 @@ Json buildCatalog() {
                   pBool("destroyOnHit", "Some ao acertar", true),
                   pBool("destroyOnWall", "Some ao bater em parede", true)}));
     b.push(entry("shooter", "Atirar projéteis", "pronto",
-                 "Jogador: atira ao apertar o botão escolhido. Inimigo: atira sozinho quando o alvo está no alcance.",
-                 {pRef("projectile", "Objeto projétil", "type"),
+                 "Jogador: atira ao apertar o botão escolhido. Inimigo: atira sozinho quando o alvo está no alcance. "
+                 "Arma com munição: pente > 0 (recarrega sozinha quando acaba, ou no botão de recarregar). "
+                 "Várias armas: adicione este comportamento mais de uma vez (cada uma com seu nome); "
+                 "o botão de trocar passa para a próxima arma que o jogador tem.",
+                 {pText("weapon", "Nome da arma", ""),
+                  pRef("projectile", "Objeto projétil", "type"),
                   pRef("input", "Botão (jogador)", "input", "action1"),
                   pNum("cooldown", "Intervalo entre tiros (s)", 0.5, 0.05, 30, 0.05),
+                  pBool("automatic", "Automática (atira segurando o botão)", false),
+                  pNum("magazine", "Balas no pente (0 = sem fim)", 0, 0, 999, 1),
+                  pNum("reserve", "Balas de reserva (-1 = sem fim)", -1, -1, 9999, 1),
+                  pNum("reloadTime", "Tempo de recarga (s)", 1.2, 0, 10, 0.1),
+                  pRef("reloadInput", "Botão de recarregar", "input", "action1"),
+                  pRef("switchInput", "Botão de trocar de arma", "input", "skill6"),
+                  pBool("owned", "Começa com esta arma", true),
                   pNum("offsetY", "Altura do tiro (acima dos pés)", 14, -500, 500, 2),
                   pNum("range", "Alcance para inimigo atirar", 240, 0, 5000, 10)}));
     b.push(entry("movingPlatform", "Plataforma móvel", "pronto",
@@ -301,6 +312,10 @@ Json buildCatalog() {
                  {pRef("object", "Tipo de objeto", "type"), pOp(), pNum("value", "Quantidade", 0, 0, 1e6, 1)}));
     k.push(entry("health", "Vida do objeto", "pronto", "",
                  {pTarget(), pOp(), pNum("value", "Vida", 1, 0, 1e6, 1)}));
+    k.push(entry("ammo", "Munição da arma", "pronto", "Balas no pente, na reserva ou no total (sem fim conta como 9999).",
+                 {pTarget("target", "Objeto", "player"), pText("weapon", "Arma (vazio = a da mão)", ""),
+                  pChoice("what", "Contar", {{"total", "pente + reserva"}, {"mag", "pente"}, {"reserve", "reserva"}}, "total"),
+                  pOp(), pNum("value", "Balas", 1, 0, 1e6, 1)}));
     k.push(entry("inGroup", "Objeto é do grupo", "pronto", "Ex.: o outro objeto é do grupo \"inimigos\".",
                  {pTarget("target", "Objeto", "other"), pText("group", "Grupo", "inimigos")}));
     k.push(entry("raycast", "Raio de visão / sensor", "pronto",
@@ -344,6 +359,14 @@ Json buildCatalog() {
     a.push(entry("destroy", "Remover objeto", "pronto", "", {pTarget()}));
     a.push(entry("damage", "Causar dano", "pronto", "", {pTarget(), pNum("amount", "Dano", 1, 0, 1e6, 1)}));
     a.push(entry("heal", "Curar", "pronto", "", {pTarget(), pNum("amount", "Vida", 1, 0, 1e6, 1)}));
+    a.push(entry("addAmmo", "Dar munição", "pronto",
+                 "Soma balas na reserva da arma (nome vazio = a arma na mão). Ex.: o jogador pega uma caixa de munição.",
+                 {pTarget("target", "Quem recebe", "player"), pText("weapon", "Arma (vazio = a da mão)", ""),
+                  pNum("amount", "Balas", 30, 0, 1e6, 1)}));
+    a.push(entry("giveWeapon", "Dar arma", "pronto",
+                 "O jogador passa a ter a arma (comportamento \"Atirar\" com esse nome, marcado para não começar com ela).",
+                 {pTarget("target", "Quem recebe", "player"), pText("weapon", "Arma", ""),
+                  pBool("select", "Já pegar na mão", true)}));
     a.push(entry("setGlobal", "Definir variável global", "pronto", "",
                  {pText("name", "Variável", "pontos"), pNum("value", "Valor", 0, -1e9, 1e9, 1)}));
     a.push(entry("addGlobal", "Somar na variável global", "pronto", "",

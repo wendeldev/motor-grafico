@@ -27,6 +27,7 @@ set(MG_CORE_SOURCES
     src/game/Loot.cpp
     src/game/Physics.cpp
     src/render/Image.cpp
+    src/render/AssetLoader.cpp
     src/render/SceneRenderer.cpp
     src/render/Scene3D.cpp
     src/render/Model3D.cpp
@@ -70,6 +71,11 @@ list(APPEND MG_CORE_SOURCES ${MG_LUA_SOURCES})
 
 add_library(mgcore STATIC ${MG_CORE_SOURCES})
 target_include_directories(mgcore PUBLIC src third_party)
+if(NOT EMSCRIPTEN)
+    # Carregamento em segundo plano (AssetLoader) usa uma thread.
+    find_package(Threads REQUIRED)
+    target_link_libraries(mgcore PUBLIC Threads::Threads)
+endif()
 if(NOT MSVC)
     target_compile_options(mgcore PRIVATE -Wall -Wextra -Wno-unused-parameter)
     set_source_files_properties(third_party/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")

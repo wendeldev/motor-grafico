@@ -69,6 +69,12 @@ private:
     int w_ = 1, h_ = 1;
     float density_ = 1;
     bool hasLast_ = false;
+    // Carregamento em segundo plano da fase (AssetLoader): o jogo espera, mostrando a barra, até as imagens e
+    // modelos da fase estarem prontos.
+    int loadSerial_ = -1;
+    bool loading_ = false;
+    float loadingT_ = 0, loadingShown_ = 0;
+    bool loadingFrame(float dt);
     std::chrono::steady_clock::time_point last_;
     std::string savePath_;
     // Desempenho (média móvel): intervalo entre quadros e tempo gasto montando + desenhando.

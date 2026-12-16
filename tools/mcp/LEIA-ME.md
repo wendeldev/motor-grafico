@@ -33,7 +33,7 @@ Requisitos: cmake e g++ (não precisa de OpenGL).
 |---|---|
 | `listar_projetos`, `criar_projeto`, `resumo` | ver e criar projetos (vazio, com arte de exemplo, o exemplo completo ou os modelos `plataforma`, `visto_de_cima`, `3d`, `fps`) |
 | `assistente` | uma frase em português vira um jogo pronto (o mesmo assistente do app: estilo, lugar, inimigos, hora, extras) |
-| `blueprint` | lógica com blocos ligados: `acao` = `blocos` (catálogo por categoria), `listar` (com problemas e exemplos), `ver`, `salvar`, `exemplo`, `consertar`, `apagar` |
+| `blueprint` | lógica com blocos ligados: `acao` = `blocos` (catálogo por categoria), `listar` (com problemas e exemplos), `ver`, `salvar`, `exemplo`, `consertar`, `apagar`. Inclui variáveis locais (`getLocal`/`setLocal`) e listas (`listAdd`, `listGet`, `forEachList`...; `scope` global ou local; pino `any`) |
 | `ler`, `alterar` | ler e mudar qualquer parte do `project.json` por caminho (`objectTypes/Herói/behaviors/0`) — tudo ou nada |
 | `ver_mapa`, `pintar` | tiles como texto (legenda caractere → tile) e pintura por linhas ou retângulos |
 | `colocar_objetos`, `remover_objetos` | objetos por coluna/linha (pés na base da célula) ou pixels |

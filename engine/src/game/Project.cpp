@@ -549,9 +549,17 @@ static void makeFirstPerson(Json& p) {
             t["name"] = "Herói (primeira pessoa)";
             Json bs = Json::array();
             for (auto& b : t["behaviors"].items()) if (b.getStr("type") != "meleeAttack") bs.push(b);
+            // Duas armas: a pistola (pente de 12) e a rajada (pente de 30, tiro rápido). 🔄 recarrega, 🔁 troca.
             Json sh = behavior("shooter");
+            sh["weapon"] = "Pistola de energia";
             sh["projectile"] = shot; sh["input"] = "attack"; sh["cooldown"] = 0.25;
+            sh["magazine"] = 12; sh["reserve"] = 48; sh["reloadTime"] = 1.0;
+            sh["reloadInput"] = "action1"; sh["switchInput"] = "skill6";
             bs.push(sh);
+            Json sh2 = sh;
+            sh2["weapon"] = "Rajada";
+            sh2["cooldown"] = 0.09; sh2["automatic"] = true; sh2["magazine"] = 30; sh2["reserve"] = 60; sh2["reloadTime"] = 1.6;
+            bs.push(sh2);
             for (auto& b : bs.items())   // correr segurando 🏃
                 if (b.getStr("type") == "topdown") { b["runSpeed"] = 1.7; b["runInput"] = "action2"; }
             t["behaviors"] = bs;
@@ -563,6 +571,25 @@ static void makeFirstPerson(Json& p) {
         if (b.getStr("action") == "action2") { b["label"] = "🏃"; runBtn = true; }
     }
     if (!runBtn) p["touchControls"].push(touchButton("🏃", "action2", 0.77, 0.62, 0.07));
+    p["touchControls"].push(touchButton("🔄", "action1", 0.64, 0.86, 0.06));
+    p["touchControls"].push(touchButton("🔁", "skill6", 0.90, 0.58, 0.06));
+    // Caixas de munição: uma ao lado de cada moeda flutuante (pegar soma 24 balas na arma da mão).
+    std::string box = addPresetType(p, "collectible", "Caixa de munição", coinSheet, 0);
+    for (auto& t : p["objectTypes"].items())
+        if (t.getStr("id") == box) { t["w"] = 14; t["h"] = 14; t["effect"] = "hologram"; }
+    std::string gem;
+    for (auto& t : p["objectTypes"].items())
+        if (t.getStr("name") == "Moeda flutuante") gem = t.getStr("id");
+    for (auto& sc : p["scenes"].items()) {
+        std::vector<std::pair<std::string, std::pair<double, double>>> at;
+        for (auto& in : sc["instances"].items())
+            if (!gem.empty() && in.getStr("type") == gem) at.push_back({in.getStr("layer"), {in.getNum("x"), in.getNum("y")}});
+        for (auto& a : at) addInstance(sc, box, a.first, a.second.first, a.second.second + 20);
+    }
+    Json r = rule(p, "Pegar munição", block("collision", {{"a", hero}, {"b", box}}), {},
+                  {block("addAmmo", {{"target", "player"}, {"weapon", ""}, {"amount", 24}}),
+                   block("destroy", {{"target", "other"}})});
+    p["events"].push(r);
 }
 
 bool createTemplateProject(const std::string& dir, const std::string& kind, const std::string& name, std::string& err) {
