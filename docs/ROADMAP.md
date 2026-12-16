@@ -404,3 +404,54 @@ Falta medir no tablet (contador de FPS) e preparar o AAB com chave de upload par
 
 Falta testar no tablet: aparência das telas novas, desempenho dos efeitos de tela em GPUs fracas e o tocador de vídeo.
 
+
+## Etapa 9 — simplificação, primeira pessoa, assistente e qualidade pelo aparelho ✅
+
+Detalhes, decisões e limitações em [`docs/AUDITORIA.md`](AUDITORIA.md).
+
+- **Primeira pessoa (FPS)**: câmera nos olhos, arrastar/mouse/analógico direito para olhar, mira, tiro na direção da
+  mira, inimigos atiradores mirando em 3D; modelo **3D · Tiro em primeira pessoa**; ação *Câmera 3D* troca o modo.
+- **Assistente** (✨ Descrever o jogo): frase em português → jogo pronto, sem internet; 2D, 2,5D, 3D e FPS; seis
+  lugares, seis inimigos, dia/pôr do sol/noite, neblina, água, baú, tamanho e dificuldade.
+- **Novo jogo por modalidade**: 2D, 2,5D, 3D e 3D em primeira pessoa com rótulos claros.
+- **Qualidade automática começa pelo aparelho** (memória, núcleos, GPU, tela, temperatura) e desce se esquentar.
+- Biblioteca: zumbi, cenário (árvore, pinheiro com neve, cacto, lápide) e blocos 3D de seis lugares.
+
+Falta testar no tablet: arrastar para olhar, analógico direito, leitura de temperatura e a tela do assistente.
+
+
+## Etapa 10 — Blueprint, três modos e versões automáticas ✅
+
+Detalhes, papéis, decisões e limitações em [`docs/AUDITORIA.md`](AUDITORIA.md) (seções 8 a 12).
+
+- **🧩 Blueprint**: lógica com blocos ligados por toque (eventos, fluxo, variáveis, matemática, objetos, IA, funções e
+  todas as ações/condições das regras), com erros marcados, conserto automático, desfazer e exemplos prontos. Roda no
+  mesmo motor das regras (tablet, APK, Web); o assistente gera a lógica da fase como blueprint; ferramenta MCP.
+- **Correr** no FPS e na vista de cima (botão 🏃 / Shift).
+- **Versões anteriores automáticas** do projeto (a cada 10 min, as 15 últimas).
+
+Falta testar no tablet: o editor de blocos por toque (arrastar, ligar, pinça) e o botão 🏃.
+
+## Etapa 11 — Armas do FPS, listas no Blueprint e carregamento em segundo plano ✅
+
+Detalhes em [`docs/AUDITORIA.md`](AUDITORIA.md) (seção 13).
+
+- **Munição, recarga e troca de arma** no FPS (pente, reserva, automática, 🔄/🔁, R/Q, dar arma/munição, HUD).
+- **Blueprint**: variáveis locais e listas (globais e locais, com objetos), pino "qualquer".
+- **Carregamento em segundo plano** de imagens e modelos, com barra de carregamento (Android, APK e Web).
+
+Falta testar no tablet: botões 🔄/🔁, HUD de munição e a barra de carregamento num projeto grande.
+
+## Etapa 12 — Estúdio de Criação (Módulo 16) ✅
+
+Detalhes em [`docs/AUDITORIA.md`](AUDITORIA.md) (seção 14).
+
+- Texto (e cores de uma imagem de referência) → **ficha** editável → modelo 3D com **esqueleto e 10 animações** ou
+  **spritesheet 2D** (1, 4 ou 8 direções, quadros do mesmo tamanho, fundo transparente, pés alinhados).
+- ~50 tipos: humanoides, quadrúpedes, aranha, slime, voadores, armas, armaduras, árvores, construções e objetos.
+- **Auto-rig** de modelos importados; **exportar** GLB/glTF/OBJ/PNG; **importar** no jogo como tipo pronto; versões.
+- Nuvem opcional (ex.: Tripo AI) com chave do usuário, custo antes, confirmação, limites e provedores trocáveis por
+  arquivo.
+
+Falta testar no tablet: a tela do Estúdio (toque, girar arrastando, animações) e a nuvem com uma conta real.
+

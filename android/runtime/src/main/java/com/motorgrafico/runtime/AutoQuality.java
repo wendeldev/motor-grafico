@@ -48,12 +48,25 @@ public final class AutoQuality {
             if (lastWasRaise && sinceRaise < FAIL_WINDOW) maxAllowed = level - 1;
             return change(level - 1, false);
         }
-        if (high >= RAISE_AFTER && level < maxAllowed && sinceChange >= COOLDOWN) {
+        if (high >= RAISE_AFTER && level < maxAllowed && level < thermalMax && sinceChange >= COOLDOWN) {
             sinceRaise = 0;
             return change(level + 1, true);
         }
         return -1;
     }
+
+    /**
+     * Limite de cima vindo de fora (aparelho esquentou: {@link DeviceTier#thermalCap}). Desce na hora se estiver acima.
+     * Retorna o novo nível se mudou, ou -1. Chamar de novo com HIGH quando esfriar tira o limite.
+     */
+    public int cap(int max) {
+        max = Math.max(LOW, Math.min(HIGH, max));
+        thermalMax = max;
+        if (level > max) return change(max, false);
+        return -1;
+    }
+
+    private int thermalMax = HIGH;
 
     private int change(int to, boolean raise) {
         level = to;

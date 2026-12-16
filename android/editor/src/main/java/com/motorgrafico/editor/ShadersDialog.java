@@ -87,6 +87,25 @@ public class ShadersDialog extends EditDialog {
                 });
             }
         }));
+        into.addView(Ui.button(ctx, "🧱 + Montar com blocos (sem código)", new Runnable() {
+            @Override
+            public void run() {
+                JSONObject sh = new JSONObject();
+                Proj.put(sh, "id", Proj.nextId(project, "shader"));
+                Proj.put(sh, "name", "Shader de blocos");
+                JSONArray blocks = new JSONArray();
+                JSONObject b = new JSONObject();
+                Proj.put(b, "kind", "wave");
+                Proj.put(b, "value", 1.0);
+                Proj.put(b, "on", true);
+                blocks.put(b);
+                Proj.put(sh, "blocks", blocks);
+                Proj.put(sh, "code", generate(blocks));
+                items().put(sh);
+                refresh();
+                select(items().length() - 1);
+            }
+        }));
         into.addView(Ui.button(ctx, "+ Em branco", new Runnable() {
             @Override
             public void run() {
@@ -114,6 +133,10 @@ public class ShadersDialog extends EditDialog {
                 refreshLabels();
             }
         }));
+        if (item.optJSONArray("blocks") != null) {
+            buildBlocks(item, index, into);
+            return;
+        }
         into.addView(Ui.hint(ctx, HELP));
         EditText code = new EditText(ctx);
         code.setText(item.optString("code"));
@@ -133,6 +156,108 @@ public class ShadersDialog extends EditDialog {
         });
         into.addView(code, new LinearLayout.LayoutParams(-1, -2));
         into.addView(Ui.hint(ctx, "Para usar: Efeitos de tela → escolha a fase → Shader de tela. Ou a regra \"Shader de tela\"."));
+        addDeleteButton(into, "shader");
+    }
+
+    static String generate(JSONArray blocks) {
+        java.util.List<ShaderBlocks.Block> l = new java.util.ArrayList<>();
+        for (int i = 0; blocks != null && i < blocks.length(); i++) {
+            JSONObject b = blocks.optJSONObject(i);
+            Object[] def = ShaderBlocks.kind(b.optString("kind"));
+            if (def == null) continue;
+            l.add(new ShaderBlocks.Block(b.optString("kind"), b.optDouble("value", (Double) def[6]), b.optString("color", "#6699ff"),
+                    b.optBoolean("on", true)));
+        }
+        return ShaderBlocks.generate(l);
+    }
+
+    /** Editor por blocos: cada bloco é um passo; a ordem importa; o código é refeito a cada mudança. */
+    private void buildBlocks(final JSONObject item, final int index, LinearLayout into) {
+        final JSONArray blocks = item.optJSONArray("blocks");
+        final Runnable regen = new Runnable() {
+            @Override
+            public void run() {
+                Proj.put(item, "code", generate(blocks));
+            }
+        };
+        into.addView(Ui.hint(ctx, "Cada bloco muda a imagem do jogo, de cima para baixo. Teste com ▶ Jogar (escolha o shader em "
+                + "Efeitos de tela → fase → Shader de tela)."));
+        for (int i = 0; i < blocks.length(); i++) {
+            final JSONObject b = blocks.optJSONObject(i);
+            final int bi = i;
+            final Object[] def = ShaderBlocks.kind(b.optString("kind"));
+            if (def == null) continue;
+            LinearLayout head = Ui.hbox(ctx);
+            head.addView(Ui.check(ctx, (i + 1) + ". " + def[1], b.optBoolean("on", true), new Ui.Callback<Boolean>() {
+                @Override
+                public void on(Boolean v) {
+                    Proj.put(b, "on", v);
+                    regen.run();
+                }
+            }), Ui.weight(1));
+            head.addView(Ui.button(ctx, "▲", new Runnable() {
+                @Override
+                public void run() {
+                    Proj.move(blocks, bi, bi - 1);
+                    regen.run();
+                    select(index);
+                }
+            }));
+            head.addView(Ui.button(ctx, "✕", new Runnable() {
+                @Override
+                public void run() {
+                    Proj.removeAt(blocks, bi);
+                    regen.run();
+                    select(index);
+                }
+            }));
+            into.addView(head);
+            into.addView(Ui.stepper(ctx, (String) def[2], b.optDouble("value", (Double) def[6]), (Double) def[3], (Double) def[4],
+                    (Double) def[5], new Ui.Callback<Double>() {
+                        @Override
+                        public void on(Double v) {
+                            Proj.put(b, "value", v);
+                            regen.run();
+                        }
+                    }));
+            if ("tint".equals(b.optString("kind")))
+                into.addView(Ui.choice(ctx, "Cor", java.util.Arrays.asList("#6699ff", "#ff6644", "#66ff88", "#ffcc44", "#cc66ff"),
+                        java.util.Arrays.asList("Azul", "Vermelho", "Verde", "Dourado", "Roxo"), b.optString("color", "#6699ff"),
+                        new Ui.Callback<String>() {
+                            @Override
+                            public void on(String v) {
+                                Proj.put(b, "color", v);
+                                regen.run();
+                            }
+                        }));
+        }
+        into.addView(Ui.button(ctx, "+ Bloco…", new Runnable() {
+            @Override
+            public void run() {
+                java.util.List<String> names = new java.util.ArrayList<>();
+                for (Object[] k : ShaderBlocks.KINDS) names.add((String) k[1]);
+                Ui.pick(ctx, "Bloco", names, null, new Ui.Callback<Integer>() {
+                    @Override
+                    public void on(Integer k) {
+                        JSONObject b = new JSONObject();
+                        Proj.put(b, "kind", ShaderBlocks.KINDS[k][0]);
+                        Proj.put(b, "value", ShaderBlocks.KINDS[k][6]);
+                        Proj.put(b, "on", true);
+                        blocks.put(b);
+                        regen.run();
+                        select(index);
+                    }
+                });
+            }
+        }));
+        into.addView(Ui.button(ctx, "Transformar em código (para editar à mão)", new Runnable() {
+            @Override
+            public void run() {
+                regen.run();
+                item.remove("blocks");
+                select(index);
+            }
+        }));
         addDeleteButton(into, "shader");
     }
 }

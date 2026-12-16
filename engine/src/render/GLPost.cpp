@@ -23,8 +23,9 @@ const char* kFSUber =
     "varying vec2 v_uv;\n"
     "uniform sampler2D u_scene, u_bloom, u_light;\n"
     "uniform vec2 u_res;\n"
-    "uniform float u_time, u_bloomK, u_vignette, u_bright, u_contrast, u_sat, u_pixel, u_crt, u_aberr, u_gray, u_sepia, u_wave, u_useLight;\n"
-    "uniform vec3 u_tint;\n"
+    "uniform float u_time, u_bloomK, u_vignette, u_bright, u_contrast, u_sat, u_pixel, u_crt, u_aberr, u_gray, u_sepia, u_wave, u_useLight, u_rays;\n"
+    "uniform vec3 u_tint, u_sunCol;\n"
+    "uniform vec2 u_sun;\n"
     "vec3 samp(vec2 uv) {\n"
     "  if (u_aberr > 0.0) {\n"
     "    vec2 d = (uv - 0.5) * u_aberr * 0.012;\n"
@@ -48,6 +49,22 @@ const char* kFSUber =
     "  vec3 c = samp(uv);\n"
     "  if (u_useLight > 0.0) c *= texture2D(u_light, uv).rgb * 2.0;\n"
     "  c += texture2D(u_bloom, uv).rgb * u_bloomK;\n"
+    // Raios de sol: caminha do pixel até o sol somando o que é bem claro (céu perto do sol); o que fica na frente
+    // (montanhas, árvores) interrompe a soma e forma os "feixes".
+    "  if (u_rays > 0.0) {\n"
+    "    vec2 d = (u_sun - uv) / 24.0;\n"
+    "    vec2 p = uv;\n"
+    "    float decay = 1.0;\n"
+    "    vec3 acc = vec3(0.0);\n"
+    "    for (int i = 0; i < 24; i++) {\n"
+    "      p += d;\n"
+    "      vec3 s = texture2D(u_scene, clamp(p, 0.0, 1.0)).rgb;\n"
+    "      acc += s * max(dot(s, vec3(0.333)) - 0.68, 0.0) * 3.0 * decay;\n"
+    "      decay *= 0.95;\n"
+    "    }\n"
+    "    float near = 1.0 - smoothstep(0.0, 1.2, distance(uv, u_sun));\n"
+    "    c += acc / 24.0 * u_rays * 3.0 * u_sunCol * (0.4 + 0.6 * near);\n"
+    "  }\n"
     "  c = (c - 0.5) * u_contrast + 0.5 + u_bright;\n"
     "  float l = dot(c, vec3(0.299, 0.587, 0.114));\n"
     "  c = mix(vec3(l), c, u_sat);\n"
@@ -181,10 +198,10 @@ void GLPost::reset() {
     shaderError_.clear();
 }
 
-bool GLPost::ensure(Target& t, int w, int h, bool depth) {
+bool GLPost::ensure(Target& t, int w, int h, bool depth, bool stencil) {
     w = std::max(1, w);
     h = std::max(1, h);
-    if (t.fbo && t.w == w && t.h == h) return true;
+    if (t.fbo && t.w == w && t.h == h && (!stencil || t.stencil)) return true;
     if (!t.fbo) {
         glGenFramebuffers(1, &t.fbo);
         glGenTextures(1, &t.tex);
@@ -202,6 +219,12 @@ bool GLPost::ensure(Target& t, int w, int h, bool depth) {
         glBindRenderbuffer(GL_RENDERBUFFER, t.depth);
         glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, w, h);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, t.depth);
+    }
+    if (stencil) {   // sombras das luzes 2D: marca as áreas atrás das paredes
+        if (!t.stencil) glGenRenderbuffers(1, &t.stencil);
+        glBindRenderbuffer(GL_RENDERBUFFER, t.stencil);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, w, h);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, t.stencil);
     }
     bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)prevFbo_);
@@ -257,6 +280,76 @@ bool GLPost::begin(const PostFx& fx, const Lighting2D* lights, int w, int h) {
     return true;
 }
 
+// Uma luz por vez: as sombras das paredes vão para o stencil (sem cor) e a luz só pinta onde não há sombra.
+void GLPost::drawShadowedLights(const Lighting2D& L, int w, int h) {
+    auto nx = [&](float x) { return x / w * 2 - 1; };
+    auto ny = [&](float y) { return 1 - y / h * 2; };
+    glUseProgram(progLight_);
+    glBindBuffer(GL_ARRAY_BUFFER, lightVbo_);
+    const GLsizei st = 7 * sizeof(float);
+    for (int i = 0; i < 3; ++i) glEnableVertexAttribArray((GLuint)i);
+    glEnable(GL_STENCIL_TEST);
+    std::vector<float> v;
+    for (const Light2D& li : L.lights) {
+        // 1) Sombras desta luz no stencil.
+        glClear(GL_STENCIL_BUFFER_BIT);
+        glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+        glStencilFunc(GL_ALWAYS, 1, 0xFF);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+        glDisable(GL_BLEND);
+        v.clear();
+        const float far = li.radius * 4 + 2000;
+        for (const Rect& r : L.occluders) {
+            if (r.right() < li.x - li.radius || r.x > li.x + li.radius || r.bottom() < li.y - li.radius || r.y > li.y + li.radius) continue;
+            if (r.contains(li.x, li.y)) continue;   // luz dentro da parede: não faz sombra
+            const float cx[4] = {r.x, r.right(), r.right(), r.x}, cy[4] = {r.y, r.y, r.bottom(), r.bottom()};
+            const float nxv[4] = {0, 1, 0, -1}, nyv[4] = {-1, 0, 1, 0};   // normal de cada aresta (cima, direita, baixo, esquerda)
+            for (int e = 0; e < 4; ++e) {
+                float ax = cx[e], ay = cy[e], bx = cx[(e + 1) % 4], by = cy[(e + 1) % 4];
+                float mx = (ax + bx) * 0.5f - li.x, my = (ay + by) * 0.5f - li.y;
+                if (mx * nxv[e] + my * nyv[e] <= 0) continue;   // aresta virada para a luz: não projeta
+                auto ext = [&](float px, float py, float& ox, float& oy) {
+                    float dx = px - li.x, dy = py - li.y, l = std::sqrt(dx * dx + dy * dy);
+                    if (l < 1e-3f) l = 1e-3f;
+                    ox = px + dx / l * far;
+                    oy = py + dy / l * far;
+                };
+                float a2x, a2y, b2x, b2y;
+                ext(ax, ay, a2x, a2y);
+                ext(bx, by, b2x, b2y);
+                const float q[6][2] = {{ax, ay}, {bx, by}, {b2x, b2y}, {ax, ay}, {b2x, b2y}, {a2x, a2y}};
+                for (auto& p : q) v.insert(v.end(), {nx(p[0]), ny(p[1]), 0, 0, 0, 0, 0});
+            }
+        }
+        if (!v.empty()) {
+            glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(v.size() * sizeof(float)), v.data(), GL_STREAM_DRAW);
+            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, st, nullptr);
+            glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, st, (const void*)(2 * sizeof(float)));
+            glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, st, (const void*)(4 * sizeof(float)));
+            glDrawArrays(GL_TRIANGLES, 0, (GLsizei)(v.size() / 7));
+        }
+        // 2) A luz, só onde o stencil ficou 0.
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glStencilFunc(GL_EQUAL, 0, 0xFF);
+        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE);
+        float x0 = nx(li.x - li.radius), x1 = nx(li.x + li.radius), y0 = ny(li.y - li.radius), y1 = ny(li.y + li.radius);
+        const float c[][4] = {{x0, y0, -1, -1}, {x1, y0, 1, -1}, {x1, y1, 1, 1}, {x0, y0, -1, -1}, {x1, y1, 1, 1}, {x0, y1, -1, 1}};
+        v.clear();
+        for (auto& k : c) v.insert(v.end(), {k[0], k[1], k[2], k[3], li.color.r, li.color.g, li.color.b});
+        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)(v.size() * sizeof(float)), v.data(), GL_STREAM_DRAW);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, st, nullptr);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, st, (const void*)(2 * sizeof(float)));
+        glVertexAttribPointer(2, 3, GL_FLOAT, GL_FALSE, st, (const void*)(4 * sizeof(float)));
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        passes_ += 2;
+    }
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_BLEND);
+    for (int i = 0; i < 3; ++i) glDisableVertexAttribArray((GLuint)i);
+}
+
 void GLPost::end(const PostFx& fx, const Lighting2D* lights, int w, int h) {
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
@@ -265,13 +358,16 @@ void GLPost::end(const PostFx& fx, const Lighting2D* lights, int w, int h) {
     const bool light = lights && lights->enabled;
     const bool bloom = fx.bloom > 0.001f;
     // 1) Mapa de luz 2D (metade da resolução: luz é suave, não precisa de mais).
-    if (light && ensure(light_, w / 2, h / 2, false)) {
+    const bool shadows = light && lights->shadows && !lights->occluders.empty();
+    if (light && ensure(light_, w / 2, h / 2, false, shadows)) {
         glBindFramebuffer(GL_FRAMEBUFFER, light_.fbo);
         glViewport(0, 0, light_.w, light_.h);
         const Color& a = lights->ambient;
         glClearColor(a.r * 0.5f, a.g * 0.5f, a.b * 0.5f, 1);
         glClear(GL_COLOR_BUFFER_BIT);
-        if (!lights->lights.empty()) {
+        if (shadows) {
+            drawShadowedLights(*lights, w, h);
+        } else if (!lights->lights.empty()) {
             std::vector<float> v;
             v.reserve(lights->lights.size() * 6 * 7);
             for (const Light2D& L : lights->lights) {
@@ -342,6 +438,9 @@ void GLPost::end(const PostFx& fx, const Lighting2D* lights, int w, int h) {
     U("u_sepia", fx.sepia);
     U("u_wave", fx.wave);
     U("u_useLight", light ? 1.f : 0.f);
+    U("u_rays", fx.godRays);
+    glUniform2f(glGetUniformLocation(progUber_, "u_sun"), fx.sunX, fx.sunY);
+    glUniform3f(glGetUniformLocation(progUber_, "u_sunCol"), fx.sunColor.r, fx.sunColor.g, fx.sunColor.b);
     glUniform3f(glGetUniformLocation(progUber_, "u_tint"), fx.tint.r, fx.tint.g, fx.tint.b);
     drawFullscreen();
     if (toMid) {

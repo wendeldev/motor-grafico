@@ -8,6 +8,8 @@
 #include <array>
 #include <map>
 #include <mutex>
+#include <condition_variable>
+#include <set>
 #include <sstream>
 
 #include "../core/Json.h"
@@ -26,6 +28,8 @@ std::mutex g_mutex;
 std::map<std::string, std::shared_ptr<const Model3D>> g_cache;
 // Imagens embutidas: "model:<arquivo>#<n>" -> bytes
 std::map<std::string, std::vector<unsigned char>> g_images;
+std::set<std::string> g_loading;              // modelos sendo lidos agora
+std::condition_variable g_loadingCv;
 
 bool readFile(const std::string& path, std::vector<unsigned char>& out) {
     FILE* f = std::fopen(path.c_str(), "rb");
@@ -538,6 +542,7 @@ struct Gltf {
             }
         }
         if (bytes.empty()) return "";
+        std::lock_guard<std::mutex> l(g_mutex);   // o modelo pode estar sendo lido em segundo plano
         g_images[key] = std::move(bytes);
         return key;
     }
@@ -835,19 +840,30 @@ void blendPoses(const std::vector<ModelPart>& a, const std::vector<ModelPart>& b
     }
 }
 
+// Lê o arquivo sem segurar a trava (o carregamento em segundo plano e o jogo podem ler modelos diferentes ao
+// mesmo tempo); quem pede um modelo que já está sendo lido espera ele ficar pronto.
 std::shared_ptr<const Model3D> loadModel(const std::string& path) {
-    std::lock_guard<std::mutex> l(g_mutex);
-    auto it = g_cache.find(path);
-    if (it != g_cache.end()) return it->second;
+    std::unique_lock<std::mutex> l(g_mutex);
+    for (;;) {
+        auto it = g_cache.find(path);
+        if (it != g_cache.end()) return it->second;
+        if (!g_loading.count(path)) break;
+        g_loadingCv.wait(l);
+    }
+    g_loading.insert(path);
+    l.unlock();
     auto m = std::make_shared<Model3D>();
     std::string ext = lower(path.substr(path.find_last_of('.') == std::string::npos ? path.size() : path.find_last_of('.')));
     if (ext == ".obj") loadObj(path, *m);
     else if (ext == ".glb" || ext == ".gltf") loadGltf(path, *m);
     else m->error = "formato não suportado (use .glb, .gltf ou .obj): " + path;
     finish(*m);
+    l.lock();
     static uint64_t serials = 0;
     m->serial = ++serials;
     g_cache[path] = m;
+    g_loading.erase(path);
+    g_loadingCv.notify_all();
     return m;
 }
 

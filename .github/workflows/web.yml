@@ -1,0 +1,49 @@
+# Exporta um jogo para a Web (navegador). Rode em Actions → web → Run workflow.
+# O resultado (artifact "jogo-web") é uma pasta para qualquer site estático: GitHub Pages, itch.io (envie o .zip como
+# "HTML"), Netlify... Abrir o index.html direto do disco não funciona: o navegador precisa de um servidor.
+name: web
+
+on:
+  workflow_dispatch:
+    inputs:
+      projeto:
+        description: 'Nome da pasta em projetos/ (ex.: primeiro-jogo)'
+        required: true
+        default: primeiro-jogo
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir o projeto
+        env:
+          PROJETO: ${{ inputs.projeto }}
+        run: |
+          case "$PROJETO" in *[!A-Za-z0-9._-]*|"") echo "Nome de projeto inválido: $PROJETO"; exit 1;; esac
+          if [ ! -f "projetos/$PROJETO/project.json" ]; then
+            [ -f "projetos/$PROJETO.zip" ] || { echo "Não achei projetos/$PROJETO"; exit 1; }
+            mkdir -p "projetos/$PROJETO" && unzip -q "projetos/$PROJETO.zip" -d "projetos/$PROJETO"
+          fi
+          echo "PROJ_DIR=projetos/$PROJETO" >> "$GITHUB_ENV"
+
+      - name: Instalar Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install latest
+          "$RUNNER_TEMP/emsdk/emsdk" activate latest
+
+      - name: Compilar
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          tools/build_web.sh "$PROJ_DIR" saida-web
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jogo-web
+          path: saida-web
+          if-no-files-found: error

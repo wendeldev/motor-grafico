@@ -6,6 +6,7 @@
 
 #include "../audio/Sfx.h"
 #include "../script/Script.h"
+#include "../game/Pack.h"
 #include "../game/Project.h"
 #include "../render/Model3D.h"
 #include "../render/Scene3D.h"
@@ -1032,7 +1033,7 @@ bool Editor::wants3D() {
 void Editor::buildDrawList3D(DrawList3D& out) {
     if (play_) {
         World& w = *play_;
-        View3D v = makeView3D(w.cam3d.target + w.cam3d.shake, w.cam3d.yaw, w.cam3d.pitch, w.cam3d.distance, w.cam3d.fov, vw_, vh_);
+        View3D v = gameView3D(w, vw_, vh_);
         buildScene3D(w, v, out);
         return;
     }
@@ -1073,10 +1074,10 @@ void Editor::buildDrawList3D(DrawList3D& out) {
             out.quad(-1, true, World::to3D(x - r, y + r, z), World::to3D(x + r, y + r, z), World::to3D(x + r, y - r, z),
                      World::to3D(x - r, y - r, z), 0, 0, 1, 1, pc, Vec3(0, 0, 1), false);
         };
+        for (size_t i = 0; i < pa.ctrl.size(); ++i) mark(pa.ctrl[i].x, pa.ctrl[i].y, i == 0 ? 7.f : 5.f);
         size_t n = pa.points.size();
         for (size_t i = 0; i < n; ++i) {
-            mark(pa.points[i].x, pa.points[i].y, i == 0 ? 7.f : 5.f);
-            if (i + 1 < n || (pa.loop && n > 2)) {
+            if (i + 1 < n || (pa.loop && n > 2 && !pa.curve)) {
                 Vec2 a = pa.points[i], b = pa.points[(i + 1) % n];
                 float len = std::sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
                 for (float s = 8; s < len - 4; s += 10) mark(a.x + (b.x - a.x) * s / len, a.y + (b.y - a.y) * s / len, 1.6f);
@@ -1312,7 +1313,7 @@ Json Editor::command(const Json& c) {
         Json* in = instanceJson(selected_);
         if (in) {
             pushUndo(snapshot());
-            const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type", "rot", "joint"};
+            const char* keys[] = {"x", "y", "z", "flip", "vars", "layer", "type", "rot", "joint", "parent"};
             for (auto k : keys) {
                 if (!c.has(k)) continue;
                 if (c.get(k).isNull()) in->remove(k);   // null = tira (ex.: junta)
@@ -1320,6 +1321,15 @@ Json Editor::command(const Json& c) {
             }
             markChanged();
         } else r["ok"] = false;
+    } else if (cmd == "exportPack") {
+        // Pacote com os tipos escolhidos, o que eles usam e as regras deles (pasta "out"; o app faz o .zip).
+        std::vector<std::string> ids;
+        for (const Json& t : c.get("types").items()) ids.push_back(t.str(""));
+        r = exportPack(proj_, dir_, ids, c.getStr("name"), c.getStr("out"));
+    } else if (cmd == "importPack") {
+        pushUndo(snapshot());
+        r = importPack(proj_, dir_, c.getStr("dir"));
+        if (r.getBool("ok")) markChanged();
     } else if (cmd == "makePrefab") {
         // Junta o objeto selecionado e os que estão perto dele (raio em px) num composto novo, que fica no lugar deles.
         Json* s = sceneJson();

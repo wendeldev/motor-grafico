@@ -6,6 +6,7 @@
 //   - modo Jogar no editor e no app exportado (simulate = true)
 #pragma once
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
 #include <set>
@@ -80,7 +81,8 @@ struct AnimRT {
 };
 
 struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; float stepUp = 0; };
-struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d; };   // pulo/gravidade: só fases 3D
+struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d;   // pulo/gravidade: só fases 3D
+                  float runMult = 1; int runInput = -1; };                       // correr segurando um botão
 enum class AIMode { Patrol, Chase, PatrolChase, Idle, States };
 // Máquina de estados do inimigo: cada estado faz uma coisa (ficar parado, patrulhar, perseguir, fugir, vagar,
 // voltar para casa, seguir o caminho) e tem setas para outros estados com uma condição.
@@ -96,13 +98,22 @@ struct SMState {
 };
 struct EnemyAIP { AIMode mode; float speed, chaseSpeed, chaseRange, gravity; bool turnAtLedges; int targetType; float contactDamage, knockback; bool pathfinding; bool needSight; };
 struct ProjectileP { float speed, gravity, lifetime, damage; int team; bool destroyOnHit, destroyOnWall; };  // team: -1 = do atirador
-struct ShooterP { int projectileType; float cooldown, offsetY, range; int input; };
+// Arma (comportamento "Atira"). Um tipo pode ter várias: o jogador troca entre as que tem.
+// magazine 0 = sem pente (tiros sem fim); reserve -1 = reserva sem fim.
+struct ShooterP {
+    int projectileType = -1; float cooldown = 0.5f, offsetY = 14, range = 240; int input = -1;
+    std::string name, projectileId;
+    int magazine = 0, reserve = -1; float reloadTime = 1.2f; int reloadInput = -1, switchInput = -1; bool owned = true;
+    bool automatic = false;          // atira sem parar enquanto segura o botão
+};
+// Munição de uma arma do jogador guardada entre fases e no progresso salvo.
+struct WeaponSave { int mag = 0, reserve = 0; bool owned = false; };
 struct PlatformP { float dx, dy, speed; };
 // Seguir caminho: modo 0 = dar a volta (do último volta ao primeiro), 1 = ir e voltar, 2 = uma vez (para no fim).
 struct FollowPathP { std::string path; float speed = 60, wait = 0; int mode = 0; };
 // Animação suave (tween): uma propriedade de um objeto indo de um valor a outro em N segundos, com curva.
 struct Tween {
-    enum Prop { X, Y, Z, Look, Rot, Alpha };
+    enum Prop { X, Y, Z, Look, Rot, Alpha, Fx };
     int uid = 0;
     Prop prop = X;
     float from = 0, to = 0, dur = 1, t = 0, delay = 0;
@@ -116,8 +127,10 @@ int easeFromName(const std::string& n);
 
 struct PathRT {
     std::string id, name;
-    std::vector<Vec2> points;
+    std::vector<Vec2> points;      // por onde o objeto passa (curvo: já suavizado)
+    std::vector<Vec2> ctrl;        // pontos que a pessoa colocou (o editor desenha e arrasta estes)
     bool loop = false;             // fechado: o último ponto liga no primeiro (no desenho do editor)
+    bool curve = false;            // curva suave pelos pontos (Catmull-Rom)
 };
 struct LadderP { float climbSpeed; };
 struct HealthP { float max; Team team; float invulnTime; bool destroyOnDeath; };
@@ -244,6 +257,8 @@ struct Particle {
     Color c0, c1;
     bool additive = false, streak = false, weather = false, dieOnGround = false;
     int layer = -1;
+    float bounce = -1, attract = 0;   // quica no chão (-1 = não colide) e atração para o jogador
+    int subPreset = -1;               // ao sumir, solta uma rajada deste efeito (ParticlePreset)
 };
 
 enum class ParticlePreset { Fire, Smoke, Dust, Sparks, Rain, Snow, Custom };
@@ -255,6 +270,8 @@ struct ParticleSpec {
     Color c0{1, 1, 1, 1}, c1{1, 1, 1, 0};
     bool additive = false, streak = false, weather = false, horizontal = false, dieOnGround = false;
     int burst = 12;
+    float bounce = -1, attract = 0;
+    int subPreset = -1;
 };
 ParticleSpec particlePreset(ParticlePreset p);
 
@@ -282,9 +299,16 @@ struct TypeRT {
     // Sons automáticos do tipo (arquivos já resolvidos): ao levar dano, ao morrer, ao atacar e ao ser pego.
     std::string hurtSound, deathSound, attackSound, pickupSound;
     // Corpo físico (caixas que giram, bolas): o motor de física move o objeto (Physics.cpp).
+    std::vector<std::string> groups;   // grupos do tipo (ex.: "inimigos", "coletáveis")
+    bool player2 = false;           // controlado pelo jogador 2 (segundo controle) no modo de 2 jogadores
+    uint32_t colLayer = 1, colMask = 0xFFFFFFFFu;   // camadas de colisão: em qual está e com quais colide
     int skeleton = -1;               // animação por ossos (índice em World::skeletons); -1 = sprite normal
     int skelAnims[16];               // animação do esqueleto por estado (-1 = a de "parado")
     float skelScale = 1;
+    bool flashOnHit = true;          // pisca branco ao levar dano
+    int fxDefault = 0;               // efeito fixo do tipo (ex.: fantasma holograma)
+    float fxDefaultAmount = 1;
+    bool animBySpeed = false;        // animação de andar acompanha a velocidade
     bool physics = false;
     struct PhysP { bool circle = false, fixedRotation = false; float density = 1, friction = 0.5f, bounce = 0.1f, gravity = 1, damping = 0.1f; } phy;
     bool light = false;             // fonte de luz em fases 3D (tocha, lâmpada)
@@ -304,7 +328,8 @@ struct TypeRT {
     bool detail = false;            // 3D: enfeite (grama, flores): some na qualidade baixa, metade na média
     float shadowScale = 1;
     ProjectileP proj{};
-    ShooterP shoot{};
+    ShooterP shoot{};               // primeira arma (atalho)
+    std::vector<ShooterP> weapons;  // todas as armas do tipo, na ordem dos comportamentos
     PlatformP plt{};
     bool followPath = false;
     FollowPathP fpath;
@@ -369,6 +394,11 @@ struct Instance {
     float life = 0;                 // projétil: tempo restante
     int ownerTeam = -1;             // projétil: time de quem atirou (Team) ou -1
     float shootCooldown = 0;
+    // Armas: a atual, balas no pente e na reserva de cada uma, se tem a arma, e a recarga em andamento.
+    int weapon = 0;
+    std::vector<int> wMag, wReserve;
+    std::vector<char> wOwned;
+    float reloadT = 0;              // > 0: recarregando (segundos restantes)
     bool climbing = false;          // na escada
     float ox = 0, oy = 0;           // plataforma móvel: posição inicial
     float travel = 0;               // plataforma móvel: distância percorrida (vai e volta)
@@ -380,6 +410,7 @@ struct Instance {
     float pathTimer = 0;
     bool animEndFired = false;
     float heading = 0;              // direção do movimento (graus; 0 = sul), para girar modelos 3D
+    int bpWalk = 0;                 // Blueprint "Andar até": passos que a animação de andar ainda dura
     float stateTime = 0;            // tempo no estado de animação atual (animações dos modelos 3D)
     AnimState prevState = AnimState::Idle;   // estado anterior (transição suave)
     float prevStateTime = 0;        // tempo em que o estado anterior estava ao trocar
@@ -401,6 +432,11 @@ struct Instance {
     float look = 1, rot = 0, alpha = 1;
     // Física: giro (graus/s), velocidade que o objeto tentou ter antes de bater (empurrar caixas) e junta.
     float angVel = 0, wantVx = 0;
+    // Efeito no desenho (piscar, tom, cinza, dissolver, holograma, negativo) e por quanto tempo (0 = sempre).
+    int fx = 0;
+    float fxAmount = 0, fxTime = 0, fxDur = 0;
+    int parentUid = 0;               // preso em outro objeto (segue ele, como um filho); 0 = solto
+    float parentDx = 0, parentDy = 0, parentDz = 0;
     int jointKind = 0, jointTo = 0;  // 0 nenhuma, 1 dobradiça, 2 haste, 3 corda, 4 mola; to = uid (0 = preso no lugar)
     float jointAx = 0, jointAy = 0, jointLen = 0, jointStiff = 30, jointWx = 0, jointWy = 0;
     // RPG: inimigo com atributos no nível da fase; combo do golpe.
@@ -444,6 +480,11 @@ struct GameState {
     // Itens gerados (saque): id -> definição (como os itens do projeto, mais raridade/cor/nível).
     std::map<std::string, Json> loot;
     int lootSeq = 0;
+    // FPS: munição de cada arma do jogador e a arma na mão.
+    std::map<std::string, WeaponSave> weapons;
+    std::string weapon;
+    // Blueprint: listas globais (números, textos, sim/não ou objetos).
+    std::map<std::string, Json> lists;
 };
 
 struct Message { std::string text; float timeLeft; };
@@ -453,12 +494,14 @@ struct Camera2D {
     float scale = 1;        // pixels de tela por pixel do mundo
 };
 
-enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, QuestDone, LevelUp, Unknown };
+enum class TriggerKind { Start, EveryFrame, Collision, Button, Timer, Death, EnterArea, AnimationEnd, DialogChoice, UseItem, StateEnter, QuestDone, LevelUp,
+                         ExitArea, InArea, Signal, Unknown };
 
 struct RuleRT {
     const Json* json = nullptr;
     TriggerKind kind = TriggerKind::Unknown;
     int typeA = -1, typeB = -1;
+    std::string groupA, groupB;     // "grupo:nome" no lugar de um tipo (vale para todos do grupo)
     int input = -1;
     float seconds = 1, timer = 0;
     std::string str;                // animationEnd: estado; dialogChoice: id do diálogo
@@ -475,6 +518,27 @@ struct DialogState {
 };
 
 class ScriptHost;
+
+// Blueprint compilado (ver Blueprint.h): blocos com as ligações já resolvidas em índices.
+struct BpNodeRT {
+    std::string type;
+    const Json* def = nullptr;      // definição do bloco (blueprintNodes)
+    Json params;
+    Json act;                       // ação/condição do catálogo já montada (tipo + parâmetros com padrões)
+    std::map<std::string, std::vector<int>> execOut;   // saída exec -> blocos seguintes
+    struct DataIn { std::string pin; int src = -1; std::string srcPin, type, kind; };
+    std::vector<DataIn> dataIn;     // entradas de dado ligadas
+    bool once = false;              // "Só uma vez"
+};
+struct BpGraphRT { std::string name; std::vector<BpNodeRT> nodes; };
+struct BpCtx {
+    int g = 0, self = -1, other = -1, gen = 0;
+    int budget = 20000, depth = 0;
+    bool warned = false;
+    std::map<int, Json> locals;     // repetir/para cada: (bloco*2) = vez, (bloco*2+1) = objeto/item
+    std::map<std::string, Json> vars;   // variáveis locais (e listas locais) desta execução
+};
+struct BpDelay { int g = 0, n = 0, selfUid = -1, otherUid = -1; float t = 0; std::map<int, Json> locals; std::map<std::string, Json> vars; };
 
 class World {
 public:
@@ -591,9 +655,19 @@ public:
         float pitch = 50;     // graus acima do horizonte
         float distance = 224; // px do mundo
         float fov = 60;
-        Vec3 target;          // ponto olhado (coordenadas 3D)
+        Vec3 target;          // ponto olhado (coordenadas 3D); em primeira pessoa = posição dos olhos
         Vec3 shake;           // deslocamento do tremor (somar ao alvo ao desenhar)
+        // Primeira pessoa (FPS): a câmera fica nos olhos do jogador; yaw = para onde ele olha, look = cima/baixo.
+        bool firstPerson = false;
+        float look = 0;          // graus (+ = para cima), limitado a ±70
+        float sensitivity = 1;   // multiplica o arrasto para olhar
+        float eyeHeight = 0.6f;  // altura dos olhos, em tiles
+        float bob = 0;           // fase do balanço da cabeça ao andar
     } cam3d;
+    // Primeira pessoa: girar o olhar. dx/dy = fração da tela arrastada (1 = a largura toda).
+    void lookBy(float dx, float dy);
+    // Primeira pessoa: direção do olhar (3D, normalizada).
+    Vec3 lookDir() const;
     // Iluminação da fase 3D (painel Fases): sol, ambiente, sombras.
     struct Light3D {
         float sunYaw = 135, sunPitch = 50;   // graus (yaw: 0 = sol ao norte, 90 = leste)
@@ -607,6 +681,11 @@ public:
         bool sky = true;
         Color skyTop{0.35f, 0.6f, 0.95f, 1}, skyHorizon{0.75f, 0.87f, 0.98f, 1};
         float fogStart = 0, fogEnd = 0;  // em tiles; end <= start = sem neblina
+        // Luz do céu e do chão (hemisférica): o que está virado para cima recebe a cor do céu; para baixo, a do chão.
+        bool hemisphere = false;
+        Color groundColor{0.55f, 0.45f, 0.35f, 1};
+        float godRays = 0;               // 0..1: raios de sol atravessando a cena (pós-processamento)
+        float drawDistance = 0;          // tiles; objetos mais longe da câmera não são desenhados (0 = sem limite)
     } light3d;
     static Vec3 to3D(float x, float y, float z) { return Vec3(x, -y, z); }
     // Alturas do chão em 3D (px): topo de cada célula (maior topo entre as camadas de tiles) e topo/base
@@ -636,6 +715,10 @@ public:
     bool previewClock = false;
     // Estatísticas do último passo (para o contador de desempenho).
     float lastStepMs = 0;
+    // Medidor de desempenho do depurador: ms médios por passo em cada parte (regras/scripts, movimento/IA,
+    // física, colisões/mortes, partículas/câmera).
+    static constexpr int kProfParts = 5;
+    float prof[kProfParts] = {};
 
     // ---- dados para renderização e editor
     const Json& project() const { return *proj_; }
@@ -673,6 +756,16 @@ public:
     Color bgColor;
     float viewHeight = 288;
     std::string music;  // arquivo de música da fase (relativo ao projeto)
+    // Som: canais (0 geral, 1 música, 2 efeitos) com transição, troca suave de música e efeito de ambiente na música.
+    float bus[3] = {1, 1, 1};
+    float musicFade = 0;               // segundos de troca suave (0 = corte)
+    std::string audioEffect;           // "", "cave" (eco), "hall" (salão), "muffled" (abafado)
+    void setBus(int b, float v, float seconds);
+    // Idiomas: o texto passa pela tabela de traduções do projeto (language = "pt", "en"...).
+    std::string language;
+    // Variáveis de texto (nome do jogador, senha...): {nome} em diálogos e telas; preenchidas por campos de texto.
+    std::map<std::string, std::string> textVars;
+    std::string tr(const std::string& text) const;
     Camera2D camera;
 
     // ---- estado de jogo (persiste entre fases)
@@ -683,6 +776,30 @@ public:
     std::vector<SoundCmd> soundQueue;
     // Vídeo pedido por uma regra (caminho completo) — o app toca em tela cheia e despausa o jogo no fim.
     // Telas de interface abertas (ids de uiScreens), na ordem em que abriram.
+    // Linhas do tempo (como o AnimationPlayer da Godot): animam posição, giro, tamanho, transparência do objeto e o
+    // zoom da câmera por quadros-chave, e disparam ações em momentos marcados.
+    struct TimelinePlay {
+        int timeline = -1;          // índice em project.timelines
+        int uid = 0;                // objeto animado (0 = só câmera/eventos)
+        float t = 0, baseX = 0, baseY = 0, baseRot = 0;
+        size_t nextEvent = 0;
+        int self = -1;
+    };
+    std::vector<TimelinePlay> timelines;
+    void playTimeline(const std::string& id, int target, int self);
+    void updateTimelines(float dt);
+    // Grupos, camadas de colisão, sinais, raios e objetos presos (filhos).
+    bool inGroup(int typeIdx, const std::string& group) const;
+    bool typeMatches(int typeIdx, int ref, const std::string& group) const {
+        return group.empty() ? typeIdx == ref : inGroup(typeIdx, group);
+    }
+    bool collides(int typeA, int typeB) const;   // camadas: A colide com B?
+    void emitSignal(const std::string& name, int from);
+    // Raio de (x,y) na direção (dx,dy) até len px: o que acerta primeiro. what: "wall", "player", "object", "group:x".
+    bool raycast(float x, float y, float dx, float dy, float len, const std::string& what, int self, int* hit = nullptr,
+                 float* dist = nullptr) const;
+    void attach(int child, int parent);
+    void updateAttached();
     std::vector<std::string> openScreens;
     bool runUiButton(const std::string& screen, int widget);
     std::string uiText(const std::string& text) const;     // troca {variavel} pelo valor
@@ -704,6 +821,10 @@ public:
     struct LoopCmd { int uid; std::string path; float vol, pan; };
     std::vector<LoopCmd> ambientLoops() const;
     bool sceneChanged = false;             // ficou true após troca/reinício de fase
+    int sceneSerial = 0;                   // +1 a cada fase carregada (o app pré-carrega as imagens dela)
+    // Imagens (caminhos completos) e modelos 3D que a fase atual usa: tiles, sprites e animações dos objetos
+    // presentes (e dos tiros/invocações deles). Para o carregamento em segundo plano.
+    void sceneAssets(std::vector<std::string>& images, std::vector<std::string>& models) const;
     float time = 0;
     std::string lastError;
 
@@ -718,6 +839,7 @@ public:
     int layerIndex(const std::string& id) const;
     Instance* findInstance(int uid);
     int playerIndex() const;
+    int player2Index() const;   // jogador 2 vivo (-1 = nenhum)
     // Efeitos de tela (pós-processamento) e luzes 2D da fase atual; as regras mudam com transição.
     PostFx post;
     Lighting2D lighting2d;   // só "enabled" e "ambient"; as luzes vêm dos objetos com o comportamento Luz
@@ -750,6 +872,11 @@ public:
     std::vector<SkillDef> skills;
     std::map<std::string, float> skillCd;     // recarga restante (s) por poder
     std::vector<SkillFx> skillFx;
+    // Marcas no chão (decalques): manchas, queimados, pegadas, buracos de tiro. Ficam por baixo dos objetos.
+    struct Decal { float x = 0, y = 0, size = 32, life = 0, maxLife = 0, rot = 0; Color color{1, 1, 1, 1}; int sheet = -1, frame = 0; };
+    std::vector<Decal> decals;
+    static constexpr size_t kMaxDecals = 128;
+    void addDecal(float x, float y, float size, Color c, float seconds, int sheet = -1, int frame = 0);
     float shieldTime = 0, furyTime = 0, furyMul = 1;
     const SkillDef* skillInSlot(int slot) const;   // slot 0..5 (classe atual, ou os aprendidos no modo escolhas)
     const SkillDef* skillById(const std::string& id) const;
@@ -805,6 +932,31 @@ private:
     Instance makeInstance(const Json& j);
     void compileType(const Json& t, TypeRT& out);
     void compileRules();
+    void addRule(const Json& e);
+    // Blueprint (Blueprint.cpp): os eventos viram regras; o resto roda no interpretador.
+    void compileBlueprints();
+    void bpExec(BpCtx& c, int n);
+    void bpFollow(BpCtx& c, int n, const std::string& pin);
+    Json bpEval(BpCtx& c, int n, const std::string& pin);
+    Json bpInput(BpCtx& c, int n, const std::string& pin, const Json& def);
+    int bpObject(BpCtx& c, int n, const std::string& pin, const char* def);
+    Json bpObjVal(int idx) const;            // objeto como valor: {"uid", "i"} (null se não existe)
+    int bpObjIdx(const Json& v) const;       // valor -> índice do objeto vivo (-1 se não é objeto ou sumiu)
+    Json* bpList(BpCtx& c, int n);           // a lista do bloco (local ou global; criada vazia)
+    int bpObjParam(const Json& params, const std::string& name, const char* def, const BpCtx& c) const;
+    int bpValid(int idx) const;
+    Json bpBuildBlock(BpCtx& c, int n, int& self);
+    bool bpCondition(BpCtx& c, int n);
+    void updateBlueprints(float dt);
+    std::vector<BpGraphRT> bps_;
+    std::deque<Json> bpRuleJson_;   // regras geradas pelos eventos dos blueprints (endereços estáveis)
+    std::map<std::string, std::pair<int, int>> bpFunctions_;
+    std::vector<BpDelay> bpDelays_;
+    int bpGen_ = 0;                 // muda a cada recompilação (troca de fase): execuções antigas param
+public:
+    void runBlueprintEvent(int graph, int node, int self, int other);
+    size_t blueprintDelays() const { return bpDelays_.size(); }
+private:
     void runRules(TriggerKind kind, int input = -1);
     void runRule(RuleRT& r, int self, int other);
     // self/other podem ser preenchidos pela condição (ex.: linha de visão por tipo: quem enxergou vira "o próprio").
@@ -840,6 +992,14 @@ private:
     void updatePlatforms(float dt);
     void updateProjectile(int idx, float dt);
     void updateShooter(Instance& in, const TypeRT& t, float dt);
+    void initWeapons(Instance& in, const TypeRT& t);
+    void syncWeapons(const Instance& in, const TypeRT& t);
+public:
+    int weaponSlot(const Instance& in, const std::string& name) const;
+private:
+    std::map<std::string, WeaponSave> weaponsEntry_;   // munição ao entrar na fase (recomeçar volta a ela)
+    std::string weaponEntry_;
+    bool weaponsEntryValid_ = false;
     int findTarget(const Instance& in, int targetType) const;
 public:
     bool findPath(const Instance& in, const TypeRT& t, float tx, float ty, std::vector<int>& out) const;
@@ -855,7 +1015,7 @@ private:
     mutable uint64_t navKey_ = 0;
     void ensureNav() const;
     bool cellBlocked(int c, int r) const;
-    void spawnProjectile(const Instance& shooter, const TypeRT& st);
+    void spawnProjectile(const Instance& shooter, const TypeRT& st, const ShooterP& weapon);
     Team teamOf(const Instance& in) const;
     void runAnimationEnd(int idx, AnimState s);
 
@@ -868,6 +1028,13 @@ private:
     std::vector<int> deathQueue_;
     bool held_[In_Count] = {};
     float axisX_ = 0, axisY_ = 0;
+    // Jogador 2: entradas próprias (setInput com input + 100). Trocadas com as do jogador 1 enquanto o objeto dele anda.
+    bool held2_[In_Count] = {}, pressed2_[In_Count] = {}, pressedLatch2_[In_Count] = {};
+    float axis2X_ = 0, axis2Y_ = 0;
+    void swapP2Inputs() {
+        for (int i = 0; i < In_Count; ++i) { std::swap(held_[i], held2_[i]); std::swap(pressed_[i], pressed2_[i]); }
+        std::swap(axisX_, axis2X_); std::swap(axisY_, axis2Y_);
+    }
     // Direção apertada: botão digital ou analógico inclinado mais da metade naquela direção.
     bool dirHeld(int input) const;
     // Analógico ativo: intensidade já sem a zona morta (0..1) e direção normalizada.
@@ -908,10 +1075,17 @@ private:
     mutable const Instance* pcData_ = nullptr;
     mutable size_t pcSize_ = (size_t)-1;
     mutable int pcIdx_ = -1;
+    struct NewParticle { ParticleSpec spec; float x, y, z; int layer; };
+    std::vector<NewParticle> newParticles_;
+    struct BusFade { int bus; float from, to, t, dur; };
+    std::vector<BusFade> busFades_;
+    std::vector<std::pair<std::string, int>> signalQueue_;
+    std::set<uint64_t> areaInside_;   // (regra, jogador, área) que estavam se tocando no passo anterior
     phys::World phys_;                 // física (só existe se algum tipo da fase tem Corpo físico)
     bool anyPhysics_ = false;
     std::map<int, std::pair<phys::V2, float>> jointImpulse_;   // warm starting das juntas (por uid)
     void updatePhysics(float dt);
+    void updatePhysics3D(float dt);
 public:
     int physicsContacts() const { return phys_.contactCount(); }
 private:

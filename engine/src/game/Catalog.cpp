@@ -80,7 +80,9 @@ Json buildCatalog() {
                   pNum("accel", "Aceleração", 1000, 50, 10000, 50),
                   pBool("controlled", "Controlado pelos botões touch", true),
                   pNum("jumpSpeed", "Força do pulo (só fases 3D; 0 = não pula)", 330, 0, 3000, 10),
-                  pNum("gravity3d", "Gravidade (só fases 3D)", 900, 50, 5000, 50)}));
+                  pNum("gravity3d", "Gravidade (só fases 3D)", 900, 50, 5000, 50),
+                  pNum("runSpeed", "Correr: velocidade x (1 = não corre)", 1, 1, 4, 0.1),
+                  pRef("runInput", "Botão de correr (segurar)", "input", "action2")}));
     b.push(entry("enemyAI", "Inimigo: patrulhar / perseguir", "pronto",
                  "Patrulha de um lado ao outro e/ou persegue o alvo quando ele chega perto. "
                  "Causa dano ao encostar. Com 'Ataque corpo a corpo' também ataca quando está no alcance.",
@@ -173,10 +175,21 @@ Json buildCatalog() {
                   pBool("destroyOnHit", "Some ao acertar", true),
                   pBool("destroyOnWall", "Some ao bater em parede", true)}));
     b.push(entry("shooter", "Atirar projéteis", "pronto",
-                 "Jogador: atira ao apertar o botão escolhido. Inimigo: atira sozinho quando o alvo está no alcance.",
-                 {pRef("projectile", "Objeto projétil", "type"),
+                 "Jogador: atira ao apertar o botão escolhido. Inimigo: atira sozinho quando o alvo está no alcance. "
+                 "Arma com munição: pente > 0 (recarrega sozinha quando acaba, ou no botão de recarregar). "
+                 "Várias armas: adicione este comportamento mais de uma vez (cada uma com seu nome); "
+                 "o botão de trocar passa para a próxima arma que o jogador tem.",
+                 {pText("weapon", "Nome da arma", ""),
+                  pRef("projectile", "Objeto projétil", "type"),
                   pRef("input", "Botão (jogador)", "input", "action1"),
                   pNum("cooldown", "Intervalo entre tiros (s)", 0.5, 0.05, 30, 0.05),
+                  pBool("automatic", "Automática (atira segurando o botão)", false),
+                  pNum("magazine", "Balas no pente (0 = sem fim)", 0, 0, 999, 1),
+                  pNum("reserve", "Balas de reserva (-1 = sem fim)", -1, -1, 9999, 1),
+                  pNum("reloadTime", "Tempo de recarga (s)", 1.2, 0, 10, 0.1),
+                  pRef("reloadInput", "Botão de recarregar", "input", "action1"),
+                  pRef("switchInput", "Botão de trocar de arma", "input", "skill6"),
+                  pBool("owned", "Começa com esta arma", true),
                   pNum("offsetY", "Altura do tiro (acima dos pés)", 14, -500, 500, 2),
                   pNum("range", "Alcance para inimigo atirar", 240, 0, 5000, 10)}));
     b.push(entry("movingPlatform", "Plataforma móvel", "pronto",
@@ -187,7 +200,8 @@ Json buildCatalog() {
                   pNum("speed", "Velocidade", 50, 1, 2000, 5)}));
     b.push(entry("physics", "Corpo físico", "pronto",
                  "Física de verdade: cai, rola, tomba, quica e empilha. O herói empurra e sobe; caixas pesadas são mais "
-                 "difíceis de empurrar. Juntas (dobradiça, corda, mola) ficam no painel do objeto colocado. Fases 2D.",
+                 "difíceis de empurrar. Juntas (dobradiça, corda, mola) ficam no painel do objeto colocado (2D). "
+                 "Em fases 3D: física simples (cai, quica, rola, bate nas paredes e é empurrado; sem juntas).",
                  {pChoice("shape", "Forma", {{"box", "Caixa"}, {"circle", "Bola"}}, "box"),
                   pNum("density", "Peso", 1, 0.05, 100, 0.25),
                   pNum("friction", "Atrito (escorrega menos)", 0.5, 0, 2, 0.1),
@@ -232,7 +246,12 @@ Json buildCatalog() {
                   pNum("gravity", "Personalizado: gravidade (negativo sobe)", 0, -2000, 2000, 10),
                   pNum("sizeStart", "Personalizado: tamanho inicial", 6, 0, 200, 1),
                   pNum("sizeEnd", "Personalizado: tamanho final", 2, 0, 200, 1),
-                  pBool("glow", "Personalizado: brilho (soma luz)", false)}));
+                  pBool("glow", "Personalizado: brilho (soma luz)", false),
+                  pBool("collide", "Quicar no chão e nas paredes", false), pNum("bounce", "Quique (0 a 1)", 0.4, 0, 1, 0.1),
+                  pNum("attract", "Atração para o jogador (0 = não)", 0, 0, 10, 0.5),
+                  pChoice("onDeath", "Ao sumir, soltar", {{"", "nada"}, {"smoke", "fumaça"}, {"sparks", "faíscas"}, {"dust", "poeira"},
+                                                          {"fire", "fogo"}}, ""),
+                  pBool("trail", "Rastro (risco na direção do movimento)", false)}));
     b.push(entry("ladder", "Escada (área para subir)", "pronto",
                  "O personagem de plataforma que tocar nesta área sobe e desce com Cima/Baixo; Pular sai da escada.",
                  {pNum("climbSpeed", "Velocidade para subir", 100, 10, 2000, 10)}));
@@ -251,6 +270,16 @@ Json buildCatalog() {
     t.push(entry("enterArea", "Quando o jogador entrar numa área", "pronto",
                  "A área é um objeto (pode ser invisível). 'O próprio' = jogador, 'o outro' = a área.",
                  {pRef("area", "Objeto da área", "type")}));
+    t.push(entry("exitArea", "Quando o jogador sair de uma área", "pronto",
+                 "Quando para de tocar no objeto da área (pode ser um grupo). 'O próprio' = jogador, 'o outro' = a área.",
+                 {pRef("area", "Objeto da área", "type")}));
+    t.push(entry("inArea", "Enquanto o jogador estiver numa área", "pronto",
+                 "Roda a cada passo do jogo (60 vezes por segundo) enquanto o jogador toca na área. Ex.: água que tira vida.",
+                 {pRef("area", "Objeto da área", "type")}));
+    t.push(entry("signal", "Quando receber um sinal", "pronto",
+                 "Sinal enviado pela ação \"Enviar sinal\" (ex.: a alavanca envia \"abrir\", a porta recebe). "
+                 "'O outro' = quem enviou.",
+                 {pText("signal", "Nome do sinal", "abrir")}));
     t.push(entry("animationEnd", "Quando uma animação terminar", "pronto",
                  "Só para animações sem repetição (loop desligado). 'O próprio' = o objeto.",
                  {pRef("object", "Tipo de objeto", "type"),
@@ -283,6 +312,19 @@ Json buildCatalog() {
                  {pRef("object", "Tipo de objeto", "type"), pOp(), pNum("value", "Quantidade", 0, 0, 1e6, 1)}));
     k.push(entry("health", "Vida do objeto", "pronto", "",
                  {pTarget(), pOp(), pNum("value", "Vida", 1, 0, 1e6, 1)}));
+    k.push(entry("ammo", "Munição da arma", "pronto", "Balas no pente, na reserva ou no total (sem fim conta como 9999).",
+                 {pTarget("target", "Objeto", "player"), pText("weapon", "Arma (vazio = a da mão)", ""),
+                  pChoice("what", "Contar", {{"total", "pente + reserva"}, {"mag", "pente"}, {"reserve", "reserva"}}, "total"),
+                  pOp(), pNum("value", "Balas", 1, 0, 1e6, 1)}));
+    k.push(entry("inGroup", "Objeto é do grupo", "pronto", "Ex.: o outro objeto é do grupo \"inimigos\".",
+                 {pTarget("target", "Objeto", "other"), pText("group", "Grupo", "inimigos")}));
+    k.push(entry("raycast", "Raio de visão / sensor", "pronto",
+                 "Um raio invisível sai do objeto. Ex.: \"chão à frente\" + parede = não cair da beirada; \"para o jogador\" + "
+                 "jogador = enxerga o jogador sem parede no meio.",
+                 {pTarget(), pChoice("direction", "Direção", {{"front", "para a frente"}, {"frontDown", "chão à frente (para baixo)"},
+                                                             {"up", "para cima"}, {"down", "para baixo"}, {"player", "para o jogador"}}, "front"),
+                  pNum("distance", "Distância (tiles)", 3, 0.25, 100, 0.25),
+                  pChoice("what", "Acerta", {{"wall", "parede / chão"}, {"player", "o jogador"}, {"object", "qualquer objeto"}}, "wall")}));
     k.push(entry("onGround", "Objeto está no chão", "pronto", "", {pTarget()}));
     k.push(entry("buttonHeld", "Botão está pressionado", "pronto", "", {pRef("input", "Botão", "input", "action1")}));
     k.push(entry("questState", "Estado da missão", "pronto", "",
@@ -317,6 +359,14 @@ Json buildCatalog() {
     a.push(entry("destroy", "Remover objeto", "pronto", "", {pTarget()}));
     a.push(entry("damage", "Causar dano", "pronto", "", {pTarget(), pNum("amount", "Dano", 1, 0, 1e6, 1)}));
     a.push(entry("heal", "Curar", "pronto", "", {pTarget(), pNum("amount", "Vida", 1, 0, 1e6, 1)}));
+    a.push(entry("addAmmo", "Dar munição", "pronto",
+                 "Soma balas na reserva da arma (nome vazio = a arma na mão). Ex.: o jogador pega uma caixa de munição.",
+                 {pTarget("target", "Quem recebe", "player"), pText("weapon", "Arma (vazio = a da mão)", ""),
+                  pNum("amount", "Balas", 30, 0, 1e6, 1)}));
+    a.push(entry("giveWeapon", "Dar arma", "pronto",
+                 "O jogador passa a ter a arma (comportamento \"Atirar\" com esse nome, marcado para não começar com ela).",
+                 {pTarget("target", "Quem recebe", "player"), pText("weapon", "Arma", ""),
+                  pBool("select", "Já pegar na mão", true)}));
     a.push(entry("setGlobal", "Definir variável global", "pronto", "",
                  {pText("name", "Variável", "pontos"), pNum("value", "Valor", 0, -1e9, 1e9, 1)}));
     a.push(entry("addGlobal", "Somar na variável global", "pronto", "",
@@ -419,9 +469,58 @@ Json buildCatalog() {
     a.push(entry("playVideo", "Tocar vídeo", "pronto",
                  "Toca um vídeo em tela cheia (abertura, cena, final). O jogo espera o vídeo acabar. Importe em Arte → Vídeos.",
                  {pRef("video", "Vídeo", "video"), pBool("skippable", "Pode pular", true)}));
+    a.push(entry("setBusVolume", "Volume do canal de som", "pronto",
+                 "Muda o volume da música, dos efeitos ou de tudo, com transição (ex.: abaixar a música num diálogo).",
+                 {pChoice("bus", "Canal", {{"music", "Música"}, {"sfx", "Efeitos sonoros"}, {"master", "Tudo"}}, "music"),
+                  pNum("volume", "Volume (0 a 1)", 0.4, 0, 1, 0.1), pNum("seconds", "Transição (s)", 0.5, 0, 30, 0.1)}));
+    a.push(entry("changeMusic", "Trocar música (suave)", "pronto",
+                 "A música atual some enquanto a nova entra (ex.: exploração → batalha). Nenhuma = silêncio.",
+                 {pRef("sound", "Música", "sound"), pNum("seconds", "Tempo da troca (s)", 1.5, 0, 20, 0.5)}));
+    a.push(entry("audioEffect", "Efeito de ambiente no som", "pronto",
+                 "Eco de caverna, salão grande ou som abafado (debaixo d'água). Vale para a música.",
+                 {pChoice("effect", "Efeito", {{"none", "Nenhum"}, {"cave", "Caverna (eco)"}, {"hall", "Salão grande"},
+                                               {"muffled", "Abafado (debaixo d'água)"}}, "cave")}));
+    a.push(entry("setText", "Definir texto", "pronto", "Variável de texto (ex.: nome do herói), usada como {nome} em diálogos e telas.",
+                 {pText("name", "Variável", "nome"), pText("value", "Texto", "Herói")}));
+    a.push(entry("setLanguage", "Trocar idioma", "pronto", "Troca o idioma dos textos (tabela em Jogo → Idiomas).",
+                 {pChoice("language", "Idioma", {{"pt", "Português"}, {"en", "Inglês"}, {"es", "Espanhol"}, {"fr", "Francês"},
+                                                 {"de", "Alemão"}, {"it", "Italiano"}, {"ja", "Japonês"}}, "en")}));
+    a.push(entry("playTimeline", "Tocar linha do tempo", "pronto",
+                 "Toca uma animação de Jogo → Linhas do tempo no objeto (mover, girar, crescer, sumir, zoom, ações no tempo certo).",
+                 {pRef("timeline", "Linha do tempo", "timeline"), pTarget()}));
+    a.push(entry("stopTimeline", "Parar linha do tempo", "pronto", "Para a linha do tempo (nenhuma = todas).",
+                 {pRef("timeline", "Linha do tempo", "timeline")}));
+    a.push(entry("leaveMark", "Deixar marca no chão", "pronto",
+                 "Deixa uma marca onde o objeto está: mancha, queimado, pegada, buraco de tiro (imagem opcional). "
+                 "Tempo 0 = fica para sempre (no máximo 128 marcas; as mais antigas saem).",
+                 {pTarget(), pRef("image", "Imagem (vazio = mancha redonda)", "sheet"),
+                  pChoice("color", "Cor", {{"#3a2a20", "Terra / queimado"}, {"#8a1010", "Vermelho"}, {"#202020", "Preto"},
+                                           {"#40a0ff", "Água / azul"}, {"#60ff60", "Gosma verde"}, {"#ffffff", "Sem tom (imagem original)"}},
+                          "#3a2a20"),
+                  pNum("size", "Tamanho (tiles)", 1, 0.2, 10, 0.1), pNum("opacity", "Opacidade", 0.8, 0.1, 1, 0.1),
+                  pNum("seconds", "Tempo (s; 0 = sempre)", 10, 0, 600, 1)}));
+    a.push(entry("objectEffect", "Efeito no objeto", "pronto",
+                 "Muda o desenho do objeto: piscar branco, tom vermelho, preto e branco, dissolver (sumindo em pedacinhos), "
+                 "holograma ou negativo. Tempo 0 = fica até mudar de novo.",
+                 {pTarget(), pChoice("effect", "Efeito", {{"flash", "Piscar branco"}, {"tint", "Tom vermelho"}, {"gray", "Preto e branco"},
+                                                          {"dissolve", "Dissolver"}, {"hologram", "Holograma"}, {"invert", "Negativo"},
+                                                          {"none", "Nenhum (normal)"}}, "dissolve"),
+                  pNum("amount", "Intensidade (0 a 1)", 1, 0, 1, 0.1), pNum("seconds", "Tempo (s)", 1, 0, 60, 0.1)}));
+    a.push(entry("emitSignal", "Enviar sinal", "pronto",
+                 "Avisa as regras \"Quando receber um sinal\" com o mesmo nome (no mesmo instante).",
+                 {pText("signal", "Nome do sinal", "abrir")}));
+    a.push(entry("attach", "Prender um objeto no outro", "pronto",
+                 "O filho passa a seguir o pai (posição, lado e altura), como um chapéu na cabeça ou uma tocha na mão. "
+                 "Se o pai sumir, o filho some junto.",
+                 {pTarget("child", "Filho (que vai seguir)", "other"), pTarget("parent", "Pai", "self")}));
+    a.push(entry("detach", "Soltar objeto preso", "pronto", "O objeto deixa de seguir o pai.", {pTarget()}));
+    a.push(entry("destroyGroup", "Remover todos do grupo", "pronto", "Ex.: remover todos os \"inimigos\" ao vencer o chefe.",
+                 {pText("group", "Grupo", "inimigos")}));
     a.push(entry("physicsPush", "Empurrar / lançar (física)", "pronto",
-                 "Dá um empurrão num corpo físico (tiles por segundo; Y negativo = para cima) e, se quiser, um giro.",
+                 "Dá um empurrão num corpo físico (tiles por segundo; Y negativo = para cima) e, se quiser, um giro. "
+                 "Em 3D: Y negativo = para o alto e Z = para frente/trás no chão.",
                  {pTarget(), pNum("dx", "Empurrão X", 0, -100, 100, 1), pNum("dy", "Empurrão Y", -5, -100, 100, 1),
+                  pNum("dz", "Empurrão Z (só 3D)", 0, -100, 100, 1),
                   pNum("spin", "Giro (graus/s)", 0, -3600, 3600, 30)}));
     a.push(entry("screenEffect", "Efeito de tela", "pronto",
                  "Muda um efeito de tela com transição. Ex.: preto e branco 1 quando a vida está baixa, brilho 1,5 numa "
@@ -439,9 +538,12 @@ Json buildCatalog() {
     a.push(entry("lights2d", "Luzes 2D (escuridão)", "pronto",
                  "Fases 2D e isométricas: liga a escuridão (só os objetos com o comportamento Luz iluminam) ou desliga.",
                  {pBool("enabled", "Ligado", true), pText("ambient", "Cor do escuro (#rrggbb)", "#3a3a55")}));
-    a.push(entry("camera3d", "Câmera 3D", "pronto", "Só em fases 3D. Girar soma graus; altura e distância 0 = não mudar.",
+    a.push(entry("camera3d", "Câmera 3D", "pronto", "Só em fases 3D. Girar soma graus; altura e distância 0 = não mudar. "
+                 "Modo: trocar entre a câmera de fora (órbita) e a dos olhos do jogador (primeira pessoa).",
                  {pNum("turn", "Girar (graus)", 90, -360, 360, 15), pNum("pitch", "Inclinação (graus)", 0, 0, 89, 5),
-                  pNum("distance", "Distância (tiles)", 0, 0, 100, 1)}));
+                  pNum("distance", "Distância (tiles)", 0, 0, 100, 1),
+                  pChoice("mode", "Modo", {{"keep", "Não mudar"}, {"orbit", "De fora (órbita)"},
+                                           {"firstPerson", "Primeira pessoa (olhos do jogador)"}}, "keep")}));
     a.push(entry("modelMorph", "Deformação do modelo 3D (expressão)", "pronto",
                  "Morph target do modelo (ex.: Sorriso, Piscar): 0 = sem, 1 = completo. Os nomes aparecem em Modelos 3D.",
                  {pTarget(), pText("morph", "Nome da deformação", "Sorriso"), pNum("weight", "Intensidade (0 a 1)", 1, 0, 1, 0.1),

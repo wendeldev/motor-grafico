@@ -12,6 +12,11 @@ cmake -S engine -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=
 cmake --build build -j"$(nproc)"
 echo "== Testes do núcleo"
 ./build/engine_tests build/test-out
+echo "== Shader por blocos (gerado pelo editor; o teste do OpenGL compila)"
+mkdir -p build/blocks && javac -encoding UTF-8 -d build/blocks \
+  android/editor/src/main/java/com/motorgrafico/editor/ShaderBlocks.java engine/tests/shaderblocks/ShaderBlocksTest.java
+java -cp build/blocks ShaderBlocksTest build/blocks/blocos.glsl
+export MG_BLOCKS_GLSL="$ROOT/build/blocks/blocos.glsl"
 echo "== Renderer OpenGL ES 2.0"
 if [ -x build/gl_render_test ]; then ./build/gl_render_test build/test-out; else echo "(pulado: sem EGL/GLES)"; fi
 
@@ -37,8 +42,14 @@ javac -encoding UTF-8 -d build-jni/input \
   android/runtime/src/main/java/com/motorgrafico/runtime/InputMapper.java engine/tests/input/InputMapperTest.java
 java -cp build-jni/input InputMapperTest
 javac -encoding UTF-8 -d build-jni/autoq \
-  android/runtime/src/main/java/com/motorgrafico/runtime/AutoQuality.java engine/tests/input/AutoQualityTest.java
+  android/runtime/src/main/java/com/motorgrafico/runtime/AutoQuality.java \
+  android/runtime/src/main/java/com/motorgrafico/runtime/DeviceTier.java engine/tests/input/AutoQualityTest.java
 java -cp build-jni/autoq AutoQualityTest
+
+echo "== Versões automáticas do projeto (backups)"
+rm -rf build-jni/abk && javac -encoding UTF-8 -d build-jni/abk \
+  android/editor/src/main/java/com/motorgrafico/editor/AutoBackup.java engine/tests/input/AutoBackupTest.java
+java -cp build-jni/abk AutoBackupTest
 
 echo "== Biblioteca grátis (arte e sons do editor)"
 python3 tools/biblioteca/verificar.py

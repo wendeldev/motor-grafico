@@ -5,12 +5,13 @@ números têm botões **−** e **+**.
 
 ## Onde fica cada coisa (editor novo)
 
-- **Tela inicial**: **＋ Criar novo jogo** abre a escolha de modelo — *Plataforma*, *Aventura vista de cima*,
-  *Mundo 3D*, *Exemplo completo* ou *Em branco*. Os modelos já vêm jogáveis (herói, inimigos, moedas, fases).
+- **Tela inicial**: **＋ Criar novo jogo** abre a escolha — **✨ Descrever o jogo (assistente)**, *2D · Plataforma*,
+  *2,5D · Aventura vista de cima*, *3D · Mundo 3D*, *3D · Tiro em primeira pessoa*, *Exemplo completo* ou *Em branco*.
+  Os modelos já vêm jogáveis (herói, inimigos, moedas, fases).
   Cada jogo da lista tem **⋮** (renomear, duplicar, cópia de segurança .zip, excluir). Em **⋯ Mais**: abrir uma cópia
   de segurança, trocar com o Claude e ligar as opções avançadas.
 - **Barra de cima do editor**: ↶ Desfazer / ↷ Refazer, **🗺 fase atual ▾**, **▶ Jogar** e quatro grupos:
-  - **🎨 Arte**: Imagens (sprites), Animações, Sons e música, Modelos 3D;
+  - **🎨 Arte**: ✨ Estúdio de Criação, Biblioteca grátis, Imagens (sprites), Animações, Sons e música, Modelos 3D;
   - **🎮 Jogo**: Personagens e objetos, Regras (os antigos "Eventos"), Fases e camadas, Tela do jogo (HUD), Tela de
     título e transições, Botões na tela, Itens, Diálogos, Missões — e, com opções avançadas, Cutscenes, RPG, Poderes e
     Scripts (Lua);
@@ -47,6 +48,88 @@ Nos passos abaixo, "Sprites", "Eventos", "Fases/Camadas", "HUD" etc. ficam dentr
 - **🧭 Onde os inimigos andam** (Ver em 3D, opções avançadas): mostra a malha de navegação; inimigos com busca de
   caminho sobem escadas e passam sob pontes.
 - **Qualidade automática**: opção "Automática" em ⚙ Qualidade (padrão dos jogos exportados).
+
+## ✨ Assistente: descreva o jogo e ele monta
+
+Em **＋ Criar novo jogo → ✨ Descrever o jogo**, escreva (ou dite pelo microfone do teclado) o que você quer:
+
+> *Quero criar uma fase em uma floresta com zumbis à noite*
+
+O assistente mostra o que entendeu (*"Fase 3D na floresta, à noite, com morros, 5 zumbis, moedas para pegar"*) e,
+se estiver certo, cria o jogo já jogável: terreno com relevo, muro em volta, caminho, árvores, pedras e caixas,
+inimigos espalhados longe do herói (eles perseguem e atacam), moedas, fogueira com luz, céu da noite, a mensagem de
+início e a regra de vitória (derrotar todos os inimigos; no 2D, chegar à bandeira). Toque em **Mudar a frase** se ele
+entendeu errado. Funciona **sem internet** (lê palavras-chave da frase) e a mesma frase gera sempre a mesma fase.
+
+O que ele entende:
+
+| Na frase | Exemplos de palavras |
+|---|---|
+| Estilo | *2D, plataforma, de lado* · *2,5D, vista de cima, isométrico* · *3D* · *primeira pessoa, FPS, tiro* (padrão: 3D) |
+| Lugar | *floresta, mata* · *caverna, mina* · *castelo, masmorra* · *neve, gelo* · *deserto, pirâmide* · *cemitério, terror* |
+| Inimigos | *zumbis, esqueletos, fantasmas, morcegos, slimes, slimes de lava* — com quantidade: *"8 esqueletos"*, *"muitos"*, *"poucos"*, *"sem inimigos"* |
+| Hora | *de dia* · *pôr do sol* · *à noite* (cemitério e caverna já são escuros) |
+| Extras | *lago, rio* (água) · *neblina* · *baú, tesouro* · *morros* · *pequena, grande* · *fácil, difícil* · *sem moedas* |
+
+Tudo o que ele cria é normal: depois mude o que quiser no editor. A arte vem da 📚 Biblioteca grátis (zumbi, árvores,
+pinheiro com neve, cacto, lápide e blocos 3D de cada lugar).
+
+## 🧩 Blueprint: lógica com blocos ligados
+
+Em **🎮 Jogo → 🧩 Blueprint (blocos ligados)** você monta a lógica do jogo ligando blocos com o dedo, como no
+Blueprint da Unreal, sem escrever código. Comece por **✨ De um exemplo pronto** (moeda dá ponto, inimigos perseguem,
+vitória ao derrotar todos, contagem regressiva, ataque em área) e toque em **🧩 Abrir os blocos**.
+
+- **⚡ Eventos** começam tudo: os mesmos gatilhos das Regras (*quando a fase começar*, *quando A tocar em B*, *botão*,
+  *a cada X segundos*, *quando morrer*, *área*, *sinal*...). Cada evento entrega **o próprio** e **o outro** (azul).
+- **Linha branca ▶** é a ordem: ligue a saída ▶ de um bloco na entrada ▶ do próximo.
+- **Bolinhas coloridas** são dados: 🟢 número, 🔴 sim/não, 🟣 texto, 🔵 objeto, ⚪ qualquer (listas e variáveis
+  locais; liga em todas). Uma entrada ligada usa o valor que chega
+  (ex.: *Conta 2 × 3* → *Mudar variável*); sem ligação, vale o número escrito no bloco.
+- **Blocos**: Fluxo (*se/senão, sequência, repetir N vezes, para cada objeto, só uma vez, esperar*), Variáveis (ler e
+  mudar, globais ou do objeto), Matemática (contas, comparar, E/OU/NÃO, sorteio, juntar textos, tempo), Objetos (achar
+  o mais perto, ler/mudar posição, vida e velocidade, distância, contar), IA (*andar até*, *virar para*), Funções suas
+  (*definir* e *chamar*) e **todas** as ações e condições das Regras (movimento, combate, animação, física, câmera,
+  inventário, missões e diálogos, som, interface, efeitos, fase).
+- **Variáveis locais** (*Ler / Mudar variável local*): valem só enquanto aquele evento roda (cada função tem as suas)
+  e continuam depois de *Esperar*. Boas para contas no meio do caminho sem criar variável global.
+- **📋 Listas**: *adicionar*, *trocar item*, *tirar item* (pela posição ou pelo valor), *esvaziar*, *item*, *tamanho*,
+  *procurar* e *para cada item*. Guardam números, textos, sim/não e **objetos** (ex.: marcar inimigos e acertar todos
+  depois). Posição 0 = primeiro, -1 = último. **Global** fica entre fases e no progresso salvo; **local** some quando
+  o evento termina. Exemplo pronto: *Ataque marcado (lista)*.
+- **Toque**: arraste um bloco para mover; arraste o fundo para andar; **dois dedos** aproximam/afastam; arraste de uma
+  bolinha até outra para ligar; puxe uma entrada ligada para soltar; **segure** numa bolinha para apagar as ligações
+  dela; **segure** num espaço vazio para colocar um bloco ali. Toque num bloco para ver as opções (duplicar, apagar).
+- **Erros**: borda vermelha = erro (o bloco não roda como deveria), amarela = aviso (bloco solto, evento sem nada
+  ligado). A barra de baixo diz o que falta; **✔ Conferir** lista tudo e leva ao bloco; **🔧 Consertar** arruma
+  sozinho o que dá (ligação quebrada ou de cores diferentes, bloco desconhecido, círculo de dados, tipo de objeto
+  escrito pelo nome). **↶ Desfazer** volta as últimas mudanças.
+- Os blueprints rodam no mesmo motor das Regras (no tablet, no APK exportado e na Web) e aparecem no **depurador**
+  com 🧩. Laço sem fim não trava o jogo: o blueprint para e o depurador avisa.
+- O **✨ Assistente** agora monta a lógica da fase como um blueprint (*Lógica da fase (assistente)*): abra para ver e
+  mudar como a vitória e as moedas funcionam.
+
+## Primeira pessoa (FPS)
+
+- Comece por **＋ Criar novo jogo → 3D · Tiro em primeira pessoa** (ou pelo assistente: *"fps no deserto com
+  esqueletos"*). Em qualquer fase 3D: **🎮 Jogo → Fases e camadas → Câmera do jogo → Primeira pessoa**.
+- **No celular**: o joystick anda (para a frente e para os lados); **arraste o dedo** em qualquer lugar livre da tela
+  para olhar; **🔫** atira na direção da mira (cruz no centro). Controle: analógico esquerdo anda, **direito olha**.
+- **No navegador** (exportação Web): clique na tela para prender o mouse; o mouse olha, o botão esquerdo atira,
+  WASD anda, Esc solta o mouse.
+- Ajustes da fase: **Sensibilidade do olhar** (0,1 a 5), **Altura dos olhos** (em tiles) e **para onde olha no
+  início**. O herói não é desenhado (a câmera está nos olhos dele); inimigos atiradores também miram em 3D.
+- **Correr**: segure **🏃** (no navegador, Shift; no controle, Y/R1). No comportamento *Movimento visto de cima*:
+  *Correr: velocidade x* (1 = não corre; o modelo FPS vem com 1,7) e o botão.
+- **Armas e munição**: no comportamento *Atirar projéteis* escolha *Balas no pente* (0 = sem fim), *Balas de
+  reserva* (-1 = sem fim), *Tempo de recarga* e *Automática* (atira segurando). Para ter **várias armas**, adicione o
+  comportamento mais de uma vez, cada uma com seu nome. O pente vazio recarrega sozinho; **🔄** recarrega antes
+  (teclado **R**) e **🔁** troca de arma (teclado **Q**). Desmarque *Começa com esta arma* para o jogador ganhá-la
+  depois com a ação **Dar arma**; a ação **Dar munição** (caixas de munição) e a condição **Munição da arma** completam.
+  A arma e as balas aparecem no alto da tela; a munição passa para a próxima fase e fica no progresso salvo.
+  O modelo FPS já vem com *Pistola de energia*, *Rajada* e caixas de munição.
+- Regra **Câmera 3D** ganhou *Modo*: troque entre "De fora" e "Primeira pessoa" durante o jogo (ex.: ao entrar num
+  veículo ou numa cutscene).
 
 ## Criar jogos junto com o Claude
 
@@ -543,6 +626,11 @@ use o menu **Scripts (Lua)**:
   quest:id), mensagens, objetos (`jogo.jogador`, `jogo.objetos("Tipo")`, `jogo.posicao`, `jogo.mover`,
   `jogo.velocidade`, `jogo.vida`, `jogo.varobj`, `jogo.criar`, `jogo.remover`, `jogo.distancia`), tempo e botões.
   `jogo.acao({type = "...", ...})` executa **qualquer ação** das regras. Posições em tiles.
+- Também: `jogo.sinal("nome")` (avisa as regras "Quando receber um sinal"), `jogo.grupo(obj, "inimigos")`,
+  `jogo.doGrupo("inimigos")` (lista), `jogo.raio(obj, dx, dy, alcance, "wall"|"player"|"object"|"group:x")`
+  (acertou, objeto, distância), `jogo.texto("nome", "valor")` (texto {nome} nas telas), `jogo.linhaDoTempo("nome", obj)`,
+  `jogo.efeito(obj, "flash", segundos)`, `jogo.marca(x, y, tamanho, "#cor", segundos)`, `jogo.girar(obj, graus)` e
+  `jogo.prender(filho, pai)`.
 - **Verificar** acusa erros de escrita com a linha. Erros ao jogar aparecem em vermelho no canto da tela e o
   jogo continua.
 - Seguro: sem acesso a arquivos ou internet. Um laço infinito vira erro em vez de travar o jogo, e há limite de
@@ -653,8 +741,103 @@ Ações **Animar: mover / girar / tamanho / transparência** nas regras (e como 
   - **Baixa**: sem sombras reais (volta a sombra redonda), sem reflexos, refração nem oclusão; resolução 70%.
 - Em **Exportar APK**, *Qualidade gráfica inicial* define o nível com que o jogo exportado começa (quem joga
   pode trocar no menu de pausa).
+- **Automática** (padrão) começa **pelo aparelho**: 4 GB de memória ou mais começa na *Alta*; de 2 a 4 GB na
+  *Média* (normal); menos de 2 GB na *Baixa*. Também pesam: pouca memória livre na hora, menos de 4 núcleos, placa
+  de vídeo antiga, tela muito grande e **temperatura** (Android 10+). Depois o FPS ajusta durante a partida, e se o
+  aparelho esquentar a qualidade desce sozinha (volta a subir quando esfria). O contador de FPS mostra o nível e o
+  motivo, ex.: *"qualidade auto: média (3,0 GB de memória)"*. Na Web, usa a memória e os núcleos que o navegador
+  informa (ou `?qualidade=0/1/2` no endereço).
+
+## Dois jogadores no mesmo aparelho
+
+- Em **Personagens e objetos**, abra o personagem do segundo jogador e marque **👥 Jogador 2**. Coloque os dois
+  na fase: cada um anda, pula, ataca e atira com os próprios controles, e a câmera fica no meio deles.
+- **Botões na tela → 👥 Botões para 2 jogadores** divide a tela: metade esquerda para o jogador 1, direita para o 2.
+  Qualquer botão pode virar do jogador 2 (marque "Botão do jogador 2").
+- Com dois controles bluetooth, o primeiro que for usado comanda o jogador 1 e o outro, o jogador 2.
+- Limites desta versão: inimigos perseguem o jogador 1; a vida mostrada na tela é a do jogador 1.
+
+## Pacotes (levar objetos para outro jogo)
+
+- **🎮 Jogo → 🎁 Pacotes**: **Exportar** junta os personagens/objetos marcados com tudo o que usam (imagens,
+  animações, sons, modelos, poderes, itens, diálogos, outros objetos) e as regras que falam deles num arquivo
+  **.mgpack**. **Importar** junta um .mgpack ao jogo aberto.
+- Nada é apagado: o que já existe igual é reaproveitado; o que existe diferente ganha outro nome ("Slime (2)").
+  As regras do pacote valem em todas as fases.
+
+## Depurador: inspecionar ao vivo e medidor de desempenho
+
+- No teste pelo editor, abra o 🐞 depurador e toque em **🔎 Objetos**: aparecem os objetos mais perto do jogador.
+  Toque num para ver posição, velocidade, vida, grupos e variáveis; mude x, y, vida, velocidade, giro, opacidade ou
+  tamanho com − e + (só nesta partida), ou 🗑 para remover.
+- **DESEMPENHO** mostra quanto cada parte do jogo leva por passo (regras e scripts, movimento e IA, física,
+  colisões, partículas). O passo inteiro tem 16,7 ms; se a soma passar disso, o jogo fica lento.
+
+## 3D: física, marcas, luz do céu, raios de sol e distância
+
+- **Corpo físico** agora funciona em fases 3D (cai, quica, rola, bate em paredes e é empurrado).
+- Ação **Deixar marca no chão**: mancha, queimado, pegada (imagem opcional), no 2D e no 3D.
+- Em **Fases → luz 3D**: **Luz do céu e do chão** (faces para cima ganham a cor do céu, para baixo a do chão),
+  **Raios de sol** (feixes quando o sol aparece na tela) e **Distância de desenho** (objetos longe não aparecem;
+  combine com neblina).
+
+## Publicar: Play Store e navegador (Web)
+
+**Play Store (arquivo .aab)** — o GitHub Actions gera o pacote que a Google pede.
+1. Crie uma vez a sua **chave de envio** (guarde-a e a senha para sempre; sem ela não dá para atualizar o jogo):
+   `keytool -genkeypair -v -keystore envio.jks -alias envio -keyalg RSA -keysize 2048 -validity 10000`
+2. No GitHub: **Settings → Secrets and variables → Actions** e crie os segredos
+   `MG_UPLOAD_KEYSTORE_BASE64` (o arquivo em base64: `base64 -w0 envio.jks`), `MG_UPLOAD_STORE_PASSWORD`,
+   `MG_UPLOAD_KEY_ALIAS` (ex.: `envio`) e `MG_UPLOAD_KEY_PASSWORD`.
+3. **Actions → play-store → Run workflow**: escolha `jogo` (um projeto de `projetos/`, com identificador, nome e versão)
+   ou `editor` (o próprio app Motor Gráfico). Aumente o **número da versão** a cada envio.
+4. Baixe o artifact `play-store-aab` e envie o `.aab` no Play Console (ative a "Assinatura de apps do Google Play").
+
+**Navegador (Web)** — o mesmo motor compilado para WebAssembly/WebGL, com teclado, controle (2 jogadores), toque,
+sons, mensagens, diálogos e salvamento no próprio navegador.
+- Pelo GitHub: **Actions → web → Run workflow** com o nome do projeto; baixe o artifact `jogo-web`.
+- No computador: `source emsdk/emsdk_env.sh && tools/build_web.sh projetos/meu-jogo saida-web`.
+- Publique a pasta em qualquer site estático (GitHub Pages, itch.io como "HTML", Netlify). Abrir o `index.html`
+  direto do disco não funciona: precisa de um servidor (`python3 -m http.server -d saida-web`).
+- No endereço: `?qualidade=0` (rápido), `1` (padrão) ou `2` (bonito); `?fase=<id>` começa numa fase específica.
+- Teclas: setas/WASD andam, Espaço/Z pulam, X ataca, C/V são ações, K L I O U P são os poderes, Esc pausa.
+
+## ✨ Estúdio de Criação (personagens, monstros, armas e objetos por texto)
+
+**🎨 Arte → ✨ Estúdio de Criação.** Funciona sem internet, sem conta e sem custo.
+
+1. Escreva o que quer: *"cavaleiro de armadura dourada com espada e escudo"*, *"lobo cinza gigante"*, *"slime azul"*,
+   *"baú de madeira"*, *"espada de fogo"*, *"casa pequena"*. Use **sem** para tirar algo: *"orc sem machado"*.
+2. Escolha **🧊 3D** ou **🖼 2D** e, se quiser, um estilo (Low poly, Cartoon, Realista, Pixel art).
+3. Opcional: **📷 Referência** — escolha uma foto/desenho; as cores dela vão para o personagem.
+4. Toque **✨ Gerar**. A prévia aparece: **arraste o dedo** sobre ela para girar; toque **Andar, Correr, Pular,
+   Atacar, Defender, Dano, Morrer, Especial** para ver cada animação.
+5. Em **Editar**, mude tipo, cores, tamanho, cabeça, braços, pernas, armas, armaduras e acessórios (capa, coroa,
+   chifres, asas, cauda...), material, textura (listras, xadrez, escamas, manchas) e detalhe. A prévia se atualiza
+   sozinha. **🎲 Nova versão** cria uma variação do mesmo pedido.
+6. **➕ Pôr no jogo**: escolha o papel (herói, inimigo, NPC, item, cenário) e o formato. Vira um objeto pronto, com
+   comportamento, animações ligadas (parado, andar, pular, atacar, dano, subir) e, no 3D, também a spritesheet para
+   fases 2D. Coloque-o na fase com a ferramenta de objetos. Dá para desfazer (↶).
+7. **💾 Exportar**: GLB ou glTF (com esqueleto e animações; abre no Blender, Godot, Unity), OBJ + MTL (só a forma) ou
+   spritesheet PNG com um `.json` dos quadros. FBX não é gerado: use GLB.
+
+Mais opções:
+- **🦴 Animar um modelo do jogo**: pega um modelo 3D parado que você importou, põe esqueleto (humanoide, quadrúpede
+  ou simples) e as animações. Funciona melhor com modelos de pé, de frente, braços abertos ou para baixo.
+- **📜 Versões**: cada "Pôr no jogo" guarda uma versão em `studio/<nome>/` dentro do jogo; toque para reabrir.
+- **☁️ Nuvem (opcional, paga)**: só para quem tem conta num serviço de IA 3D (ex.: Tripo AI). Fica **desligada** até
+  você marcar *Permitir gastos na nuvem*. A chave fica só no aparelho. Antes de cada geração aparece o custo estimado
+  e o restante do seu limite; nada é enviado sem o seu **sim**. Há limite por geração e por mês.
+
+O gerador do aparelho monta os modelos por regras (não é uma rede neural): entende ~50 tipos de personagens,
+criaturas, armas e objetos. Aparelhos com 4 GB de memória ou mais podem usar o detalhe *Alta*.
 
 ## Backup
 
 Na tela inicial, **⋮ → Salvar cópia de segurança (.zip)** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.
 **Importar .zip** restaura.
+
+**Versões anteriores (automáticas)**: enquanto você edita, o editor guarda sozinho uma versão do jogo a cada 10
+minutos de trabalho (as 15 mais novas, só quando algo mudou). Em **⋮ → 🕘 Versões anteriores**, escolha a data e
+hora para voltar; a versão de antes de voltar também fica guardada (dá para desfazer). Guarda o `project.json`
+(fases, regras, blueprints, tipos); imagens e sons não são copiados.

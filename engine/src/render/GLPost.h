@@ -22,9 +22,10 @@ public:
     int passes() const { return passes_; }
 
 private:
-    struct Target { unsigned fbo = 0, tex = 0, depth = 0; int w = 0, h = 0; };
-    bool ensure(Target& t, int w, int h, bool depth);
+    struct Target { unsigned fbo = 0, tex = 0, depth = 0, stencil = 0; int w = 0, h = 0; };
+    bool ensure(Target& t, int w, int h, bool depth, bool stencil = false);
     void drawFullscreen();
+    void drawShadowedLights(const Lighting2D& lights, int w, int h);
     bool ensurePrograms();
     unsigned userProgram(const std::string& code);
 

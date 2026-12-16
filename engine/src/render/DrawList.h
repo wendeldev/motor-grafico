@@ -2,6 +2,7 @@
 // A cena é convertida em DrawList (testável sem GPU) e depois enviada ao backend
 // (GLRenderer no Android, SoftRenderer nos testes).
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,10 @@ struct Quad {
     Color color;
     bool additive = false;        // soma luz (fogo, faíscas) em vez de cobrir
     float rot = 0;                // giro em radianos em volta do centro (horário na tela)
+    // Efeito por objeto (shader do sprite): 0 nenhum, 1 piscar branco, 2 tom de cor (cor = color.rgb),
+    // 3 preto e branco, 4 dissolver, 5 holograma, 6 negativo. fxAmount 0..1.
+    uint8_t fx = 0;
+    float fxAmount = 0;
 };
 
 struct DrawList {

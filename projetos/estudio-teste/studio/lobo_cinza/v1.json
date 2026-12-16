@@ -1,0 +1,30 @@
+{
+ "versaoFicha": 1,
+ "pedido": "lobo cinza",
+ "tipo": "lobo",
+ "familia": "quadrupede",
+ "modo": "3d",
+ "estilo": "lowpoly",
+ "papel": "inimigo",
+ "cores": {
+  "principal": "#8a8f96",
+  "secundaria": "#d8d4cc",
+  "pele": "#f0c39a",
+  "detalhe": "#d93333"
+ },
+ "elemento": "",
+ "proporcoes": {
+  "altura": 1,
+  "largura": 1,
+  "cabeca": 1,
+  "bracos": 1,
+  "pernas": 1
+ },
+ "acessorios": [],
+ "material": "organico",
+ "padrao": "liso",
+ "nome": "Lobo cinza",
+ "semente": 708440948,
+ "qualidade": 1,
+ "versao": 1
+}

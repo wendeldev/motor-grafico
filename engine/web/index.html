@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MG_TITULO</title>
+<style>
+  :root { --fg: #f4f4f6; --bg: #0b0d12; --panel: rgba(12, 14, 20, 0.86); --accent: #ffcc4d; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: none; user-select: none; }
+  #canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; }
+  .layer { position: fixed; pointer-events: none; }
+  #hud { top: 10px; left: 12px; font-weight: 700; font-size: 18px; text-shadow: 0 1px 3px #000; }
+  #msgs { top: 12px; left: 50%; transform: translateX(-50%); text-align: center; }
+  #msgs div { background: var(--panel); padding: 6px 14px; border-radius: 8px; margin-bottom: 6px; }
+  #dialog { left: 50%; bottom: 18px; transform: translateX(-50%); width: min(720px, calc(100vw - 32px)); background: var(--panel);
+    border-radius: 12px; padding: 14px 16px; display: none; pointer-events: auto; }
+  #dialog .who { color: var(--accent); font-weight: 700; margin-bottom: 4px; }
+  #dialog button, .big { margin: 8px 8px 0 0; padding: 10px 16px; border: 0; border-radius: 10px; background: #2d3448; color: var(--fg);
+    font-size: 16px; cursor: pointer; }
+  #center { inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center;
+    pointer-events: auto; background: rgba(0, 0, 0, 0.55); }
+  #center h1 { margin: 0 0 8px; font-size: clamp(26px, 5vw, 44px); }
+  #center p { margin: 4px 16px; opacity: 0.85; }
+  #fade { inset: 0; background: #000; opacity: 0; }
+  .tbtn { position: fixed; border-radius: 50%; background: rgba(255, 255, 255, 0.16); border: 2px solid rgba(255, 255, 255, 0.35);
+    color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; pointer-events: auto;
+    transform: translate(-50%, -50%); font-size: 22px; }
+  .tbtn.on { background: rgba(255, 255, 255, 0.38); }
+  /* Primeira pessoa: mira no centro. */
+  #cross { left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); display: none;
+    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+    filter: drop-shadow(0 0 2px #000); opacity: 0.85; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+<div id="fade" class="layer"></div>
+<div id="hud" class="layer"></div>
+<div id="msgs" class="layer"></div>
+<div id="dialog" class="layer"><div class="who"></div><div class="txt"></div><div class="ch"></div></div>
+<div id="touch"></div>
+<div id="cross" class="layer"></div>
+<div id="center" class="layer"><h1>MG_TITULO</h1><p id="status">Carregando…</p></div>
+<script>
+"use strict";
+// Página do jogo exportado para a Web. O núcleo (motorgrafico.js/.wasm) desenha o jogo no canvas; aqui ficam
+// teclado, toque, controles, sons, mensagens, diálogos e a vida na tela.
+const $ = (id) => document.getElementById(id);
+let api = null, started = false, ended = false, audio = null, music = null, musicPath = "";
+const buffers = new Map();
+var Module = {
+  canvas: $("canvas"),
+  print: (t) => console.log(t),
+  printErr: (t) => console.warn(t),
+  preRun: [() => {
+    // Progresso salvo no navegador (IndexedDB).
+    FS.mkdir("/save");
+    FS.mount(IDBFS, {}, "/save");
+    Module.addRunDependency("save");
+    FS.syncfs(true, () => Module.removeRunDependency("save"));
+  }],
+  onRuntimeInitialized: () => {
+    api = {
+      input: Module.cwrap("mg_input", null, ["string", "number"]),
+      axis: Module.cwrap("mg_axis", null, ["number", "number"]),
+      poll: () => JSON.parse(Module.UTF8ToString(Module._mg_poll())),
+      command: (o) => JSON.parse(Module.UTF8ToString(Module.ccall("mg_command", "number", ["string"], [JSON.stringify(o)]))),
+      project: () => JSON.parse(Module.UTF8ToString(Module._mg_project())),
+      start: Module.cwrap("mg_start", "number", ["string"]),
+    };
+    $("status").textContent = "Toque ou aperte uma tecla para jogar";
+  },
+};
+
+function begin() {
+  if (!api || started) return;
+  started = true;
+  $("center").style.display = "none";
+  try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; }
+  // Qualidade gráfica: ?qualidade=0 (baixa), 1 (média) ou 2 (alta). Sem isso, pelo aparelho (como no app):
+  // 4 GB ou mais e 4+ núcleos = alta; menos de 2 GB = baixa; o resto (ou sem informação) = média.
+  const mem = navigator.deviceMemory || 0, cores = navigator.hardwareConcurrency || 0;
+  const guess = mem >= 4 && cores >= 4 ? 2 : (mem > 0 && mem < 2) || (cores > 0 && cores < 2) ? 0 : 1;
+  const q = parseInt(new URLSearchParams(location.search).get("qualidade") ?? String(guess), 10);
+  api.command({ cmd: "graphics", quality: isNaN(q) ? 1 : Math.max(0, Math.min(2, q)) });
+  if (!api.start(new URLSearchParams(location.search).get("fase") || "")) { showCenter("Não foi possível abrir o jogo.", false); return; }
+  buildTouch();
+  $("canvas").focus();
+  requestAnimationFrame(tick);
+  setInterval(() => FS.syncfs(false, () => {}), 5000);
+}
+window.addEventListener("pointerdown", (e) => { if (!started) { e.preventDefault(); begin(); } });
+window.addEventListener("keydown", (e) => { if (!started) begin(); });
+
+// ---- teclado: as mesmas teclas do app (setas/WASD, espaço/Z pula, X ataca, C/V ações, K L I O U P poderes)
+const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up",
+  ArrowDown: "down", KeyS: "down", Space: "jump", KeyZ: "jump", KeyX: "attack", KeyC: "action1", KeyR: "action1", KeyV: "action2", ShiftLeft: "action2", KeyQ: "skill6",
+  KeyK: "skill1", KeyL: "skill2", KeyI: "skill3", KeyO: "skill4", KeyU: "skill5", KeyP: "skill6" };
+function key(e, down) {
+  if (!started) return;
+  if (e.code === "Escape" && down) { api.command({ cmd: "pause", on: !lastPaused }); e.preventDefault(); return; }
+  if (dialogOpen && down && (e.code === "Space" || e.code === "Enter" || e.code === "KeyZ")) {
+    if (!dialogHasChoices) api.command({ cmd: "dialog", choice: -1 });
+    e.preventDefault();
+    return;
+  }
+  const a = KEYS[e.code];
+  if (!a) return;
+  e.preventDefault();
+  if (!e.repeat) api.input(a, down ? 1 : 0);
+}
+window.addEventListener("keydown", (e) => key(e, true));
+window.addEventListener("keyup", (e) => key(e, false));
+window.addEventListener("blur", () => { if (api) for (const a of new Set(Object.values(KEYS))) api.input(a, 0); });
+
+// ---- primeira pessoa: o mouse olha (clique trava o ponteiro; Esc solta), o dedo arrasta na área livre, o
+// analógico direito gira. O motor gira 180° por largura de tela arrastada (vezes a sensibilidade da fase).
+let firstPerson = false, lookTouch = null;
+function look(dx, dy) { if (firstPerson && (dx || dy)) api.command({ cmd: "look", dx: dx, dy: dy }); }
+$("canvas").addEventListener("click", () => { if (firstPerson && !document.pointerLockElement && $("canvas").requestPointerLock)
+  $("canvas").requestPointerLock(); });
+window.addEventListener("mousemove", (e) => {
+  if (document.pointerLockElement === $("canvas")) look(e.movementX / innerWidth, e.movementY / innerWidth);
+});
+window.addEventListener("mousedown", (e) => {   // com o ponteiro travado, o botão esquerdo atira
+  if (document.pointerLockElement === $("canvas") && e.button === 0) api.input("attack", 1);
+});
+window.addEventListener("mouseup", (e) => { if (api && e.button === 0) api.input("attack", 0); });
+$("canvas").addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch" && firstPerson && !lookTouch) lookTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+window.addEventListener("pointermove", (e) => {
+  if (!lookTouch || e.pointerId !== lookTouch.id) return;
+  look((e.clientX - lookTouch.x) / innerWidth, (e.clientY - lookTouch.y) / innerWidth);
+  lookTouch.x = e.clientX; lookTouch.y = e.clientY;
+});
+const endLook = (e) => { if (lookTouch && e.pointerId === lookTouch.id) lookTouch = null; };
+window.addEventListener("pointerup", endLook);
+window.addEventListener("pointercancel", endLook);
+
+// ---- controles (Gamepad API): o 1º controle é o jogador 1; o 2º, o jogador 2.
+const padHeld = [{}, {}];
+function pads() {
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  let n = 0;
+  for (const gp of list) {
+    if (!gp || n > 1) continue;
+    const pre = n === 0 ? "" : "p2:", h = padHeld[n];
+    const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    const want = { jump: b(0), attack: b(1), action1: b(2) || b(4), action2: b(3) || b(5), skill1: b(6), skill2: b(7),
+      left: b(14) || (n === 1 && ax < -0.4), right: b(15) || (n === 1 && ax > 0.4), up: b(12) || (n === 1 && ay < -0.4),
+      down: b(13) || (n === 1 && ay > 0.4) };
+    for (const a in want) if (!!h[a] !== want[a]) { h[a] = want[a]; api.input(pre + a, want[a] ? 1 : 0); }
+    if (n === 0) api.axis(Math.abs(ax) > 0.15 ? ax : 0, Math.abs(ay) > 0.15 ? ay : 0);
+    if (n === 0) {   // analógico direito: olhar (zona morta e curva ao quadrado, como no app)
+      const rx = gp.axes[2] || 0, ry = gp.axes[3] || 0;
+      if (rx * rx + ry * ry > 0.0225) look(Math.sign(rx) * rx * rx * 0.02, Math.sign(ry) * ry * ry * 0.02);
+    }
+    if (b(9) && !h.start) api.command({ cmd: "pause", on: !lastPaused });
+    h.start = b(9);
+    n++;
+  }
+}
+
+// ---- botões de toque (os mesmos do projeto: Botões na tela), só em telas de toque
+function buildTouch() {
+  if (!("ontouchstart" in window) && navigator.maxTouchPoints === 0) return;
+  let controls = [];
+  try { controls = api.project().touchControls || []; } catch (e) {}
+  const box = $("touch");
+  for (const c of controls) {
+    const el = document.createElement("div");
+    el.className = "tbtn";
+    el.textContent = c.label || "";
+    const place = () => {
+      const s = Math.min(innerWidth, innerHeight) * (c.r || 0.08) * 2;
+      el.style.width = el.style.height = s + "px";
+      el.style.left = (c.x * innerWidth) + "px";
+      el.style.top = (c.y * innerHeight) + "px";
+    };
+    place();
+    window.addEventListener("resize", place);
+    if (c.kind === "stick") {
+      const move = (e) => {
+        const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        let x = (e.clientX - cx) / (r.width / 2), y = (e.clientY - cy) / (r.height / 2);
+        const l = Math.hypot(x, y);
+        if (l > 1) { x /= l; y /= l; }
+        api.axis(x, y);
+      };
+      el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); el.classList.add("on"); move(e); });
+      el.addEventListener("pointermove", (e) => { if (el.classList.contains("on")) move(e); });
+      const up = () => { el.classList.remove("on"); api.axis(0, 0); };
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+    } else {
+      const set = (d) => { el.classList.toggle("on", d); api.input(c.action, d ? 1 : 0); };
+      el.addEventListener("pointerdown", (e) => { e.preventDefault(); el.setPointerCapture(e.pointerId); set(true); });
+      el.addEventListener("pointerup", () => set(false));
+      el.addEventListener("pointercancel", () => set(false));
+    }
+    box.appendChild(el);
+  }
+}
+
+// ---- sons (Web Audio): os arquivos estão no pacote de dados do jogo
+function load(path) {
+  if (buffers.has(path)) return buffers.get(path);
+  const p = new Promise((ok) => {
+    try {
+      const bytes = FS.readFile(path);
+      audio.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), ok, () => ok(null));
+    } catch (e) { ok(null); }
+  });
+  buffers.set(path, p);
+  return p;
+}
+function play(path, vol, pan, loop) {
+  if (!audio) return null;
+  const node = { src: null, gain: audio.createGain(), stopped: false };
+  node.gain.gain.value = vol;
+  let out = node.gain;
+  if (audio.createStereoPanner && pan) { const p = audio.createStereoPanner(); p.pan.value = pan; node.gain.connect(p); out = p; }
+  out.connect(audio.destination);
+  load(path).then((buf) => {
+    if (!buf || node.stopped) return;
+    const s = audio.createBufferSource();
+    s.buffer = buf;
+    s.loop = !!loop;
+    s.connect(node.gain);
+    s.start();
+    node.src = s;
+  });
+  return node;
+}
+function stop(node, fade) {
+  if (!node) return;
+  node.stopped = true;
+  const t = audio.currentTime;
+  node.gain.gain.setTargetAtTime(0, t, Math.max(0.01, fade / 3));
+  setTimeout(() => { try { node.src && node.src.stop(); } catch (e) {} }, (fade + 0.1) * 1000);
+}
+
+// ---- a cada quadro: o que o jogo pede (sons, mensagens, diálogo, vida, fim)
+let dialogOpen = false, dialogHasChoices = false, lastDialogKey = "", lastPaused = false;
+function tick() {
+  requestAnimationFrame(tick);
+  pads();
+  let r;
+  try { r = api.poll(); } catch (e) { return; }
+  if (!r.playing) return;
+  lastPaused = !!r.paused;
+  if (!!r.firstPerson !== firstPerson) {
+    firstPerson = !!r.firstPerson;
+    $("cross").style.display = firstPerson ? "block" : "none";
+    if (!firstPerson && document.pointerLockElement) document.exitPointerLock();
+  }
+  const bus = r.buses || [1, 1, 1];
+  for (const s of r.sounds || []) play(s.file, s.vol * (bus[0] ?? 1) * (bus[2] ?? 1), s.pan || 0, false);
+  if ((r.music || "") !== musicPath) {
+    stop(music, r.musicFade || 0.3);
+    musicPath = r.music || "";
+    music = musicPath ? play(musicPath, 0.6 * (bus[0] ?? 1) * (bus[1] ?? 1), 0, true) : null;
+  }
+  const hud = r.hud || {};
+  let hudText = hud.maxHealth > 0 ? "❤ " + Math.max(0, Math.ceil(hud.health)) + " / " + Math.ceil(hud.maxHealth) : "";
+  const wp = hud.weapon;   // FPS: arma e munição (R recarrega, Q troca)
+  if (wp) hudText += (hudText ? "   " : "") + "🔫 " + wp.name + "  " + (wp.mag < 0 ? "∞" : wp.mag + " / " + (wp.reserve < 0 ? "∞" : wp.reserve))
+    + (wp.reload >= 0 ? "  ⟳ " + Math.round(wp.reload * 100) + "%" : "");
+  if (r.loading >= 0) hudText = "Carregando… " + Math.round(r.loading * 100) + "%";
+  $("hud").textContent = hudText;
+  $("msgs").innerHTML = "";
+  for (const m of r.messages || []) { const d = document.createElement("div"); d.textContent = m; $("msgs").appendChild(d); }
+  $("fade").style.opacity = r.fade || 0;
+  if (r.fadeColor) $("fade").style.background = r.fadeColor;
+  const d = r.dialog;
+  dialogOpen = !!(d && d.text !== undefined);
+  $("dialog").style.display = dialogOpen ? "block" : "none";
+  if (dialogOpen) {
+    const k = d.id + ":" + d.line;
+    if (k !== lastDialogKey) {
+      lastDialogKey = k;
+      $("dialog").querySelector(".who").textContent = d.speaker || "";
+      $("dialog").querySelector(".txt").textContent = d.text || "";
+      const ch = $("dialog").querySelector(".ch");
+      ch.innerHTML = "";
+      dialogHasChoices = (d.choices || []).length > 0;
+      (d.choices || []).forEach((t, i) => {
+        const b = document.createElement("button");
+        b.textContent = t;
+        b.onclick = () => api.command({ cmd: "dialog", choice: i });
+        ch.appendChild(b);
+      });
+      if (!dialogHasChoices) {
+        const b = document.createElement("button");
+        b.textContent = d.last ? "Fechar" : "Continuar ▸";
+        b.onclick = () => api.command({ cmd: "dialog", choice: -1 });
+        ch.appendChild(b);
+      }
+    }
+  } else lastDialogKey = "";
+  if (r.ended && !ended) {
+    ended = true;
+    showCenter(r.endedText || "Fim de jogo", true);
+  }
+}
+function showCenter(text, again) {
+  const c = $("center");
+  c.innerHTML = "";
+  const h = document.createElement("h1");
+  h.textContent = text;
+  c.appendChild(h);
+  if (again) {
+    const b = document.createElement("button");
+    b.className = "big";
+    b.textContent = "Jogar de novo";
+    b.onclick = (e) => { e.stopPropagation(); api.command({ cmd: "restart" }); ended = false; c.style.display = "none"; };
+    c.appendChild(b);
+  }
+  c.style.display = "flex";
+}
+</script>
+<script src="game.js"></script>
+<script src="motorgrafico.js"></script>
+</body>
+</html>

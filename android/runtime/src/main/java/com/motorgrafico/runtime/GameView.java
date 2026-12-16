@@ -29,6 +29,11 @@ public class GameView extends GLSurfaceView {
             @Override
             public void onSurfaceCreated(GL10 gl, EGLConfig config) {
                 String err = NativeBridge.surfaceCreated();
+                try {
+                    String r = android.opengl.GLES20.glGetString(android.opengl.GLES20.GL_RENDERER);
+                    if (r != null) DeviceInfo.gpu = r;
+                } catch (Exception ignored) {
+                }
                 if (!err.isEmpty()) Log.e("MotorGrafico", "Falha no renderer: " + err);
             }
 

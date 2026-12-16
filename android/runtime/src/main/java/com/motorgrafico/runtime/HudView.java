@@ -62,6 +62,13 @@ public class HudView extends View {
         return e == null ? defaultElements() : e;
     }
 
+    private String lang = "";
+
+    public void setLanguage(String l) {
+        lang = l == null ? "" : l;
+        invalidate();
+    }
+
     public void setProject(JSONObject project, String dir) {
         this.project = project;
         this.dir = dir;
@@ -321,7 +328,7 @@ public class HudView extends View {
                 return out;
             }
             default:
-                return new String[]{e.optString("text")};
+                return new String[]{GameText.tr(project, lang, e.optString("text"))};
         }
     }
 
@@ -355,6 +362,53 @@ public class HudView extends View {
             return Color.parseColor(hex);
         } catch (Exception e) {
             return def;
+        }
+    }
+
+    /** Fase carregando em segundo plano (pollGame.hud.loading 0..1): "Carregando… 40%" acima da barra do motor. */
+    private void drawLoading(Canvas c) {
+        double ld = data.optDouble("loading", -1);
+        if (ld < 0) return;
+        String t = "Carregando… " + Math.round(ld * 100) + "%";
+        text.setTextSize(16 * density);
+        text.setColor(0xFFE8E2D6);
+        c.drawText(t, (getWidth() - text.measureText(t)) / 2, getHeight() * 0.62f - 14 * density, text);
+    }
+
+    /**
+     * FPS: arma na mão e munição (pollGame.hud.weapon) no alto, à direita: "Pistola  12 / 48",
+     * com a barra de recarga enquanto recarrega e "∞" para reserva sem fim.
+     */
+    private void drawWeapon(Canvas c) {
+        JSONObject w = data.optJSONObject("weapon");
+        if (w == null) return;
+        int mag = w.optInt("mag", -1), res = w.optInt("reserve", -1);
+        String ammo = mag < 0 ? "∞" : mag + " / " + (res < 0 ? "∞" : String.valueOf(res));
+        String name = w.optString("name") + (w.optInt("weapons", 1) > 1 ? "  🔁" : "");
+        text.setFakeBoldText(true);
+        text.setTextSize(22 * density);
+        float aw = text.measureText(ammo);
+        text.setFakeBoldText(false);
+        text.setTextSize(13 * density);
+        float nw = text.measureText(name);
+        float pad = 10 * density, bw = Math.max(aw, nw) + 2 * pad, bh = 52 * density;
+        float x = getWidth() - bw - 12 * density, y = 12 * density;
+        fill.setColor(0x88000000);
+        c.drawRoundRect(new RectF(x, y, x + bw, y + bh), 10 * density, 10 * density, fill);
+        text.setColor(0xFFE0E6EE);
+        c.drawText(name, x + pad, y + 17 * density, text);
+        text.setFakeBoldText(true);
+        text.setTextSize(22 * density);
+        boolean empty = mag == 0;
+        text.setColor(empty ? 0xFFFF6060 : 0xFFFFFFFF);
+        c.drawText(ammo, x + pad, y + 42 * density, text);
+        text.setFakeBoldText(false);
+        double rl = w.optDouble("reload", -1);
+        if (rl >= 0) {
+            fill.setColor(0x55FFFFFF);
+            c.drawRect(x + pad, y + bh - 6 * density, x + bw - pad, y + bh - 3 * density, fill);
+            fill.setColor(0xFFFFD060);
+            c.drawRect(x + pad, y + bh - 6 * density, x + pad + (float) ((bw - 2 * pad) * rl), y + bh - 3 * density, fill);
         }
     }
 
@@ -435,9 +489,14 @@ public class HudView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (data.optDouble("loading", -1) >= 0) {   // carregando a fase: só o texto (o resto aparece depois)
+            drawLoading(c);
+            return;
+        }
         drawPops(c);
         drawBoss(c);
         drawHorde(c);
+        drawWeapon(c);
         for (int i = 0; i < elements.length(); i++) {
             JSONObject e = elements.optJSONObject(i);
             if (e == null) continue;

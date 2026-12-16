@@ -1,0 +1,2557 @@
+{
+ "format": 1,
+ "name": "Floresta dos Zumbis",
+ "nextId": 102,
+ "sheets": [
+  {
+   "id": "sheet_5",
+   "name": "Herói",
+   "file": "images/player.png",
+   "imgW": 256,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_6",
+   "name": "Slime",
+   "file": "images/slime.png",
+   "imgW": 128,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_7",
+   "name": "Moeda",
+   "file": "images/coin.png",
+   "imgW": 64,
+   "imgH": 16,
+   "frameW": 16,
+   "frameH": 16,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_8",
+   "name": "Tiles",
+   "file": "images/tiles.png",
+   "imgW": 128,
+   "imgH": 64,
+   "frameW": 32,
+   "frameH": 32,
+   "autotiles": [
+    {
+     "id": "terreno_chao",
+     "name": "Chão (grama e terra)",
+     "kind": "3x3",
+     "tiles": [0,0,0,1,1,1,1,1,1],
+     "edgesConnect": true
+    }
+   ],
+   "tileCollision": {},
+   "tileAnims": {}
+  },
+  {
+   "id": "sheet_9",
+   "name": "Céu",
+   "file": "images/background.png",
+   "imgW": 384,
+   "imgH": 216,
+   "frameW": 384,
+   "frameH": 216,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_10",
+   "name": "Colinas",
+   "file": "images/hills.png",
+   "imgW": 384,
+   "imgH": 216,
+   "frameW": 384,
+   "frameH": 216,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_39",
+   "name": "Isométrico",
+   "file": "images/iso.png",
+   "imgW": 384,
+   "imgH": 64,
+   "frameW": 64,
+   "frameH": 64,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_49",
+   "name": "Blocos 3D",
+   "file": "images/blocos3d.png",
+   "imgW": 160,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_87",
+   "name": "Zumbi",
+   "file": "images/zumbi.png",
+   "imgW": 256,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  },
+  {
+   "id": "sheet_96",
+   "name": "Blocos 3D (floresta)",
+   "file": "images/blocos3d_floresta.png",
+   "imgW": 160,
+   "imgH": 32,
+   "frameW": 32,
+   "frameH": 32,
+   "tileCollision": {},
+   "tileAnims": {},
+   "autotiles": []
+  }
+ ],
+ "animations": [
+  {
+   "id": "anim_11",
+   "name": "herói parado",
+   "sheet": "sheet_5",
+   "fps": 3,
+   "loop": true,
+   "frames": [0,1]
+  },
+  {
+   "id": "anim_12",
+   "name": "herói andando",
+   "sheet": "sheet_5",
+   "fps": 10,
+   "loop": true,
+   "frames": [2,3,4,5]
+  },
+  {
+   "id": "anim_13",
+   "name": "herói pulando",
+   "sheet": "sheet_5",
+   "fps": 1,
+   "loop": false,
+   "frames": [6]
+  },
+  {
+   "id": "anim_14",
+   "name": "herói atacando",
+   "sheet": "sheet_5",
+   "fps": 1,
+   "loop": false,
+   "frames": [7]
+  },
+  {
+   "id": "anim_15",
+   "name": "slime andando",
+   "sheet": "sheet_6",
+   "fps": 4,
+   "loop": true,
+   "frames": [0,1]
+  },
+  {
+   "id": "anim_16",
+   "name": "slime ferido",
+   "sheet": "sheet_6",
+   "fps": 1,
+   "loop": false,
+   "frames": [2]
+  },
+  {
+   "id": "anim_17",
+   "name": "slime atacando",
+   "sheet": "sheet_6",
+   "fps": 1,
+   "loop": false,
+   "frames": [3]
+  },
+  {
+   "id": "anim_18",
+   "name": "moeda girando",
+   "sheet": "sheet_7",
+   "fps": 8,
+   "loop": true,
+   "frames": [0,1,2,3]
+  },
+  {
+   "id": "anim_89",
+   "name": "zumbi parado",
+   "sheet": "sheet_87",
+   "fps": 2,
+   "loop": true,
+   "frames": [0,1]
+  },
+  {
+   "id": "anim_90",
+   "name": "zumbi andando",
+   "sheet": "sheet_87",
+   "fps": 6,
+   "loop": true,
+   "frames": [2,3,4,5]
+  },
+  {
+   "id": "anim_91",
+   "name": "zumbi atacando",
+   "sheet": "sheet_87",
+   "fps": 1,
+   "loop": false,
+   "frames": [7]
+  }
+ ],
+ "sounds": [
+  {
+   "id": "snd_19",
+   "name": "moeda",
+   "file": "sounds/coin.wav"
+  },
+  {
+   "id": "snd_20",
+   "name": "pulo",
+   "file": "sounds/jump.wav"
+  },
+  {
+   "id": "snd_21",
+   "name": "dano",
+   "file": "sounds/hit.wav"
+  },
+  {
+   "id": "snd_fogo",
+   "name": "fogo (gerado)",
+   "file": "sounds/fogo.wav",
+   "sfx": {
+    "wave": 3,
+    "freq": 260,
+    "freqEnd": 180,
+    "attack": 0.0299999993,
+    "sustain": 1.89999998,
+    "decay": 0.0299999993,
+    "punch": 0,
+    "duty": 0.5,
+    "vibratoDepth": 0.300000012,
+    "vibratoSpeed": 7,
+    "arpMul": 1,
+    "arpTime": 0,
+    "volume": 0.349999994,
+    "seed": 1
+   }
+  }
+ ],
+ "objectTypes": [
+  {
+   "id": "type_22",
+   "name": "Herói",
+   "sheet": "sheet_5",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_11",
+    "walk": "anim_12",
+    "jump": "anim_13",
+    "fall": "anim_13",
+    "attack": "anim_14"
+   },
+   "vars": {},
+   "w": 18,
+   "h": 28,
+   "behaviors": [
+    {
+     "type": "platformer",
+     "speed": 160,
+     "accel": 1400,
+     "decel": 1800,
+     "gravity": 1100,
+     "jumpSpeed": 480,
+     "maxFall": 700,
+     "airControl": 0.8,
+     "coyote": 0.08,
+     "controlled": true,
+     "stepUp": 0
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "player",
+     "invulnTime": 0.8,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 26,
+     "duration": 0.18,
+     "cooldown": 0.35,
+     "combo": 1,
+     "comboWindow": 0.6,
+     "finisherMul": 1.6
+    },
+    {
+     "type": "cameraFollow",
+     "smoothing": 8,
+     "offsetY": -16
+    },
+    {
+     "type": "particles",
+     "preset": "dust",
+     "mode": "onJump",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false,
+     "collide": false,
+     "bounce": 0.4,
+     "attract": 0,
+     "onDeath": "",
+     "trail": false
+    },
+    {
+     "type": "particles",
+     "preset": "dust",
+     "mode": "onLand",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false,
+     "collide": false,
+     "bounce": 0.4,
+     "attract": 0,
+     "onDeath": "",
+     "trail": false
+    }
+   ],
+   "shadow": false,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_23",
+   "name": "Slime",
+   "sheet": "sheet_6",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_15",
+    "walk": "anim_15",
+    "hurt": "anim_16",
+    "attack": "anim_17"
+   },
+   "vars": {},
+   "w": 24,
+   "h": 18,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "patrolChase",
+     "speed": 60,
+     "chaseSpeed": 100,
+     "chaseRange": 160,
+     "gravity": 1100,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": false,
+     "needSight": false
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 14,
+     "duration": 0.18,
+     "cooldown": 1.2,
+     "combo": 1,
+     "comboWindow": 0.6,
+     "finisherMul": 1.6
+    }
+   ],
+   "shadow": false,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_24",
+   "name": "Moeda",
+   "sheet": "sheet_7",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_18"
+   },
+   "vars": {},
+   "w": 14,
+   "h": 14,
+   "behaviors": [],
+   "minimap": "item",
+   "shadow": false,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_25",
+   "name": "Bandeira",
+   "sheet": "sheet_8",
+   "frame": 7,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 20,
+   "h": 32,
+   "behaviors": [],
+   "minimap": "goal",
+   "shadow": false,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_26",
+   "name": "Guia",
+   "sheet": "sheet_5",
+   "frame": 1,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 40,
+   "h": 30,
+   "behaviors": [],
+   "minimap": "npc",
+   "shadow": false,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1
+  },
+  {
+   "id": "type_27",
+   "name": "Elevador",
+   "sheet": "sheet_8",
+   "frame": 4,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 32,
+   "h": 32,
+   "behaviors": [
+    {
+     "type": "movingPlatform",
+     "dx": 0,
+     "dy": -128,
+     "speed": 40
+    }
+   ],
+   "shadow": false,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_40",
+   "name": "Herói (visto de cima)",
+   "sheet": "sheet_5",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_11",
+    "walk": "anim_12",
+    "attack": "anim_14"
+   },
+   "vars": {},
+   "w": 18,
+   "h": 14,
+   "behaviors": [
+    {
+     "type": "topdown",
+     "speed": 120,
+     "accel": 1000,
+     "controlled": true,
+     "jumpSpeed": 330,
+     "gravity3d": 900,
+     "runSpeed": 1,
+     "runInput": "action2"
+    },
+    {
+     "type": "health",
+     "max": 3,
+     "team": "player",
+     "invulnTime": 0.8,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 26,
+     "duration": 0.18,
+     "cooldown": 0.35,
+     "combo": 1,
+     "comboWindow": 0.6,
+     "finisherMul": 1.6
+    },
+    {
+     "type": "cameraFollow",
+     "smoothing": 8,
+     "offsetY": -16
+    }
+   ],
+   "shadow": true,
+   "model": "model_63",
+   "modelScale": 2.2,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_41",
+   "name": "Slime perseguidor",
+   "sheet": "sheet_6",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_15",
+    "walk": "anim_15",
+    "hurt": "anim_16"
+   },
+   "vars": {},
+   "w": 24,
+   "h": 18,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "states",
+     "speed": 60,
+     "chaseSpeed": 55,
+     "chaseRange": 200,
+     "gravity": 0,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": true,
+     "needSight": false,
+     "states": [
+      {
+       "id": "vagar",
+       "name": "Vagar",
+       "act": "wander",
+       "speed": 35,
+       "onEnter": [],
+       "transitions": [
+        {
+         "to": "perseguir",
+         "when": "sees",
+         "value": 5
+        }
+       ]
+      },
+      {
+       "id": "perseguir",
+       "name": "Perseguir",
+       "act": "chase",
+       "speed": 60,
+       "onEnter": [
+        {
+         "type": "emitParticles",
+         "target": "self",
+         "preset": "sparks",
+         "count": 8
+        }
+       ],
+       "transitions": [
+        {
+         "to": "fugir",
+         "when": "hpBelow",
+         "value": 34
+        },
+        {
+         "to": "voltar",
+         "when": "notSees",
+         "value": 8
+        }
+       ]
+      },
+      {
+       "id": "voltar",
+       "name": "Voltar para casa",
+       "act": "home",
+       "speed": 45,
+       "onEnter": [],
+       "transitions": [
+        {
+         "to": "perseguir",
+         "when": "sees",
+         "value": 4
+        },
+        {
+         "to": "vagar",
+         "when": "atHome",
+         "value": 0
+        }
+       ]
+      },
+      {
+       "id": "fugir",
+       "name": "Fugir",
+       "act": "flee",
+       "speed": 75,
+       "onEnter": [],
+       "transitions": [
+        {
+         "to": "voltar",
+         "when": "time",
+         "value": 3
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    }
+   ],
+   "shadow": true,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_42",
+   "name": "Moeda flutuante",
+   "sheet": "sheet_7",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_18"
+   },
+   "vars": {},
+   "w": 14,
+   "h": 14,
+   "behaviors": [],
+   "shadow": true,
+   "shadowScale": 0.8,
+   "model": "model_64",
+   "invisible": false,
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "minimap": "auto"
+  },
+  {
+   "id": "type_58",
+   "name": "Árvore 3D",
+   "sheet": "sheet_8",
+   "frame": 5,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 24,
+   "h": 56,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "model": "model_57",
+   "shadow": true,
+   "shadowScale": 1.6,
+   "invisible": false,
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "minimap": "auto"
+  },
+  {
+   "id": "type_60",
+   "name": "Baú 3D",
+   "sheet": "sheet_8",
+   "frame": 6,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 26,
+   "h": 20,
+   "behaviors": [],
+   "model": "model_59",
+   "shadow": true,
+   "shadowScale": 1,
+   "invisible": false,
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "minimap": "auto"
+  },
+  {
+   "id": "type_62",
+   "name": "Pedra 3D",
+   "sheet": "sheet_8",
+   "frame": 2,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 26,
+   "h": 20,
+   "behaviors": [
+    {
+     "type": "solid"
+    }
+   ],
+   "model": "model_61",
+   "shadow": true,
+   "shadowScale": 1,
+   "invisible": false,
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "minimap": "auto"
+  },
+  {
+   "id": "type_66",
+   "name": "Guarda",
+   "sheet": "sheet_6",
+   "frame": 0,
+   "scale": 1,
+   "anims": {
+    "idle": "anim_15",
+    "walk": "anim_15",
+    "hurt": "anim_16"
+   },
+   "vars": {},
+   "w": 24,
+   "h": 18,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "patrolChase",
+     "speed": 60,
+     "chaseSpeed": 70,
+     "chaseRange": 160,
+     "gravity": 0,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": false,
+     "needSight": true
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "followPath",
+     "path": "path_65",
+     "speed": 50,
+     "mode": "loop",
+     "wait": 0.5
+    }
+   ],
+   "shadow": true,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_67",
+   "name": "Fogueira",
+   "sheet": "",
+   "frame": 0,
+   "scale": 1,
+   "anims": {},
+   "vars": {},
+   "w": 20,
+   "h": 14,
+   "behaviors": [
+    {
+     "type": "particles",
+     "preset": "fire",
+     "mode": "continuous",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false,
+     "collide": false,
+     "bounce": 0.4,
+     "attract": 0,
+     "onDeath": "",
+     "trail": false
+    },
+    {
+     "type": "particles",
+     "preset": "smoke",
+     "mode": "continuous",
+     "amount": 1,
+     "size": 1,
+     "color": "",
+     "colorEnd": "#ffffff",
+     "alpha": 1,
+     "alphaEnd": 0,
+     "rate": 20,
+     "speed": 40,
+     "spread": 30,
+     "lifetime": 1,
+     "gravity": 0,
+     "sizeStart": 6,
+     "sizeEnd": 2,
+     "glow": false,
+     "collide": false,
+     "bounce": 0.4,
+     "attract": 0,
+     "onDeath": "",
+     "trail": false
+    },
+    {
+     "type": "light",
+     "color": "#ffa040",
+     "radius": 5,
+     "intensity": 1.2,
+     "flicker": false,
+     "shadows": true
+    }
+   ],
+   "ambientSound": "snd_fogo",
+   "ambientRange": 7,
+   "model": "model_61",
+   "modelScale": 0.6,
+   "shadow": false,
+   "invisible": false,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  },
+  {
+   "id": "type_88",
+   "name": "Zumbi",
+   "sheet": "sheet_87",
+   "frame": 0,
+   "scale": 1.4,
+   "anims": {
+    "idle": "anim_89",
+    "walk": "anim_90",
+    "attack": "anim_91"
+   },
+   "vars": {},
+   "w": 14,
+   "h": 28,
+   "behaviors": [
+    {
+     "type": "enemyAI",
+     "mode": "patrolChase",
+     "speed": 27,
+     "chaseSpeed": 45,
+     "chaseRange": 230,
+     "gravity": 0,
+     "turnAtLedges": true,
+     "targetType": "",
+     "contactDamage": 1,
+     "knockback": 220,
+     "pathfinding": true,
+     "needSight": false
+    },
+    {
+     "type": "health",
+     "max": 2,
+     "team": "enemy",
+     "invulnTime": 0.3,
+     "destroyOnDeath": true
+    },
+    {
+     "type": "meleeAttack",
+     "damage": 1,
+     "range": 16,
+     "duration": 0.18,
+     "cooldown": 1.2,
+     "combo": 1,
+     "comboWindow": 0.6,
+     "finisherMul": 1.6
+    }
+   ],
+   "shadow": true,
+   "invisible": false,
+   "model": "",
+   "modelScale": 1,
+   "modelYaw": 0,
+   "modelBlend": 0.18,
+   "wind": 0,
+   "detail": false,
+   "modelAnims": {},
+   "shadowScale": 1,
+   "minimap": "auto"
+  }
+ ],
+ "items": [
+  {
+   "id": "moeda",
+   "name": "Moedas",
+   "sheet": "sheet_7",
+   "frame": 0,
+   "slot": "",
+   "damage": 0,
+   "maxHp": 0,
+   "usable": false,
+   "heal": 0,
+   "consume": true,
+   "def": 0,
+   "mp": 0,
+   "crit": 0
+  },
+  {
+   "id": "espada",
+   "name": "Espada",
+   "slot": "arma",
+   "damage": 1,
+   "sheet": "",
+   "frame": 0,
+   "maxHp": 0,
+   "usable": false,
+   "heal": 0,
+   "consume": true,
+   "def": 0,
+   "mp": 0,
+   "crit": 0
+  },
+  {
+   "id": "pocao",
+   "name": "Poção de vida",
+   "usable": true,
+   "heal": 2,
+   "sheet": "",
+   "frame": 0,
+   "slot": "",
+   "damage": 0,
+   "maxHp": 0,
+   "consume": true,
+   "def": 0,
+   "mp": 0,
+   "crit": 0
+  }
+ ],
+ "quests": [],
+ "events": [
+  {
+   "id": "ev_78",
+   "name": "Pegar moeda",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "collision",
+    "a": "type_22",
+    "b": "type_24"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "addItem",
+     "item": "moeda",
+     "amount": 1
+    },
+    {
+     "type": "playSound",
+     "sound": "snd_19",
+     "volume": 1,
+     "from": "none",
+     "range": 12
+    },
+    {
+     "type": "emitParticles",
+     "target": "other",
+     "preset": "sparks",
+     "count": 16
+    },
+    {
+     "type": "destroy",
+     "target": "other"
+    }
+   ]
+  },
+  {
+   "id": "ev_80",
+   "name": "Herói levou dano",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "collision",
+    "a": "type_23",
+    "b": "type_22"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "playSound",
+     "sound": "snd_21",
+     "volume": 1,
+     "from": "none",
+     "range": 12
+    }
+   ]
+  },
+  {
+   "id": "ev_81",
+   "name": "Herói morreu",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "death",
+    "object": "type_22"
+   },
+   "conditions": [],
+   "actions": [
+    {
+     "type": "message",
+     "text": "Você perdeu! Tente de novo.",
+     "seconds": 2
+    },
+    {
+     "type": "restartScene",
+     "transition": "default"
+    }
+   ]
+  },
+  {
+   "id": "ev_86",
+   "name": "Pulo com som",
+   "enabled": true,
+   "scene": "",
+   "trigger": {
+    "type": "button",
+    "input": "jump"
+   },
+   "conditions": [
+    {
+     "type": "onGround",
+     "target": "player",
+     "negate": false
+    }
+   ],
+   "actions": [
+    {
+     "type": "playSound",
+     "sound": "snd_20",
+     "volume": 1,
+     "from": "none",
+     "range": 12
+    }
+   ]
+  }
+ ],
+ "touchControls": [
+  {
+   "label": "◀",
+   "action": "left",
+   "x": 0.08,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "▶",
+   "action": "right",
+   "x": 0.22,
+   "y": 0.82,
+   "r": 0.085,
+   "kind": "button"
+  },
+  {
+   "label": "A",
+   "action": "jump",
+   "x": 0.9,
+   "y": 0.78,
+   "r": 0.09,
+   "kind": "button"
+  },
+  {
+   "label": "B",
+   "action": "attack",
+   "x": 0.77,
+   "y": 0.86,
+   "r": 0.075,
+   "kind": "button"
+  },
+  {
+   "label": "▲",
+   "action": "up",
+   "x": 0.15,
+   "y": 0.64,
+   "r": 0.075,
+   "kind": "button"
+  },
+  {
+   "label": "▼",
+   "action": "down",
+   "x": 0.15,
+   "y": 0.95,
+   "r": 0.065,
+   "kind": "button"
+  },
+  {
+   "label": "⟳",
+   "action": "action1",
+   "x": 0.93,
+   "y": 0.12,
+   "r": 0.06,
+   "kind": "button"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "scene_92",
+   "name": "Fase: Floresta",
+   "cols": 24,
+   "rows": 24,
+   "tileSize": 32,
+   "bgColor": "#0b1030",
+   "viewHeight": 288,
+   "music": "",
+   "nextUid": 71,
+   "layers": [
+    {
+     "id": "layer_93",
+     "name": "Fundo",
+     "kind": "image",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "sheet": "",
+     "repeatX": true,
+     "repeatY": false,
+     "offsetX": 0,
+     "offsetY": 0,
+     "scale": 1
+    },
+    {
+     "id": "layer_94",
+     "name": "Chão",
+     "kind": "tiles",
+     "solid": false,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "tileset": "sheet_96",
+     "oneWay": false,
+     "height3d": 0,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": true,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+    },
+    {
+     "id": "layer_97",
+     "name": "Muros",
+     "kind": "tiles",
+     "tileset": "sheet_96",
+     "solid": true,
+     "height3d": 1.5,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "oneWay": false,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+    },
+    {
+     "id": "layer_98",
+     "name": "Caixas",
+     "kind": "tiles",
+     "tileset": "sheet_96",
+     "solid": true,
+     "height3d": 1,
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "oneWay": false,
+     "elevation3d": 0,
+     "water": false,
+     "terrain": false,
+     "waterDepth": 1.5,
+     "waterColor": "#10384f",
+     "caustics": true,
+     "tiles": [-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,2,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,2,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1]
+    },
+    {
+     "id": "layer_95",
+     "name": "Objetos",
+     "kind": "objects",
+     "visible": true,
+     "parallaxX": 1,
+     "parallaxY": 1,
+     "opacity": 1,
+     "ySort": false
+    }
+   ],
+   "instances": [
+    {
+     "uid": 1,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 272,
+     "y": 736,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 2,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 592,
+     "y": 704,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 3,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 80,
+     "y": 672,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 4,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 288,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 5,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 624,
+     "y": 416,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 6,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 512,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 7,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 8,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 9,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 176,
+     "y": 704,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 10,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 656,
+     "y": 576,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 11,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 496,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 12,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 592,
+     "y": 640,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 13,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 208,
+     "y": 448,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 14,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 448,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 15,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 416,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 16,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 128,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 17,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 208,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 18,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 272,
+     "y": 672,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 19,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 64,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 20,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 80,
+     "y": 352,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 21,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 368,
+     "y": 96,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 22,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 704,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 23,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 80,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 24,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 624,
+     "y": 736,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 25,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 48,
+     "y": 576,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 26,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 432,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 27,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 592,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 28,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 432,
+     "y": 224,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 29,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 720,
+     "y": 736,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 30,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 368,
+     "y": 352,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 31,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 368,
+     "y": 480,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 32,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 80,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 33,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 448,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 34,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 160,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 35,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 656,
+     "y": 96,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 36,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 624,
+     "y": 576,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 37,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 48,
+     "y": 320,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 38,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 240,
+     "y": 128,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 39,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 208,
+     "y": 416,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 40,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 464,
+     "y": 448,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 41,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 48,
+     "y": 608,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 42,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 43,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 432,
+     "y": 448,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 44,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 496,
+     "y": 512,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 45,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 240,
+     "y": 384,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 46,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 432,
+     "y": 352,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 47,
+     "type": "type_58",
+     "layer": "layer_95",
+     "x": 272,
+     "y": 256,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 48,
+     "type": "type_62",
+     "layer": "layer_95",
+     "x": 272,
+     "y": 192,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 49,
+     "type": "type_40",
+     "layer": "layer_95",
+     "x": 400,
+     "y": 688,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 50,
+     "type": "type_67",
+     "layer": "layer_95",
+     "x": 464,
+     "y": 624,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 51,
+     "type": "type_88",
+     "layer": "layer_95",
+     "x": 368,
+     "y": 240,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 52,
+     "type": "type_88",
+     "layer": "layer_95",
+     "x": 336,
+     "y": 336,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 53,
+     "type": "type_88",
+     "layer": "layer_95",
+     "x": 80,
+     "y": 400,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 54,
+     "type": "type_88",
+     "layer": "layer_95",
+     "x": 80,
+     "y": 464,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 55,
+     "type": "type_88",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 176,
+     "z": 0,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 56,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 688,
+     "y": 208,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 57,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 592,
+     "y": 272,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 58,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 336,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 59,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 208,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 60,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 112,
+     "y": 528,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 61,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 304,
+     "y": 496,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 62,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 304,
+     "y": 304,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 63,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 496,
+     "y": 368,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 64,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 624,
+     "y": 432,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 65,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 720,
+     "y": 528,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 66,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 720,
+     "y": 560,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 67,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 272,
+     "y": 400,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 68,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 208,
+     "y": 304,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 69,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 144,
+     "y": 528,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    },
+    {
+     "uid": 70,
+     "type": "type_42",
+     "layer": "layer_95",
+     "x": 368,
+     "y": 560,
+     "z": 10,
+     "flip": false,
+     "vars": {}
+    }
+   ],
+   "projection": "3d",
+   "camera3d": {
+    "yaw": 0,
+    "pitch": 55,
+    "distance": 7,
+    "fov": 60
+   },
+   "level": 1,
+   "lighting": {
+    "sunYaw": 135,
+    "sunPitch": 40,
+    "sunIntensity": 0.18,
+    "ambient": 0.28,
+    "sunColor": "#9fb0ff",
+    "ambientColor": "#7080b0",
+    "shadows": true,
+    "pointShadows": true,
+    "reflections": true,
+    "ao": 0.6,
+    "sky": true,
+    "skyTop": "#050a20",
+    "skyHorizon": "#1d2a50",
+    "fogStart": 0,
+    "fogEnd": 0
+   },
+   "terrain": {
+    "heights": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.08,0.14,0.11,0.01,0,0,0,0,0,0,0,0.27,0.55,0.78,0.91,0.93,0,0,0,0,0,0,0,0,0,0,0,0.01,0,0,0,0,0,0,0,0.16,0.34,0.52,0.65,0.73,0.72,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.02,0.11,0.25,0.33,0.4,0.45,0.48,0.48,0.44,0,0,0,0,0,0,0,0,0,0,0,0,0,0.01,0,0,0.08,0.29,0.51,0.49,0.44,0.36,0.28,0.2,0.13,0,0,0,0,0,0,0,0,0,0,0,0,0,0.02,0,0,0.14,0.45,0.73,0.63,0.46,0.27,0.08,0,0,0,0,0,0,0.07,0,0,0,0,0,0,0,0,0.03,0,0,0.18,0.57,0.89,0.71,0.45,0.17,0,0,0,0,0,0,0,0.18,0.03,0,0,0,0,0,0,0,0.04,0,0,0.2,0.64,0.96,0.74,0.42,0.08,0,0,0,0,0,0,0,0.23,0.09,0,0,0,0,0,0,0,0.05,0,0,0.21,0.63,0.94,0.69,0.36,0,0,0,0,0,0,0,0,0.12,0.07,0,0,0,0,0,0,0.02,0.06,0,0,0.19,0.57,0.49,0.35,0.17,0,0,0,0,0,0,0,0,0.03,0.02,0,0,0,0,0,0,0.03,0.07,0,0,0.15,0.15,0.12,0.08,0.04,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.03,0.08,0.11,0.14,0.15,0.14,0.12,0.09,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.12,0.3,0.44,0.53,0.56,0.51,0.4,0.08,0,0,0,0,0,0,0,0,0.01,0.05,0.06,0,0,0,0,0,0,0.25,0.57,0.84,1.01,1.04,0.84,0.41,0.07,0,0,0,0,0,0,0,0,0.05,0.18,0.21,0,0,0,0,0,0,0.29,0.61,0.87,1.02,0.91,0.67,0.39,0.06,0,0,0,0,0,0,0,0,0.04,0.2,0.25,0,0,0,0,0,0.05,0.32,0.6,0.82,0.85,0.69,0.47,0.25,0.04,0,0,0,0,0,0,0,0,0,0.15,0.21,0,0,0,0,0,0.16,0.35,0.54,0.68,0.61,0.45,0.27,0.11,0.02,0,0,0,0,0,0,0,0,0,0.04,0.11,0,0,0,0,0.21,0.29,0.38,0.45,0.46,0.37,0.24,0.12,0.03,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.43,0.42,0.38,0.33,0.24,0.14,0.06,0.01,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.63,0.53,0.37,0.2,0.03,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+   }
+  }
+ ],
+ "settings": {
+  "startScene": "scene_92",
+  "transition": {
+   "type": "circle",
+   "seconds": 0.8,
+   "color": "#000000"
+  },
+  "title": {
+   "enabled": true,
+   "title": "Exemplo de plataforma",
+   "subtitle": "Feito no Motor Gráfico"
+  },
+  "assistant": "Crie uma fase 3D em uma floresta escura, com zumbis que perseguem o jogador."
+ },
+ "skills": [],
+ "scripts": [],
+ "dialogs": [
+  {
+   "id": "dlg_guia",
+   "name": "Guia",
+   "lines": [
+    {
+     "speaker": "Guia",
+     "text": "Olá! Bem-vindo à fase de exemplo."
+    },
+    {
+     "speaker": "Guia",
+     "text": "Pegue as moedas e cuidado com os slimes."
+    },
+    {
+     "speaker": "Guia",
+     "text": "Quer uma dica?",
+     "choices": [
+      {
+       "text": "Sim, por favor",
+       "goto": "dica",
+       "set": [
+        {
+         "var": "ouviu_dica",
+         "op": "set",
+         "value": 1
+        }
+       ]
+      },
+      {
+       "text": "Já sei de tudo",
+       "goto": "sabe",
+       "if": {
+        "var": "item:moeda",
+        "op": ">=",
+        "value": 1
+       }
+      },
+      {
+       "text": "Não, obrigado",
+       "goto": "tchau"
+      }
+     ]
+    },
+    {
+     "id": "dica",
+     "speaker": "Guia",
+     "text": "Use o elevador no fim da fase para alcançar as moedas altas!",
+     "goto": "fim_dica"
+    },
+    {
+     "id": "sabe",
+     "speaker": "Guia",
+     "text": "Já tem {item:moeda} moeda(s)? Então siga em frente!",
+     "end": true
+    },
+    {
+     "id": "tchau",
+     "speaker": "Guia",
+     "text": "Tudo bem. Boa sorte!",
+     "end": true
+    },
+    {
+     "id": "fim_dica",
+     "speaker": "Guia",
+     "text": "E cuidado: slimes vermelhos machucam mais.",
+     "end": true
+    }
+   ],
+   "choices": []
+  }
+ ],
+ "models": [
+  {
+   "id": "model_57",
+   "name": "Árvore",
+   "file": "models/arvore.glb"
+  },
+  {
+   "id": "model_59",
+   "name": "Baú",
+   "file": "models/bau.glb"
+  },
+  {
+   "id": "model_61",
+   "name": "Pedra",
+   "file": "models/pedra.obj"
+  },
+  {
+   "id": "model_63",
+   "name": "Boneco",
+   "file": "models/boneco.glb"
+  },
+  {
+   "id": "model_64",
+   "name": "Moeda 3D",
+   "file": "models/moeda3d.glb"
+  }
+ ],
+ "paths": [],
+ "cutscenes": [
+  {
+   "id": "cutscene_68",
+   "name": "Descanso na fogueira",
+   "skippable": true,
+   "steps": [
+    {
+     "type": "csCamera",
+     "target": "object",
+     "object": "type_67",
+     "zoom": 1.6,
+     "seconds": 1,
+     "wait": true
+    },
+    {
+     "type": "csText",
+     "text": "Que fogueira quentinha... hora de descansar.",
+     "seconds": 2
+    },
+    {
+     "type": "heal",
+     "target": "self",
+     "amount": 10
+    },
+    {
+     "type": "csCamera",
+     "target": "back",
+     "zoom": 1,
+     "seconds": 0.8,
+     "wait": true
+    }
+   ]
+  }
+ ],
+ "prefabs": [],
+ "shaders": [],
+ "fonts": [],
+ "uiScreens": [],
+ "videos": [],
+ "timelines": [],
+ "skeletons": [],
+ "rpg": {
+  "enabled": false,
+  "classes": [
+   {
+    "id": "aventureiro",
+    "name": "Aventureiro",
+    "hp": 100,
+    "mp": 40,
+    "atk": 10,
+    "def": 3,
+    "crit": 0.05,
+    "hpLv": 11,
+    "mpLv": 4,
+    "atkLv": 1.5,
+    "defLv": 0.5
+   }
+  ],
+  "startClass": "aventureiro",
+  "expBase": 34,
+  "expPow": 1.27,
+  "maxLevel": 99,
+  "defWeight": 0.9,
+  "critMul": 2,
+  "enemyPerLevel": 0.105,
+  "enemyHpPow": 1.42,
+  "enemyAtkPow": 1.32,
+  "enemyExpPow": 1.15,
+  "enemyGoldPow": 1,
+  "goldItem": "ouro",
+  "mpRegen": 0.02
+ },
+ "hud": {
+  "elements": [
+   {
+    "kind": "health",
+    "x": 0.02,
+    "y": 0.03,
+    "size": 1.2,
+    "color": "#ff5a6e"
+   },
+   {
+    "kind": "items",
+    "x": 0.02,
+    "y": 0.11,
+    "size": 1,
+    "color": "#ffffff"
+   },
+   {
+    "kind": "quests",
+    "x": 0.62,
+    "y": 0.03,
+    "size": 0.9,
+    "color": "#ffffff"
+   },
+   {
+    "kind": "minimap",
+    "x": 0.8,
+    "y": 0.12,
+    "size": 1,
+    "color": "#ffffff",
+    "explore": false,
+    "reveal": 6
+   }
+  ]
+ },
+ "blueprints": [
+  {
+   "id": "bp_assistente",
+   "name": "Lógica da fase (assistente)",
+   "scene": "scene_92",
+   "enabled": true,
+   "nodes": [
+    {
+     "id": "n1",
+     "type": "event:collision",
+     "x": 40,
+     "y": 40,
+     "params": {
+      "a": "type_40",
+      "b": "type_42"
+     }
+    },
+    {
+     "id": "n2",
+     "type": "action:addItem",
+     "x": 300,
+     "y": 40,
+     "params": {
+      "item": "moeda",
+      "amount": 1
+     }
+    },
+    {
+     "id": "n3",
+     "type": "action:emitParticles",
+     "x": 560,
+     "y": 40,
+     "params": {
+      "target": "other",
+      "preset": "sparks",
+      "count": 12
+     }
+    },
+    {
+     "id": "n4",
+     "type": "action:destroy",
+     "x": 820,
+     "y": 40,
+     "params": {
+      "target": "other"
+     }
+    },
+    {
+     "id": "n5",
+     "type": "cond:count",
+     "x": 300,
+     "y": 260,
+     "params": {
+      "object": "type_88",
+      "op": "==",
+      "value": 0
+     }
+    },
+    {
+     "id": "n6",
+     "type": "event:everyFrame",
+     "x": 40,
+     "y": 260,
+     "params": {}
+    },
+    {
+     "id": "n7",
+     "type": "doOnce",
+     "x": 560,
+     "y": 260,
+     "params": {}
+    },
+    {
+     "id": "n8",
+     "type": "action:endGame",
+     "x": 820,
+     "y": 260,
+     "params": {
+      "text": "Você venceu!"
+     }
+    },
+    {
+     "id": "n9",
+     "type": "event:start",
+     "x": 40,
+     "y": 480,
+     "params": {}
+    },
+    {
+     "id": "n10",
+     "type": "action:message",
+     "x": 300,
+     "y": 480,
+     "params": {
+      "text": "Fase 3D na floresta, à noite, com morros, 5 zumbis, moedas para pegar. Derrote todos os inimigos!",
+      "seconds": 4
+     }
+    }
+   ],
+   "links": [
+    {
+     "from": "n1",
+     "fromPin": "out",
+     "to": "n2",
+     "toPin": "in"
+    },
+    {
+     "from": "n2",
+     "fromPin": "out",
+     "to": "n3",
+     "toPin": "in"
+    },
+    {
+     "from": "n3",
+     "fromPin": "out",
+     "to": "n4",
+     "toPin": "in"
+    },
+    {
+     "from": "n6",
+     "fromPin": "out",
+     "to": "n5",
+     "toPin": "in"
+    },
+    {
+     "from": "n5",
+     "fromPin": "true",
+     "to": "n7",
+     "toPin": "in"
+    },
+    {
+     "from": "n7",
+     "fromPin": "out",
+     "to": "n8",
+     "toPin": "in"
+    },
+    {
+     "from": "n9",
+     "fromPin": "out",
+     "to": "n10",
+     "toPin": "in"
+    }
+   ]
+  },
+  {
+   "id": "bp_101",
+   "name": "Contagem regressiva",
+   "scene": "",
+   "enabled": true,
+   "nodes": [
+    {
+     "id": "n1",
+     "type": "event:start",
+     "x": 40,
+     "y": 40,
+     "params": {}
+    },
+    {
+     "id": "n2",
+     "type": "setVar",
+     "x": 300,
+     "y": 40,
+     "params": {
+      "scope": "global",
+      "name": "tempo",
+      "op": "set",
+      "value": 60,
+      "object": "self"
+     }
+    },
+    {
+     "id": "n3",
+     "type": "event:timer",
+     "x": 40,
+     "y": 260,
+     "params": {
+      "seconds": 1
+     }
+    },
+    {
+     "id": "n4",
+     "type": "setVar",
+     "x": 300,
+     "y": 260,
+     "params": {
+      "scope": "global",
+      "name": "tempo",
+      "op": "add",
+      "value": -1,
+      "object": "self"
+     }
+    },
+    {
+     "id": "n5",
+     "type": "getVar",
+     "x": 300,
+     "y": 480,
+     "params": {
+      "scope": "global",
+      "name": "tempo",
+      "object": "self"
+     }
+    },
+    {
+     "id": "n6",
+     "type": "compare",
+     "x": 560,
+     "y": 480,
+     "params": {
+      "op": "<=",
+      "b": 0,
+      "a": 0
+     }
+    },
+    {
+     "id": "n7",
+     "type": "branch",
+     "x": 560,
+     "y": 260,
+     "params": {}
+    },
+    {
+     "id": "n8",
+     "type": "action:endGame",
+     "x": 820,
+     "y": 260,
+     "params": {
+      "text": "O tempo acabou!"
+     }
+    }
+   ],
+   "links": [
+    {
+     "from": "n1",
+     "fromPin": "out",
+     "to": "n2",
+     "toPin": "in"
+    },
+    {
+     "from": "n3",
+     "fromPin": "out",
+     "to": "n4",
+     "toPin": "in"
+    },
+    {
+     "from": "n4",
+     "fromPin": "out",
+     "to": "n7",
+     "toPin": "in"
+    },
+    {
+     "from": "n7",
+     "fromPin": "true",
+     "to": "n8",
+     "toPin": "in"
+    },
+    {
+     "from": "n5",
+     "fromPin": "value",
+     "to": "n6",
+     "toPin": "a"
+    },
+    {
+     "from": "n6",
+     "fromPin": "result",
+     "to": "n7",
+     "toPin": "cond"
+    }
+   ]
+  }
+ ]
+}

@@ -5,15 +5,19 @@
 #include <GLES2/gl2.h>
 
 #include <chrono>
+#include <thread>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
+#include "api/EngineApi.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
 #include "editor/Editor.h"
+#include "render/AssetLoader.h"
 #include "render/GLRenderer.h"
+#include "render/Model3D.h"
 #include "render/Scene3D.h"
 #include "render/Image.h"
 #include "render/SceneRenderer.h"
@@ -1143,6 +1147,19 @@ int main(int argc, char** argv) {
         const uint8_t* e0 = px(base, 590, 360), *e1 = px(bloom, 590, 360);
         bool bloomOk = e1[0] + e1[1] + e1[2] > e0[0] + e0[1] + e0[2] + 20;
         std::printf("brilho: borda %d -> %d\n", e0[0] + e0[1] + e0[2], e1[0] + e1[1] + e1[2]);
+        // Raios de sol: o sol sobre um ponto bem claro da imagem; um pixel escuro perto dele fica mais claro.
+        bool raysOk = false;
+        {
+            int sx = 660, sy = 360, dx = 590, dy = 360;   // sol no meio do quadrado branco; pixel logo fora dele
+            if (sx >= 0 && dx >= 0) {
+                std::vector<uint8_t> rays;
+                PostFx gr; gr.godRays = 1; gr.sunX = (sx + 0.5f) / W; gr.sunY = 1.f - (sy + 0.5f) / H;
+                renderWith(gr, noL, rays);
+                const uint8_t* a0 = px(base, dx, dy), *a1 = px(rays, dx, dy);
+                raysOk = a1[0] + a1[1] + a1[2] > a0[0] + a0[1] + a0[2] + 15;
+                std::printf("raios de sol: perto do claro %d -> %d\n", a0[0] + a0[1] + a0[2], a1[0] + a1[1] + a1[2]);
+            } else std::printf("raios de sol: sem ponto claro na imagem\n");
+        }
         Lighting2D L; L.enabled = true; L.ambient = Color(0.1f, 0.1f, 0.1f, 1);
         Light2D one; one.x = 200; one.y = 175; one.radius = 160; one.color = Color(1, 1, 1, 1);
         L.lights.push_back(one);
@@ -1150,11 +1167,50 @@ int main(int argc, char** argv) {
         const uint8_t* c1 = px(lit, 200, 175), *d1 = px(lit, 900, 500);
         bool lightOk = c1[0] > 150 && d1[0] + d1[1] + d1[2] < 60;
         std::printf("luz 2D: centro %d,%d,%d, longe %d,%d,%d\n", c1[0], c1[1], c1[2], d1[0], d1[1], d1[2]);
+        // Sombras: parede à direita da luz; atrás dela fica escuro, do outro lado continua claro.
+        std::vector<uint8_t> shadowed;
+        Lighting2D LS = L;
+        LS.lights[0].radius = 400;
+        LS.shadows = true;
+        LS.occluders.push_back(Rect(300, 120, 30, 110));
+        renderWith(none, LS, shadowed);
+        const uint8_t* behind = px(shadowed, 420, 175), *front = px(shadowed, 60, 175), *beside = px(shadowed, 420, 330);
+        bool shadowOk = behind[0] + behind[1] + behind[2] < 80 && front[2] > 90 && beside[2] > behind[2] * 1.6;
+        std::printf("sombra 2D: atrás da parede %d,%d,%d, do outro lado %d,%d,%d, ao lado %d,%d,%d\n", behind[0], behind[1],
+                    behind[2], front[0], front[1], front[2], beside[0], beside[1], beside[2]);
+        // Efeitos por objeto: cinza e dissolver total.
+        std::vector<uint8_t> fxImg;
+        {
+            DrawList d;
+            d.clear = Color(0.2f, 0.4f, 0.8f, 1);
+            d.rect(100, 100, 200, 150, Color(1, 0.2f, 0.2f, 1));
+            d.quads.back().fx = 3; d.quads.back().fxAmount = 1;
+            d.rect(600, 300, 120, 120, Color(1, 1, 1, 1));
+            d.quads.back().fx = 4; d.quads.back().fxAmount = 1.1f;
+            gl.render(d, W, H);
+            fxImg.assign((size_t)W * H * 4, 0);
+            glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, fxImg.data());
+        }
+        const uint8_t* g1 = px(fxImg, 200, 175), *dz = px(fxImg, 660, 360);
+        bool fxOk = std::abs(g1[0] - g1[1]) < 6 && g1[0] > 60 && dz[2] > 180 && dz[0] < 80;   // cinza; dissolvido = fundo azul
+        std::printf("efeito por objeto: cinza %d,%d,%d, dissolvido (fundo) %d,%d,%d\n", g1[0], g1[1], g1[2], dz[0], dz[1], dz[2]);
         PostFx u; u.shaderCode = "vec4 efeito(vec2 uv) { vec4 c = cena(uv); return vec4(1.0 - c.rgb, 1.0); }";
         renderWith(u, noL, inv);
         const uint8_t* i1 = px(inv, 200, 175);
         bool userOk = gl.shaderError().empty() && i1[0] < 60 && i1[1] > 180;
         std::printf("shader do usuário (inverter): %d,%d,%d %s\n", i1[0], i1[1], i1[2], gl.shaderError().c_str());
+        // Shader montado pelos blocos do editor (todos os blocos de uma vez) compila e desenha.
+        bool blocksOk = true;
+        if (const char* bf = std::getenv("MG_BLOCKS_GLSL")) {
+            std::string code;
+            if (readTextFile(bf, code)) {
+                PostFx bl; bl.shaderCode = code; bl.time = 1.3f;
+                std::vector<uint8_t> bimg;
+                renderWith(bl, noL, bimg);
+                blocksOk = gl.shaderError().empty();
+                std::printf("shader por blocos (%zu bytes): %s\n", code.size(), blocksOk ? "compilou" : gl.shaderError().c_str());
+            }
+        }
         PostFx bs; bs.shaderCode = "vec4 efeito(vec2 uv) { return isso_nao_existe; }";
         renderWith(bs, noL, bad);
         const uint8_t* b1 = px(bad, 200, 175);
@@ -1174,6 +1230,8 @@ int main(int argc, char** argv) {
             ed.startPlay("", e2);
             ed.play()->post.vignette = 0.8f;
             ed.play()->post.bloom = 1;
+            ed.play()->light3d.hemisphere = true;
+            ed.play()->light3d.godRays = 0.7f;
             ed.play()->setPostFx("sepia", 1, 0.5f);
             for (int i = 0; i < 40; ++i) ed.play()->update(1.f / 60);
             DrawList3D d3;
@@ -1188,9 +1246,56 @@ int main(int argc, char** argv) {
                    && glGetError() == GL_NO_ERROR;
             std::printf("3D com sépia, vinheta e brilho: centro %d,%d,%d, canto %d,%d,%d\n", m[0], m[1], m[2], corner[0], corner[1], corner[2]);
         }
-        okp = grayOk && bloomOk && lightOk && userOk && badOk && ok3d && glGetError() == GL_NO_ERROR;
+        okp = grayOk && bloomOk && raysOk && lightOk && userOk && badOk && ok3d && shadowOk && fxOk && blocksOk && glGetError() == GL_NO_ERROR;
         std::printf("%s Efeitos de tela, luzes 2D e shader do usuário\n", okp ? "[ok]   " : "[FALHA]");
         ok = ok && okp;
+    }
+    // Jogo de verdade pelo EngineApi (como no aparelho): ao começar, a fase é carregada em segundo plano
+    // (AssetLoader) com a barra na tela; o jogo só anda depois, e as imagens vêm prontas da thread.
+    {
+        clearModelCache();
+        AssetLoader& al = AssetLoader::get();
+        al.clear();
+        al.setThreaded(true);
+        int img0 = al.loadedImages(), mdl0 = al.loadedModels();
+        EngineApi& api = EngineApi::get();
+        bool oka = api.openProject(dir).empty() && api.surfaceCreated().empty();
+        api.surfaceChanged(W, H, 1);
+        Json scenes = Json::parse(api.getProject()).get("scenes");
+        std::string s3d;
+        for (auto& sc : scenes.items()) if (s3d.empty() && sc.getStr("projection") == "3d") s3d = sc.getStr("id");
+        oka = oka && api.startPlay(s3d).empty();
+        api.drawFrame();
+        Json p1 = Json::parse(api.pollGame());
+        bool hasKey = p1.has("loading");
+        int frames = 0;
+        bool sawBar = false;
+        double timeWhileLoading = -1;
+        auto t0 = std::chrono::steady_clock::now();
+        while (al.busy() && std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count() < 60) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(16));   // ~60 quadros por segundo
+            api.drawFrame();
+            ++frames;
+            double ld = Json::parse(api.pollGame()).getNum("loading", -1);
+            if (ld >= 0) sawBar = true;
+            if (al.busy() && api.editor().play()) timeWhileLoading = std::max(timeWhileLoading, (double)api.editor().play()->time);
+        }
+        for (int i = 0; i < 30; ++i) api.drawFrame();
+        Json p2 = Json::parse(api.pollGame());
+        std::vector<uint8_t> img((size_t)W * H * 4);
+        glReadPixels(0, 0, W, H, GL_RGBA, GL_UNSIGNED_BYTE, img.data());
+        writePng(out + "/screenshot_carregado.png", W, H, img.data());
+        long sum = 0;
+        for (size_t i = 0; i < img.size(); i += 4 * 97) sum += img[i] + img[i + 1] + img[i + 2];
+        int di = al.loadedImages() - img0, dm = al.loadedModels() - mdl0;
+        // Enquanto carregava o jogo não andou (o tempo da fase continuou 0).
+        oka = oka && hasKey && (frames < 20 || sawBar) && timeWhileLoading <= 0.001 && p2.getNum("loading") < 0 && di > 0 && dm > 0 && sum > 1000 && glGetError() == GL_NO_ERROR;
+        std::printf("carregamento: %d imagens e %d modelos em segundo plano, %d quadros com a barra (barra vista: %d, "
+                    "tempo do jogo enquanto carregava: %.3f, depois: %.2f, brilho %ld)\n", di, dm, frames, (int)sawBar,
+                    timeWhileLoading, api.editor().play() ? api.editor().play()->time : -1.0, sum);
+        std::printf("%s Carregamento em segundo plano no jogo (EngineApi)\n", oka ? "[ok]   " : "[FALHA]");
+        api.stopPlay();
+        ok = ok && oka;
     }
     eglMakeCurrent(dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     eglTerminate(dpy);

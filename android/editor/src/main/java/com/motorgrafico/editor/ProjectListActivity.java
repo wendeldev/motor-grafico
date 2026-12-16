@@ -155,6 +155,37 @@ public class ProjectListActivity extends Activity {
         list.addView(spacer, new LinearLayout.LayoutParams(1, Ui.dp(this, 40)));
     }
 
+    /** Lista as versões automáticas (AutoBackup) e volta para a escolhida, guardando antes a atual. */
+    private void versions(final File d) {
+        final File root = new File(ProjectFiles.projectsRoot(this).getParentFile(), "backups");
+        final java.util.List<File> vs = AutoBackup.list(root, d);
+        if (vs.isEmpty()) {
+            Ui.explain(this, "Versões anteriores", "Ainda não há versões guardadas deste jogo. Elas aparecem enquanto você "
+                    + "edita (uma a cada 10 minutos).");
+            return;
+        }
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (File f : vs) labels.add("🕘 " + AutoBackup.label(f));
+        Ui.pick(this, "Voltar para qual versão?", labels, null, new Ui.Callback<Integer>() {
+            @Override
+            public void on(final Integer i) {
+                Ui.confirm(ProjectListActivity.this, "Voltar versão", "Voltar o jogo para " + AutoBackup.label(vs.get(i))
+                        + "? A versão atual também fica guardada, então dá para desfazer.", new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            AutoBackup.restore(root, d, vs.get(i), System.currentTimeMillis());
+                            Ui.toast(ProjectListActivity.this, "Pronto: voltou para " + AutoBackup.label(vs.get(i)));
+                            refresh();
+                        } catch (Exception e) {
+                            Ui.error(ProjectListActivity.this, "Não deu para voltar: " + e.getMessage());
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     private void projectMenu(final File d) {
         List<Ui.MenuItem> items = new ArrayList<>();
         items.add(new Ui.MenuItem("✏️", "Renomear", "Muda o nome do jogo.", new Runnable() {
@@ -179,6 +210,13 @@ public class ProjectListActivity extends Activity {
                 i.setType("application/zip");
                 i.putExtra(Intent.EXTRA_TITLE, d.getName() + ".zip");
                 startActivityForResult(i, REQ_EXPORT_ZIP);
+            }
+        }));
+        items.add(new Ui.MenuItem("🕘", "Versões anteriores", "O editor guarda sozinho uma versão a cada 10 minutos de "
+                + "trabalho (as 15 últimas). Volte a uma delas se algo deu errado.", new Runnable() {
+            @Override
+            public void run() {
+                versions(d);
             }
         }));
         items.add(new Ui.MenuItem("☁️", "Enviar ao Claude", "Manda o projeto para o assistente Claude continuar editando.",
@@ -260,10 +298,21 @@ public class ProjectListActivity extends Activity {
     /** Passo 1: escolher o estilo de jogo. Passo 2: dar um nome. O jogo abre já pronto para jogar. */
     private void newGameWizard() {
         List<Ui.MenuItem> items = new ArrayList<>();
-        items.add(template("🏃", "Plataforma", "Correr, pular e pegar moedas, visto de lado (2 fases).", "platform"));
-        items.add(template("🗺", "Aventura vista de cima", "Explorar o mapa em 8 direções, fugir de inimigos (isométrico).",
+        items.add(new Ui.MenuItem("✨", "Descrever o jogo (assistente)",
+                "Escreva o que você quer, ex.: \"uma fase em uma floresta com zumbis à noite\". O assistente monta tudo.",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        describeGame("");
+                    }
+                }));
+        // Modalidades: 2D (de lado), 2,5D (vista de cima/isométrica), 3D (câmera de fora) e 3D em primeira pessoa.
+        items.add(template("🏃", "2D · Plataforma", "Correr, pular e pegar moedas, visto de lado (2 fases).", "platform"));
+        items.add(template("🗺", "2,5D · Aventura vista de cima", "Explorar o mapa em 8 direções, fugir de inimigos (isométrico).",
                 "topdown"));
-        items.add(template("🧊", "Mundo 3D", "Blocos, luzes e sombras em 3D, com morros e vales (2 fases).", "3d"));
+        items.add(template("🧊", "3D · Mundo 3D", "Blocos, luzes e sombras em 3D, com morros e vales (2 fases).", "3d"));
+        items.add(template("🎯", "3D · Tiro em primeira pessoa", "Você vê pelos olhos do herói: arraste para olhar, toque 🔫 "
+                + "para atirar nos inimigos (2 fases).", "fps"));
         items.add(template("⭐", "Exemplo completo", "Todas as fases de demonstração juntas: ótimo para aprender.", "demo"));
         items.add(new Ui.MenuItem("📄", "Em branco", "Mapa vazio, para quem já sabe usar o editor.", new Runnable() {
             @Override
@@ -273,6 +322,120 @@ public class ProjectListActivity extends Activity {
         }));
         Ui.menu(this, "Que tipo de jogo você quer criar?",
                 "Escolha um modelo: ele já vem jogável. Depois é só trocar o que quiser.", items);
+    }
+
+    // ------------------------------------------------------------------ assistente (frase -> jogo pronto)
+
+    private static final String[][] EXAMPLES = {
+            {"🌲", "Uma fase em uma floresta com zumbis à noite"},
+            {"🎯", "Tiro em primeira pessoa no deserto com 8 esqueletos"},
+            {"❄", "Jogo de plataforma 2D na neve com fantasmas"},
+            {"🪦", "Aventura vista de cima num cemitério com zumbis e um baú"},
+            {"🦇", "Caverna 3D com morcegos e um lago"}};
+
+    /** Passo 1: escrever (ou tocar num exemplo). Funciona sem internet: o motor lê as palavras-chave da frase. */
+    private void describeGame(String initial) {
+        LinearLayout box = Ui.vbox(this);
+        int pad = Ui.dp(this, 16);
+        box.setPadding(pad, Ui.dp(this, 8), pad, 0);
+        final android.widget.EditText e = new android.widget.EditText(this);
+        e.setText(initial);
+        e.setHint("Ex.: uma fase em uma floresta com zumbis à noite");
+        e.setMinLines(2);
+        e.setMaxLines(5);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        box.addView(e);
+        box.addView(Ui.hint(this, "Diga o estilo (2D, vista de cima, 3D, primeira pessoa), o lugar (floresta, caverna, "
+                + "castelo, neve, deserto, cemitério), os inimigos e quantos, dia ou noite, se tem lago, neblina ou baú. "
+                + "Dica: o microfone do teclado também funciona."));
+        for (final String[] ex : EXAMPLES) {
+            box.addView(Ui.button(this, ex[0] + "  " + ex[1], new Runnable() {
+                @Override
+                public void run() {
+                    e.setText(ex[1]);
+                    e.setSelection(e.getText().length());
+                }
+            }));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("✨ Descreva o seu jogo")
+                .setView(sv)
+                .setPositiveButton("Continuar", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        String text = e.getText().toString().trim();
+                        if (text.isEmpty()) {
+                            Ui.toast(ProjectListActivity.this, "Escreva o que você quer criar.");
+                            describeGame("");
+                            return;
+                        }
+                        confirmPlan(text);
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    /** Passo 2: mostra o que entendeu antes de criar (dá para voltar e mudar a frase). */
+    private void confirmPlan(final String text) {
+        final String plan = NativeBridge.assistantPlan(text, "");
+        String summary;
+        try {
+            summary = new JSONObject(plan).optString("summary");
+        } catch (Exception ex) {
+            Ui.error(this, "O assistente não entendeu: " + ex.getMessage());
+            return;
+        }
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Entendi assim")
+                .setMessage(summary + "\n\nO jogo já vem jogável: herói, inimigos, moedas, luz e a regra de vitória. "
+                        + "Depois você muda o que quiser no editor.")
+                .setPositiveButton("Criar o jogo", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        Ui.prompt(ProjectListActivity.this, "Nome do seu jogo", "Meu jogo", new Ui.Callback<String>() {
+                            @Override
+                            public void on(String name) {
+                                createFromPlan(plan, name.isEmpty() ? "Meu jogo" : name);
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("Mudar a frase", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        describeGame(text);
+                    }
+                })
+                .show();
+    }
+
+    private void createFromPlan(String plan, String name) {
+        File d = uniqueDir(name);
+        try {
+            ProjectFiles.copyAssetDir(getAssets(), "demo/images", new File(d, "images"));
+            ProjectFiles.copyAssetDir(getAssets(), "demo/sounds", new File(d, "sounds"));
+            ProjectFiles.copyAssetDir(getAssets(), "demo/models", new File(d, "models"));
+            org.json.JSONArray files = new JSONObject(plan).optJSONArray("files");
+            for (int i = 0; files != null && i < files.length(); i++) {
+                JSONObject f = files.getJSONObject(i);
+                ProjectFiles.copyAssetDir(getAssets(), "biblioteca/" + f.getString("from"), new File(d, f.getString("to")));
+            }
+        } catch (Exception e) {
+            ProjectFiles.deleteRecursive(d);
+            Ui.error(this, "Falha ao copiar a arte do jogo: " + e.getMessage());
+            return;
+        }
+        String err = NativeBridge.createAssistant(d.getAbsolutePath(), plan, name);
+        if (!err.isEmpty()) {
+            ProjectFiles.deleteRecursive(d);
+            Ui.error(this, err);
+            return;
+        }
+        open(d);
     }
 
     private Ui.MenuItem template(String icon, String title, String desc, final String kind) {

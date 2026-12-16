@@ -170,7 +170,7 @@ void normalizeProject(Json& p) {
     setDefault(p, "name", "Projeto");
     setDefault(p, "nextId", 1);
     const char* lists[] = {"skills", "scripts", "sheets", "animations", "sounds", "objectTypes", "items", "quests", "events", "scenes", "dialogs",
-                           "models", "paths", "cutscenes", "prefabs", "shaders", "fonts", "uiScreens", "videos"};
+                           "models", "paths", "cutscenes", "prefabs", "shaders", "fonts", "uiScreens", "videos", "timelines", "skeletons"};
     for (auto l : lists) if (!p.get(l).isArray()) p[l] = Json::array();
     if (!p.get("touchControls").isArray()) p["touchControls"] = defaultTouchControls();
     if (!p.get("settings").isObject()) p["settings"] = Json::object();
@@ -512,11 +512,92 @@ static void dropSceneRefs(Json& j, const std::vector<std::string>& gone) {
     }
 }
 
+// Modelo "Tiro em primeira pessoa": as fases 3D do exemplo com a câmera nos olhos do herói, que atira
+// bolas de energia para onde olha (o botão de ataque). Os inimigos já perseguem; o giro de câmera por botão sai.
+static void makeFirstPerson(Json& p) {
+    for (auto& sc : p["scenes"].items()) {
+        Json c3 = sc.get("camera3d").isObject() ? sc.get("camera3d") : Json::object();
+        c3["mode"] = "firstPerson";
+        c3["fov"] = 75.0;
+        c3["eyeHeight"] = 0.6;
+        c3["sensitivity"] = 1.0;
+        sc["camera3d"] = c3;
+    }
+    // Sem o "girar câmera" por botão (quem gira é o dedo arrastando na tela).
+    Json evs = Json::array();
+    for (auto& e : p["events"].items()) if (e.getStr("name") != "Girar câmera (3D)") evs.push(e);
+    p["events"] = evs;
+    Json tc = Json::array();
+    for (auto& b : p["touchControls"].items()) if (b.getStr("label") != "⟳") tc.push(b);
+    p["touchControls"] = tc;
+    // O tiro: bola de energia pequena e rápida, com luz.
+    std::string coinSheet;
+    for (auto& sh : p["sheets"].items()) if (sh.getStr("name") == "Moeda") coinSheet = sh.getStr("id");
+    std::string shot = addPresetType(p, "decoration", "Bola de energia", coinSheet, 0);
+    std::string hero = typeIndexByName(p, "Herói (visto de cima)");
+    for (auto& t : p["objectTypes"].items()) {
+        if (t.getStr("id") == shot) {
+            t["w"] = 8; t["h"] = 8; t["scale"] = 0.6;
+            Json pr = behavior("projectile");
+            pr["speed"] = 520; pr["lifetime"] = 1.4; pr["damage"] = 1;
+            Json li = behavior("light");
+            li["color"] = "#80b0ff"; li["radius"] = 2.0;
+            Json bs = Json::array(); bs.push(pr); bs.push(li);
+            t["behaviors"] = bs;
+        }
+        if (t.getStr("id") == hero) {
+            t["name"] = "Herói (primeira pessoa)";
+            Json bs = Json::array();
+            for (auto& b : t["behaviors"].items()) if (b.getStr("type") != "meleeAttack") bs.push(b);
+            // Duas armas: a pistola (pente de 12) e a rajada (pente de 30, tiro rápido). 🔄 recarrega, 🔁 troca.
+            Json sh = behavior("shooter");
+            sh["weapon"] = "Pistola de energia";
+            sh["projectile"] = shot; sh["input"] = "attack"; sh["cooldown"] = 0.25;
+            sh["magazine"] = 12; sh["reserve"] = 48; sh["reloadTime"] = 1.0;
+            sh["reloadInput"] = "action1"; sh["switchInput"] = "skill6";
+            bs.push(sh);
+            Json sh2 = sh;
+            sh2["weapon"] = "Rajada";
+            sh2["cooldown"] = 0.09; sh2["automatic"] = true; sh2["magazine"] = 30; sh2["reserve"] = 60; sh2["reloadTime"] = 1.6;
+            bs.push(sh2);
+            for (auto& b : bs.items())   // correr segurando 🏃
+                if (b.getStr("type") == "topdown") { b["runSpeed"] = 1.7; b["runInput"] = "action2"; }
+            t["behaviors"] = bs;
+        }
+    }
+    bool runBtn = false;
+    for (auto& b : p["touchControls"].items()) {
+        if (b.getStr("action") == "attack") b["label"] = "🔫";
+        if (b.getStr("action") == "action2") { b["label"] = "🏃"; runBtn = true; }
+    }
+    if (!runBtn) p["touchControls"].push(touchButton("🏃", "action2", 0.77, 0.62, 0.07));
+    p["touchControls"].push(touchButton("🔄", "action1", 0.64, 0.86, 0.06));
+    p["touchControls"].push(touchButton("🔁", "skill6", 0.90, 0.58, 0.06));
+    // Caixas de munição: uma ao lado de cada moeda flutuante (pegar soma 24 balas na arma da mão).
+    std::string box = addPresetType(p, "collectible", "Caixa de munição", coinSheet, 0);
+    for (auto& t : p["objectTypes"].items())
+        if (t.getStr("id") == box) { t["w"] = 14; t["h"] = 14; t["effect"] = "hologram"; }
+    std::string gem;
+    for (auto& t : p["objectTypes"].items())
+        if (t.getStr("name") == "Moeda flutuante") gem = t.getStr("id");
+    for (auto& sc : p["scenes"].items()) {
+        std::vector<std::pair<std::string, std::pair<double, double>>> at;
+        for (auto& in : sc["instances"].items())
+            if (!gem.empty() && in.getStr("type") == gem) at.push_back({in.getStr("layer"), {in.getNum("x"), in.getNum("y")}});
+        for (auto& a : at) addInstance(sc, box, a.first, a.second.first, a.second.second + 20);
+    }
+    Json r = rule(p, "Pegar munição", block("collision", {{"a", hero}, {"b", box}}), {},
+                  {block("addAmmo", {{"target", "player"}, {"weapon", ""}, {"amount", 24}}),
+                   block("destroy", {{"target", "other"}})});
+    p["events"].push(r);
+}
+
 bool createTemplateProject(const std::string& dir, const std::string& kind, const std::string& name, std::string& err) {
     if (!createDemoProject(dir, err)) return false;
     Json p;
     if (!loadProject(dir, p, err)) return false;
-    if (kind != "platform" && kind != "topdown" && kind != "3d") { err = "Modelo desconhecido: " + kind; return false; }
+    if (kind != "platform" && kind != "topdown" && kind != "3d" && kind != "fps") { err = "Modelo desconhecido: " + kind; return false; }
+    const bool fps = kind == "fps";
     Json& scenes = p["scenes"];
     // Quais fases do exemplo ficam (pela projeção) e o nome que ganham.
     std::vector<std::string> gone;
@@ -525,7 +606,7 @@ bool createTemplateProject(const std::string& dir, const std::string& kind, cons
     for (size_t i = 0; i < scenes.size(); ++i) {
         Json& sc = scenes[i];
         std::string proj = sc.getStr("projection", "ortho");
-        bool k = kind == "3d" ? proj == "3d" : kind == "topdown" ? proj == "iso" : (proj != "3d" && proj != "iso");
+        bool k = (kind == "3d" || fps) ? proj == "3d" : kind == "topdown" ? proj == "iso" : (proj != "3d" && proj != "iso");
         if (!k) { gone.push_back(sc.getStr("id")); continue; }
         sc["name"] = "Fase " + std::to_string(++n);
         keep.push(sc);
@@ -534,6 +615,7 @@ bool createTemplateProject(const std::string& dir, const std::string& kind, cons
     p["scenes"] = keep;
     p["settings"]["startScene"] = keep[0].getStr("id");
     dropSceneRefs(p, gone);
+    if (fps) makeFirstPerson(p);
     p["name"] = name.empty() ? std::string("Meu jogo") : name;
     normalizeProject(p);
     return saveProject(dir, p, err);

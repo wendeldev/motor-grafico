@@ -195,6 +195,90 @@ def esqueleto():
          preset="enemy", w=14, h=28)
 
 
+def zumbi():
+    """Zumbi: anda devagar, mancando, com os braços esticados para a frente (8 quadros como os personagens)."""
+    pele, roupa, calca = hexc("#7fb069"), hexc("#6a5a8a"), hexc("#4a4a3a")
+    im, d = folha(8)
+    for q in range(8):
+        ox = q * F
+        passo = [0, 0, 2, 1, -2, -1, 0, 0][q]
+        bob = [0, 1, 0, 1, 0, 1, 0, 0][q]
+        for lado, fase in ((-1, passo), (1, -passo)):
+            x = ox + 16 + lado * 3
+            ret(d, (x - 2 + fase, 22, x + 1 + fase, 29), calca)
+            ret(d, (x - 3 + fase, 28, x + 2 + fase, 30), escurece(calca, 0.6))
+        ret(d, (ox + 11, 14 + bob, ox + 21, 23 + bob), roupa, raio=2)
+        d.line((ox + 13, 23 + bob, ox + 15, 20 + bob), fill=escurece(roupa, 0.5))   # roupa rasgada
+        d.line((ox + 18, 16 + bob, ox + 20, 18 + bob), fill=escurece(roupa, 0.5))
+        alc = 7 if q != 7 else 10   # braços esticados (ataque: mais longe)
+        ret(d, (ox + 18, 15 + bob, ox + 18 + alc, 18 + bob), pele)
+        ret(d, (ox + 17, 18 + bob, ox + 16 + alc, 21 + bob), escurece(pele, 0.85))
+        d.ellipse((ox + 10, 3 + bob, ox + 22, 15 + bob), fill=pele, outline=CONTORNO)
+        d.chord((ox + 10, 2 + bob, ox + 22, 10 + bob), 180, 360, fill=hexc("#3a3a2a"), outline=CONTORNO)
+        d.rectangle((ox + 18, 8 + bob, ox + 20, 10 + bob), fill=hexc("#ffeeaa"))
+        d.point((ox + 19, 9 + bob), fill=hexc("#c02020"))
+        d.line((ox + 17, 12 + bob, ox + 21, 12 + bob), fill=escurece(pele, 0.5))
+    salvar(im, "imagens/zumbi.png")
+    item(id="zumbi", cat="inimigos", nome="Zumbi", arquivo="imagens/zumbi.png", frameW=F, frameH=F,
+         anims={"idle": {"frames": [0, 1], "fps": 2}, "walk": {"frames": [2, 3, 4, 5], "fps": 6},
+                "attack": {"frames": [7], "fps": 1, "loop": False}},
+         preset="enemy", w=14, h=28)
+
+
+# ---------------------------------------------------------------- cenário (árvores e enfeites, 64x64)
+
+def cenario():
+    G = 64
+    rnd = random.Random("cenario")
+    # Árvore de copa redonda
+    im, d = folha(1, G, G)
+    ret(d, (28, 36, 35, 63), hexc("#7a4a24"))
+    for (x, y, r, c) in ((32, 22, 18, "#3f9a3a"), (20, 30, 12, "#358a32"), (44, 30, 12, "#358a32"), (32, 16, 12, "#5fbf4a")):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=hexc(c), outline=CONTORNO)
+    for _ in range(10):
+        x, y = rnd.randrange(16, 48), rnd.randrange(8, 38)
+        d.point((x, y), fill=hexc("#8ad86a"))
+    salvar(im, "imagens/arvore.png")
+    item(id="arvore", cat="cenario", nome="Árvore", arquivo="imagens/arvore.png", frameW=G, frameH=G, anims={},
+         preset="solidBlock", w=16, h=56)
+    # Pinheiro com neve
+    im, d = folha(1, G, G)
+    ret(d, (29, 50, 34, 63), hexc("#6a4424"))
+    for k, (w, y0) in enumerate(((26, 34), (21, 20), (15, 6))):
+        pts = [(32 - w, y0 + 20), (32, y0 - 4), (32 + w, y0 + 20)]
+        d.polygon(pts, fill=hexc("#2f6a4a"), outline=CONTORNO)
+        d.polygon([(32 - w // 2, y0 + 6), (32, y0 - 4), (32 + w // 2, y0 + 6)], fill=hexc("#f4f8ff"))
+    salvar(im, "imagens/pinheiro_neve.png")
+    item(id="pinheiro_neve", cat="cenario", nome="Pinheiro com neve", arquivo="imagens/pinheiro_neve.png", frameW=G,
+         frameH=G, anims={}, preset="solidBlock", w=16, h=58)
+    # Cacto
+    im, d = folha(1, G, G)
+    verde = hexc("#4a9a4a")
+    ret(d, (27, 14, 37, 63), verde, raio=5)
+    ret(d, (14, 28, 22, 46), verde, raio=4)
+    ret(d, (14, 42, 30, 48), verde, raio=3)
+    ret(d, (42, 22, 50, 40), verde, raio=4)
+    ret(d, (34, 36, 50, 42), verde, raio=3)
+    for _ in range(14):
+        x, y = rnd.randrange(28, 37), rnd.randrange(16, 60)
+        d.point((x, y), fill=hexc("#e8f0c0"))
+    salvar(im, "imagens/cacto.png")
+    item(id="cacto", cat="cenario", nome="Cacto", arquivo="imagens/cacto.png", frameW=G, frameH=G, anims={},
+         preset="solidBlock", w=14, h=50)
+    # Lápide
+    im, d = folha(1, G, G)
+    pedra = hexc("#8a8f99")
+    d.rounded_rectangle((20, 26, 44, 60), 10, fill=pedra, outline=CONTORNO)
+    d.rectangle((20, 36, 44, 60), fill=pedra, outline=CONTORNO)
+    d.line((21, 37, 43, 37), fill=pedra)
+    ret(d, (30, 32, 34, 50), escurece(pedra, 0.7), contorno=False)
+    ret(d, (26, 37, 38, 40), escurece(pedra, 0.7), contorno=False)
+    d.rectangle((14, 59, 50, 63), fill=hexc("#3f6a3a"))
+    salvar(im, "imagens/lapide.png")
+    item(id="lapide", cat="cenario", nome="Lápide", arquivo="imagens/lapide.png", frameW=G, frameH=G, anims={},
+         preset="solidBlock", w=22, h=30)
+
+
 # ---------------------------------------------------------------- itens (16x16)
 
 def itens_coletaveis():
@@ -296,6 +380,41 @@ def tileset(nome, id_, topo, terra, pedra, tijolo, deco):
     item(id=id_, cat="blocos", nome=nome, arquivo=rel, frameW=F, frameH=F, anims={}, tileset=True,
          colisao={"4": "oneWay", "5": "none", "6": "none"},
          terreno={"name": nome + " (chão)", "kind": "3x3", "tiles": [0, 0, 0, 1, 1, 1, 1, 1, 1], "edgesConnect": True})
+
+
+def tileset3d(nome, id_, chao, muro, caixa, caminho, manchas_chao="#000000"):
+    """Blocos para fases 3D (5 quadros, como o blocos3d do exemplo): 0 chão, 1 muro, 2 caixa, 3 água, 4 caminho."""
+    rnd = random.Random(id_)
+    chao, muro, caixa, caminho, mc = map(hexc, (chao, muro, caixa, caminho, manchas_chao))
+    im, d = folha(5)
+    d.rectangle((0, 0, F - 1, F - 1), fill=chao)
+    for _ in range(26):
+        x, y = rnd.randrange(0, 31), rnd.randrange(0, 31)
+        d.rectangle((x, y, x, y + 1), fill=escurece(chao, 0.8) if mc[:3] == (0, 0, 0) else mc)
+    d.rectangle((F, 0, 2 * F - 1, F - 1), fill=escurece(muro, 0.6))
+    for r in range(4):
+        off = 0 if r % 2 == 0 else 8
+        for c in range(-1, 3):
+            x = F + off + c * 16
+            x0, x1 = max(F, x + 1), min(2 * F - 1, x + 15)
+            if x1 >= x0:
+                d.rectangle((x0, r * 8 + 1, x1, r * 8 + 7), fill=muro)
+    ret(d, (2 * F, 0, 3 * F - 1, F - 1), caixa)
+    ret(d, (2 * F + 3, 3, 3 * F - 4, F - 4), escurece(caixa, 0.85))
+    d.line((2 * F + 3, 3, 3 * F - 4, F - 4), fill=escurece(caixa, 0.55), width=2)
+    d.line((3 * F - 4, 3, 2 * F + 3, F - 4), fill=escurece(caixa, 0.55), width=2)
+    agua = hexc("#3a7fd0")
+    d.rectangle((3 * F, 0, 4 * F - 1, F - 1), fill=agua)
+    for k in range(3):
+        y = 6 + k * 10
+        d.line((3 * F + 4 + k * 5, y, 3 * F + 14 + k * 5, y), fill=clareia(agua, 0.6))
+    d.rectangle((4 * F, 0, 5 * F - 1, F - 1), fill=caminho)
+    for _ in range(5):
+        x, y = rnd.randrange(2, 24), rnd.randrange(2, 26)
+        d.ellipse((4 * F + x, y, 4 * F + x + 6, y + 4), outline=escurece(caminho, 0.7))
+    rel = f"imagens/{id_}.png"
+    salvar(im, rel)
+    item(id=id_, cat="blocos", nome=nome + " (3D)", arquivo=rel, frameW=F, frameH=F, anims={}, tileset=True, blocos3d=True)
 
 
 # ---------------------------------------------------------------- fundos (384x216)
@@ -477,12 +596,20 @@ def main():
     morcego()
     fantasma()
     esqueleto()
+    zumbi()
+    cenario()
     itens_coletaveis()
     tileset("Floresta", "blocos_floresta", "#5fbf4a", "#8a5a34", "#8c8c96", "#b05a3a", "#3f9a3a")
     tileset("Caverna", "blocos_caverna", "#6a6a7a", "#4a3f4f", "#5d5d6a", "#6a4a3a", "#7a9a5a")
     tileset("Castelo", "blocos_castelo", "#9aa4b2", "#5d6470", "#7a808c", "#8a8f99", "#6a8a4a")
     tileset("Neve", "blocos_neve", "#f4f8ff", "#7a8aa8", "#a8b4c8", "#8090b0", "#d0e0f0")
     tileset("Deserto", "blocos_deserto", "#ecd28a", "#c89a5a", "#b8a07a", "#c87a4a", "#5a9a4a")
+    tileset3d("Floresta", "blocos3d_floresta", "#4f9a3e", "#7a808c", "#9a6a3a", "#8a6a44")
+    tileset3d("Caverna", "blocos3d_caverna", "#4a4452", "#5d5d6a", "#6a4a3a", "#6a6070")
+    tileset3d("Castelo", "blocos3d_castelo", "#6a707a", "#9aa4b2", "#8a5a34", "#8a8f99")
+    tileset3d("Neve", "blocos3d_neve", "#eef4fc", "#a8b4c8", "#8a6a4a", "#c8d4e4", "#c8d8ee")
+    tileset3d("Deserto", "blocos3d_deserto", "#e2c47a", "#c89a5a", "#a87a4a", "#c8a66a")
+    tileset3d("Cemitério", "blocos3d_cemiterio", "#3a5a36", "#5a5d66", "#5a4430", "#5d5a52")
     fundo("Céu de dia", "fundo_dia", "#5aa8f0", "#cfe8fb", [("#9ad07a", 70), ("#6ab05a", 40)], "sol")
     fundo("Noite estrelada", "fundo_noite", "#0b1030", "#2a3a6a", [("#1d2a4a", 70), ("#121c34", 40)], "estrelas")
     fundo("Pôr do sol", "fundo_por_do_sol", "#3a2a6a", "#ff9a5a", [("#6a3a5a", 70), ("#3a2440", 40)], "sol")

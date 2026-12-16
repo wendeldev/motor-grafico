@@ -19,11 +19,17 @@ set(MG_CORE_SOURCES
     src/audio/Sfx.cpp
     src/game/Catalog.cpp
     src/game/Project.cpp
+    src/game/Blueprint.cpp
+    src/game/Assistant.cpp
+    src/game/Pack.cpp
     src/game/World.cpp
     src/game/Horde.cpp
     src/game/Loot.cpp
     src/game/Physics.cpp
     src/render/Image.cpp
+    src/render/AssetLoader.cpp
+    src/studio/AssetStudio.cpp
+    src/studio/StudioBake.cpp
     src/render/SceneRenderer.cpp
     src/render/Scene3D.cpp
     src/render/Model3D.cpp
@@ -67,6 +73,11 @@ list(APPEND MG_CORE_SOURCES ${MG_LUA_SOURCES})
 
 add_library(mgcore STATIC ${MG_CORE_SOURCES})
 target_include_directories(mgcore PUBLIC src third_party)
+if(NOT EMSCRIPTEN)
+    # Carregamento em segundo plano (AssetLoader) usa uma thread.
+    find_package(Threads REQUIRED)
+    target_link_libraries(mgcore PUBLIC Threads::Threads)
+endif()
 if(NOT MSVC)
     target_compile_options(mgcore PRIVATE -Wall -Wextra -Wno-unused-parameter)
     set_source_files_properties(third_party/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
@@ -88,6 +99,21 @@ if(ANDROID)
     set_source_files_properties(${MG_LUA_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;$<$<NOT:$<CONFIG:Debug>>:-Os>")
     set_source_files_properties(third_party/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "-w;$<$<NOT:$<CONFIG:Debug>>:-Os>")
     set_source_files_properties(src/core/Json.cpp PROPERTIES COMPILE_OPTIONS "$<$<NOT:$<CONFIG:Debug>>:-Os>")
+    return()
+endif()
+
+if(EMSCRIPTEN)
+    # Web (navegador): o mesmo núcleo e renderer, com WebGL 1. tools/build_web.sh monta a página com um jogo.
+    target_compile_options(mgcore PRIVATE -O2 -fexceptions)
+    set_source_files_properties(${MG_LUA_SOURCES} PROPERTIES COMPILE_OPTIONS "-w;-O2;-fexceptions")
+    add_executable(motorgrafico_web web/main.cpp src/api/EngineApi.cpp src/render/GLRenderer.cpp src/render/GLPost.cpp)
+    target_compile_options(motorgrafico_web PRIVATE -O2 -fexceptions)
+    target_link_libraries(motorgrafico_web mgcore idbfs.js)
+    set_target_properties(motorgrafico_web PROPERTIES OUTPUT_NAME "motorgrafico" SUFFIX ".js")
+    target_link_options(motorgrafico_web PRIVATE -O2 -fexceptions -sFULL_ES2=1 -sMIN_WEBGL_VERSION=1 -sMAX_WEBGL_VERSION=1
+        -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=134217728 -sSTACK_SIZE=4194304 -sFORCE_FILESYSTEM=1 -sEXIT_RUNTIME=0
+        "-sEXPORTED_FUNCTIONS=['_main','_mg_input','_mg_axis','_mg_touch','_mg_poll','_mg_command','_mg_project','_mg_start']"
+        "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','FS','UTF8ToString']")
     return()
 endif()
 

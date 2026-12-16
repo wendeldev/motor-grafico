@@ -24,6 +24,17 @@ android {
             applicationId 'com.motorgrafico.player'
             manifestPlaceholders = [playerLabel: 'Meu Jogo']
         }
+        // loja: o jogo do usuário pronto para a Play Store (AAB), montado pelo GitHub Actions
+        // (.github/workflows/play-store.yml). Propriedades: -PmgGame=<pasta ou .zip do projeto>, -PmgAppId,
+        // -PmgName, -PmgVersionCode, -PmgVersionName.
+        loja {
+            dimension 'tipo'
+            applicationId(project.findProperty('mgAppId') ?: 'com.motorgrafico.jogo.meujogo')
+            versionCode((project.findProperty('mgVersionCode') ?: '1') as int)
+            versionName(project.findProperty('mgVersionName') ?: '1.0')
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+            manifestPlaceholders = [playerLabel: (project.findProperty('mgName') ?: 'Meu Jogo')]
+        }
         template {
             dimension 'tipo'
             applicationId 'com.motorgrafico.jogo.pzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'
@@ -42,6 +53,15 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Chave de envio da Play Store: só existe no GitHub (segredos), nunca no repositório.
+        if (System.getenv('MG_UPLOAD_KEYSTORE')) {
+            upload {
+                storeFile file(System.getenv('MG_UPLOAD_KEYSTORE'))
+                storePassword System.getenv('MG_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('MG_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('MG_UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
@@ -49,7 +69,7 @@ android {
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.pessoal
+            signingConfig System.getenv('MG_UPLOAD_KEYSTORE') ? signingConfigs.upload : signingConfigs.pessoal
         }
     }
     compileOptions {
@@ -61,3 +81,18 @@ android {
 dependencies {
     implementation project(':runtime')
 }
+
+// Flavor "loja": o projeto do jogo entra em assets/game/ (o player abre de lá, como no APK exportado).
+def lojaAssets = layout.buildDirectory.dir('generated/lojaJogo')
+def copyGameForStore = tasks.register('copyGameForStore', Copy) {
+    def src = project.findProperty('mgGame')
+    onlyIf { src != null }
+    if (src != null) {
+        def f = file(src)
+        from(f.name.endsWith('.zip') ? zipTree(f) : f)
+    }
+    exclude '**/.git/**', '**/*.mgpack'
+    into(lojaAssets.map { it.dir('game') })
+}
+android.sourceSets.loja.assets.srcDir(lojaAssets)
+tasks.matching { it.name == 'preLojaReleaseBuild' || it.name == 'preLojaDebugBuild' }.configureEach { dependsOn copyGameForStore }

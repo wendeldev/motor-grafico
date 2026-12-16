@@ -129,6 +129,13 @@ public class PostFxDialog extends EditDialog {
                             Proj.put(l, "ambient", v);
                         }
                     }));
+            into.addView(Ui.check(ctx, "Sombras: paredes (blocos sólidos) bloqueiam a luz", l.optBoolean("shadows"),
+                    new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(l, "shadows", v);
+                        }
+                    }));
             into.addView(Ui.hint(ctx, "Dê o comportamento \"Luz\" a tochas, lampiões, cristais ou ao próprio herói "
                     + "(🎮 Jogo → Personagens e objetos)."));
         }

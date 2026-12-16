@@ -132,9 +132,30 @@ public class ScenesDialog extends EditDialog {
             into.addView(Ui.hint(ctx, "3D: camadas de tiles com altura viram blocos (muros, caixas); altura 0 é chão. "
                     + "Objetos aparecem em pé, virados para a câmera. Use 'Personagem visto de cima': cima = para a frente."));
             final JSONObject c3 = Proj.obj(s, "camera3d");
-            into.addView(Ui.stepper(ctx, "Câmera: giro (graus)", c3.optDouble("yaw", 0), 0, 345, 15, ObjectTypesDialog.setter(c3, "yaw")));
-            into.addView(Ui.stepper(ctx, "Câmera: inclinação (graus)", c3.optDouble("pitch", 50), 5, 89, 5, ObjectTypesDialog.setter(c3, "pitch")));
-            into.addView(Ui.stepper(ctx, "Câmera: distância (tiles)", c3.optDouble("distance", 7), 1, 100, 1, ObjectTypesDialog.setter(c3, "distance")));
+            final boolean fp = "firstPerson".equals(c3.optString("mode", "orbit"));
+            into.addView(Ui.choice(ctx, "Câmera do jogo", Arrays.asList("orbit", "firstPerson"),
+                    Arrays.asList("De fora (vê o personagem)", "Primeira pessoa (olhos do personagem)"),
+                    fp ? "firstPerson" : "orbit",
+                    new Ui.Callback<String>() {
+                        @Override
+                        public void on(String v) {
+                            Proj.put(c3, "mode", v);
+                            select(selected);
+                        }
+                    }));
+            into.addView(Ui.stepper(ctx, fp ? "Câmera: para onde olha no início (graus; 0 = norte)" : "Câmera: giro (graus)",
+                    c3.optDouble("yaw", 0), 0, 345, 15, ObjectTypesDialog.setter(c3, "yaw")));
+            if (fp) {
+                into.addView(Ui.hint(ctx, "Primeira pessoa: arraste o dedo na tela (fora dos botões) para olhar; o joystick anda "
+                        + "para a frente e para os lados. O personagem não aparece (a câmera está nos olhos dele) e o tiro sai na mira."));
+                into.addView(Ui.stepper(ctx, "Sensibilidade do olhar", c3.optDouble("sensitivity", 1), 0.1, 5, 0.1,
+                        ObjectTypesDialog.setter(c3, "sensitivity")));
+                into.addView(Ui.stepper(ctx, "Altura dos olhos (tiles)", c3.optDouble("eyeHeight", 0.6), 0.1, 4, 0.1,
+                        ObjectTypesDialog.setter(c3, "eyeHeight")));
+            } else {
+                into.addView(Ui.stepper(ctx, "Câmera: inclinação (graus)", c3.optDouble("pitch", 50), 5, 89, 5, ObjectTypesDialog.setter(c3, "pitch")));
+                into.addView(Ui.stepper(ctx, "Câmera: distância (tiles)", c3.optDouble("distance", 7), 1, 100, 1, ObjectTypesDialog.setter(c3, "distance")));
+            }
             into.addView(Ui.stepper(ctx, "Câmera: campo de visão (graus)", c3.optDouble("fov", 60), 20, 110, 5, ObjectTypesDialog.setter(c3, "fov")));
             // Iluminação: sol (direção, altura, força, cor), luz ambiente e sombras reais.
             final JSONObject li = Proj.obj(s, "lighting");
@@ -209,6 +230,27 @@ public class ScenesDialog extends EditDialog {
                     ObjectTypesDialog.setter(li, "fogStart")));
             into.addView(Ui.stepper(ctx, "Neblina: fim (tiles; 0 = sem)", li.optDouble("fogEnd", 0), 0, 500, 1,
                     ObjectTypesDialog.setter(li, "fogEnd")));
+            // Luz do céu e do chão, raios de sol e distância de desenho.
+            into.addView(Ui.check(ctx, "Luz do céu e do chão (em cima recebe a cor do céu; embaixo, a do chão)",
+                    li.optBoolean("hemisphere", false), new Ui.Callback<Boolean>() {
+                        @Override
+                        public void on(Boolean v) {
+                            Proj.put(li, "hemisphere", v);
+                        }
+                    }));
+            into.addView(Ui.textField(ctx, "Cor da luz que vem do chão (#rrggbb)", li.optString("groundColor", "#8c7359"),
+                    new Ui.Callback<String>() {
+                        @Override
+                        public void on(String v) {
+                            Proj.put(li, "groundColor", v.trim());
+                        }
+                    }));
+            into.addView(Ui.stepper(ctx, "Raios de sol (feixes de luz quando o sol aparece; 0 = sem)", li.optDouble("godRays", 0),
+                    0, 1, 0.1, ObjectTypesDialog.setter(li, "godRays")));
+            into.addView(Ui.stepper(ctx, "Distância de desenho (tiles; objetos mais longe não aparecem; 0 = sem limite)",
+                    li.optDouble("drawDistance", 0), 0, 500, 1, ObjectTypesDialog.setter(li, "drawDistance")));
+            into.addView(Ui.hint(ctx, "Dica: com distância de desenho, use neblina terminando perto dela para os objetos "
+                    + "não 'surgirem' do nada. Fases grandes ficam bem mais leves."));
         }
         into.addView(Ui.hint(ctx, "Isométrica: use tilesets com o losango na base do quadro (quadro com o dobro da "
                 + "largura do tile) e o modelo 'Personagem visto de cima'. Física e colisões continuam na grade normal."));

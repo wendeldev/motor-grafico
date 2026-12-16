@@ -385,6 +385,9 @@ public class EditorActivity extends Activity {
 
     private void artMenu() {
         List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("✨", "Estúdio de Criação", "Descreva um personagem, monstro, animal, arma ou objeto: "
+                + "vira modelo 3D com esqueleto e animações ou sprite 2D, pronto no jogo. Grátis, no aparelho.",
+                new Runnable() { @Override public void run() { new StudioDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📚", "Biblioteca grátis", "Personagens, inimigos, itens, blocos, fundos, sons e músicas "
                 + "prontos: um toque e já estão no jogo.", new Runnable() { @Override public void run() { new LibraryDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🖼", "Imagens (sprites)", "Traga desenhos de personagens, blocos e cenários (PNG/JPG) "
@@ -410,10 +413,17 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new ObjectTypesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📜", "Regras", "O que acontece quando: \"QUANDO o herói tocar na moeda → ENTÃO somar 1\".",
                 new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🧩", "Blueprint (blocos ligados)", "Lógica com blocos que você liga com o dedo: eventos, "
+                + "se/senão, contas, variáveis, repetir, objetos, IA. Sem código; tem exemplos prontos.",
+                new Runnable() { @Override public void run() { new BlueprintsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📦", "Objetos compostos", "Grupos de objetos reutilizáveis (casa com porta e luz...): "
                 + "mude um, mudam todas as cópias.", new Runnable() { @Override public void run() { new PrefabsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎁", "Pacotes (levar para outro jogo)", "Exporte personagens e objetos com as regras, "
+                + "imagens e sons deles; importe em outro jogo.", new Runnable() { @Override public void run() { PacksDialog.show(EditorActivity.this); } }));
         items.add(new Ui.MenuItem("🗺", "Fases e camadas", "Crie fases, mude o tamanho, a música, a câmera e o estilo (2D, isométrico, 3D).",
                 new Runnable() { @Override public void run() { new ScenesDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🎞", "Linhas do tempo", "Animações por quadros-chave: porta que abre, moeda que pula e some, "
+                + "câmera que aproxima; com ações no momento certo.", new Runnable() { @Override public void run() { new TimelinesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🌈", "Efeitos de tela e luzes", "Noite, filme antigo, retrô, TV antiga, brilho mágico, "
                 + "fase escura com tochas (luzes 2D) e shaders.", new Runnable() { @Override public void run() { new PostFxDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🪟", "Telas de interface", "Menus, lojas, placares e telas de vitória com botões que fazem "
@@ -422,6 +432,8 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new HudDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🏁", "Tela de título e transições", "Tela inicial com Jogar/Continuar e efeitos ao trocar de fase.",
                 new Runnable() { @Override public void run() { TitleDialog.show(EditorActivity.this); } }));
+        items.add(new Ui.MenuItem("🌍", "Idiomas", "Traduza o jogo: ele abre no idioma do celular. Coleta todos os textos sozinho.",
+                new Runnable() { @Override public void run() { new LanguagesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🕹", "Botões na tela", "Posição e tamanho dos botões de andar, pular e atacar.",
                 new Runnable() { @Override public void run() { new ControlsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🎒", "Itens", "Objetos que o jogador guarda e equipa (espada, poção, chave...).",
@@ -559,9 +571,22 @@ public class EditorActivity extends Activity {
         public void run() {
             if (dir == null || (play != null && play.isRunning())) return;
             cmd("{\"cmd\":\"state\"}");
-            if (state.optBoolean("unsaved") && NativeBridge.saveProject().isEmpty()) refreshState(false);
+            if (state.optBoolean("unsaved") && NativeBridge.saveProject().isEmpty()) {
+                refreshState(false);
+                autoBackup(false);
+            }
         }
     };
+
+    /** Versão automática do project.json (no máximo uma a cada 10 min; Projetos → ⋮ → Versões anteriores). */
+    private void autoBackup(boolean force) {
+        try {
+            AutoBackup.snapshot(new File(ProjectFiles.projectsRoot(this).getParentFile(), "backups"), new File(dir),
+                    System.currentTimeMillis(), force);
+        } catch (Exception ignored) {
+            // sem espaço ou sem permissão: o jogo continua salvo normalmente
+        }
+    }
 
     /** Salva sozinho alguns segundos depois da última mudança (não perde nada se o app fechar). */
     private void scheduleAutosave() {
@@ -847,6 +872,12 @@ public class EditorActivity extends Activity {
                         editPath(activeId, "loop", v);
                     }
                 }));
+        rightPanel.addView(Ui.check(this, "Curvo (passa suave pelos pontos)", activePath.optBoolean("curve"), new Ui.Callback<Boolean>() {
+            @Override
+            public void on(Boolean v) {
+                editPath(activeId, "curve", v);
+            }
+        }));
         rightPanel.addView(Ui.button(this, "Apagar último ponto", new Runnable() {
             @Override
             public void run() {
@@ -1130,6 +1161,7 @@ public class EditorActivity extends Activity {
         }), Ui.weight(1));
         if (state.optBoolean("hasClipboard")) clip.addView(pasteButton(), Ui.weight(1));
         rightPanel.addView(clip);
+        buildParentChoice(project, scene, sel);
         buildPhysicsPanel(project, scene, sel);
         buildPrefabPanel(sel);
         buildInstanceVars(project, sel);
@@ -1190,6 +1222,29 @@ public class EditorActivity extends Activity {
                 });
             }
         }));
+    }
+
+    /** Preso em outro objeto (filho): segue o pai — chapéu na cabeça, tocha na mão, arma do inimigo. */
+    private void buildParentChoice(JSONObject project, JSONObject scene, final JSONObject sel) {
+        if (sel.has("prefab")) return;
+        List<String> vals = new ArrayList<>(), labels = new ArrayList<>();
+        vals.add("0");
+        labels.add("(solto)");
+        JSONArray ins = Proj.list(scene, "instances");
+        for (int i = 0; i < ins.length(); i++) {
+            JSONObject o = ins.optJSONObject(i);
+            if (o.optInt("uid") == sel.optInt("uid") || o.has("prefab")) continue;
+            JSONObject ot = Proj.findById(project.optJSONArray("objectTypes"), o.optString("type"));
+            vals.add(String.valueOf(o.optInt("uid")));
+            labels.add((ot == null ? "?" : ot.optString("name")) + " #" + o.optInt("uid"));
+        }
+        rightPanel.addView(Ui.choice(this, "Preso em (segue)", vals, labels, String.valueOf(sel.optInt("parent", 0)),
+                new Ui.Callback<String>() {
+                    @Override
+                    public void on(String v) {
+                        sendSelected("parent", v.equals("0") ? null : (Object) Integer.parseInt(v));
+                    }
+                }));
     }
 
     private static boolean hasBehavior(JSONObject type, String b) {
@@ -1366,6 +1421,11 @@ public class EditorActivity extends Activity {
                 refreshStateKeepPanel();
             }
         };
+    }
+
+    /** Depois de importar um pacote: o projeto mudou por fora dos painéis. */
+    void refreshAfterImport() {
+        refreshState(true);
     }
 
     private void refreshStateKeepPanel() {
@@ -1565,7 +1625,7 @@ public class EditorActivity extends Activity {
         // Salvamento automático: trocar de app no tablet não perde o trabalho.
         if (dir != null) {
             cmd("{\"cmd\":\"state\"}");
-            if (state.optBoolean("unsaved")) NativeBridge.saveProject();
+            if (state.optBoolean("unsaved") && NativeBridge.saveProject().isEmpty()) autoBackup(false);
         }
     }
 

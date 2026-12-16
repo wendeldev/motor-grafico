@@ -36,6 +36,11 @@ public class TouchControlsView extends View {
     private final int[] pointerButton = new int[16];
     // pointerId -> joystick que o dedo está arrastando ; -1 = nenhum
     private final int[] pointerStick = new int[16];
+    // Primeira pessoa: o dedo que tocou numa área livre arrasta o olhar (mira no centro da tela).
+    private boolean firstPerson;
+    private int lookPointer = -1;
+    private float lookX, lookY;
+    private final Paint cross = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public TouchControlsView(Context ctx) {
         super(ctx);
@@ -47,6 +52,32 @@ public class TouchControlsView extends View {
         text.setFakeBoldText(true);
         for (int i = 0; i < pointerButton.length; i++) pointerButton[i] = -1;
         for (int i = 0; i < pointerStick.length; i++) pointerStick[i] = -1;
+        cross.setStyle(Paint.Style.STROKE);
+        cross.setStrokeWidth(2.5f * ctx.getResources().getDisplayMetrics().density);
+        cross.setColor(0xDDFFFFFF);
+    }
+
+    /** Liga a mira e o "arrastar para olhar" (fase em primeira pessoa). */
+    public void setFirstPerson(boolean on) {
+        if (on == firstPerson) return;
+        firstPerson = on;
+        lookPointer = -1;
+        invalidate();
+    }
+
+    /**
+     * Arrasto em pixels -> fração da largura da tela (o motor gira 180° por largura inteira, vezes a sensibilidade).
+     * Puro, para o teste.
+     */
+    static float[] lookDelta(float dxPx, float dyPx, float width) {
+        if (width <= 0) return new float[] {0, 0};
+        return new float[] {dxPx / width, dyPx / width};
+    }
+
+    private void sendLook(float dxPx, float dyPx) {
+        float[] d = lookDelta(dxPx, dyPx, getWidth());
+        if (d[0] == 0 && d[1] == 0) return;
+        NativeBridge.gameCommand("{\"cmd\":\"look\",\"dx\":" + d[0] + ",\"dy\":" + d[1] + "}");
     }
 
     /**
@@ -138,6 +169,18 @@ public class TouchControlsView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (firstPerson) {   // mira: cruz pequena no centro, com contorno escuro para aparecer no céu claro
+            float cx = getWidth() * 0.5f, cy = getHeight() * 0.5f, a = 9 * getResources().getDisplayMetrics().density;
+            float g = a * 0.35f;
+            for (int k = 0; k < 2; k++) {
+                cross.setColor(k == 0 ? 0x88000000 : 0xEEFFFFFF);
+                cross.setStrokeWidth((k == 0 ? 4.5f : 2.2f) * getResources().getDisplayMetrics().density);
+                c.drawLine(cx - a, cy, cx - g, cy, cross);
+                c.drawLine(cx + g, cy, cx + a, cy, cross);
+                c.drawLine(cx, cy - a, cx, cy - g, cross);
+                c.drawLine(cx, cy + g, cx, cy + a, cross);
+            }
+        }
         for (Button b : buttons) {
             if (b.stick) {
                 fill.setColor(0x44000000);
@@ -245,6 +288,7 @@ public class TouchControlsView extends View {
     }
 
     public void releaseAll() {
+        lookPointer = -1;
         for (int i = 0; i < pointerStick.length; i++) if (pointerStick[i] >= 0) releaseStick(i);
         for (int i = 0; i < pointerButton.length; i++) {
             if (pointerButton[i] >= 0 && pointerButton[i] < buttons.size()) setPointer(i, -1);
@@ -267,7 +311,14 @@ public class TouchControlsView extends View {
                     buttons.get(st).pressedBy = 1;
                     moveStick(st, e.getX(idx), e.getY(idx));
                 } else {
-                    setPointer(id, hit(e.getX(idx), e.getY(idx)));
+                    int b = hit(e.getX(idx), e.getY(idx));
+                    if (b < 0 && firstPerson && lookPointer < 0) {
+                        lookPointer = id;
+                        lookX = e.getX(idx);
+                        lookY = e.getY(idx);
+                    } else {
+                        setPointer(id, b);
+                    }
                 }
                 break;
             }
@@ -275,13 +326,18 @@ public class TouchControlsView extends View {
                 for (int i = 0; i < e.getPointerCount(); i++) {
                     int id = e.getPointerId(i);
                     if (id >= 0 && id < pointerStick.length && pointerStick[id] >= 0) moveStick(pointerStick[id], e.getX(i), e.getY(i));
-                    else setPointer(id, hit(e.getX(i), e.getY(i)));
+                    else if (id == lookPointer) {
+                        sendLook(e.getX(i) - lookX, e.getY(i) - lookY);
+                        lookX = e.getX(i);
+                        lookY = e.getY(i);
+                    } else setPointer(id, hit(e.getX(i), e.getY(i)));
                 }
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP: {
                 int id = e.getPointerId(idx);
                 if (id >= 0 && id < pointerStick.length && pointerStick[id] >= 0) releaseStick(id);
+                else if (id == lookPointer) lookPointer = -1;
                 else setPointer(id, -1);
                 break;
             }

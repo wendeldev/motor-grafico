@@ -24,6 +24,9 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import java.io.File;
 
 /**
@@ -83,7 +86,42 @@ public class PlaySession {
             NativeBridge.setAxis(x, y);
         }
     });
+    // Segundo controle bluetooth = jogador 2 (quando o jogo tem um personagem marcado "Jogador 2").
+    private final Map<String, Boolean> p2Dirs = new HashMap<>();
+    private final InputMapper pad2 = new InputMapper(new InputMapper.Sink() {
+        @Override
+        public void set(String action, boolean down) {
+            NativeBridge.setInput("p2:" + action, down);
+        }
+
+        @Override
+        public void axis(float x, float y) {   // analógico do 2: vira direcional (o núcleo só tem analógico do 1)
+            p2Dir("left", x < -0.4f);
+            p2Dir("right", x > 0.4f);
+            p2Dir("up", y < -0.4f);
+            p2Dir("down", y > 0.4f);
+        }
+    });
+    private boolean twoPlayers;
+    private int p1Device = -1, p2Device = -1;
     private JSONObject project = new JSONObject();
+
+    private void p2Dir(String a, boolean down) {
+        Boolean was = p2Dirs.get(a);
+        if (was != null && was == down) return;
+        p2Dirs.put(a, down);
+        NativeBridge.setInput("p2:" + a, down);
+    }
+
+    /** Qual controle mandou o evento: o primeiro que aparece é o 1; outro aparelho, o 2. */
+    private InputMapper padFor(int source, int device) {
+        boolean gamepad = (source & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD
+                || (source & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+        if (!twoPlayers || !gamepad) return pad;
+        if (p1Device == -1) p1Device = device;
+        else if (device != p1Device && p2Device == -1) p2Device = device;
+        return device == p2Device ? pad2 : pad;
+    }
 
     // ---------------------------------------------------------------- qualidade gráfica
     /** Rótulos dos níveis (0 baixa, 1 média, 2 alta, 3 automática pelo FPS). */
@@ -92,6 +130,60 @@ public class PlaySession {
     public static final int QUALITY_AUTO = 3;
     /** Qualidade automática da partida atual (null = nível fixo escolhido). */
     private AutoQuality auto;
+    private String lang = "";
+
+    /** Opções de quem joga: volume da música e dos efeitos, e idioma (se o jogo tiver traduções). */
+    private void showSoundOptions() {
+        final android.content.SharedPreferences sp = ctx.getSharedPreferences("motorgrafico", android.content.Context.MODE_PRIVATE);
+        android.widget.LinearLayout box = new android.widget.LinearLayout(ctx);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int p = (int) (20 * dp);
+        box.setPadding(p, p / 2, p, 0);
+        final String[][] chans = {{"volMusica", "Música"}, {"volEfeitos", "Efeitos sonoros"}};
+        for (final String[] ch : chans) {
+            TextView l = new TextView(ctx);
+            l.setText(ch[1]);
+            box.addView(l);
+            android.widget.SeekBar bar = new android.widget.SeekBar(ctx);
+            bar.setMax(100);
+            bar.setProgress((int) (sp.getFloat(ch[0], 1) * 100));
+            bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(android.widget.SeekBar b, int v, boolean user) {
+                    sp.edit().putFloat(ch[0], v / 100f).apply();
+                    sound.setUserVolumes(sp.getFloat("volMusica", 1), sp.getFloat("volEfeitos", 1));
+                }
+                @Override public void onStartTrackingTouch(android.widget.SeekBar b) {}
+                @Override public void onStopTrackingTouch(android.widget.SeekBar b) {}
+            });
+            box.addView(bar);
+        }
+        final JSONArray langs = GameText.languages(project);
+        if (langs.length() > 1) {
+            TextView l = new TextView(ctx);
+            l.setText("Idioma / Language");
+            l.setPadding(0, p / 2, 0, 0);
+            box.addView(l);
+            for (int i = 0; i < langs.length(); i++) {
+                final String code = langs.optString(i);
+                android.widget.Button b = new android.widget.Button(ctx);
+                b.setAllCaps(false);
+                b.setText((code.equals(lang) ? "● " : "") + GameText.label(code));
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        lang = code;
+                        GameText.choose(ctx, project, code);
+                        command("{\"cmd\":\"language\",\"language\":" + JSONObject.quote(code) + "}");
+                        hud.setLanguage(code);
+                    }
+                });
+                box.addView(b);
+            }
+        }
+        new android.app.AlertDialog.Builder(ctx).setTitle("Som e idioma").setView(box).setPositiveButton("OK", null).show();
+    }
+
     /** Telas de interface do criador (menus, lojas, placares). */
     private UiScreensView uiScreens;
     /** Depurador visual: ligado pelo editor (nunca no jogo exportado). */
@@ -107,7 +199,7 @@ public class PlaySession {
     private android.graphics.Typeface fontBody, fontTitle;
     /** Partida em andamento (a janela de opções liga/desliga a automática dela). */
     private static PlaySession activeSession;
-    private long lastAutoSample;
+    private long lastAutoSample, lastThermalCheck;
 
     /** Nível inicial do projeto (settings.export.graphicsQuality: "baixa", "media", "alta" ou "auto"; padrão auto). */
     public static int projectQuality(JSONObject project) {
@@ -132,13 +224,26 @@ public class PlaySession {
      * Automática: começa na alta (o jogo ajusta durante a partida).
      */
     public static void applyQuality(GameView view, int q) {
-        if (q >= QUALITY_AUTO) q = 2;
+        if (q >= QUALITY_AUTO) q = autoStart(view.getContext());
         try {
             NativeBridge.gameCommand(new JSONObject().put("cmd", "graphics").put("quality", q).toString());
         } catch (Exception ignored) {
         }
         view.setResolutionScale(q >= 2 ? 1f : q == 1 ? 0.85f : 0.7f);
         view.setMaxRenderHeight(q >= 2 ? 1080 : q == 1 ? 900 : 720);   // telas muito densas: limite de linhas
+    }
+
+    /** Por que a automática começou no nível que começou (aparece no contador de FPS). */
+    static String autoReason = "";
+
+    /**
+     * Automática: o nível inicial vem do aparelho (memória, núcleos, GPU, tela, temperatura; ver DeviceTier) e depois
+     * o FPS ajusta durante a partida (AutoQuality).
+     */
+    public static int autoStart(Context ctx) {
+        DeviceTier.Choice c = DeviceTier.choose(DeviceInfo.read(ctx));
+        autoReason = c.reason;
+        return c.level;
     }
 
     /** Janela de opções do jogo: qualidade gráfica e contador de FPS. */
@@ -150,8 +255,9 @@ public class PlaySession {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         saveQuality(ctx, which);
-                        applyQuality(view, which);
-                        if (activeSession != null) activeSession.auto = which == QUALITY_AUTO ? new AutoQuality(2) : null;
+                        int lv = which == QUALITY_AUTO ? autoStart(ctx) : which;
+                        applyQuality(view, lv);
+                        if (activeSession != null) activeSession.auto = which == QUALITY_AUTO ? new AutoQuality(lv) : null;
                         d.dismiss();
                         if (after != null) after.run();
                     }
@@ -323,7 +429,8 @@ public class PlaySession {
         screen.setGravity(Gravity.CENTER);
         screen.setBackgroundColor(parse(title.optString("bgColor", "#1e3a5f"), 0xFF1E3A5F));
         TextView t = new TextView(ctx);
-        t.setText(title.optString("title", project.optString("name")));
+        String tl = GameText.current(ctx, project);
+        t.setText(GameText.tr(project, tl, title.optString("title", project.optString("name"))));
         t.setTextColor(Color.WHITE);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44);
         t.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -332,7 +439,7 @@ public class PlaySession {
         screen.addView(t);
         if (!title.optString("subtitle").isEmpty()) {
             TextView s = new TextView(ctx);
-            s.setText(title.optString("subtitle"));
+            s.setText(GameText.tr(project, tl, title.optString("subtitle")));
             s.setTextColor(0xFFDDDDDD);
             s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
             s.setGravity(Gravity.CENTER);
@@ -371,18 +478,31 @@ public class PlaySession {
     /** Inicia o jogo na fase indicada ("" = fase atual do editor / fase inicial). */
     public String start(String sceneId, JSONObject project, String dir) {
         this.project = project == null ? new JSONObject() : project;
+        twoPlayers = false;
+        p1Device = p2Device = -1;
+        JSONArray tys = this.project.optJSONArray("objectTypes");
+        for (int i = 0; tys != null && i < tys.length(); i++)
+            if (tys.optJSONObject(i) != null && tys.optJSONObject(i).optBoolean("player2")) twoPlayers = true;
         int q = savedQuality(ctx, this.project);
-        applyQuality(view, q);
+        int startLevel = q >= QUALITY_AUTO ? autoStart(ctx) : q;   // automática: começa pelo aparelho
+        applyQuality(view, startLevel);
+        // Volumes de quem joga e idioma (do aparelho ou escolhido antes).
+        android.content.SharedPreferences sp = ctx.getSharedPreferences("motorgrafico", android.content.Context.MODE_PRIVATE);
+        sound.setUserVolumes(sp.getFloat("volMusica", 1), sp.getFloat("volEfeitos", 1));
+        lang = GameText.current(ctx, this.project);
         fontBody = GameFonts.body(this.project, dir);
         fontTitle = GameFonts.title(this.project, dir);
-        auto = q == QUALITY_AUTO ? new AutoQuality(2) : null;
+        auto = q == QUALITY_AUTO ? new AutoQuality(startLevel) : null;
+        lastThermalCheck = 0;
         lastAutoSample = 0;
         activeSession = this;
         String err = NativeBridge.startPlay(sceneId == null ? "" : sceneId);
         if (!err.isEmpty()) return err;
+        if (!lang.isEmpty()) command("{\"cmd\":\"language\",\"language\":" + JSONObject.quote(lang) + "}");
         view.setEditorTouch(false);
         controls.setControls(project.optJSONArray("touchControls"));
         hud.setProject(project, dir);
+        hud.setLanguage(lang);
         container.addView(controls, new FrameLayout.LayoutParams(-1, -1));
         container.addView(hud, new FrameLayout.LayoutParams(-1, -1));
         uiScreens = new UiScreensView(ctx);
@@ -496,6 +616,7 @@ public class PlaySession {
         container.removeView(skipBtn);
         container.setOnTouchListener(null);
         pad.releaseAll();
+        pad2.releaseAll();
         hidePause(false);
         sound.stopMusic();
         sound.stopLoops();
@@ -506,6 +627,7 @@ public class PlaySession {
     public void onPause() {
         controls.releaseAll();
         pad.releaseAll();
+        pad2.releaseAll();
         sound.pause();
     }
 
@@ -564,7 +686,8 @@ public class PlaySession {
             if (menu.findFocus() == null) { focusFirst(menu); return true; }
             return false;      // direcional: o Android move o foco entre os botões
         }
-        String a = pad.key(code, down, repeat);
+        InputMapper which = padFor(e.getSource(), e.getDeviceId());
+        String a = which.key(code, down, repeat);
         if (a == null) return false;
         if (a.equals("pause")) {
             if (down && !repeat) showPause();
@@ -574,13 +697,28 @@ public class PlaySession {
         return true;
     }
 
+    private float padLookX, padLookY;
+
+    /**
+     * Analógico direito -> giro por quadro (fração de tela, como o arrasto). Zona morta de 0,15 e curva ao quadrado
+     * para mirar com precisão; no máximo ~3,6° por quadro (216°/s com sensibilidade 1). Puro, para o teste.
+     */
+    static float[] padLook(float x, float y) {
+        if (Float.isNaN(x) || Float.isNaN(y) || x * x + y * y < 0.15f * 0.15f) return new float[] {0, 0};
+        return new float[] {Math.signum(x) * x * x * 0.02f, Math.signum(y) * y * y * 0.02f};
+    }
+
     /** Analógico/direcional do controle (chamar em dispatchGenericMotionEvent da Activity). */
     public boolean handleMotion(MotionEvent e) {
         if (!running || pauseMenu != null) return false;
         if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK || e.getAction() != MotionEvent.ACTION_MOVE)
             return false;
-        pad.axes(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y), e.getAxisValue(MotionEvent.AXIS_HAT_X),
-                 e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+        padFor(e.getSource(), e.getDeviceId()).axes(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
+                e.getAxisValue(MotionEvent.AXIS_HAT_X), e.getAxisValue(MotionEvent.AXIS_HAT_Y));
+        // Analógico direito: olhar em primeira pessoa (aplicado a cada quadro em update()).
+        padLookX = e.getAxisValue(MotionEvent.AXIS_Z);
+        padLookY = e.getAxisValue(MotionEvent.AXIS_RZ);
+        pad2.takeUsed();
         if (pad.takeUsed() && controls.getVisibility() == View.VISIBLE) controls.setVisibility(View.GONE);
         return true;
     }
@@ -607,6 +745,7 @@ public class PlaySession {
         command("{\"cmd\":\"pause\",\"on\":true}");
         controls.releaseAll();
         pad.releaseAll();
+        pad2.releaseAll();
         pauseMenu = overlay();
         pauseMenu.addView(title("Pausa"));
         pauseMenu.addView(bigButton("Continuar", new View.OnClickListener() {
@@ -637,6 +776,12 @@ public class PlaySession {
                         stats.setVisibility(showStats ? View.VISIBLE : View.GONE);
                     }
                 });
+            }
+        }));
+        pauseMenu.addView(bigButton("Som e idioma", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSoundOptions();
             }
         }));
         pauseMenu.addView(bigButton("Recomeçar", new View.OnClickListener() {
@@ -895,6 +1040,7 @@ public class PlaySession {
         if (videoBox != null) return;
         controls.releaseAll();
         pad.releaseAll();
+        pad2.releaseAll();
         sound.pause();
         videoBox = new FrameLayout(ctx);
         videoBox.setBackgroundColor(Color.BLACK);
@@ -968,6 +1114,12 @@ public class PlaySession {
             return;
         }
         if (!g.optBoolean("playing")) return;
+        boolean fp = g.optBoolean("firstPerson");
+        controls.setFirstPerson(fp);
+        if (fp) {
+            float[] d = padLook(padLookX, padLookY);
+            if (d[0] != 0 || d[1] != 0) NativeBridge.gameCommand("{\"cmd\":\"look\",\"dx\":" + d[0] + ",\"dy\":" + d[1] + "}");
+        }
         JSONArray sounds = g.optJSONArray("sounds");
         for (int i = 0; sounds != null && i < sounds.length(); i++) {
             JSONObject so = sounds.optJSONObject(i);
@@ -977,7 +1129,9 @@ public class PlaySession {
         sound.updateLoops(g.optJSONArray("loops"));
         JSONArray vib = g.optJSONArray("vibrate");
         if (vib != null && vib.length() > 0) vibrate(vib.optInt(vib.length() - 1, 60));
-        sound.setMusic(g.optString("music", ""));
+        sound.setBuses(g.optJSONArray("buses"));
+        sound.setMusic(g.optString("music", ""), (float) g.optDouble("musicFade", 0));
+        sound.setEffect(g.optString("audioEffect", ""));
         JSONObject video = g.optJSONObject("video");
         if (video != null) playVideo(video.optString("file"), video.optBoolean("skippable", true));
         String err = g.optString("error", "");
@@ -1000,6 +1154,7 @@ public class PlaySession {
             inCutscene = cs;
             controls.releaseAll();
             pad.releaseAll();
+        pad2.releaseAll();
             controls.setVisibility(cs ? View.GONE : View.VISIBLE);
             gear.setVisibility(cs ? View.GONE : View.VISIBLE);
         }
@@ -1033,12 +1188,19 @@ public class PlaySession {
             lastAutoSample = now;
             int nq = auto.sample((float) st.optDouble("fps"), Math.min(dt, 0.5f));
             if (nq >= 0) applyQuality(view, nq);
+            // Temperatura (Android 10+), a cada 5 s: aparelho quente desce a qualidade antes de travar.
+            if (now - lastThermalCheck > 5000) {
+                lastThermalCheck = now;
+                int tq = auto.cap(DeviceTier.thermalCap(DeviceInfo.thermalStatus(ctx)));
+                if (tq >= 0) applyQuality(view, tq);
+            }
         }
         if (showStats && st != null) {
             stats.setText(String.format(java.util.Locale.US, "%.0f FPS · engine %.1f ms · lógica %.1f ms · %d chamadas · %d quads · %d objetos%s",
                     st.optDouble("fps"), st.optDouble("workMs"), st.optDouble("stepMs"), st.optInt("drawCalls"),
                     st.optInt("quads"), st.optInt("instances"),
-                    auto == null ? "" : " · qualidade auto: " + new String[]{"baixa", "média", "alta"}[auto.level()]));
+                    auto == null ? "" : " · qualidade auto: " + new String[]{"baixa", "média", "alta"}[auto.level()]
+                            + (autoReason.isEmpty() ? "" : " (" + autoReason + ")")));
         }
         updateDialog(g.optJSONObject("dialog"));
         updateEnd(g.optBoolean("ended"), g.optString("endedText"));
@@ -1046,6 +1208,7 @@ public class PlaySession {
         if (lu != null && !levelUpView.isShowing()) {   // o jogo pausou: solta os botões e o joystick
             controls.releaseAll();
             pad.releaseAll();
+        pad2.releaseAll();
         }
         levelUpView.update(lu);
     }
@@ -1067,7 +1230,7 @@ public class PlaySession {
         JSONArray ch = d.optJSONArray("choices");
         dialogChoices.removeAllViews();
         boolean hasChoices = ch != null && ch.length() > 0;
-        dialogText.setText(d.optString("text") + (hasChoices ? "" : "   ▼"));
+        dialogText.setText(RichText.parse(d.optString("text") + (hasChoices ? "" : "   ▼")));
         for (int i = 0; hasChoices && i < ch.length(); i++) {
             final int idx = i;
             Button b = bigButton(ch.optString(i), new View.OnClickListener() {

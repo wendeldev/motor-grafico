@@ -31,6 +31,14 @@ public class JniSmokeTest {
         }
         check(NativeBridge.createDemo(dir.toString()).isEmpty(), "createDemo");
         check(NativeBridge.catalog().contains("\"platformer\""), "catalog");
+        String bpc = NativeBridge.blueprintCatalog();
+        check(bpc.contains("\"action:addItem\"") && bpc.contains("\"categories\""), "blueprintCatalog");
+        String bex = NativeBridge.blueprintExamples();
+        check(bex.contains("\"moeda\"") && bex.contains("\"nodes\""), "blueprintExamples");
+        check(NativeBridge.blueprintCheck("{\"nodes\":[{\"id\":\"n1\",\"type\":\"xyz\"}],\"links\":[]}", "[]")
+              .contains("Bloco desconhecido"), "blueprintCheck acha erro");
+        check(NativeBridge.blueprintRepair("{\"nodes\":[{\"id\":\"n1\",\"type\":\"xyz\"}],\"links\":[]}")
+              .contains("removido"), "blueprintRepair conserta");
         String proj = NativeBridge.getProject();
         check(proj.contains("Fase 1") && proj.contains("Herói"), "getProject (UTF-8: 'Herói')");
         String lite = NativeBridge.getProjectLite();
@@ -83,6 +91,15 @@ public class JniSmokeTest {
         check(NativeBridge.gameCommand("{\"cmd\":\"useItem\",\"item\":\"pocao\"}").contains("\"ok\":false"), "usar item que não tem");
         String dbg = NativeBridge.gameCommand("{\"cmd\":\"debug\"}");
         check(dbg.contains("\"log\"") && dbg.contains("\"player\""), "depurador (debug)");
+        check(dbg.contains("\"prof\"") && dbg.contains("\"Física\""), "medidor de desempenho");
+        String lst = NativeBridge.gameCommand("{\"cmd\":\"inspectList\"}");
+        java.util.regex.Matcher um = java.util.regex.Pattern.compile("\"uid\":(\\d+)").matcher(lst);
+        check(um.find(), "lista de objetos para inspecionar");
+        String uidS = um.group(1);
+        String set = NativeBridge.gameCommand("{\"cmd\":\"setObject\",\"uid\":" + uidS + ",\"field\":\"hp\",\"value\":42}");
+        check(set.contains("\"ok\":true") && set.contains("\"hp\":42"), "mudar objeto com o jogo rodando");
+        check(NativeBridge.gameCommand("{\"cmd\":\"inspect\",\"uid\":" + uidS + "}").contains("\"hp\":42"), "inspecionar objeto");
+        check(NativeBridge.gameCommand("{\"cmd\":\"inspect\",\"uid\":987654}").contains("\"ok\":false"), "objeto inexistente");
         NativeBridge.stopPlay();
         check(NativeBridge.pollGame().contains("\"playing\":false"), "stopPlay");
 
@@ -101,6 +118,26 @@ public class JniSmokeTest {
         }
         check(NativeBridge.createTemplate(tpl.toString(), "3d", "Meu mundo").isEmpty(), "createTemplate (3D)");
         check(NativeBridge.getProjectLite().contains("Meu mundo"), "modelo aberto no editor");
+        // Assistente (tela "Descrever o jogo"): plano -> copiar arquivos da biblioteca -> criar e abrir.
+        String plan = NativeBridge.assistantPlan("Quero criar uma fase em uma floresta com zumbis à noite", "");
+        check(plan.contains("\"theme\":\"floresta\"") && plan.contains("zumbi") && plan.contains("\"time\":\"night\""),
+                "assistantPlan entende a frase");
+        Path ast = Paths.get(args[1], "jni_assistente");
+        for (String sub : new String[]{"images", "sounds", "models"}) {
+            Files.createDirectories(ast.resolve(sub));
+            if (!Files.isDirectory(demo.resolve(sub))) continue;
+            try (var s = Files.list(demo.resolve(sub))) {
+                for (Path f : (Iterable<Path>) s::iterator)
+                    Files.copy(f, ast.resolve(sub).resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        Path lib = demo.getParent().resolve("biblioteca");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{\"from\":\"([^\"]+)\",\"to\":\"([^\"]+)\"\\}").matcher(plan);
+        int copied = 0;
+        while (m.find()) { Files.copy(lib.resolve(m.group(1)), ast.resolve(m.group(2)), StandardCopyOption.REPLACE_EXISTING); copied++; }
+        check(copied >= 2, "plano lista arquivos da biblioteca");
+        check(NativeBridge.createAssistant(ast.toString(), plan, "Floresta").isEmpty(), "createAssistant");
+        check(NativeBridge.getProjectLite().contains("Zumbi"), "jogo do assistente aberto no editor");
         System.out.println(fails == 0 ? "JNI: tudo ok" : "JNI: " + fails + " falhas");
         System.exit(fails == 0 ? 0 : 1);
     }

@@ -22,12 +22,16 @@
 
 #include "core/Json.h"
 #include "editor/Editor.h"
+#include "game/Assistant.h"
+#include "game/Blueprint.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
 #include "game/World.h"
 #include "render/Image.h"
 #include "render/SceneRenderer.h"
 #include "render/SoftRenderer.h"
+#include "render/Model3D.h"
+#include "studio/AssetStudio.h"
 #ifdef MG_MCP_GL
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -421,7 +425,7 @@ std::string render3DPng(const World& w, const View3D& v, int W, int H, const std
 std::string renderGameView(World& w, const std::string& name) {
 #ifdef MG_MCP_GL
     if (w.is3d && glReady()) {
-        View3D v = makeView3D(w.cam3d.target + w.cam3d.shake, w.cam3d.yaw, w.cam3d.pitch, w.cam3d.distance, w.cam3d.fov, 960, 540);
+        View3D v = gameView3D(w, 960, 540);
         return render3DPng(w, v, 960, 540, name);
     }
 #endif
@@ -561,6 +565,12 @@ Json toolCriar(const Json& a) {
         Json p = ed->project();
         p["name"] = nome;
         if (!ed->setProjectJson(p.dump(), err)) fail(err);
+    } else if (tipo == "plataforma" || tipo == "visto_de_cima" || tipo == "3d" || tipo == "fps") {
+        // Modelos prontos (os mesmos da tela inicial do app): 2D, 2,5D, 3D e tiro em primeira pessoa.
+        std::string kind = tipo == "plataforma" ? "platform" : tipo == "visto_de_cima" ? "topdown" : tipo;
+        makeDirs(dir);
+        copyDemo();
+        if (!ed->createTemplate(dir, kind, nome, err)) fail(err);
     } else {
         if (!ed->createProject(dir, nome, err)) fail(err);
         if (a.getBool("arte_de_exemplo")) copyDemo();
@@ -569,6 +579,40 @@ Json toolCriar(const Json& a) {
     g_open[pasta] = std::move(ed);
     Json r = Json::object();
     r["projeto"] = pasta;
+    r["resumo"] = summary(g_open[pasta]->project());
+    return r;
+}
+
+// Assistente: uma frase vira um jogo pronto (mesmo código do botão "✨ Descrever o jogo" do app).
+Json toolAssistente(const Json& a) {
+    std::string frase = a.getStr("frase");
+    if (frase.empty()) fail("informe a frase (ex.: 'Quero uma fase em uma floresta com zumbis à noite')");
+    std::string nome = a.getStr("nome", "Meu jogo");
+    std::string pasta = a.getStr("pasta", slug(nome));
+    std::string dir = projDir(pasta), err;
+    if (fs::exists(dir)) fail("já existe um projeto em " + pasta);
+    Json plan = assistantPlan(frase, a.getStr("estilo"));
+    std::string assets = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets";
+    makeDirs(dir);
+    for (auto sub : {"images", "sounds", "models"}) {
+        makeDirs(dir + "/" + sub);
+        std::string from = assets + "/demo/" + sub;
+        if (fs::exists(from))
+            for (auto& f : fs::directory_iterator(from))
+                fs::copy_file(f.path(), dir + "/" + sub + "/" + f.path().filename().string(), fs::copy_options::overwrite_existing);
+    }
+    Json files = assistantFiles(plan);
+    for (auto& f : files.items())
+        fs::copy_file(assets + "/biblioteca/" + f.getStr("from"), dir + "/" + f.getStr("to"), fs::copy_options::overwrite_existing);
+    if (!createAssistantProject(dir, plan, nome, err)) { fs::remove_all(dir); fail(err); }
+    auto ed = std::make_unique<Editor>();
+    ed->setViewport(960, 540, 1);
+    if (!ed->openProject(dir, err)) fail(err);
+    g_open[pasta] = std::move(ed);
+    Json r = Json::object();
+    r["projeto"] = pasta;
+    r["entendi"] = plan.getStr("summary");
+    r["plano"] = plan;
     r["resumo"] = summary(g_open[pasta]->project());
     return r;
 }
@@ -891,6 +935,118 @@ Json toolImportarModelo(const Json& a) {
     return r;
 }
 
+
+// Estúdio de Criação: pedido em texto -> ficha -> modelo 3D com esqueleto e animações -> spritesheet -> projeto.
+std::string readAll(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+Json toolEstudio(const Json& a, Json& content) {
+    const std::string acao = a.getStr("acao", "plano");
+    std::string err;
+    if (acao == "catalogo") return studioCatalog();
+    if (acao == "provedores") { Json r = Json::object(); r["provedores"] = studioProviders(); return r; }
+    if (acao == "plano") return studioPlan(a.getStr("texto"), a.getStr("modo", "3d"), a.getStr("estilo"), a.getInt("semente", -1));
+    std::string proj = a.getStr("projeto");
+    Editor* ed = proj.empty() ? nullptr : &openProj(proj);
+    std::string work = ed ? ed->dir() + "/studio/.tmp" : (fs::temp_directory_path() / "mg_estudio").string();
+    makeDirs(work);
+    auto spec = [&]() {
+        if (a.get("ficha").isObject()) return studioNormalize(a.get("ficha"));
+        if (a.getStr("texto").empty()) fail("informe texto (pedido) ou ficha");
+        return studioPlan(a.getStr("texto"), a.getStr("modo", "3d"), a.getStr("estilo"), a.getInt("semente", -1));
+    };
+    auto modelPath = [&]() {
+        std::string m = a.getStr("modelo");
+        if (m.empty()) fail("informe modelo (caminho do .glb no projeto)");
+        if (m[0] != '/' && ed) m = ed->dir() + "/" + m;
+        if (!fs::exists(m)) fail("modelo não encontrado: " + a.getStr("modelo"));
+        return m;
+    };
+    if (acao == "gerar") {
+        Json sp = spec();
+        if (a.has("variar") && a.getBool("variar")) sp = studioVariant(sp);
+        std::vector<uint8_t> glb;
+        Json rep;
+        if (!studioBuild(sp, glb, rep, err)) fail(err);
+        static int serial = 0;
+        std::string base = work + "/previa_" + std::to_string(++serial);
+        writeTextFile(base + ".glb", std::string(glb.begin(), glb.end()));
+        Image img;
+        Json po = Json::object();
+        po["largura"] = 384; po["altura"] = 384; po["estilo"] = sp.getStr("estilo"); po["giro"] = a.getNum("giro", 30);
+        if (!a.getStr("animacao").empty()) { po["animacao"] = a.getStr("animacao"); po["tempo"] = a.getNum("tempo", 0.25); }
+        if (studioRenderFrame(base + ".glb", po, img, err) && writePng(base + ".png", img.w, img.h, img.rgba.data()))
+            content.push(imageContent(readAll(base + ".png")));
+        Json r = Json::object();
+        r["ficha"] = sp;
+        r["relatorio"] = rep;
+        r["modelo"] = base + ".glb";
+        return r;
+    }
+    if (acao == "spritesheet") {
+        Image img;
+        Json meta;
+        if (!studioBakeSheet(modelPath(), a, img, meta, err)) fail(err);
+        std::string out = work + "/spritesheet.png";
+        writePng(out, img.w, img.h, img.rgba.data());
+        content.push(imageContent(readAll(out)));
+        meta["imagem"] = out;
+        return meta;
+    }
+    if (acao == "autorig") {
+        std::vector<uint8_t> glb;
+        Json rep;
+        if (!studioAutoRig(modelPath(), a, glb, rep, err)) fail(err);
+        std::string out = work + "/" + a.getStr("saida", "animado") + ".glb";
+        writeTextFile(out, std::string(glb.begin(), glb.end()));
+        clearModelCache();
+        rep["modelo"] = out;
+        Image img;
+        Json po = Json::object();
+        po["largura"] = 384; po["altura"] = 384; po["animacao"] = a.getStr("animacao", "Walk"); po["tempo"] = 0.25;
+        if (studioRenderFrame(out, po, img, err) && writePng(work + "/autorig.png", img.w, img.h, img.rgba.data()))
+            content.push(imageContent(readAll(work + "/autorig.png")));
+        return rep;
+    }
+    if (acao == "exportar") {
+        std::string fmt = a.getStr("formato", "gltf"), src = modelPath(), name = a.getStr("nome", "modelo");
+        std::string dest = ed ? ed->dir() + "/exportado" : work;
+        makeDirs(dest);
+        Json r = Json::object();
+        if (fmt == "obj") { if (!studioExportObj(src, dest, name, r, err)) fail(err); r["pasta"] = dest; return r; }
+        std::string data = readAll(src);
+        std::vector<uint8_t> glb(data.begin(), data.end());
+        if (fmt == "gltf") {
+            std::string txt;
+            if (!studioGlbToGltf(glb, txt, err)) fail(err);
+            writeTextFile(dest + "/" + name + ".gltf", txt);
+            r["arquivo"] = dest + "/" + name + ".gltf";
+        } else {
+            writeTextFile(dest + "/" + name + ".glb", data);
+            r["arquivo"] = dest + "/" + name + ".glb";
+        }
+        return r;
+    }
+    if (!ed) fail("informe projeto");
+    if (acao == "historico") { Json r = Json::object(); r["versoes"] = studioHistory(ed->dir()); return r; }
+    if (acao == "importar") {
+        Json req = a;
+        if (!req.get("ficha").isObject() && req.getStr("modelo").empty()) req["ficha"] = spec();
+        Json p = ed->project();
+        Json res;
+        if (!studioImport(p, ed->dir(), req, res, err)) fail(err);
+        applyProject(*ed, p);
+        std::string sheetImg = ed->dir() + "/" + res.get("arquivos")[res.get("arquivos").size() - 1].str("");
+        if (fs::exists(sheetImg)) content.push(imageContent(readAll(sheetImg)));
+        return res;
+    }
+    fail("acao desconhecida: " + acao + " (plano, gerar, importar, autorig, spritesheet, exportar, historico, catalogo, provedores)");
+}
+
 Json toolCriarTipo(const Json& a) {
     Editor& ed = openProj(a.getStr("projeto"));
     Json p = ed.project();
@@ -932,6 +1088,130 @@ Json toolCatalogo(const Json& a) {
     fail("não achei " + t + " em " + g);
 }
 
+// Blueprint: blocos ligados (programação visual). Mesmo formato que o editor do tablet grava.
+Json toolBlueprint(const Json& a) {
+    const std::string acao = a.getStr("acao", "listar");
+    if (acao == "blocos") {
+        Json r = Json::array();
+        const std::string cat = a.getStr("categoria");
+        if (cat.empty()) {
+            for (auto& c : blueprintCategories().items()) {
+                int n = 0;
+                for (auto& d : blueprintNodes().items()) if (d.getStr("category") == c.getStr("id")) ++n;
+                Json e = Json::object();
+                e["categoria"] = c.getStr("id"); e["nome"] = c.getStr("label"); e["blocos"] = n;
+                r.push(e);
+            }
+            return r;
+        }
+        for (auto& d : blueprintNodes().items()) {
+            if (d.getStr("category") != cat) continue;
+            Json e = Json::object();
+            e["type"] = d.getStr("type"); e["label"] = d.getStr("label");
+            Json ps = Json::object();
+            for (auto& p : d.get("params").items()) ps[p.getStr("name")] = p.get("default");
+            e["params"] = ps;
+            auto pinsOf = [](const Json& l) {
+                std::string s;
+                for (auto& p : l.items()) s += (s.empty() ? "" : ", ") + p.getStr("name") + ":" + p.getStr("type");
+                return s;
+            };
+            e["entradas"] = pinsOf(d.get("inputs"));
+            e["saidas"] = pinsOf(d.get("outputs"));
+            r.push(e);
+        }
+        return r;
+    }
+    Editor& ed = openProj(a.getStr("projeto"));
+    std::string err;
+    Json lite = Json::parse(ed.projectLiteJson(), &err);
+    if (!lite.get("blueprints").isArray()) lite["blueprints"] = Json::array();
+    Json& list = lite["blueprints"];
+    Json r = Json::object();
+    auto problems = [&](const Json& bp) {
+        Json pr = validateBlueprint(lite, bp);
+        Json out = Json::array();
+        for (auto& e : pr.items()) out.push(e.getStr("level") + (e.getStr("node").empty() ? "" : " [" + e.getStr("node") + "]") + ": " + e.getStr("message"));
+        return out;
+    };
+    if (acao == "listar") {
+        Json l = Json::array();
+        for (auto& b : list.items()) {
+            Json e = Json::object();
+            e["id"] = b.getStr("id"); e["nome"] = b.getStr("name");
+            e["blocos"] = (int)b.get("nodes").size(); e["ligacoes"] = (int)b.get("links").size();
+            e["problemas"] = problems(b);
+            l.push(e);
+        }
+        r["blueprints"] = l;
+        Json ex = Json::array();
+        Json exs = blueprintExamples(lite);
+        for (auto& e : exs.items()) ex.push(e.getStr("id") + ": " + e.getStr("help"));
+        r["exemplos"] = ex;
+        return r;
+    }
+    if (acao == "ver") {
+        for (auto& b : list.items()) if (b.getStr("id") == a.getStr("id")) return b;
+        fail("blueprint não encontrado: " + a.getStr("id"));
+    }
+    Json saved;
+    if (acao == "salvar" || acao == "exemplo") {
+        Json bp;
+        if (acao == "exemplo") {
+            Json exs = blueprintExamples(lite);
+            for (auto& e : exs.items()) if (e.getStr("id") == a.getStr("exemplo")) bp = e.get("blueprint");
+            if (!bp.isObject()) fail("exemplo não encontrado: " + a.getStr("exemplo") + " (use acao=listar)");
+            bp["id"] = makeId(lite, "bp");
+        } else {
+            bp = a.get("blueprint");
+            if (!bp.isObject()) fail("blueprint deve ser um objeto {name, nodes, links}");
+            if (bp.getStr("id").empty()) bp["id"] = makeId(lite, "bp");
+            if (!bp.has("enabled")) bp["enabled"] = true;
+            if (!bp.has("scene")) bp["scene"] = "";
+            if (!bp.get("links").isArray()) bp["links"] = Json::array();
+            // Padrões dos parâmetros e posições automáticas.
+            int i = 0;
+            for (auto& n : bp["nodes"].items()) {
+                if (!n.has("x")) { n["x"] = 40 + (i % 4) * 260; n["y"] = 40 + (i / 4) * 200; }
+                if (!n.get("params").isObject()) n["params"] = Json::object();
+                if (const Json* d = blueprintNodeDef(n.getStr("type")))
+                    for (auto& p : d->get("params").items())
+                        if (!n["params"].has(p.getStr("name"))) n["params"][p.getStr("name")] = p.get("default");
+                ++i;
+            }
+        }
+        bool replaced = false;
+        for (auto& b : list.items()) if (b.getStr("id") == bp.getStr("id")) { b = bp; replaced = true; }
+        if (!replaced) list.push(bp);
+        saved = bp;
+    } else if (acao == "consertar") {
+        bool found = false;
+        for (auto& b : list.items())
+            if (b.getStr("id") == a.getStr("id")) {
+                Json fixes;
+                b = repairBlueprint(lite, b, fixes);
+                r["consertos"] = fixes;
+                saved = b;
+                found = true;
+            }
+        if (!found) fail("blueprint não encontrado: " + a.getStr("id"));
+    } else if (acao == "apagar") {
+        bool found = false;
+        for (size_t i = 0; i < list.size(); ++i)
+            if (list[i].getStr("id") == a.getStr("id")) { list.erase(i); found = true; break; }
+        if (!found) fail("blueprint não encontrado: " + a.getStr("id"));
+    } else {
+        fail("acao desconhecida: " + acao + " (blocos, listar, ver, salvar, exemplo, consertar, apagar)");
+    }
+    applyProject(ed, lite);
+    r["ok"] = true;
+    if (saved.isObject()) {
+        r["id"] = saved.getStr("id");
+        r["problemas"] = problems(saved);
+    }
+    return r;
+}
+
 Json toolValidar(const Json& a) {
     Editor& ed = openProj(a.getStr("projeto"));
     const Json& p = ed.project();
@@ -955,6 +1235,11 @@ Json toolValidar(const Json& a) {
             else if (!ts.empty() && !findById(p.get("sheets"), ts))
                 problems.push("fase " + s.getStr("name") + ", camada " + l.getStr("name") + ": tileset inexistente " + ts);
         }
+    {
+        Json bpp = validateBlueprints(p);
+        for (auto& e : bpp.items())
+            if (e.getStr("level") == "erro") problems.push("blueprint " + e.getStr("name") + ": " + e.getStr("message"));
+    }
     Json scenes = Json::array();
     for (auto& s : p.get("scenes").items()) {
         World w;
@@ -989,6 +1274,21 @@ Json stateReport(World& w, int heroUid) {
     if (h) {
         Json hj = Json::object();
         hj["x"] = std::round(h->x); hj["y"] = std::round(h->y); hj["vida"] = h->hp; hj["vidaMax"] = h->maxHp;
+        // Armas (FPS): na mão, pente e reserva de cada uma (-1 = sem fim).
+        const TypeRT& ht = w.types[(size_t)h->type];
+        if (!ht.weapons.empty() && h->wMag.size() == ht.weapons.size()) {
+            Json ws = Json::array();
+            for (size_t k = 0; k < ht.weapons.size(); ++k) {
+                Json wj = Json::object();
+                wj["nome"] = ht.weapons[k].name;
+                wj["pente"] = ht.weapons[k].magazine > 0 ? h->wMag[k] : -1;
+                wj["reserva"] = h->wReserve[k];
+                wj["tem"] = h->wOwned[k] != 0;
+                wj["naMao"] = (int)k == h->weapon;
+                ws.push(wj);
+            }
+            hj["armas"] = ws;
+        }
         r["heroi"] = hj;
     } else {
         r["heroi"] = nullptr;
@@ -1032,6 +1332,12 @@ Json toolTestar(const Json& a, Json& content) {
             for (auto& b : step.get("botoes").items()) {
                 int id = inputFromName(b.str());
                 if (id >= 0) in[id] = true;
+            }
+            // Primeira pessoa: "girar" (graus/s para a direita) e "olhar_cima" (graus/s) giram a câmera como o arrasto.
+            float gy = (float)step.getNum("girar", 0), gl = (float)step.getNum("olhar_cima", 0);
+            if (gy != 0 || gl != 0) {
+                float sens = w.cam3d.sensitivity > 0 ? w.cam3d.sensitivity : 1;
+                w.lookBy(gy / 60.f / (180.f * sens), -gl / 60.f / (120.f * sens));
             }
         }
         for (auto& tp : a.get("teleportes").items()) {
@@ -1303,11 +1609,21 @@ std::vector<ToolDef> toolDefs() {
     auto withDesc = [](Json j, const char* d) { j["description"] = d; return j; };
     return {
         {"listar_projetos", "Lista os projetos da pasta de projetos (os que o editor do tablet pode baixar).", {}, {}},
+        {"assistente",
+         "Cria um jogo inteiro a partir de uma frase em português, sem internet (o mesmo assistente do app). Ex.: 'Quero "
+         "criar uma fase em uma floresta com zumbis à noite', 'fps no deserto com 8 esqueletos', 'plataforma 2D na neve'. "
+         "Entende estilo (2D, 2,5D/vista de cima, 3D, primeira pessoa), cenário (floresta, caverna, castelo, neve, deserto, "
+         "cemitério), inimigos e quantidade, dia/pôr do sol/noite, neblina, água, baú, tamanho e dificuldade.",
+         {{"frase", schemaProp("string", "o pedido")}, {"nome", schemaProp("string", "nome do jogo")},
+          {"pasta", schemaProp("string", "pasta (padrão: derivada do nome)")},
+          {"estilo", schemaProp("string", "estilo se a frase não disser: platform, topdown, 3d ou fps")}},
+         {"frase"}},
         {"criar_projeto",
-         "Cria um projeto novo. tipo 'vazio' (uma fase 40x12 sem nada) ou 'exemplo' (o projeto de demonstração com 5 fases, "
-         "herói, slimes, moedas). arte_de_exemplo=true copia as imagens e sons do exemplo para usar no vazio.",
+         "Cria um projeto novo. tipo 'vazio' (uma fase 40x12 sem nada), 'exemplo' (o projeto de demonstração com 5 fases, "
+         "herói, slimes, moedas) ou um modelo pronto: 'plataforma' (2D), 'visto_de_cima' (2,5D), '3d' ou 'fps' (tiro em "
+         "primeira pessoa). arte_de_exemplo=true copia as imagens e sons do exemplo para usar no vazio.",
          {{"nome", schemaProp("string", "nome do jogo")}, {"pasta", schemaProp("string", "nome da pasta (padrão: derivado do nome)")},
-          {"tipo", schemaProp("string", "'vazio' ou 'exemplo'")}, {"arte_de_exemplo", schemaProp("boolean", "")}},
+          {"tipo", schemaProp("string", "'vazio', 'exemplo', 'plataforma', 'visto_de_cima', '3d' ou 'fps'")}, {"arte_de_exemplo", schemaProp("boolean", "")}},
          {"nome"}},
         {"resumo", "Resumo do projeto: fases (tamanho, camadas, objetos), tipos de objeto, sheets e contagens.",
          {{"projeto", proj}}, {"projeto"}},
@@ -1368,11 +1684,42 @@ std::vector<ToolDef> toolDefs() {
          "Catálogo do motor: grupos behaviors, triggers, conditions, actions (e outros). Sem grupo: nomes de cada grupo. "
          "Com grupo e tipo: os parâmetros e padrões daquela entrada.",
          {{"grupo", schemaProp("string", "")}, {"tipo", schemaProp("string", "")}}, {}},
+        {"blueprint",
+         "Blueprint (blocos ligados, lógica visual que roda no jogo). acao: blocos (sem categoria: categorias; com "
+         "categoria: blocos com params, entradas e saídas), listar (blueprints do projeto, problemas e exemplos), ver (id), "
+         "consertar (id: conserta ligações quebradas, blocos desconhecidos...), salvar (blueprint {id?, name, scene?, nodes:[{id,type,params,x?,y?}], links:[{from,fromPin,to,toPin}]}; "
+         "substitui pelo id), exemplo (exemplo = id de acao=listar), apagar (id). Tipos de bloco: event:<gatilho>, "
+         "action:<ação>, cond:<condição> (saídas true/false/result) e os próprios (branch, sequence, repeat, forEach, "
+         "doOnce, delay, function, callFunction, getVar, setVar, math, compare, and, or, not, random, join, object, "
+         "findObject, getProp, setProp, distance, count, moveToward, lookAt, getLocal, setLocal, listAdd, listSet, "
+         "listRemove, listClear, listGet, listLength, listFind, forEachList...). Pinos exec ligam a ordem; os de dado "
+         "(number, bool, text, object, any) viram parâmetros. Listas: scope global (fica entre fases e no save) ou local; "
+         "variáveis locais valem só na execução do evento/função (seguem depois de delay).",
+         {{"projeto", proj}, {"acao", schemaProp("string", "")}, {"categoria", schemaProp("string", "")},
+          {"id", schemaProp("string", "")}, {"exemplo", schemaProp("string", "")},
+          {"blueprint", schemaProp("object", "")}},
+         {"acao"}},
+        {"estudio",
+         "Estúdio de Criação (personagens, criaturas, monstros, NPCs, animais, armas, armaduras, árvores, casas, objetos) "
+         "em 3D e 2D, gerado no próprio motor (procedural, sem rede e sem custo). acao: plano (texto -> ficha editável: tipo, "
+         "cores, proporções, acessórios, material, padrão, estilo lowpoly|cartoon|realista|pixel), gerar (texto ou ficha -> "
+         ".glb com esqueleto e animações Idle/Walk/Run/Jump/Attack/Defend/Hit/Die/Special/Climb + imagem; variar=true faz "
+         "nova versão), importar (projeto; texto|ficha|modelo .glb -> models/, spritesheet em images/, tipo com animações "
+         "por estado; modo 3d|2d, papel jogador|inimigo|npc|item|cenario, quadro, direcoes 1|4|8), autorig (modelo estático "
+         "-> esqueleto humanoide|quadrupede|simples + animações), spritesheet (modelo -> PNG; quadro, estilo, quadros, "
+         "direcoes, animacoes), exportar (modelo -> gltf|glb|obj em exportado/), historico, catalogo, provedores.",
+         {{"projeto", proj}, {"acao", schemaProp("string", "")}, {"texto", schemaProp("string", "pedido em português")},
+          {"ficha", schemaProp("object", "")}, {"modo", schemaProp("string", "3d ou 2d")}, {"estilo", schemaProp("string", "")},
+          {"papel", schemaProp("string", "")}, {"nome", schemaProp("string", "")}, {"modelo", schemaProp("string", "")},
+          {"quadro", schemaProp("integer", "")}, {"quadros", schemaProp("integer", "")}, {"direcoes", schemaProp("integer", "")},
+          {"esqueleto", schemaProp("string", "")}, {"formato", schemaProp("string", "")}, {"variar", schemaProp("boolean", "")},
+          {"animacao", schemaProp("string", "")}, {"giro", schemaProp("number", "")}, {"animacoes", strArr}},
+         {"acao"}},
         {"validar", "Confere o projeto: arquivos faltando, referências quebradas e se cada fase carrega e tem herói.",
          {{"projeto", proj}}, {"projeto"}},
         {"testar",
          "Joga uma fase sem tela. roteiro: [{de, ate (segundos), botoes: [left,right,up,down,jump,attack,action1,action2,"
-         "skill1..skill4]}]. Responde onde o herói chegou, vida, itens, variáveis, missões, trocas de fase, mortes, mensagens "
+         "skill1..skill6], girar (graus/s para a direita, 1ª pessoa), olhar_cima (graus/s)}]. Responde onde o herói chegou, vida, itens, variáveis, missões, trocas de fase, mortes, mensagens "
          "e um print do fim (e dos segundos em 'prints'). Diálogos avançam sozinhos (1ª escolha) se avancar_dialogos. "
          "piloto_automatico=true (plataforma): anda para a direita pulando buracos, paredes e inimigos e atacando — bom para "
          "saber se dá para atravessar a fase.",
@@ -1435,6 +1782,7 @@ Json callTool(const std::string& name, const Json& args) {
     try {
         if (name == "listar_projetos") out = toolListar(args);
         else if (name == "criar_projeto") out = toolCriar(args);
+        else if (name == "assistente") out = toolAssistente(args);
         else if (name == "resumo") out = toolResumo(args);
         else if (name == "ler") out = toolLer(args);
         else if (name == "alterar") out = toolAlterar(args);
@@ -1448,6 +1796,8 @@ Json callTool(const std::string& name, const Json& args) {
         else if (name == "importar_modelo") out = toolImportarModelo(args);
         else if (name == "catalogo") out = toolCatalogo(args);
         else if (name == "validar") out = toolValidar(args);
+        else if (name == "blueprint") out = toolBlueprint(args);
+        else if (name == "estudio") out = toolEstudio(args, content);
         else if (name == "testar") out = toolTestar(args, content);
         else if (name == "print") out = toolPrint(args, content);
         else if (name == "desfazer") out = toolDesfazer(args);

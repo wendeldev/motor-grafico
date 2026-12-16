@@ -10,8 +10,8 @@ android {
         applicationId 'com.motorgrafico.editor'
         minSdk 24
         targetSdk 35
-        versionCode 2
-        versionName '0.2.0'
+        versionCode((project.findProperty('mgVersionCode') ?: '2') as int)
+        versionName(project.findProperty('mgVersionName') ?: '0.2.0')
     }
     signingConfigs {
         // Chave fixa de DEPURAÇÃO (senha pública "android"), para que cada APK novo do CI
@@ -22,6 +22,15 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Chave de envio da Play Store: só existe no GitHub (segredos), nunca no repositório.
+        if (System.getenv('MG_UPLOAD_KEYSTORE')) {
+            upload {
+                storeFile file(System.getenv('MG_UPLOAD_KEYSTORE'))
+                storePassword System.getenv('MG_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('MG_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('MG_UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
     buildTypes {
         debug {
@@ -29,7 +38,7 @@ android {
         }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.pessoal
+            signingConfig System.getenv('MG_UPLOAD_KEYSTORE') ? signingConfigs.upload : signingConfigs.pessoal
         }
     }
     compileOptions {

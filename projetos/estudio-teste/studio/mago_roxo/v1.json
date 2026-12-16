@@ -1,0 +1,30 @@
+{
+ "versaoFicha": 1,
+ "pedido": "mago roxo com cajado",
+ "tipo": "mago",
+ "familia": "humanoide",
+ "modo": "3d",
+ "estilo": "lowpoly",
+ "papel": "jogador",
+ "cores": {
+  "principal": "#7d3cc8",
+  "secundaria": "#2c2350",
+  "pele": "#f0c39a",
+  "detalhe": "#d93333"
+ },
+ "elemento": "",
+ "proporcoes": {
+  "altura": 1,
+  "largura": 1,
+  "cabeca": 1,
+  "bracos": 1,
+  "pernas": 1
+ },
+ "acessorios": ["cajado","chapeu"],
+ "material": "tecido",
+ "padrao": "liso",
+ "nome": "Mago roxo",
+ "semente": 1219207236,
+ "qualidade": 1,
+ "versao": 1
+}

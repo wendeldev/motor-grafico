@@ -25,7 +25,8 @@ public class InputMapper {
     public static final int KEYCODE_BUTTON_L1 = 102, KEYCODE_BUTTON_R1 = 103, KEYCODE_BUTTON_START = 108;
     public static final int KEYCODE_BUTTON_SELECT = 109;
     public static final int KEYCODE_W = 51, KEYCODE_A = 29, KEYCODE_S = 47, KEYCODE_D = 32;
-    public static final int KEYCODE_Z = 54, KEYCODE_X = 52, KEYCODE_C = 31, KEYCODE_V = 50;
+    public static final int KEYCODE_Z = 54, KEYCODE_X = 52, KEYCODE_C = 31, KEYCODE_V = 50, KEYCODE_SHIFT_LEFT = 59;
+    public static final int KEYCODE_R = 46, KEYCODE_Q = 45;   // FPS: recarregar / trocar de arma
     // Poderes 1-4: K, L, I, O (como no Illusia) e gatilhos L2/R2 do controle.
     public static final int KEYCODE_K = 39, KEYCODE_L = 40, KEYCODE_I = 37, KEYCODE_O = 43, KEYCODE_U = 49, KEYCODE_P = 44;
     public static final int KEYCODE_BUTTON_L2 = 104, KEYCODE_BUTTON_R2 = 105, KEYCODE_BUTTON_THUMBL = 106,
@@ -55,14 +56,14 @@ public class InputMapper {
             case KEYCODE_DPAD_DOWN: case KEYCODE_S: return "down";
             case KEYCODE_BUTTON_A: case KEYCODE_SPACE: case KEYCODE_Z: return "jump";
             case KEYCODE_BUTTON_B: case KEYCODE_X: return "attack";
-            case KEYCODE_BUTTON_X: case KEYCODE_BUTTON_L1: case KEYCODE_C: return "action1";
-            case KEYCODE_BUTTON_Y: case KEYCODE_BUTTON_R1: case KEYCODE_V: return "action2";
+            case KEYCODE_BUTTON_X: case KEYCODE_BUTTON_L1: case KEYCODE_C: case KEYCODE_R: return "action1";   // R = recarregar
+            case KEYCODE_BUTTON_Y: case KEYCODE_BUTTON_R1: case KEYCODE_V: case KEYCODE_SHIFT_LEFT: return "action2";  // Shift = correr
             case KEYCODE_K: case KEYCODE_BUTTON_L2: return "skill1";
             case KEYCODE_L: case KEYCODE_BUTTON_R2: return "skill2";
             case KEYCODE_I: case KEYCODE_BUTTON_THUMBL: return "skill3";
             case KEYCODE_O: case KEYCODE_BUTTON_THUMBR: return "skill4";
             case KEYCODE_U: return "skill5";
-            case KEYCODE_P: return "skill6";
+            case KEYCODE_P: case KEYCODE_Q: return "skill6";   // Q = trocar de arma
             case KEYCODE_BUTTON_START: case KEYCODE_ESCAPE: case KEYCODE_BUTTON_SELECT: return "pause";
             default: return null;
         }

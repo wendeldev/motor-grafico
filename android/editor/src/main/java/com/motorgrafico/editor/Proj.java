@@ -217,6 +217,7 @@ public final class Proj {
             case "uiScreen": key = "uiScreens"; break;
             case "video": key = "videos"; break;
             case "prefab": key = "prefabs"; break;
+            case "timeline": key = "timelines"; break;
             case "input": {
                 values.clear();
                 labels.clear();
@@ -234,6 +235,18 @@ public final class Proj {
             JSONObject o = l.optJSONObject(i);
             values.add(o.optString("id"));
             labels.add(o.optString("name", o.optString("id")));
+        }
+        // Tipos: os grupos também servem (regras para "todos os inimigos").
+        if (kind.equals("type")) {
+            java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+            for (int i = 0; l != null && i < l.length(); i++) {
+                JSONArray gs = l.optJSONObject(i).optJSONArray("groups");
+                for (int k = 0; gs != null && k < gs.length(); k++) seen.add(gs.optString(k));
+            }
+            for (String g : seen) {
+                values.add("grupo:" + g);
+                labels.add("👥 grupo: " + g);
+            }
         }
     }
 
@@ -259,6 +272,15 @@ public final class Proj {
             into.addView(Ui.hint(c, "Tipo desconhecido: " + block.optString("type")));
             return;
         }
+        buildParamsForm(c, into, project, e, block, null);
+    }
+
+    /**
+     * Formulário a partir de uma entrada com "params" (catálogo de regras ou bloco do Blueprint). `onChange` (pode
+     * ser null) roda depois de cada mudança.
+     */
+    public static void buildParamsForm(Context c, ViewGroup into, final JSONObject project, JSONObject e,
+                                       final JSONObject block, final Runnable onChange) {
         if (!e.optString("help").isEmpty()) into.addView(Ui.hint(c, e.optString("help")));
         JSONArray ps = e.optJSONArray("params");
         for (int i = 0; ps != null && i < ps.length(); i++) {
@@ -273,6 +295,7 @@ public final class Proj {
                                 @Override
                                 public void on(Double v) {
                                     put(block, name, v);
+                            if (onChange != null) onChange.run();
                                 }
                             }));
                     break;
@@ -281,6 +304,7 @@ public final class Proj {
                         @Override
                         public void on(Boolean v) {
                             put(block, name, v);
+                            if (onChange != null) onChange.run();
                         }
                     }));
                     break;
@@ -289,6 +313,7 @@ public final class Proj {
                         @Override
                         public void on(String v) {
                             put(block, name, v);
+                            if (onChange != null) onChange.run();
                         }
                     }));
                     break;
@@ -303,6 +328,7 @@ public final class Proj {
                         @Override
                         public void on(String val) {
                             put(block, name, val);
+                            if (onChange != null) onChange.run();
                         }
                     }));
                     break;
@@ -313,6 +339,7 @@ public final class Proj {
                                 @Override
                                 public void on(String val) {
                                     put(block, name, val);
+                            if (onChange != null) onChange.run();
                                 }
                             }));
             }
@@ -368,6 +395,7 @@ public final class Proj {
     }
 
     public static String nameOfInput(String value) {
+        if (value.startsWith("p2:")) return "Jogador 2: " + nameOfInput(value.substring(3));
         JSONArray in = catalog().optJSONArray("inputs");
         for (int i = 0; in != null && i < in.length(); i++)
             if (value.equals(in.optJSONObject(i).optString("value"))) return in.optJSONObject(i).optString("label");
@@ -382,6 +410,20 @@ public final class Proj {
         put(b, "y", y);
         put(b, "r", r);
         return b;
+    }
+
+    /** Dois jogadores no mesmo tablet: metade esquerda para o jogador 1, direita para o 2. */
+    public static JSONArray twoPlayerControls() {
+        JSONArray a = new JSONArray();
+        a.put(button("◀", "left", 0.06, 0.84, 0.06));
+        a.put(button("▶", "right", 0.16, 0.84, 0.06));
+        a.put(button("A", "jump", 0.40, 0.80, 0.065));
+        a.put(button("B", "attack", 0.30, 0.88, 0.055));
+        a.put(button("◀", "p2:left", 0.60, 0.84, 0.06));
+        a.put(button("▶", "p2:right", 0.70, 0.84, 0.06));
+        a.put(button("A", "p2:jump", 0.94, 0.80, 0.065));
+        a.put(button("B", "p2:attack", 0.84, 0.88, 0.055));
+        return a;
     }
 
     /** Mesmo padrão do C++ (defaultTouchControls). */

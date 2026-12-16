@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <set>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -12,15 +14,20 @@
 #include "audio/Sfx.h"
 #include "script/Script.h"
 #include "editor/Editor.h"
+#include "game/Assistant.h"
+#include "game/Blueprint.h"
 #include "game/Catalog.h"
+#include "game/Pack.h"
 #include "game/Project.h"
 #include "game/Physics.h"
 #include "game/World.h"
+#include "render/AssetLoader.h"
 #include "render/Image.h"
 #include "render/Model3D.h"
 #include "render/Scene3D.h"
 #include "render/SceneRenderer.h"
 #include "render/SoftRenderer.h"
+#include "studio/AssetStudio.h"
 
 using namespace mg;
 
@@ -143,7 +150,7 @@ static void testDemoProject() {
 
 // Modelos de jogo (tela "Criar novo jogo"): cada um abre jogável, sem fases nem regras sobrando.
 static void testTemplates() {
-    const char* kinds[][3] = {{"platform", "ortho", "2"}, {"topdown", "iso", "1"}, {"3d", "3d", "2"}};
+    const char* kinds[][3] = {{"platform", "ortho", "2"}, {"topdown", "iso", "1"}, {"3d", "3d", "2"}, {"fps", "3d", "2"}};
     for (auto& k : kinds) {
         std::string dir = prepareDemoDir(std::string("modelo_") + k[0]), err;
         CHECK(createTemplateProject(dir, k[0], "Meu jogo", err));
@@ -168,6 +175,102 @@ static void testTemplates() {
     }
     std::string err;
     CHECK(!createTemplateProject(prepareDemoDir("modelo_x"), "xyz", "x", err) && !err.empty());
+}
+
+// Assistente: a frase vira um plano (estilo, cenário, inimigos, hora...) e o plano vira um jogo que roda e se vence.
+
+static void testAssistant() {
+    Json pl = assistantPlan("Quero criar uma fase em uma floresta com zumbis à noite");
+    CHECK(pl.getStr("style") == "3d" && pl.getStr("theme") == "floresta" && pl.getStr("time") == "night");
+    CHECK(pl["enemies"].size() == 1 && pl["enemies"][0].getStr("id") == "zumbi" && pl["enemies"][0].getInt("count") >= 3);
+    std::printf("    \"%s\"\n", pl.getStr("summary").c_str());
+    Json a = assistantPlan("FPS no DESERTO com 8 esqueletos e 2 morcegos, difícil");
+    CHECK(a.getStr("style") == "fps" && a.getStr("theme") == "deserto" && a.getStr("difficulty") == "hard");
+    CHECK(a["enemies"].size() == 2 && a["enemies"][0].getInt("count") == 8 && a["enemies"][1].getInt("count") == 2);
+    Json b = assistantPlan("plataforma 2D na neve com slimes de lava, sem moedas");
+    CHECK(b.getStr("style") == "platform" && b.getStr("theme") == "neve" && !b.getBool("coins"));
+    CHECK(b["enemies"].size() == 1 && b["enemies"][0].getStr("id") == "slime_lava");
+    Json c = assistantPlan("aventura vista de cima num cemitério com dez fantasmas e um baú perto de um lago");
+    CHECK(c.getStr("style") == "topdown" && c.getStr("theme") == "cemiterio" && c.getStr("time") == "night");
+    CHECK(c.getBool("chest") && c.getBool("water") && c.getBool("fog") && c["enemies"][0].getInt("count") == 10);
+    CHECK(assistantPlan("uma caverna sem inimigos", "platform").getStr("style") == "platform");
+    CHECK(assistantPlan("uma caverna sem inimigos")["enemies"].size() == 0);
+    CHECK(assistantPlan("qualquer coisa").getStr("theme") == "floresta");   // sem cenário: floresta de dia
+
+    const char* frases[] = {"Quero criar uma fase em uma floresta com zumbis à noite",
+                            "FPS no deserto com 4 esqueletos e um baú",
+                            "plataforma 2D na neve com fantasmas e slimes",
+                            "aventura vista de cima num cemitério com zumbis e um lago",
+                            "caverna 3D com morcegos e um lago, pequena",
+                            "castelo em primeira pessoa ao pôr do sol com neblina"};
+    for (auto f : frases) {
+        Json plan = assistantPlan(f);
+        std::string dir = prepareDemoDir("assistente"), err;
+        std::string lib = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets/biblioteca/";
+        Json files = assistantFiles(plan);
+        CHECK(files.size() >= 2);
+        for (auto& fi : files.items()) copyFile(lib + fi.getStr("from"), dir + "/" + fi.getStr("to"));
+        CHECK(createAssistantProject(dir, plan, "Jogo", err));
+        if (!err.empty()) std::printf("    erro: %s\n", err.c_str());
+        Json p;
+        CHECK(loadProject(dir, p, err));
+        CHECK(p["scenes"].size() == 1);
+        // A lógica da fase vem como Blueprint (blocos ligados) sem erros nem avisos.
+        CHECK(p["blueprints"].size() == 1);
+        {
+            Json bpErr = validateBlueprints(p);
+            for (auto& e : bpErr.items()) std::printf("    blueprint: %s\n", e.getStr("message").c_str());
+            CHECK(bpErr.size() == 0);
+        }
+        for (const Json& e : p["events"].items()) {
+            std::string sc = e.getStr("scene");
+            CHECK(sc.empty() || indexById(p["scenes"], sc) >= 0);
+        }
+        for (const Json& sh : p["sheets"].items()) {   // toda imagem usada existe na pasta
+            std::string file = dir + "/" + sh.getStr("file"), tmp;
+            bool ok = readTextFile(file, tmp);
+            if (!ok) std::printf("    falta %s\n", sh.getStr("file").c_str());
+            CHECK(ok);
+        }
+        World w;
+        CHECK(w.init(p, dir, true, err));
+        CHECK(w.loadScene(p["settings"].getStr("startScene"), err));
+        CHECK(w.playerIndex() >= 0);
+        int foes = 0;
+        for (auto& in : w.instances) if (w.types[(size_t)in.type].ai) ++foes;
+        int want = 0;
+        for (auto& en : plan["enemies"].items()) want += en.getInt("count");
+        CHECK(foes == want);
+        stepN(w, 90);
+        CHECK(w.lastError.empty());
+        CHECK(!w.ended);
+        // Vencer: 2D = chegar na bandeira; os outros = derrotar todos os inimigos.
+        if (plan.getStr("style") == "platform") {
+            Instance* flag = firstOf(w, "Bandeira");
+            CHECK(flag != nullptr);
+            Instance& h = w.instances[(size_t)w.playerIndex()];
+            if (flag) { h.x = flag->x; h.y = flag->y; h.vx = h.vy = 0; }
+        } else {
+            for (auto& in : w.instances) if (w.types[(size_t)in.type].ai) in.dead = true;
+        }
+        stepN(w, 5);
+        CHECK(w.ended);
+        std::printf("    %-58s %3d inimigos, %3zu objetos, venceu: %s\n", f, foes, w.instances.size(), w.ended ? "sim" : "NÃO");
+    }
+    // A mesma frase gera sempre a mesma fase.
+    Json plan = assistantPlan(frases[0]);
+    std::string d1 = prepareDemoDir("assistente1"), d2 = prepareDemoDir("assistente2"), err;
+    std::string lib = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets/biblioteca/";
+    Json files1 = assistantFiles(plan);
+    for (auto& fi : files1.items()) {
+        copyFile(lib + fi.getStr("from"), d1 + "/" + fi.getStr("to"));
+        copyFile(lib + fi.getStr("from"), d2 + "/" + fi.getStr("to"));
+    }
+    Json p1, p2;
+    CHECK(createAssistantProject(d1, plan, "J", err) && createAssistantProject(d2, plan, "J", err));
+    loadProject(d1, p1, err);
+    loadProject(d2, p2, err);
+    CHECK(p1["scenes"].dump() == p2["scenes"].dump());
 }
 
 static void testPlatformerPhysics() {
@@ -5356,6 +5459,11 @@ static void testUiScreens() {
     CHECK(!w.runUiButton("loja", 9) && !w.runUiButton("outra", 0));
     CHECK(w.runUiButton("loja", 3));
     CHECK(w.openScreens.empty() && !w.paused);   // fechou e o jogo continua
+    // Campo de texto: o que a pessoa digita vira {nome} nas telas e diálogos, e vai no progresso salvo.
+    w.textVars["nome"] = "Ana";
+    CHECK(w.uiText("Olá, {nome}! Moedas: {moedas}") == "Olá, Ana! Moedas: 1");
+    w.runAction(Json::parse(R"({"type":"setText","name":"titulo","value":"Rainha {nome}"})"), -1, -1);
+    CHECK(w.textVars["titulo"] == "Rainha Ana");
 }
 
 // Malha de navegação 3D: escada até a plataforma, sem escada não dá, passar por baixo da ponte e por cima dela.
@@ -5520,6 +5628,12 @@ static void testSkeleton2D() {
     stepN(w, 3);
     Instance& h = w.instances[0];
     CHECK(h.state == AnimState::Walk);
+    // Mistura: logo depois de trocar de estado, a pose ainda está perto da de "parado" (braço quase sem giro).
+    h.stateTime = 0.25f;
+    h.blendTime = 0;
+    w.skeletonPose(h, pose);
+    CHECK(std::fabs(pose[2].rot) < 0.05f);
+    h.blendTime = 1;   // depois da mistura
     h.stateTime = 0;
     w.skeletonPose(h, pose);
     float a0 = pose[2].rot;
@@ -5644,6 +5758,1462 @@ static void testLibraryGame() {
     std::printf("biblioteca: jogo com %zu tipos, %d moedas pegas, %d imagens da biblioteca na tela\n", w.types.size(),
                 (int)w.varValue("item:moeda"), fromLib);
     CHECK(fromLib >= 3 && h->state == AnimState::Walk);
+}
+
+// Lote A: grupos, camadas de colisão, sinais, raio, sair/ficar na área, objetos presos.
+static void testGroupsSignalsLayers() {
+    Json p = newProject("logica");
+    Json& sc = p["scenes"][0];
+    normalizeProject(p);
+    sc["layers"][1]["solid"] = true;
+    for (int c = 0; c < 40; ++c) sc["layers"][1]["tiles"][(size_t)(10 * 40 + c)] = 0;
+    sc["layers"][1]["tiles"][(size_t)(9 * 40 + 12)] = 0;   // parede baixa na coluna 12
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    std::string slime = addPresetType(p, "decoration", "Slime", "", 0);
+    std::string bat = addPresetType(p, "decoration", "Morcego", "", 0);
+    std::string area = addPresetType(p, "decoration", "Água", "", 0);
+    std::string hat = addPresetType(p, "decoration", "Chapéu", "", 0);
+    std::string wall = addPresetType(p, "solidBlock", "Parede mágica", "", 0);
+    std::string ghost = addPresetType(p, "decoration", "Fantasma", "", 0);
+    for (auto& id : {slime, bat}) (*findById(p["objectTypes"], id))["groups"] = Json::parse(R"(["inimigos"])");
+    (*findById(p["objectTypes"], wall))["collisionLayer"] = 2;
+    (*findById(p["objectTypes"], ghost))["collisionMask"] = Json::parse("[1]");   // não colide com a camada 2
+    (*findById(p["objectTypes"], area))["w"] = 64;
+    auto rule = [&](const char* name, Json trig, Json acts) {
+        Json r = Json::object(); r["id"] = name; r["name"] = name; r["enabled"] = true; r["scene"] = "";
+        r["trigger"] = trig; r["conditions"] = Json::array(); r["actions"] = acts;
+        p["events"].push(r);
+    };
+    Json t1 = Json::object(); t1["type"] = "collision"; t1["a"] = hero; t1["b"] = "grupo:inimigos";
+    rule("toca inimigo", t1, Json::parse(R"([{"type":"addGlobal","name":"toques","amount":1}])"));
+    rule("liga", Json::parse(R"({"type":"start"})"), Json::parse(R"([{"type":"emitSignal","signal":"abrir"}])"));
+    rule("recebe", Json::parse(R"({"type":"signal","signal":"abrir"})"), Json::parse(R"([{"type":"setGlobal","name":"aberto","value":1}])"));
+    Json te = Json::object(); te["type"] = "exitArea"; te["area"] = area;
+    rule("saiu", te, Json::parse(R"([{"type":"addGlobal","name":"saidas","amount":1}])"));
+    Json ti = Json::object(); ti["type"] = "inArea"; ti["area"] = area;
+    rule("dentro", ti, Json::parse(R"([{"type":"addGlobal","name":"dentro","amount":1}])"));
+    normalizeProject(p);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    int uid = 1;
+    auto put = [&](const std::string& type, double x, double y) {
+        Json in = Json::object(); in["uid"] = uid++; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
+        sc["instances"].push(in);
+        return (size_t)sc["instances"].size() - 1;
+    };
+    put(hero, 100, 320);                  // uid 1
+    put(slime, 160, 320);                 // 2
+    put(bat, 220, 320);                   // 3
+    put(area, 280, 320);                  // 4
+    size_t hi = put(hat, 100, 290);       // 5 (preso no herói)
+    sc["instances"][hi]["parent"] = 1;
+    put(wall, 600, 320);                  // 6
+    put(ghost, 500, 320);                 // 7
+    sc["nextUid"] = uid;
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.setViewport(960, 540);
+    stepN(w, 2);
+    CHECK_NEAR(w.varValue("aberto"), 1, 1e-9);   // sinal recebido
+    // Herói anda: toca nos dois inimigos (grupo), entra e sai da água; o chapéu vai junto.
+    w.setInput(In_Right, true);
+    float hatOk = 0;
+    for (int i = 0; i < 150; ++i) {
+        w.step(1.f / 60);
+        Instance* h = w.findInstance(1);
+        Instance* c = w.findInstance(5);
+        if (h && c && std::fabs(c->x - h->x) < 0.5f && std::fabs((h->y - c->y) - 30) < 0.5f) hatOk += 1;
+        if (h && h->x > 330) w.setInput(In_Right, false);
+    }
+    std::printf("lógica: toques %.0f, dentro %.0f passos, saídas %.0f, chapéu junto em %.0f/150 passos\n", w.varValue("toques"),
+                w.varValue("dentro"), w.varValue("saidas"), hatOk);
+    CHECK_NEAR(w.varValue("toques"), 2, 1e-9);
+    CHECK(w.varValue("dentro") > 5 && w.varValue("saidas") == 1);
+    CHECK(hatOk > 140);
+    // Raio: do herói para a frente, a parede baixa (coluna 12) está a ~2 tiles.
+    Instance* h = w.findInstance(1);
+    h->x = 10 * 32; h->y = 320; h->facingLeft = false;
+    int hIdx = -1;
+    for (size_t k = 0; k < w.instances.size(); ++k) if (w.instances[k].uid == 1) hIdx = (int)k;
+    CHECK(w.raycast(h->x, 300, 1, 0, 3 * 32, "wall", hIdx));
+    CHECK(!w.raycast(h->x, 300, 1, 0, 1 * 32, "wall", hIdx));
+    CHECK(w.raycast(h->x, 312, -1, 0, 10 * 32, "object", hIdx));   // atrás: os objetos que ficaram para trás
+    // Camadas: o fantasma (só camada 1) atravessa a parede mágica (camada 2); o herói não.
+    Rect at(590, 300, 20, 20);
+    int gi = -1;
+    for (size_t k = 0; k < w.instances.size(); ++k) if (w.instances[k].uid == 7) gi = (int)k;
+    CHECK(w.solidAt(at, &w.instances[(size_t)hIdx]));
+    CHECK(!w.solidAt(at, &w.instances[(size_t)gi]));
+    // Pai some: o filho some junto.
+    w.findInstance(1)->dead = true;
+    stepN(w, 2);
+    CHECK(w.findInstance(5) == nullptr);
+    CHECK(catalogEntry("triggers", "signal") && catalogEntry("conditions", "raycast") && catalogEntry("actions", "attach"));
+}
+
+// Linha do tempo (AnimationPlayer): propriedades por quadros-chave, ação no tempo certo, repetir, parar.
+static void testTimelines() {
+    Json p = newProject("linha");
+    normalizeProject(p);
+    std::string box = addPresetType(p, "decoration", "Caixa", "", 0);
+    Json& sc = p["scenes"][0];
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json in = Json::object(); in["uid"] = 1; in["type"] = box; in["layer"] = layer; in["x"] = 100; in["y"] = 200;
+    sc["instances"].push(in);
+    p["timelines"].push(Json::parse(R"({"id":"tl1","name":"Pular e sumir","length":2,"loop":false,
+      "tracks":[{"prop":"x","keys":[{"t":0,"v":0},{"t":1,"v":3,"ease":"linear"}]},
+                {"prop":"rot","keys":[{"t":0,"v":0},{"t":2,"v":360,"ease":"linear"}]},
+                {"prop":"alpha","keys":[{"t":1,"v":1},{"t":2,"v":0,"ease":"linear"}]},
+                {"prop":"zoom","keys":[{"t":0,"v":1},{"t":2,"v":2,"ease":"linear"}]}],
+      "events":[{"t":0.5,"actions":[{"type":"addGlobal","name":"ev","amount":1}]}]})"));
+    p["timelines"].push(Json::parse(R"({"id":"tl2","name":"Balançar","length":1,"loop":true,
+      "tracks":[{"prop":"y","keys":[{"t":0,"v":0},{"t":0.5,"v":-1},{"t":1,"v":0}]}],
+      "events":[{"t":0.1,"actions":[{"type":"addGlobal","name":"voltas","amount":1}]}]})"));
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    w.playTimeline("tl1", 0, 0);
+    stepN(w, 30);   // 0,5 s
+    Instance* b = w.findInstance(1);
+    CHECK_NEAR(b->x, 100 + 1.5 * 32, 2);
+    CHECK_NEAR(b->rot, 90, 3);
+    CHECK_NEAR(w.varValue("ev"), 1, 1e-9);   // ação no tempo 0,5 s
+    stepN(w, 92);   // fim (2 s)
+    b = w.findInstance(1);
+    CHECK_NEAR(b->x, 100 + 3 * 32, 0.5);
+    CHECK(b->alpha < 0.02f && w.zoom > 1.95f);
+    CHECK(w.timelines.empty());   // sem repetir: acabou
+    // Repetindo: o evento acontece a cada volta; parar encerra.
+    w.playTimeline("tl2", 0, 0);
+    stepN(w, 150);   // 2,5 s
+    CHECK_NEAR(w.varValue("voltas"), 3, 1e-9);
+    Json stop = Json::parse(R"({"type":"stopTimeline","timeline":"tl2"})");
+    w.runAction(stop, 0, -1);
+    CHECK(w.timelines.empty());
+    CHECK(catalogEntry("actions", "playTimeline") != nullptr);
+}
+
+// Som (canais, troca de música, efeito) e idiomas (diálogos, interface, mensagens).
+static void testAudioAndLanguages() {
+    Json p = newProject("idiomas");
+    normalizeProject(p);
+    p["sounds"].push(Json::parse(R"({"id":"m2","name":"batalha","file":"sounds/batalha.ogg"})"));
+    p["translations"] = Json::parse(R"({"Olá, viajante!":{"en":"Hello, traveler!","es":"¡Hola, viajero!"},
+        "Moedas: {moedas}":{"en":"Coins: {moedas}"},"saudacao":{"pt":"Bom dia","en":"Good morning"}})");
+    p["dialogs"].push(Json::parse(R"({"id":"d1","name":"guia","lines":[{"speaker":"Guia","text":"Olá, viajante!"}]})"));
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, "/jogo", true, err) && w.loadScene(p["scenes"][0].getStr("id"), err));
+    w.state.globals["moedas"] = 7;
+    CHECK(w.uiText("Moedas: {moedas}") == "Moedas: 7");   // sem idioma: o original
+    w.language = "en";
+    CHECK(w.uiText("Moedas: {moedas}") == "Coins: 7");
+    CHECK(w.tr("@saudacao") == "Good morning" && w.tr("Sem tradução") == "Sem tradução");
+    w.language = "es";
+    CHECK(w.tr("Olá, viajante!") == "¡Hola, viajero!");
+    CHECK(w.tr("@saudacao") == "Bom dia");   // sem espanhol: volta para o idioma de origem
+    w.runAction(Json::parse(R"({"type":"showDialog","dialog":"d1"})"), -1, -1);
+    CHECK(w.dialogText() == "¡Hola, viajero!");
+    // Canais de volume com transição e troca suave de música.
+    w.dialog.active = false;
+    w.runAction(Json::parse(R"({"type":"setBusVolume","bus":"music","volume":0.2,"seconds":1})"), -1, -1);
+    stepN(w, 30);
+    CHECK(w.bus[1] < 0.8f && w.bus[1] > 0.4f);
+    stepN(w, 40);
+    CHECK_NEAR(w.bus[1], 0.2, 1e-4);
+    w.runAction(Json::parse(R"({"type":"changeMusic","sound":"m2","seconds":2})"), -1, -1);
+    CHECK(w.music == "/jogo/sounds/batalha.ogg" && w.musicFade == 2);
+    w.runAction(Json::parse(R"({"type":"audioEffect","effect":"cave"})"), -1, -1);
+    CHECK(w.audioEffect == "cave");
+    w.runAction(Json::parse(R"({"type":"setLanguage","language":"en"})"), -1, -1);
+    CHECK(w.language == "en");
+}
+
+// Caminho curvo (passa por todos os pontos, suave) e partículas que quicam, são atraídas e soltam outro efeito.
+static void testFeatures3D() {
+    TestGame g(false);
+    Json& sc = g.p["scenes"][0];
+    sc["projection"] = "3d";
+    Json& blocks = sc["layers"][1];
+    blocks["solid"] = true; blocks["height3d"] = 1.0;
+    for (int r = 0; r < 12; ++r) blocks["tiles"][(size_t)(r * 40 + 20)] = 0;   // parede na coluna 20
+    sc["lighting"] = Json::parse(R"({"hemisphere":true,"groundColor":"#ff0000","godRays":0.8,"drawDistance":8,"sunPitch":20})");
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string box = g.add("decoration", "Caixa");
+    std::string ball = g.add("decoration", "Bola");
+    std::string far = g.add("decoration", "Longe");
+    {
+        Json b = Json::object(); b["type"] = "physics"; b["shape"] = "box"; b["bounce"] = 0.0;
+        g.behavior(box, b);
+        Json c = Json::object(); c["type"] = "physics"; c["shape"] = "circle"; c["bounce"] = 0.6;
+        g.behavior(ball, c);
+    }
+    g.place(hero, 3 * 32, 5.5 * 32);
+    int boxUid = g.place(box, 4.3 * 32, 5.5 * 32);   // logo à direita do herói
+    int ballUid = g.place(ball, 18.5 * 32, 3.5 * 32);
+    g.place(far, 38 * 32, 11 * 32);
+    // Bola começa no alto (3 tiles) e é chutada para a parede.
+    for (auto& in : sc["instances"].items()) if (in.getInt("uid") == ballUid) in["z"] = 96.0;
+    g.rule(Json::parse(R"({"type":"start"})"), {},
+           {Json::parse(R"({"type":"leaveMark","target":"player","size":2,"seconds":0,"color":"#8a1010"})")});
+    World w;
+    g.start(w);
+    CHECK(w.is3d);
+    CHECK(w.light3d.hemisphere && w.light3d.godRays > 0.7f && w.light3d.drawDistance == 8);
+    auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid) return &in; return nullptr; };
+    // Física 3D: a bola cai e quica (sobe de novo pelo menos uma vez), depois para no chão.
+    Instance* bl = byUid(ballUid);
+    CHECK(bl && bl->z > 90);
+    float prevZ = bl->z, minZ = 1e9f;
+    bool bounced = false;
+    for (int i = 0; i < 60; ++i) {
+        w.step(1.f / 60);
+        bl = byUid(ballUid);
+        if (bl->z > prevZ + 0.01f && minZ < 5) bounced = true;
+        minZ = std::min(minZ, bl->z);
+        prevZ = bl->z;
+    }
+    CHECK(bounced);
+    for (int i = 0; i < 180; ++i) w.step(1.f / 60);
+    bl = byUid(ballUid);
+    CHECK_NEAR(bl->z, 0, 0.5);
+    // Empurrão para a parede: bate e volta, sem atravessar o bloco (coluna 20).
+    bl->vx = 400;
+    float maxX = 0;
+    for (int i = 0; i < 60; ++i) { w.step(1.f / 60); maxX = std::max(maxX, byUid(ballUid)->x); }
+    CHECK(maxX < 20 * 32);
+    CHECK(byUid(ballUid)->x < maxX - 1);
+    // O herói anda para a direita e empurra a caixa.
+    float bx0 = byUid(boxUid)->x;
+    w.setInput(In_Right, true);
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    w.setInput(In_Right, false);
+    CHECK(byUid(boxUid)->x > bx0 + 20);
+    CHECK_NEAR(byUid(boxUid)->z, 0, 0.5);
+    // Marca no chão deixada pela regra de início.
+    CHECK(w.decals.size() >= 1);
+    CHECK(w.decals[0].maxLife == 0 && w.decals[0].color.r > 0.5f);
+    for (int i = 0; i < 200; ++i) w.addDecal(10, 10, 16, Color(0, 0, 0, 1), 0.5f);
+    CHECK(w.decals.size() == World::kMaxDecals);
+    for (int i = 0; i < 60; ++i) w.step(1.f / 60);
+    CHECK(w.decals.empty());   // as de 0,5 s sumiram (e empurraram a permanente para fora: limite de 128)
+    w.addDecal(byUid(boxUid)->x, byUid(boxUid)->y, 32, Color(1, 0, 0, 1), 0);
+    // Cena 3D: luz hemisférica (chão avermelhado embaixo), raios de sol, distância de desenho e a marca.
+    View3D v = makeView3D(World::to3D(3 * 32, 5.5f * 32, 0), 90, 15, 300, 60, 640, 400);
+    DrawList3D d;
+    buildScene3D(w, v, d);
+    CHECK(d.lighting.ambientGround.r > d.lighting.ambientGround.g * 2);
+    CHECK(d.lighting.ambient.b > d.lighting.ambientGround.b + 0.2f);   // de cima: céu (azulado)
+    bool decalQuad = false;
+    for (auto& b : d.batches)
+        for (auto& vx : b.verts) if (b.translucent && vx.r > 0.9f && vx.g < 0.1f && vx.a > 0.9f) decalQuad = true;
+    CHECK(decalQuad);
+    // O objeto "Longe" (35 tiles do centro) não é montado; sem limite, é.
+    auto countVerts = [&](const DrawList3D& dl) { size_t n = 0; for (auto& b : dl.batches) n += b.verts.size(); return n; };
+    size_t withLimit = countVerts(d);
+    w.light3d.drawDistance = 0;
+    DrawList3D d2;
+    buildScene3D(w, v, d2);
+    CHECK(countVerts(d2) > withLimit);
+    // Raios de sol: sol de frente para a câmera (yaw 90 = leste; câmera olhando para o leste).
+    View3D vs = makeView3D(World::to3D(3 * 32, 5.5f * 32, 0), 90, 10, 300, 60, 640, 400);
+    DrawList3D d3;
+    w.light3d.sunYaw = 90;
+    buildScene3D(w, vs, d3);
+    std::printf("    raios: %.2f sol %.2f,%.2f\n", d3.post.godRays, d3.post.sunX, d3.post.sunY);
+    CHECK(d3.post.godRays > 0.1f);
+    w.light3d.sunYaw = 270;   // sol nas costas: sem raios
+    DrawList3D d4;
+    buildScene3D(w, vs, d4);
+    CHECK(d4.post.godRays == 0);
+}
+
+static void testLuaExtended() {
+    TestGame g(true);
+    std::string hero = g.add("platformPlayer", "Herói");
+    std::string en = g.add("decoration", "Slime");
+    g.type(en)["groups"] = Json::parse(R"(["inimigos"])");
+    g.place(hero, 3 * 32, 10 * 32);
+    int e1 = g.place(en, 8 * 32, 10 * 32);
+    g.place(en, 12 * 32, 10 * 32);
+    Json sc = Json::object();
+    sc["id"] = "lx"; sc["name"] = "estendido";
+    sc["code"] = R"LUA(
+ok = {}
+function testar()
+  local h = jogo.jogador()
+  local lista = jogo.doGrupo("inimigos")
+  ok.grupo = #lista == 2 and jogo.grupo(lista[1], "inimigos") and not jogo.grupo(h, "inimigos")
+  local acertou, alvo, dist = jogo.raio(h, 1, 0, 10, "group:inimigos")
+  ok.raio = acertou and alvo == lista[1] and dist > 3 and dist < 6
+  jogo.texto("nome", "Ana")
+  ok.texto = jogo.texto("nome") == "Ana"
+  jogo.girar(lista[1], 45)
+  ok.girar = jogo.girar(lista[1]) == 45
+  jogo.prender(lista[2], h)
+  jogo.marca(5, 9, 1, "#ff0000", 0)
+  jogo.efeito(lista[1], "gray", 2)
+  jogo.sinal("alarme")
+  return ok.grupo and ok.raio and ok.texto and ok.girar
+end
+)LUA";
+    g.p["scripts"].push(sc);
+    g.rule(blk("signal", {{"signal", "alarme"}}), {}, {blk("setGlobal", {{"name", "alarmes"}, {"value", 1}})});
+    World w;
+    g.start(w);
+    CHECK(w.scripts && w.scripts->errors().empty());
+    w.step(1.f / 60);
+    bool okCall = false;
+    bool res = w.scripts->call("testar", -1, -1, &okCall);
+    for (auto& e : w.scripts->errors()) std::printf("    erro lua: %s\n", e.c_str());
+    CHECK(okCall && res);
+    w.step(1.f / 60);
+    CHECK(w.state.globals["alarmes"] == 1);
+    CHECK(w.textVars["nome"] == "Ana");
+    CHECK(w.decals.size() == 1);
+    int filhos = 0, cinza = 0;
+    for (auto& in : w.instances) {
+        if (in.parentUid != 0) ++filhos;
+        if (in.uid == e1 && in.fx == 3) ++cinza;
+    }
+    CHECK(filhos == 1);
+    CHECK(cinza == 1);
+}
+
+static void testPacks() {
+    std::string src = prepareDemoDir("pacote_origem"), err;
+    CHECK(createDemoProject(src, err));
+    Json p;
+    CHECK(loadProject(src, p, err));
+    // Um tipo que aparece em alguma regra (o pacote leva as regras dele).
+    std::string typeId, typeName;
+    for (auto& t : p["objectTypes"].items()) {
+        std::string id = t.getStr("id");
+        for (auto& e : p["events"].items())
+            if (e.dump().find("\"" + id + "\"") != std::string::npos && !t.getStr("sheet").empty()) { typeId = id; typeName = t.getStr("name"); }
+        if (!typeId.empty()) break;
+    }
+    CHECK(!typeId.empty());
+    std::string out = g_out + "/pacote_pasta";
+    std::system(("rm -rf '" + out + "'").c_str());
+    Json ex = exportPack(p, src, {typeId}, "Meu pacote", out);
+    std::printf("    pacote: %d tipos, %d regras, %d arquivos, %d itens\n", ex.getInt("types"), ex.getInt("rules"), ex.getInt("files"),
+                ex.getInt("items"));
+    CHECK(ex.getBool("ok") && ex.getInt("types") >= 1 && ex.getInt("rules") >= 1 && ex.getInt("files") >= 1);
+    CHECK(!exportPack(p, src, {"nao_existe"}, "", out).getBool("ok"));
+    // Projeto novo vazio: recebe o tipo, as imagens e as regras.
+    std::string dst = g_out + "/pacote_destino";
+    std::system(("rm -rf '" + dst + "'").c_str());
+    makeDirs(dst);
+    Json q = newProject("destino");
+    normalizeProject(q);
+    size_t types0 = q["objectTypes"].size(), ev0 = q["events"].size();
+    Json im = importPack(q, dst, out);
+    CHECK(im.getBool("ok") && im.getInt("types") >= 1 && im.getInt("rules") == ex.getInt("rules"));
+    CHECK(q["objectTypes"].size() > types0 && q["events"].size() == ev0 + (size_t)ex.getInt("rules"));
+    const Json* t = findById(q["objectTypes"], typeId);
+    CHECK(t && findById(q["sheets"], t->getStr("sheet")));
+    std::string sheetFile = findById(q["sheets"], t->getStr("sheet"))->getStr("file"), data;
+    CHECK(readTextFile(joinPath(dst, sheetFile), data) && !data.empty());
+    // O projeto continua jogável (o tipo importado carrega no jogo).
+    CHECK(saveProject(dst, q, err));
+    // De novo no mesmo projeto: tudo igual, nada é duplicado.
+    size_t typesNow = q["objectTypes"].size();
+    Json im2 = importPack(q, dst, out);
+    CHECK(im2.getBool("ok") && im2.getInt("types") == 0 && q["objectTypes"].size() == typesNow);
+    // No projeto de origem com o tipo mudado: entra como cópia (id novo, nome " (2)").
+    findById(p["objectTypes"], typeId)->operator[]("w") = 77.0;
+    size_t before = p["objectTypes"].size();
+    Json im3 = importPack(p, src, out);
+    CHECK(im3.getBool("ok") && im3.getInt("types") >= 1 && p["objectTypes"].size() > before);
+    bool copy = false;
+    for (auto& tt : p["objectTypes"].items()) copy = copy || tt.getStr("name") == typeName + " (2)";
+    CHECK(copy);
+    // Pacote estragado.
+    CHECK(!importPack(q, dst, g_out + "/nao_existe").getBool("ok"));
+}
+
+static void testTwoPlayers() {
+    TestGame g(true);
+    std::string p1 = g.add("platformPlayer", "Herói");
+    std::string p2 = g.add("platformPlayer", "Amiga");
+    g.type(p2)["player2"] = true;
+    int u1 = g.place(p1, 10 * 32, 10 * 32);
+    int u2 = g.place(p2, 20 * 32, 10 * 32);
+    World w;
+    g.start(w);
+    auto byUid = [&](int uid) -> Instance& { for (auto& in : w.instances) if (in.uid == uid) return in; return w.instances[0]; };
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);   // pousam no chão
+    CHECK(w.playerIndex() >= 0 && w.instances[(size_t)w.playerIndex()].uid == u1);
+    CHECK(w.player2Index() >= 0 && w.instances[(size_t)w.player2Index()].uid == u2);
+    float x1 = byUid(u1).x, x2 = byUid(u2).x;
+    // Jogador 1 para a direita, jogador 2 para a esquerda, ao mesmo tempo.
+    w.setInput(In_Right, true);
+    w.setInput(100 + In_Left, true);
+    for (int i = 0; i < 30; ++i) w.step(1.f / 60);
+    w.setInput(In_Right, false);
+    w.setInput(100 + In_Left, false);
+    CHECK(byUid(u1).x > x1 + 20);
+    CHECK(byUid(u2).x < x2 - 20);
+    // Só o 2 pula.
+    float y1 = byUid(u1).y, y2 = byUid(u2).y;
+    w.setInput(100 + In_Jump, true);
+    for (int i = 0; i < 8; ++i) w.step(1.f / 60);
+    w.setInput(100 + In_Jump, false);
+    CHECK(byUid(u2).y < y2 - 10);
+    CHECK_NEAR(byUid(u1).y, y1, 0.5);
+    // Câmera entre os dois.
+    for (int i = 0; i < 120; ++i) w.step(1.f / 60);
+    float mid = (byUid(u1).x + byUid(u2).x) * 0.5f;
+    float center = w.camera.x + w.viewW() * 0.5f / w.camera.scale;
+    std::printf("    câmera: centro %.0f, meio dos jogadores %.0f (1: %.0f, 2: %.0f)\n", center, mid, byUid(u1).x, byUid(u2).x);
+    CHECK(std::fabs(center - mid) < 24);
+}
+
+// Primeira pessoa: a câmera nos olhos, arrastar gira o olhar, "cima" anda para onde se olha e o tiro vai na mira.
+// Blueprint: blocos ligados rodam no mesmo motor das regras (eventos = gatilhos, ações = ações do catálogo).
+static void testBlueprint() {
+    // Todo gatilho, ação e condição pronta do catálogo tem um bloco; toda categoria usada existe.
+    std::set<std::string> cats;
+    for (auto& c : blueprintCategories().items()) cats.insert(c.getStr("id"));
+    for (auto& d : blueprintNodes().items()) {
+        CHECK(cats.count(d.getStr("category")) == 1);
+        for (auto* l : {"inputs", "outputs"})
+            for (auto& pn : d.get(l).items()) {
+                const std::string t = pn.getStr("type");
+                CHECK(t == "exec" || t == "number" || t == "bool" || t == "text" || t == "object" || t == "any");
+            }
+    }
+    for (auto* grp : {"triggers", "actions", "conditions"})
+        for (auto& e : catalog().get(grp).items()) {
+            if (e.getStr("status") != "pronto") continue;
+            std::string pre = std::string(grp) == "triggers" ? "event:" : std::string(grp) == "actions" ? "action:" : "cond:";
+            CHECK(blueprintNodeDef(pre + e.getStr("type")) != nullptr);
+        }
+
+    auto makeGame = [](TestGame& g, std::string& hero, std::string& coin, std::string& zombie) {
+        hero = g.add("topdownPlayer", "Herói");
+        coin = g.add("decoration", "Moeda");
+        zombie = g.add("decoration", "Zumbi");
+        g.behavior(zombie, blk("health", {{"max", 3}}));
+        for (auto& b : g.type(hero)["behaviors"].items()) b["gravity"] = 0;
+    };
+    {   // Listas (globais e locais) e variáveis locais: adicionar, item, tamanho, procurar, tirar, trocar, para cada,
+        // objetos guardados na lista (continuam valendo depois que outros somem), variáveis locais em funções e depois de Esperar.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        g.place(hero, 100, 100);
+        g.place(zombie, 200, 100);
+        int z2 = g.place(zombie, 300, 100);
+        g.place(zombie, 400, 100);
+        BlueprintBuilder b("bpl", "Listas");
+        auto st = b.node("event:start");
+        auto clr = b.node("listClear", Json::parse(R"({"list":"nums"})"));
+        auto rep = b.node("repeat", Json::parse(R"({"count":4})"));
+        auto sq = b.node("math", Json::parse(R"({"op":"*"})"));
+        auto add = b.node("listAdd", Json::parse(R"({"list":"nums"})"));
+        auto addTxt = b.node("listAdd", Json::parse(R"({"list":"nums","value":"7"})"));          // texto "7" vira número
+        auto setL = b.node("listSet", Json::parse(R"({"list":"nums","index":-1,"value":"oito"})"));
+        auto rem = b.node("listRemove", Json::parse(R"({"list":"nums","by":"value","value":"4"})"));
+        auto len = b.node("listLength", Json::parse(R"({"list":"nums"})"));
+        auto setLen = b.node("setVar", Json::parse(R"({"name":"tam"})"));
+        auto find = b.node("listFind", Json::parse(R"({"list":"nums","value":"9"})"));
+        auto setFind = b.node("setVar", Json::parse(R"({"name":"pos9"})"));
+        auto last = b.node("listGet", Json::parse(R"({"list":"nums","index":-1})"));
+        auto msg = b.node("action:message");
+        // Soma com variável local + para cada item.
+        auto zero = b.node("setLocal", Json::parse(R"({"name":"soma","op":"set","value":"0"})"));
+        auto each = b.node("forEachList", Json::parse(R"({"list":"nums"})"));
+        auto acc = b.node("setLocal", Json::parse(R"({"name":"soma","op":"add"})"));
+        auto getSum = b.node("getLocal", Json::parse(R"({"name":"soma"})"));
+        auto setSum = b.node("setVar", Json::parse(R"({"name":"soma"})"));
+        // Objetos numa lista local: guarda os zumbis, dá dano em todos depois de esperar.
+        auto fe = b.node("forEach", Json::parse(("{\"object\":\"" + zombie + "\"}").c_str()));
+        auto addZ = b.node("listAdd", Json::parse(R"({"list":"zs","scope":"local"})"));
+        auto wait = b.node("delay", Json::parse(R"({"seconds":0.2})"));
+        auto eachZ = b.node("forEachList", Json::parse(R"({"list":"zs","scope":"local"})"));
+        auto dmg = b.node("action:damage", Json::parse(R"({"amount":1})"));
+        auto lenZ = b.node("listLength", Json::parse(R"({"list":"zs","scope":"local"})"));
+        auto setZ = b.node("setVar", Json::parse(R"({"name":"zs"})"));
+        // Função com variável local própria (não mexe na "soma" de quem chamou).
+        auto fn = b.node("function", Json::parse(R"({"name":"f"})"));
+        auto fset = b.node("setLocal", Json::parse(R"({"name":"soma","value":"100"})"));
+        auto fget = b.node("getLocal", Json::parse(R"({"name":"soma"})"));
+        auto fvar = b.node("setVar", Json::parse(R"({"name":"dentro"})"));
+        auto call = b.node("callFunction", Json::parse(R"({"name":"f"})"));
+        auto getSum2 = b.node("getLocal", Json::parse(R"({"name":"soma"})"));
+        auto setSum2 = b.node("setVar", Json::parse(R"({"name":"depois"})"));
+        b.then(st, clr).then(clr, rep).then(rep, add, "body").then(rep, addTxt, "done").then(addTxt, setL).then(setL, rem)
+         .then(rem, setLen).then(setLen, setFind).then(setFind, msg).then(msg, zero).then(zero, each).then(each, acc, "body")
+         .then(each, setSum, "done").then(setSum, call).then(call, setSum2).then(setSum2, fe).then(fe, addZ, "body")
+         .then(fe, wait, "done").then(wait, eachZ).then(eachZ, dmg, "body").then(eachZ, setZ, "done");
+        b.then(fn, fset).then(fset, fvar);
+        b.link(rep, "index", sq, "a").link(rep, "index", sq, "b").link(sq, "result", add, "value")
+         .link(len, "value", setLen, "value").link(find, "index", setFind, "value").link(last, "value", msg, "text")
+         .link(each, "item", acc, "value").link(getSum, "value", setSum, "value").link(fe, "item", addZ, "value")
+         .link(eachZ, "item", dmg, "target").link(lenZ, "value", setZ, "value").link(fget, "value", fvar, "value")
+         .link(getSum2, "value", setSum2, "value");
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        const Json probs = validateBlueprint(g.p, g.p["blueprints"][0]);
+        for (auto& e : probs.items()) std::printf("    %s: %s\n", e.getStr("level").c_str(), e.getStr("message").c_str());
+        CHECK(probs.size() == 0);
+        World w;
+        g.start(w);
+        // Mata um zumbi antes do "Esperar" terminar: a lista guarda pelo uid, os outros continuam certos.
+        stepN(w, 2);
+        for (auto& in : w.instances) if (in.uid == z2) { in.hp = 0; in.dead = true; }
+        stepN(w, 30);
+        const Json& nums = w.state.lists["nums"];   // 0,1,4,9,7 -> tira 4 -> 0,1,9,"oito"
+        CHECK(nums.size() == 4);
+        CHECK(w.state.globals["tam"] == 4);
+        CHECK(w.state.globals["pos9"] == 2);
+        CHECK(nums.size() == 4 && nums[3].isString() && nums[3].str() == "oito");
+        bool shown = false;
+        for (auto& m : w.messages) if (m.text == "oito") shown = true;
+        CHECK(shown);
+        CHECK(w.state.globals["soma"] == 10);       // 0+1+9 + "oito"(0)
+        CHECK(w.state.globals["dentro"] == 100);
+        CHECK(w.state.globals["depois"] == 10);     // a função não mexeu na variável local de fora
+        CHECK(w.state.globals["zs"] == 3);           // lista local sobreviveu ao "Esperar"
+        int hurt = 0;
+        for (auto& in : w.instances) if (in.type == w.typeIndex(zombie) && !in.dead && in.hp < in.maxHp) ++hurt;
+        CHECK(hurt == 2);                            // os dois vivos levaram dano; o morto foi pulado
+        // Lista global fica no progresso salvo.
+        w.savePath = "build/test-out/bp_lists_save.json";
+        CHECK(w.saveGame());
+        w.state.lists.clear();
+        CHECK(w.loadGame());
+        CHECK(w.state.lists["nums"].size() == 4);
+        // Avisos: nome vazio é erro; variável local nunca guardada e lista local vazia são avisos.
+        BlueprintBuilder b2("bpw", "Avisos");
+        auto s2 = b2.node("event:start");
+        auto bad = b2.node("listAdd", Json::parse(R"({"list":""})"));
+        auto gl = b2.node("getLocal", Json::parse(R"({"name":"nada"})"));
+        auto ln = b2.node("listLength", Json::parse(R"({"list":"vazia","scope":"local"})"));
+        auto sv = b2.node("setVar", Json::parse(R"({"name":"a"})"));
+        auto sv2 = b2.node("setVar", Json::parse(R"({"name":"b"})"));
+        b2.then(s2, bad).then(bad, sv).then(sv, sv2).link(gl, "value", sv, "value").link(ln, "value", sv2, "value");
+        Json bp2 = b2.build();
+        const Json p2 = validateBlueprint(g.p, bp2);
+        int errs = 0, warns = 0;
+        for (auto& e : p2.items()) (e.getStr("level") == "erro" ? errs : warns)++;
+        CHECK(errs == 1 && warns == 2);
+        // "Qualquer" liga em número, texto e objeto; exec continua separado.
+        BlueprintBuilder b3("bpa", "Qualquer");
+        auto s3 = b3.node("event:start");
+        auto g3 = b3.node("listGet", Json::parse(R"({"list":"x"})"));
+        auto d3 = b3.node("action:destroy");
+        b3.then(s3, d3).link(g3, "value", d3, "target").link(g3, "value", s3, "out");
+        Json fixes = Json::array();
+        Json bp3 = repairBlueprint(g.p, b3.build(), fixes);
+        CHECK(bp3["links"].size() == 2);             // tirou só a ligação de dado em exec
+    }
+    {   // Contas, variáveis, se/senão e dados ligados em parâmetros de ação.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        g.place(hero, 100, 100);
+        BlueprintBuilder b("bp1", "Teste");
+        auto st = b.node("event:start");
+        auto mul = b.node("math", Json::parse(R"({"op":"*","a":2,"b":3})"));
+        auto set = b.node("setVar", Json::parse(R"({"scope":"global","name":"x","op":"set"})"));
+        auto get = b.node("getVar", Json::parse(R"({"scope":"global","name":"x"})"));
+        auto cmp = b.node("compare", Json::parse(R"({"op":">","b":5})"));
+        auto br = b.node("branch");
+        auto gold = b.node("action:addItem", Json::parse(R"({"item":"ouro"})"));
+        auto silver = b.node("action:addItem", Json::parse(R"({"item":"prata","amount":1})"));
+        auto rep = b.node("repeat", Json::parse(R"({"count":5})"));
+        auto sum = b.node("setVar", Json::parse(R"({"scope":"global","name":"soma","op":"add"})"));
+        auto msg = b.node("action:message");
+        auto txt = b.node("join", Json::parse(R"({"a":"x = "})"));
+        b.then(st, set).then(set, br).then(br, gold, "true").then(br, silver, "false").then(gold, rep).then(rep, sum, "body")
+         .then(rep, msg, "done");
+        b.link(mul, "result", set, "value").link(get, "value", cmp, "a").link(cmp, "result", br, "cond")
+         .link(get, "value", gold, "amount").link(rep, "index", sum, "value").link(get, "value", txt, "b")
+         .link(txt, "result", msg, "text");
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        CHECK(validateBlueprint(g.p, g.p["blueprints"][0]).size() == 0);
+        World w;
+        g.start(w);
+        stepN(w, 2);
+        CHECK(w.state.globals["x"] == 6);
+        CHECK(w.state.items["ouro"] == 6);
+        CHECK(w.state.items["prata"] == 0);
+        CHECK(w.state.globals["soma"] == 10);   // 0+1+2+3+4
+        CHECK(!w.messages.empty() && w.messages.back().text == "x = 6");
+        bool logged = false;
+        for (auto& l : w.ruleLog) if (l.find("Teste") != std::string::npos) logged = true;
+        CHECK(logged);   // aparece no depurador como as regras
+    }
+    {   // Exemplos prontos: moeda, perseguir, vitória, ataque em área. Sem erros e funcionando.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        int uh = g.place(hero, 100, 100);
+        g.place(coin, 100, 100);
+        int uz1 = g.place(zombie, 300, 100);
+        int uz2 = g.place(zombie, 100, 900);   // longe demais para perseguir
+        g.p["blueprints"] = Json::array();
+        Json ex = blueprintExamples(g.p);
+        CHECK(ex.size() >= 5);
+        for (auto& e : ex.items()) {
+            Json vs = validateBlueprint(g.p, e.get("blueprint"));
+            for (auto& v : vs.items())
+                if (v.getStr("level") == "erro") { std::printf("  exemplo %s: %s\n", e.getStr("id").c_str(), v.getStr("message").c_str()); CHECK(false); }
+            g.p["blueprints"].push(e.get("blueprint"));
+        }
+        World w;
+        g.start(w);
+        auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid && !in.dead) return &in; return nullptr; };
+        stepN(w, 2);
+        CHECK(w.state.globals["pontos"] == 1);        // pegou a moeda
+        CHECK(w.state.globals["tempo"] == 60);        // contagem começou
+        CHECK(!w.messages.empty() && w.messages.back().text == "Pontos: 1");
+        float d0 = byUid(uz1)->x - byUid(uh)->x;
+        float far0 = byUid(uz2)->y;
+        stepN(w, 60);
+        CHECK(byUid(uz1)->x - byUid(uh)->x < d0 - 50);   // 70 px/s durante 1 s
+        CHECK(byUid(uz2)->y == far0);                    // o de longe não vem
+        CHECK(w.state.globals["tempo"] <= 59);
+        // Ataque em área: o zumbi perto leva dano; com 3 golpes some; o de longe não.
+        Instance* z = byUid(uz1);
+        z->x = byUid(uh)->x + 40; z->y = byUid(uh)->y;
+        float hp0 = z->hp;
+        w.setInput(In_Action1, true); w.step(1.f / 60); w.setInput(In_Action1, false);
+        stepN(w, 2);
+        CHECK(byUid(uz1) == nullptr || byUid(uz1)->hp < hp0);
+        CHECK(byUid(uz2)->hp == byUid(uz2)->maxHp);
+        CHECK(!w.ended);
+        // Ataque marcado (lista local): marca o zumbi perto, espera, acerta 2 e mostra quantos acertou.
+        if (Instance* zz = byUid(uz1)) {
+            zz->x = byUid(uh)->x + 40; zz->y = byUid(uh)->y; zz->hp = zz->maxHp;
+            stepN(w, 30);
+            zz = byUid(uz1);
+            if (zz) { zz->x = byUid(uh)->x + 40; zz->y = byUid(uh)->y; }
+            float before = zz ? zz->hp : 0;
+            w.setInput(In_Skill1, true); w.step(1.f / 60); w.setInput(In_Skill1, false);
+            stepN(w, 45);
+            CHECK(byUid(uz1) == nullptr || byUid(uz1)->hp <= before - 2);
+            bool shown = false;
+            for (auto& m : w.messages) if (m.text == "Acertos: 1") shown = true;
+            CHECK(shown);
+            CHECK(byUid(uz2)->hp == byUid(uz2)->maxHp);
+        }
+        // Vitória: sem zumbis, a tela de fim aparece (uma vez).
+        for (auto& in : w.instances) if (in.type == w.typeIndex(zombie)) in.dead = true;
+        stepN(w, 3);
+        CHECK(w.ended && w.endedText == "Você venceu!");
+    }
+    {   // Esperar, funções, só uma vez, alvo ligado, condição como dado e laço sem fim.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        g.place(hero, 100, 100);
+        int uz = g.place(zombie, 200, 100);
+        BlueprintBuilder b("bp2", "Fluxo");
+        auto st = b.node("event:start");
+        auto dl = b.node("delay", Json::parse(R"({"seconds":0.5})"));
+        auto fin = b.node("setVar", Json::parse(R"({"scope":"global","name":"depois","value":1})"));
+        auto c1 = b.node("callFunction", Json::parse(R"({"name":"dobra"})"));
+        auto c2 = b.node("callFunction", Json::parse(R"({"name":"dobra"})"));
+        auto fn = b.node("function", Json::parse(R"({"name":"dobra"})"));
+        auto g2 = b.node("getVar", Json::parse(R"({"name":"v"})"));
+        auto m2 = b.node("math", Json::parse(R"({"op":"+","b":1})"));
+        auto s2 = b.node("setVar", Json::parse(R"({"name":"v"})"));
+        b.then(st, c1).then(c1, c2).then(c2, dl).then(dl, fin).then(fn, s2);
+        b.link(g2, "value", m2, "a").link(m2, "result", s2, "value");
+        auto ev = b.node("event:everyFrame");
+        auto once = b.node("doOnce");
+        auto find = b.node("findObject", Json::parse(std::string(R"({"object":")") + zombie + R"(","from":"player"})"));
+        auto dmg = b.node("action:damage", Json::parse(R"({"amount":1})"));
+        auto cnt = b.node("setVar", Json::parse(R"({"name":"frames","op":"add","value":1})"));
+        auto ok = b.node("cond:count", Json::parse(std::string(R"({"object":")") + zombie + R"(","op":"==","value":1})"));
+        auto setok = b.node("setVar", Json::parse(R"({"name":"umZumbi"})"));
+        b.then(ev, once).then(once, dmg).then(ev, cnt).then(cnt, setok);
+        b.link(find, "value", dmg, "target").link(ok, "result", setok, "value");
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        // Função que chama a si mesma: o limite de blocos por evento segura o laço.
+        BlueprintBuilder r("bp3", "Laço");
+        auto rst = r.node("event:start");
+        auto rc = r.node("callFunction", Json::parse(R"({"name":"sem_fim"})"));
+        auto rf = r.node("function", Json::parse(R"({"name":"sem_fim"})"));
+        auto rc2 = r.node("callFunction", Json::parse(R"({"name":"sem_fim"})"));
+        r.then(rst, rc).then(rf, rc2);
+        g.p["blueprints"].push(r.build());
+        Json vall = validateBlueprints(g.p);
+        for (auto& v : vall.items())
+            if (v.getStr("level") == "erro") { std::printf("  %s\n", v.getStr("message").c_str()); CHECK(false); }
+        World w;
+        g.start(w);
+        auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid && !in.dead) return &in; return nullptr; };
+        float hp0 = byUid(uz)->hp;
+        stepN(w, 10);
+        CHECK(w.state.globals["v"] == 2);
+        CHECK(w.state.globals["depois"] == 0);
+        CHECK(w.blueprintDelays() == 1);
+        CHECK(w.state.globals["frames"] == 10);
+        CHECK(w.state.globals["umZumbi"] == 1);
+        CHECK(byUid(uz) && byUid(uz)->hp == hp0 - 1);   // dano uma vez só, no alvo achado
+        bool warned = false;
+        for (auto& l : w.ruleLog) if (l.find("laço sem fim") != std::string::npos) warned = true;
+        CHECK(warned);
+        stepN(w, 30);
+        CHECK(w.state.globals["depois"] == 1);
+        // Reiniciar a fase apaga esperas e "só uma vez".
+        w.runAction(blk("restartScene", {}), -1, -1);
+        stepN(w, 2);
+        CHECK(w.blueprintDelays() == 1);
+    }
+    {   // Conferência de erros.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        BlueprintBuilder b("bp4", "Erros");
+        auto st = b.node("event:start");
+        auto bad = b.node("naoExiste");
+        auto obj = b.node("object");
+        auto add = b.node("action:addItem");
+        auto loose = b.node("action:message");
+        auto call = b.node("callFunction", Json::parse(R"({"name":"nenhuma"})"));
+        auto each = b.node("forEach", Json::parse(R"({"object":"tipo_que_nao_existe"})"));
+        auto m1 = b.node("math");
+        auto m2 = b.node("math");
+        auto ev2 = b.node("event:everyFrame");
+        auto set = b.node("setVar");
+        b.then(st, add).then(add, call).then(call, each).then(ev2, set);
+        b.link(obj, "value", add, "amount");                       // objeto em número
+        b.link(m1, "result", m2, "a").link(m2, "result", m1, "a").link(m1, "result", set, "value");   // círculo
+        (void)bad; (void)loose;
+        Json errs = validateBlueprint(g.p, b.build());
+        auto has = [&](const char* level, const char* text) {
+            for (auto& e : errs.items())
+                if (e.getStr("level") == level && e.getStr("message").find(text) != std::string::npos) return true;
+            return false;
+        };
+        CHECK(has("erro", "Bloco desconhecido"));
+        CHECK(has("erro", "Não dá para ligar"));
+        CHECK(has("aviso", "Bloco solto"));
+        CHECK(has("erro", "Não existe função"));
+        CHECK(has("erro", "Tipo de objeto inexistente"));
+        CHECK(has("erro", "círculo"));
+        // Consertar: some o bloco desconhecido, a ligação errada e o círculo; o que precisa de decisão fica.
+        Json fixes;
+        Json fixed = repairBlueprint(g.p, b.build(), fixes);
+        CHECK(fixes.size() >= 3);
+        Json after = validateBlueprint(g.p, fixed);
+        errs = after;
+        CHECK(!has("erro", "Bloco desconhecido") && !has("erro", "Não dá para ligar") && !has("erro", "círculo"));
+        CHECK(has("erro", "Não existe função"));
+        {   // Tipo escrito pelo nome vira o id.
+            BlueprintBuilder nb("bp5", "Nome");
+            auto e1 = nb.node("event:everyFrame");
+            auto f1 = nb.node("forEach", Json::parse(R"({"object":"zumbi"})"));
+            nb.then(e1, f1);
+            Json fx;
+            Json r = repairBlueprint(g.p, nb.build(), fx);
+            CHECK(r["nodes"][1]["params"].getStr("object") == zombie);
+        }
+        errs = validateBlueprint(g.p, b.build());
+        // Mesmo com erros, o jogo carrega e não trava (o erro vai para o depurador).
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        g.place(hero, 100, 100);
+        World w;
+        g.start(w);
+        stepN(w, 5);
+        bool logged = false;
+        for (auto& l : w.ruleLog) if (l.find("⚠ Erros") != std::string::npos) logged = true;
+        CHECK(logged);
+    }
+}
+
+
+// Correr: segurando o botão (🏃 no modelo FPS) o herói anda mais rápido.
+static void testSprint() {
+    TestGame g(false);
+    std::string hero = g.add("topdownPlayer", "Herói");
+    for (auto& b : g.type(hero)["behaviors"].items())
+        if (b.getStr("type") == "topdown") { b["runSpeed"] = 2.0; b["runInput"] = "action2"; }
+    int uh = g.place(hero, 100, 200);
+    World w;
+    g.start(w);
+    auto hx = [&]() { for (auto& in : w.instances) if (in.uid == uh) return in.x; return 0.f; };
+    float x0 = hx();
+    w.setInput(In_Right, true); stepN(w, 60); w.setInput(In_Right, false);
+    float walk = hx() - x0;
+    stepN(w, 30);
+    x0 = hx();
+    w.setInput(In_Action2, true); w.setInput(In_Right, true); stepN(w, 60);
+    w.setInput(In_Right, false); w.setInput(In_Action2, false);
+    float run = hx() - x0;
+    std::printf("    andando %.0f px/s, correndo %.0f px/s\n", walk, run);
+    CHECK(walk > 50);
+    CHECK(run > walk * 1.7f);
+    // O modelo FPS já vem com o botão 🏃 e o herói corre.
+    std::string dir = "build/test-out/sprint_fps", err;
+    CHECK(createTemplateProject(dir, "fps", "FPS", err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    bool btn = false, run2 = false;
+    for (auto& b : p["touchControls"].items()) if (b.getStr("action") == "action2" && b.getStr("label") == "🏃") btn = true;
+    for (auto& t : p["objectTypes"].items())
+        for (auto& b : t["behaviors"].items()) if (b.getStr("type") == "topdown" && b.getNum("runSpeed") > 1) run2 = true;
+    CHECK(btn && run2);
+}
+
+// FPS: pente, reserva, recarga (sozinha e no botão), sem munição, troca de arma, dar arma/munição,
+// condição de munição, munição entre fases / ao recomeçar e no progresso salvo; o modelo FPS vem com 2 armas.
+static void testWeapons() {
+    TestGame g(false);
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string shot = g.add("decoration", "Tiro");
+    g.behavior(shot, blk("projectile", {{"speed", 300}, {"lifetime", 0.2}}));
+    g.behavior(hero, blk("shooter", {{"weapon", "Pistola"}, {"projectile", shot}, {"input", "attack"}, {"cooldown", 0.1},
+                                     {"magazine", 3}, {"reserve", 4}, {"reloadTime", 0.5}, {"reloadInput", "action1"},
+                                     {"switchInput", "skill6"}}));
+    g.behavior(hero, blk("shooter", {{"weapon", "Rajada"}, {"projectile", shot}, {"input", "attack"}, {"cooldown", 0.05},
+                                     {"magazine", 5}, {"reserve", -1}, {"owned", false}, {"switchInput", "skill6"}}));
+    g.rule(blk("button", {{"input", "skill5"}}), {}, {blk("giveWeapon", {{"weapon", "rajada"}, {"select", false}})});
+    g.rule(blk("button", {{"input", "jump"}}), {}, {blk("addAmmo", {{"weapon", "Pistola"}, {"amount", 10}})});
+    g.rule(blk("everyFrame", {}), {blk("ammo", {{"weapon", "Pistola"}, {"what", "total"}, {"op", "=="}, {"value", 0}})},
+           {blk("setGlobal", {{"name", "vazio"}, {"value", 1}})});
+    int uh = g.place(hero, 100, 200);
+    World w;
+    g.start(w);
+    auto H = [&]() -> Instance& { for (auto& in : w.instances) if (in.uid == uh) return in; return w.instances[0]; };
+    auto press = [&](Input i) { w.setInput(i, true); stepN(w, 1); w.setInput(i, false); stepN(w, 12); };
+    auto shots = [&]() { return countType(w, "Tiro"); };
+    CHECK(H().wMag.size() == 2 && H().weapon == 0);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 4 && !H().wOwned[1]);
+    press(In_Attack);
+    CHECK(H().wMag[0] == 2);
+    CHECK(shots() >= 1);
+    press(In_Attack); press(In_Attack);
+    CHECK(H().wMag[0] == 0);
+    stepN(w, 2);
+    CHECK(H().reloadT > 0);                          // pente vazio: recarrega sozinha
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 1);
+    press(In_Attack);
+    CHECK(H().wMag[0] == 2);
+    press(In_Action1);                               // botão de recarregar
+    CHECK(H().reloadT > 0);
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 0);
+    press(In_Attack); press(In_Attack); press(In_Attack);
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 0 && H().reloadT <= 0);     // sem reserva: não recarrega
+    CHECK(w.state.globals["vazio"] == 1);            // condição "munição da arma"
+    stepN(w, 30);
+    int before = shots();
+    press(In_Attack);
+    CHECK(shots() == before);                        // sem balas: não sai tiro
+    bool warn = false;
+    for (auto& m : w.messages) if (m.text == "Sem munição!") warn = true;
+    CHECK(warn);
+    press(In_Skill6);
+    CHECK(H().weapon == 0);                          // ainda não tem a Rajada
+    press(In_Skill5);                                // ganha a Rajada (sem pegar na mão)
+    CHECK(H().wOwned[1] && H().weapon == 0);
+    press(In_Skill6);
+    CHECK(H().weapon == 1);                          // trocou (a arma nova demora um pouco para atirar)
+    stepN(w, 15);
+    press(In_Attack);
+    CHECK(H().wMag[1] == 4);
+    press(In_Skill6);
+    CHECK(H().weapon == 0);
+    press(In_Jump);                                  // +10 na reserva da pistola
+    CHECK(H().wReserve[0] == 10);
+    stepN(w, 2);
+    CHECK(H().reloadT > 0);
+    stepN(w, 40);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 7);
+    // Guardado no estado do jogo (passa para a próxima fase) e no progresso salvo.
+    CHECK(w.state.weapons["Pistola"].mag == 3 && w.state.weapons["Pistola"].reserve == 7);
+    CHECK(w.state.weapons["Rajada"].owned && w.state.weapons["Rajada"].mag == 4);
+    std::string err;
+    w.savePath = "build/test-out/weapons_save.json";
+    CHECK(w.saveGame());
+    press(In_Attack); press(In_Attack);
+    CHECK(H().wMag[0] == 1);
+    // Recomeçar a fase: volta à munição de quando entrou nela (pente cheio, reserva 4, sem a Rajada).
+    w.loadScene(g.scene, err);
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 4 && !H().wOwned[1]);
+    CHECK(w.loadGame());
+    CHECK(H().wMag[0] == 3 && H().wReserve[0] == 7 && H().wOwned[1]);
+    // Modelo FPS: duas armas com pente, botões 🔄/🔁, caixas de munição e a regra de pegar.
+    std::string dir = "build/test-out/weapons_fps";
+    CHECK(createTemplateProject(dir, "fps", "FPS", err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    int weapons = 0, boxes = 0;
+    bool reloadBtn = false, switchBtn = false, rule = false;
+    std::string boxId;
+    for (auto& t : p["objectTypes"].items()) {
+        for (auto& b : t["behaviors"].items()) if (b.getStr("type") == "shooter" && b.getInt("magazine") > 0) ++weapons;
+        if (t.getStr("name") == "Caixa de munição") boxId = t.getStr("id");
+    }
+    for (auto& sc : p["scenes"].items()) for (auto& in : sc["instances"].items()) if (in.getStr("type") == boxId) ++boxes;
+    for (auto& b : p["touchControls"].items()) {
+        if (b.getStr("action") == "action1" && b.getStr("label") == "🔄") reloadBtn = true;
+        if (b.getStr("action") == "skill6" && b.getStr("label") == "🔁") switchBtn = true;
+    }
+    for (auto& e : p["events"].items()) if (e.getStr("name") == "Pegar munição") rule = true;
+    std::printf("    modelo FPS: %d armas, %d caixas de munição\n", weapons, boxes);
+    CHECK(weapons == 2 && boxes > 0 && reloadBtn && switchBtn && rule);
+}
+
+// Carregamento em segundo plano: a fase lista o que usa, a thread decodifica, o jogo pega pronto; o mesmo modelo
+// pedido pelas duas threads é lido uma vez; sem thread (Web) o trabalho é feito aos poucos com limite de tempo.
+
+// ---------------------------------------------------------------- Estúdio de Criação (assets 2D e 3D)
+static bool fileExists(const std::string& path) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (f) std::fclose(f);
+    return f != nullptr;
+}
+static bool writeBin(const std::string& path, const std::vector<uint8_t>& d) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return false;
+    std::fwrite(d.data(), 1, d.size(), f);
+    std::fclose(f);
+    return true;
+}
+static bool readBin(const std::string& path, std::vector<uint8_t>& d) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    int c;
+    d.clear();
+    while ((c = std::fgetc(f)) != EOF) d.push_back((uint8_t)c);
+    std::fclose(f);
+    return true;
+}
+static float poseDiff(const Model3D& m, int anim, float t) {
+    std::vector<ModelPart> a, b;
+    m.pose(-1, 0, true, a);
+    m.pose(anim, t, true, b);
+    float d = 0;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+        for (size_t k = 0; k < a[i].verts.size() && k < b[i].verts.size(); ++k) d = std::max(d, (a[i].verts[k].pos - b[i].verts[k].pos).length());
+    return d;
+}
+
+static void testAssetStudio() {
+    std::string out = g_out + "/estudio";
+    makeDirs(out);
+    // 1. pedido em português -> ficha
+    Json k = studioPlan("Cavaleiro de armadura dourada com espada e escudo, sem capacete, inimigo");
+    CHECK(k.getStr("tipo") == "cavaleiro" && k.getStr("familia") == "humanoide");
+    CHECK(k.get("cores").getStr("principal") == "#d4a017");
+    CHECK(k.getStr("material") == "metal" && k.getStr("papel") == "inimigo");
+    bool esp = false, esc = false, cap = false;
+    for (auto& a : k.get("acessorios").items()) { esp |= a.str("") == "espada"; esc |= a.str("") == "escudo"; cap |= a.str("") == "capacete"; }
+    CHECK(esp && esc && !cap);   // "sem capacete" tira o capacete que o cavaleiro teria
+    CHECK(k.getStr("nome") == "Cavaleiro dourado");
+    CHECK(studioPlan("espada dourada").getStr("nome") == "Espada dourada");
+    CHECK(studioPlan("lobo gigante").get("proporcoes").getNum("altura") > 1.3);
+    CHECK(studioPlan("slime pixel art", "2d").getStr("estilo") == "pixel");
+    CHECK(studioPlan("dragão de fogo").getStr("elemento") == "fogo");
+    CHECK(studioPlan("gato listrado").getStr("padrao") == "listras");
+    CHECK(studioPlan("xyz qualquer coisa").has("aviso"));
+    CHECK(studioPlan("mago").getInt("semente") == studioPlan("mago").getInt("semente"));   // mesmo pedido, mesmo resultado
+    Json bad = Json::parse(R"({"tipo":"naoexiste","cores":{"principal":"azul"},"proporcoes":{"altura":99},"acessorios":["asas","foguete","asas"]})");
+    Json nb = studioNormalize(bad);
+    CHECK(nb.getStr("tipo") == "humano" && nb.get("cores").getStr("principal").size() == 7);
+    CHECK(nb.get("proporcoes").getNum("altura") == 2.5 && nb.get("acessorios").size() == 1);
+    Json v2 = studioVariant(k);
+    CHECK(v2.getInt("versao") == 2 && v2.getInt("semente") != k.getInt("semente"));
+    // 2. todos os tipos geram um .glb válido; os com esqueleto têm as animações da biblioteca
+    int built = 0, rigged = 0;
+    Json studioCat = studioCatalog();
+    for (auto& t : studioCat.get("tipos").items()) {
+        Json sp = studioPlan(t.getStr("nome"));
+        sp["tipo"] = t.getStr("id");
+        std::vector<uint8_t> glb;
+        Json rep;
+        std::string err;
+        if (!studioBuild(sp, glb, rep, err)) { std::printf("    falhou %s: %s\n", t.getStr("id").c_str(), err.c_str()); CHECK(false); continue; }
+        std::string path = out + "/" + t.getStr("id") + ".glb";
+        CHECK(writeBin(path, glb));
+        auto m = loadModel(path);
+        CHECK(m->ok());
+        CHECK(m->triangles() == (size_t)rep.getInt("triangulos") && m->triangles() > 20);
+        CHECK(m->triangles() < 6000);   // orçamento da qualidade normal
+        ++built;
+        std::string fam = t.getStr("familia");
+        if (fam == "humanoide" || fam == "quadrupede" || fam == "aranha" || fam == "gosma" || fam == "voador") {
+            CHECK(m->skins.size() == 1);
+            for (const char* st : {"idle", "walk", "jump", "attack", "hurt"}) CHECK(m->animationForState(st, "") >= 0);
+            CHECK(m->findAnimation("Die") >= 0 && m->findAnimation("Defend") >= 0 && m->findAnimation("Run") >= 0);
+            CHECK(poseDiff(*m, m->findAnimation("Walk"), 0.2f) > 0.01f);
+            CHECK(poseDiff(*m, m->findAnimation("Attack"), 0.25f) > 0.01f);
+            ++rigged;
+        }
+        if (fam == "humanoide") CHECK(m->findAnimation("Climb") >= 0);
+    }
+    std::printf("    %d tipos gerados, %d com esqueleto e animações\n", built, rigged);
+    CHECK(built >= 50 && rigged >= 25);
+    // modelo do cavaleiro: arquivos e reexportação
+    std::vector<uint8_t> glb;
+    Json rep;
+    std::string err;
+    CHECK(studioBuild(k, glb, rep, err));
+    std::string kp = out + "/cavaleiro_dourado.glb";
+    writeBin(kp, glb);
+    CHECK(rep.get("esqueleto").size() == 12 && rep.get("animacoes").size() == 10);
+    std::string gltf;
+    CHECK(studioGlbToGltf(glb, gltf, err));
+    CHECK(writeTextFile(out + "/cavaleiro.gltf", gltf));
+    auto mk = loadModel(kp);
+    auto mg2 = loadModel(out + "/cavaleiro.gltf");
+    CHECK(mg2->ok() && mg2->triangles() == mk->triangles() && mg2->animations.size() == mk->animations.size());
+    Json orep;
+    CHECK(studioExportObj(kp, out + "/obj", "Cavaleiro", orep, err));
+    auto mo = loadModel(out + "/obj/cavaleiro.obj");
+    CHECK(mo->ok() && mo->triangles() == mk->triangles());
+    // textura de padrão (listras) embutida
+    Json cat = studioPlan("gato listrado");
+    CHECK(studioBuild(cat, glb, rep, err));
+    writeBin(out + "/gato_listrado.glb", glb);
+    auto mc = loadModel(out + "/gato_listrado.glb");
+    bool tex = false;
+    for (auto& pt : mc->parts) if (!pt.texture.empty()) { Image ti; tex |= loadImage(pt.texture, ti) && ti.w == 64; }
+    CHECK(tex);
+    // 3. spritesheet: quadros do mesmo tamanho, fundo transparente, pés alinhados
+    Image sheet;
+    Json meta;
+    Json bo = Json::object();
+    bo["quadro"] = 64; bo["quadros"] = 6; bo["estilo"] = "cartoon";
+    CHECK(studioBakeSheet(kp, bo, sheet, meta, err));
+    int fw = meta.getInt("frameW"), fh = meta.getInt("frameH"), cols = meta.getInt("colunas");
+    CHECK(fh == 64 && fw >= 64 && sheet.w == cols * fw && sheet.h == meta.getInt("linhas") * fh);
+    CHECK(meta.get("animacoes").size() == 10);
+    writePng(out + "/cavaleiro_sheet.png", sheet.w, sheet.h, sheet.rgba.data());
+    auto alpha = [&](int x, int y) { return sheet.rgba[((size_t)y * sheet.w + x) * 4 + 3]; };
+    int baseRow = -1, transparentCorners = 0, frames = 0;
+    bool aligned = true;
+    for (auto& a : meta.get("animacoes").items()) {
+        if (a.getStr("nome") != "Idle" && a.getStr("nome") != "Walk" && a.getStr("nome") != "Defend") continue;
+        for (auto& fr : a.get("quadros").items()) {
+            int idx = fr.integer(), cx0 = (idx % cols) * fw, cy0 = (idx / cols) * fh;
+            ++frames;
+            if (alpha(cx0, cy0) == 0 && alpha(cx0 + fw - 1, cy0) == 0) ++transparentCorners;
+            int low = -1;
+            for (int y = fh - 1; y >= 0 && low < 0; --y)
+                for (int x = 0; x < fw; ++x) if (alpha(cx0 + x, cy0 + y) > 128) { low = y; break; }
+            if (a.getStr("nome") == "Idle") { if (baseRow < 0) baseRow = low; else if (std::abs(low - baseRow) > 1) aligned = false; }
+        }
+    }
+    CHECK(frames == 18 && transparentCorners == frames);
+    CHECK(aligned && baseRow >= fh - 6);   // pés no mesmo lugar em todos os quadros, perto da base
+    bo["direcoes"] = 4; bo["animacoes"] = Json::parse(R"(["Idle","Walk"])");
+    CHECK(studioBakeSheet(kp, bo, sheet, meta, err));
+    CHECK(meta.get("animacoes").size() == 8 && meta.getInt("linhas") == 8);
+    bo["estilo"] = "pixel"; bo["direcoes"] = 1; bo["quadro"] = 96;
+    CHECK(studioBakeSheet(kp, bo, sheet, meta, err));
+    std::set<int> alphas;
+    for (size_t i = 3; i < sheet.rgba.size(); i += 4) alphas.insert(sheet.rgba[i]);
+    CHECK(alphas.size() == 2);   // pixel art: sem meio-transparente
+    // 4. auto-rig: modelo parado vira personagem animado (materiais e textura preservados)
+    std::string demo = prepareDemoDir("estudio_rig");
+    Json rr;
+    CHECK(studioAutoRig(demo + "/models/boneco.glb", Json::parse(R"({"esqueleto":"humanoide"})"), glb, rr, err));
+    writeBin(out + "/boneco_rig.glb", glb);
+    auto mr = loadModel(out + "/boneco_rig.glb");
+    CHECK(mr->ok() && mr->skins.size() == 1 && mr->animations.size() == 10);
+    CHECK(poseDiff(*mr, mr->findAnimation("Walk"), 0.25f) > 0.05f);
+    CHECK(studioAutoRig(demo + "/models/bau.glb", Json::parse(R"({"esqueleto":"auto"})"), glb, rr, err));
+    CHECK(rr.getStr("esqueleto") == "simples");
+    writeBin(out + "/bau_rig.glb", glb);
+    auto mb = loadModel(out + "/bau_rig.glb");
+    bool btex = false;
+    for (auto& pt : mb->parts) btex |= !pt.texture.empty();
+    CHECK(mb->ok() && btex && mb->findAnimation("Idle") >= 0);
+    CHECK(studioAutoRig(demo + "/models/pedra.obj", Json::object(), glb, rr, err));
+    // 5. importar no projeto: 3D (modelo + sprite) e 2D (spritesheet), e jogar
+    std::string dir = prepareDemoDir("estudio_proj");
+    CHECK(createDemoProject(dir, err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    Json req = Json::object();
+    req["ficha"] = studioPlan("orc verde com machado"); req["modo"] = "3d";
+    Json res;
+    CHECK(studioImport(p, dir, req, res, err));
+    Json t3c = *findById(p.get("objectTypes"), res.getStr("tipo"));
+    const Json* t3 = &t3c;
+    CHECK(t3 && !t3->getStr("model").empty() && t3->get("modelAnims").getStr("walk") == "Walk");
+    CHECK(t3->get("anims").getStr("attack").size() > 0 && t3->get("behaviors").size() > 0);
+    Json req2 = Json::object();
+    req2["ficha"] = studioPlan("slime azul", "2d"); req2["papel"] = "inimigo";
+    Json res2;
+    CHECK(studioImport(p, dir, req2, res2, err));
+    Json t2c = *findById(p.get("objectTypes"), res2.getStr("tipo"));
+    const Json* t2 = &t2c;
+    CHECK(t2 && t2->getStr("model").empty() && t2->get("anims").getStr("walk").size() > 0);
+    CHECK(studioHistory(dir).size() == 2);
+    CHECK(studioImport(p, dir, req2, res2, err) && res2.getInt("versao") == 2);   // nova versão no histórico
+    CHECK(studioHistory(dir).size() == 3);
+    for (auto& f : res.get("arquivos").items()) CHECK(fileExists(dir + "/" + f.str("")));
+    // põe os dois numa fase 3D e numa 2D e joga
+    std::string s3d, s2d;
+    for (auto& sc : p["scenes"].items()) {
+        if (s3d.empty() && sc.getStr("projection") == "3d") s3d = sc.getStr("id");
+        std::string pj = sc.getStr("projection");
+        if (s2d.empty() && pj != "3d" && pj != "iso") s2d = sc.getStr("id");
+    }
+    for (auto& sc : p["scenes"].items()) {
+        if (sc.getStr("id") != s3d && sc.getStr("id") != s2d) continue;
+        std::string layer;
+        for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") { layer = l.getStr("id"); break; }
+        for (const Json* t : {t3, t2}) {
+            Json in = Json::object();
+            int uid = sc.getInt("nextUid", 1);
+            sc["nextUid"] = uid + 1;
+            in["uid"] = uid; in["type"] = t->getStr("id"); in["layer"] = layer; in["x"] = 200.0; in["y"] = 200.0;
+            in["z"] = 0.0; in["flip"] = false; in["vars"] = Json::object();
+            sc["instances"].push(in);
+        }
+    }
+    CHECK(saveProject(dir, p, err));
+    CHECK(!s3d.empty() && !s2d.empty());
+    for (const std::string& sid : {s3d, s2d}) {
+        World w;
+        CHECK(w.init(p, dir, true, err));
+        CHECK(w.loadScene(sid, err));
+        CHECK(countType(w, "Orc verde") == 1 && countType(w, "Slime azul") == 1);
+        Instance* orc = firstOf(w, "Orc verde");
+        Instance* sl = firstOf(w, "Slime azul");
+        CHECK(orc && sl);
+        if (!orc || !sl) continue;
+        CHECK(!w.types[(size_t)orc->type].modelPath.empty());
+        CHECK(w.types[(size_t)sl->type].anims[(int)AnimState::Walk] >= 0);
+        stepN(w, 60);
+        CHECK(countType(w, "Orc verde") == 1);
+    }
+    // 6. custo e limites: local grátis; nuvem só com confirmação e dentro dos limites
+    Json provs = studioProviders();
+    CHECK(provs.size() >= 2);
+    Json loc = provs[0], cloud = provs[1];
+    CHECK(!loc.getBool("nuvem") && studioEstimate(loc, "texto3d").getNum("creditos") == 0);
+    Json est = studioEstimate(cloud, "texto3d");
+    CHECK(est.getBool("nuvem") && est.getNum("creditos") > 0 && est.getStr("texto").find("nuvem") != std::string::npos);
+    CHECK(cloud.getStr("cabecalhoChave") == "Authorization" && !cloud.has("chave"));   // nenhuma chave no app
+    Json led = Json::parse(R"({"limiteMes":100,"limiteGeracao":40})");
+    CHECK(studioCheckBudget(led, 0, "2026-12", false).getBool("permitido"));
+    Json b1 = studioCheckBudget(led, 30, "2026-12", false);
+    CHECK(!b1.getBool("permitido") && b1.getBool("precisaConfirmar"));
+    CHECK(studioCheckBudget(led, 30, "2026-12", true).getBool("permitido"));
+    CHECK(!studioCheckBudget(led, 50, "2026-12", true).getBool("permitido"));   // acima do limite por geração
+    studioRecordSpend(led, 30, "texto3d", "2026-12");
+    studioRecordSpend(led, 30, "texto3d", "2026-12");
+    studioRecordSpend(led, 30, "texto3d", "2026-12");
+    CHECK(led.getNum("gastoMes") == 90);
+    CHECK(!studioCheckBudget(led, 30, "2026-12", true).getBool("permitido"));   // passaria do limite do mês
+    CHECK(studioCheckBudget(led, 30, "2027-01", true).getBool("permitido"));    // mês novo
+    led["bloqueado"] = true;
+    CHECK(!studioCheckBudget(led, 1, "2027-01", true).getBool("permitido"));
+    // 7. aparelho e referência
+    CHECK(studioDeviceProfile(3000).getInt("qualidade") == 1 && studioDeviceProfile(6000).getInt("qualidade") == 2);
+    Image ref;
+    ref.w = 40; ref.h = 40;
+    ref.rgba.assign(40 * 40 * 4, 255);
+    for (int y = 0; y < 40; ++y)
+        for (int x = 0; x < 40; ++x) {
+            uint8_t* px = &ref.rgba[((size_t)y * 40 + x) * 4];
+            if (x < 4 && y < 4) continue;   // canto branco = fundo
+            bool red = x < 26;
+            px[0] = red ? 200 : 30; px[1] = red ? 30 : 60; px[2] = red ? 30 : 200;
+        }
+    Json rc = studioReferenceColors(ref, 2);
+    CHECK(rc.size() == 2 && rc[0].str("") == "#c81e1e" && rc[1].str("") == "#1e3cc8");
+    // 8. pela fachada do app (mesmo caminho do Android)
+    EngineApi& api = EngineApi::get();
+    Json pl = Json::parse(api.studio(R"({"acao":"plano","texto":"aranha roxa"})"));
+    CHECK(pl.getStr("tipo") == "aranha");
+    Json gq = Json::object();
+    gq["acao"] = "gerar"; gq["ficha"] = pl; gq["pasta"] = out + "/api";
+    Json gr = Json::parse(api.studio(gq.dump()));
+    CHECK(!gr.has("erro") && fileExists(gr.getStr("modelo")) && fileExists(gr.getStr("imagem")));
+    CHECK(api.openProject(dir).empty());
+    Json iq = Json::object();
+    iq["acao"] = "importar"; iq["ficha"] = studioPlan("morcego"); iq["modo"] = "2d";
+    Json ir = Json::parse(api.studio(iq.dump()));
+    CHECK(!ir.has("erro") && findById(api.editor().project().get("objectTypes"), ir.getStr("tipo")));
+    CHECK(Json::parse(api.studio(R"({"acao":"xyz"})")).has("erro"));
+    // 9. o fluxo da tela ✨ Estúdio de Criação (StudioDialog.java), chamada por chamada
+    {
+        std::string w = out + "/tela";
+        auto call = [&](Json q) { q["pasta"] = w; return Json::parse(api.studio(q.dump())); };
+        Json perfil = Json::parse(api.studio(R"({"acao":"perfil","memoriaMB":3000})"));
+        CHECK(perfil.getInt("qualidade") == 1 && !perfil.getStr("texto").empty());
+        Json q = Json::object(); q["acao"] = "plano"; q["texto"] = "cavaleiro azul com escudo"; q["modo"] = "3d";
+        Json spec = call(q);
+        q = Json::object(); q["acao"] = "gerar"; q["ficha"] = spec; q["arquivo"] = "previa_1"; q["giro"] = 30;
+        q["largura"] = 384; q["altura"] = 384;
+        Json g = call(q);
+        CHECK(!g.has("erro") && g.get("relatorio").get("animacoes").size() >= 9);
+        std::string model = g.getStr("modelo");
+        q = Json::object(); q["acao"] = "previa"; q["modelo"] = model; q["giro"] = 120; q["largura"] = 384;
+        q["altura"] = 384; q["saida"] = w + "/giro.png";
+        Json pv = call(q);
+        Image im;
+        CHECK(!pv.has("erro") && loadImage(pv.getStr("imagem"), im) && im.w == 384);
+        q = Json::object(); q["acao"] = "spritesheet"; q["modelo"] = model; q["quadros"] = 10; q["altura"] = 256;
+        q["quadro"] = 256; Json al = Json::array(); al.push("Walk"); q["animacoes"] = al; q["saida"] = w + "/anim.png";
+        Json sh = call(q);
+        CHECK(!sh.has("erro") && sh.get("animacoes").size() == 1 && sh.get("animacoes")[0].get("quadros").size() == 10);
+        CHECK(sh.get("animacoes")[0].getBool("repete") && sh.getInt("colunas") > 0 && fileExists(sh.getStr("imagem")));
+        q = Json::object(); q["acao"] = "variar"; q["ficha"] = spec;
+        Json v2 = call(q);
+        CHECK(v2.getInt("versao") == spec.getInt("versao", 1) + 1);
+        q = Json::object(); q["acao"] = "autorig"; q["modelo"] = joinPath(dir, "models/boneco.glb"); q["esqueleto"] = "auto";
+        q["saida"] = w + "/animado_2.glb";
+        Json ar = call(q);
+        CHECK(!ar.has("erro") && ar.get("ossos").size() > 0 && ar.get("animacoes").size() > 0 && ar.get("avisos").isArray());
+        for (const char* fmt : {"glb", "gltf", "png"}) {
+            q = Json::object(); q["acao"] = "exportar"; q["formato"] = fmt; q["modelo"] = model; q["nome"] = "Cavaleiro";
+            q["destino"] = w + "/export"; q["quadro"] = 128;
+            Json ex = call(q);
+            CHECK(!ex.has("erro") && fileExists(ex.getStr("arquivo")));
+        }
+        q = Json::object(); q["acao"] = "exportar"; q["formato"] = "obj"; q["modelo"] = model; q["nome"] = "Cavaleiro";
+        q["destino"] = w + "/obj";
+        Json eo = call(q);
+        CHECK(!eo.has("erro") && eo.get("arquivos").size() >= 2 && !eo.getStr("aviso").empty());
+        q = Json::object(); q["acao"] = "importar"; q["modelo"] = ar.getStr("modelo"); q["papel"] = "inimigo";
+        q["modo"] = "3d"; q["nome"] = "Boneco animado";
+        Json im2 = call(q);
+        if (im2.has("erro")) std::printf("    importar modelo: %s\n", im2.getStr("erro").c_str());
+        CHECK(!im2.has("erro") && im2.getInt("versao") >= 1);
+        Json hist = call(Json::parse(R"({"acao":"historico"})"));
+        CHECK(hist.get("versoes").size() >= 2);
+        // nuvem: custo antes, bloqueada por padrão, confirmação obrigatória, registro do gasto
+        Json prov = Json::parse(api.studio(R"({"acao":"provedores"})")).get("provedores")[1];
+        q = Json::object(); q["acao"] = "estimar"; q["provedor"] = prov; q["operacao"] = "texto3d";
+        Json est = call(q);
+        CHECK(est.getNum("creditos") > 0 && est.getStr("texto").find("nuvem") != std::string::npos);
+        Json led = Json::parse(R"({"limiteMes":100,"limiteGeracao":40,"bloqueado":true})");
+        q = Json::object(); q["acao"] = "orcamento"; q["registro"] = led; q["custo"] = est.getNum("creditos");
+        q["mes"] = "2026-12"; q["confirmado"] = false;
+        CHECK(!call(q).getBool("permitido"));
+        led["bloqueado"] = false; q["registro"] = led;
+        Json c1 = call(q);
+        CHECK(!c1.getBool("permitido") && c1.getBool("precisaConfirmar"));
+        q["confirmado"] = true;
+        CHECK(call(q).getBool("permitido"));
+        q = Json::object(); q["acao"] = "gastar"; q["registro"] = led; q["custo"] = est.getNum("creditos");
+        q["oque"] = "texto3d: dragão"; q["mes"] = "2026-12";
+        Json l2 = call(q);
+        CHECK(l2.getNum("gastoMes") == est.getNum("creditos") && l2.get("historico").size() == 1);
+    }
+}
+
+static void testAssetLoader() {
+    std::string dir = prepareDemoDir("asset_loader"), err;
+    CHECK(createDemoProject(dir, err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    std::string s3d;
+    for (auto& sc : p["scenes"].items()) if (s3d.empty() && sc.getStr("projection") == "3d") s3d = sc.getStr("id");
+    World w;
+    CHECK(w.init(p, dir, true, err));
+    int serial0 = w.sceneSerial;
+    CHECK(w.loadScene(s3d, err));
+    CHECK(w.sceneSerial == serial0 + 1);
+    std::vector<std::string> imgs, mdl;
+    w.sceneAssets(imgs, mdl);
+    std::set<std::string> um(mdl.begin(), mdl.end());
+    std::printf("    fase 3D: %d imagens, %d modelos\n", (int)imgs.size(), (int)um.size());
+    CHECK(!imgs.empty());
+    CHECK(!um.empty());
+    clearModelCache();
+    AssetLoader& al = AssetLoader::get();
+    al.clear();
+    al.setThreaded(true);
+    int m0 = al.loadedModels();
+    al.request(imgs, mdl);
+    auto a = loadModel(*um.begin());   // o jogo pede o mesmo modelo enquanto a thread lê
+    al.waitIdle();
+    auto b = loadModel(*um.begin());
+    CHECK(a.get() == b.get());
+    CHECK(!al.busy() && al.progress() == 1.f);
+    CHECK(al.loadedModels() - m0 == (int)um.size());
+    for (auto& f : imgs) {
+        Image im, ref;
+        bool got = al.takeImage(f, im);
+        loadImage(f, ref);
+        CHECK(got && im.w == ref.w && im.h == ref.h && im.rgba == ref.rgba);
+    }
+    Image again;
+    CHECK(!al.takeImage(imgs[0], again));   // já foi entregue
+    // Sem thread (como na Web): cada pump faz só o que cabe no tempo; a barra anda.
+    al.setThreaded(false);
+    std::vector<std::string> two = imgs;
+    if (two.size() < 2) two.push_back(dir + "/images/coin.png");
+    al.request(two, {});
+    CHECK(al.busy());
+    al.pump(0.0001f);
+    CHECK(al.pending() == (int)two.size() - 1);
+    CHECK(al.progress() > 0 && al.progress() < 1);
+    for (int k = 0; k < 100 && al.busy(); ++k) al.pump(5);
+    CHECK(!al.busy() && al.progress() == 1.f);
+    for (auto& f : two) { Image im; CHECK(al.takeImage(f, im) && im.w > 2); }
+    // Arquivo que não existe: não trava, vira a imagem de "faltando" (2x2).
+    al.setThreaded(true);
+    const std::string miss = dir + "/images/nao-existe.png";
+    al.request({miss, miss}, {});
+    al.waitIdle();
+    Image mi;
+    CHECK(al.takeImage(miss, mi) && mi.w == 2);
+    // Várias threads pedindo ao mesmo tempo (o editor e o jogo): sem corrida, tudo pronto no fim.
+    clearModelCache();
+    std::vector<std::thread> th;
+    for (int k = 0; k < 4; ++k) th.emplace_back([&] { al.request(imgs, mdl); for (auto& m : um) loadModel(m); });
+    for (auto& t : th) t.join();
+    al.waitIdle();
+    CHECK(!al.busy());
+    al.clear();
+}
+
+static void testFirstPerson() {
+    TestGame g(false);
+    Json& sc = g.p["scenes"][0];
+    sc["projection"] = "3d";
+    sc["camera3d"] = Json::parse(R"({"mode":"firstPerson","yaw":0,"fov":70,"eyeHeight":0.6,"sensitivity":1})");
+    std::string hero = g.add("topdownPlayer", "Herói");
+    std::string shot = g.add("decoration", "Tiro");
+    g.type(shot)["w"] = 8; g.type(shot)["h"] = 8;
+    g.behavior(shot, Json::parse(R"({"type":"projectile","speed":600,"lifetime":1.5,"damage":1})"));
+    g.behavior(hero, blk("shooter", {{"input", "attack"}, {"cooldown", 0.2}, {"projectile", shot}}));
+    std::string foe = g.add("enemy", "Alvo");
+    for (auto& b : g.type(foe)["behaviors"].items()) if (b.getStr("type") == "enemyAI") { b["mode"] = "idle"; b["gravity"] = 0; }
+    int uh = g.place(hero, 5 * 32, 6 * 32);
+    int ue = g.place(foe, 14 * 32, 6 * 32);
+    World w;
+    g.start(w);
+    auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid && !in.dead) return &in; return nullptr; };
+    CHECK(w.is3d && w.cam3d.firstPerson);
+    stepN(w, 10);
+    Instance* h = byUid(uh);
+    CHECK(h != nullptr);
+    // Olhos na altura configurada, em cima do herói.
+    CHECK_NEAR(w.cam3d.target.z, h->z + 0.6f * 32, 1.5);
+    CHECK_NEAR(w.cam3d.target.x, h->x, 0.5);
+    // yaw 0 = olha para o norte (-y do mapa): "cima" anda para o norte.
+    float y0 = h->y;
+    w.setInput(In_Up, true); stepN(w, 30); w.setInput(In_Up, false);
+    h = byUid(uh);
+    CHECK(h->y < y0 - 20);
+    // Arrastar meia tela para a direita = 90°: agora olha para o leste, onde está o alvo.
+    w.lookBy(0.5f, 0);
+    CHECK_NEAR(w.cam3d.yaw, 90, 0.01);
+    float x0 = h->x;
+    w.setInput(In_Up, true); stepN(w, 20); w.setInput(In_Up, false);
+    h = byUid(uh);
+    CHECK(h->x > x0 + 15);
+    // Andar de lado (direita = sul quando se olha para o leste) não muda a mira.
+    float ys = h->y;
+    w.setInput(In_Right, true); stepN(w, 10); w.setInput(In_Right, false);
+    h = byUid(uh);
+    CHECK(h->y > ys + 5);
+    CHECK_NEAR(h->heading, 90, 0.5);
+    // Volta para a linha do alvo e atira: o tiro voa para o leste e acerta.
+    h->y = 6 * 32; h->vx = h->vy = 0;
+    stepN(w, 5);
+    CHECK(byUid(ue) != nullptr);
+    if (!byUid(ue)) return;
+    float hp0 = byUid(ue)->hp;
+    w.setInput(In_Attack, true); w.step(1.f / 60); w.setInput(In_Attack, false);
+    w.step(1.f / 60);
+    const Instance* sh = nullptr;
+    for (auto& in : w.instances) if (w.types[(size_t)in.type].projectile && !in.dead) sh = &in;
+    CHECK(sh != nullptr);
+    if (sh) { CHECK(sh->vx > 500); CHECK(std::fabs(sh->vy) < 1); CHECK(sh->z > 8); }
+    stepN(w, 60);
+    Instance* e = byUid(ue);
+    CHECK(e == nullptr || e->hp < hp0);
+    // Olhar para cima/baixo tem limite.
+    w.lookBy(0, -10);
+    CHECK_NEAR(w.cam3d.look, 70, 0.01);
+    w.lookBy(0, 20);
+    CHECK_NEAR(w.cam3d.look, -70, 0.01);
+    // A vista sai dos olhos; um ponto à frente aparece no meio da tela.
+    w.cam3d.look = 0;
+    View3D v = gameView3D(w, 960, 540);
+    CHECK_NEAR(v.eye.x, w.cam3d.target.x, 0.01);
+    float sx, sy, d;
+    Vec3 ahead = v.eye + w.lookDir() * 200.f;
+    CHECK(v.toScreen(ahead, sx, sy, d));
+    CHECK_NEAR(sx, 480, 1); CHECK_NEAR(sy, 270, 1);
+    // O herói não é desenhado (a câmera está dentro dele); na órbita ele aparece.
+    DrawList3D fp, orb;
+    buildScene3D(w, v, fp);
+    w.cam3d.firstPerson = false;
+    buildScene3D(w, gameView3D(w, 960, 540), orb);
+    auto nv = [](const DrawList3D& d) { size_t n = 0; for (auto& b : d.batches) n += b.verts.size(); return n; };
+    std::printf("    primeira pessoa: %zu vértices; órbita: %zu (com o herói)\n", nv(fp), nv(orb));
+    CHECK(nv(orb) > nv(fp));
+    // A ação "Câmera 3D" troca o modo.
+    Json act = blk("camera3d", {{"turn", 0}, {"mode", "firstPerson"}});
+    w.cam3d.firstPerson = false;
+    w.runAction(act, -1, -1);
+    CHECK(w.cam3d.firstPerson);
+}
+
+static void testCurvesAndParticles() {
+    Json p = newProject("curvas");
+    normalizeProject(p);
+    Json& sc = p["scenes"][0];
+    p["paths"].push(Json::parse(R"({"id":"c1","name":"curva","scene":"","curve":true,"loop":false,
+        "points":[[0,0],[100,100],[200,0],[300,100]]})"));
+    std::string hero = addPresetType(p, "platformPlayer", "Herói", "", 0);
+    std::string fonte = addPresetType(p, "decoration", "Fonte", "", 0);
+    Json& ft = *findById(p["objectTypes"], fonte);
+    Json pb = Json::parse(R"({"type":"particles","preset":"sparks","mode":"continuous","amount":3,"collide":true,"bounce":0.5,
+                              "attract":4,"onDeath":"smoke"})");
+    ft["behaviors"].push(pb);
+    std::string layer;
+    for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") layer = l.getStr("id");
+    Json a = Json::object(); a["uid"] = 1; a["type"] = hero; a["layer"] = layer; a["x"] = 300; a["y"] = 200;
+    Json b = Json::object(); b["uid"] = 2; b["type"] = fonte; b["layer"] = layer; b["x"] = 100; b["y"] = 200;
+    sc["instances"].push(a); sc["instances"].push(b);
+    normalizeProject(p);
+    World w;
+    std::string err;
+    CHECK(w.init(p, ".", true, err) && w.loadScene(sc.getStr("id"), err));
+    CHECK(w.paths.size() == 1);
+    const PathRT& pa = w.paths[0];
+    CHECK(pa.ctrl.size() == 4 && pa.points.size() == 31);
+    // Passa exatamente pelos pontos colocados e fica entre eles (sem "pular" longe).
+    bool hits = true;
+    for (auto& c : pa.ctrl) {
+        bool any = false;
+        for (auto& q : pa.points) any = any || (std::fabs(q.x - c.x) < 0.01f && std::fabs(q.y - c.y) < 0.01f);
+        hits = hits && any;
+    }
+    float maxStep = 0;
+    for (size_t i = 1; i < pa.points.size(); ++i)
+        maxStep = std::max(maxStep, std::hypot(pa.points[i].x - pa.points[i - 1].x, pa.points[i].y - pa.points[i - 1].y));
+    CHECK(hits && maxStep < 25);
+    // Partículas: depois de um tempo, nenhuma abaixo do chão (quicam), e algumas foram para perto do jogador.
+    stepN(w, 120);
+    float minZ = 1e9f;
+    int nearHero = 0;
+    for (auto& q : w.particles) {
+        minZ = std::min(minZ, q.z);
+        if (std::fabs(q.x - 300) < 80) ++nearHero;
+    }
+    std::printf("partículas: %zu vivas, menor altura %.1f, %d perto do herói\n", w.particles.size(), minZ, nearHero);
+    CHECK(!w.particles.empty() && minZ >= -0.01f && nearHero > 0);
 }
 
 // Bullet heaven: hordas, poderes automáticos e manuais, gemas, menu de subir de nível, passivas e save.
@@ -5853,6 +7423,21 @@ int main(int argc, char** argv) {
         {"Malha de navegação 3D (escada, beirada, ponte)", testNavMesh3D},
         {"Animação 2D por ossos", testSkeleton2D},
         {"Biblioteca grátis: jogo montado com ela", testLibraryGame},
+        {"Grupos, camadas, sinais, raio, áreas e filhos", testGroupsSignalsLayers},
+        {"Linha do tempo de animação", testTimelines},
+        {"Som (canais, música, efeito) e idiomas", testAudioAndLanguages},
+        {"Caminhos curvos e partículas avançadas", testCurvesAndParticles},
+        {"3D: física, marcas, luz do céu, raios, distância", testFeatures3D},
+        {"Lua ampliado (sinais, grupos, raios, textos...)", testLuaExtended},
+        {"Pacotes de objetos (exportar e importar)", testPacks},
+        {"Dois jogadores no mesmo aparelho", testTwoPlayers},
+        {"Primeira pessoa (FPS): olhar, andar, mirar e atirar", testFirstPerson},
+        {"Correr segurando um botão (FPS e visto de cima)", testSprint},
+        {"Armas do FPS: munição, recarga e troca", testWeapons},
+        {"Carregamento em segundo plano (imagens e modelos)", testAssetLoader},
+        {"Estúdio de Criação: personagens e objetos 3D/2D, esqueleto, animações, sprites e custos", testAssetStudio},
+        {"Assistente: frase vira jogo pronto (2D, 2,5D, 3D, FPS)", testAssistant},
+        {"Blueprint: blocos ligados (eventos, fluxo, dados, funções, exemplos, erros)", testBlueprint},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
@@ -5873,7 +7458,10 @@ int main(int argc, char** argv) {
         {"Etapa 6: pulo em 3D e chão com alturas", testJump3D},
         {"Etapa 6: transição suave entre animações", testAnimationBlend},
     };
+    // MG_TESTE=texto: roda só os testes cujo nome contém o texto (ex.: sanitizador de threads só no carregador).
+    const char* only = std::getenv("MG_TESTE");
     for (auto& t : tests) {
+        if (only && *only && std::string(t.name).find(only) == std::string::npos) continue;
         int before = g_fail;
         t.fn();
         std::printf("%s %s\n", g_fail == before ? "[ok]   " : "[FALHA]", t.name);

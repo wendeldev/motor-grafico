@@ -68,7 +68,7 @@ private:
     void ensureShadowTarget();
     void uploadBatch(const Batch3D& b, const Entry* e);
     void renderSkyGradient(Color top, Color horizon, float horizonY, int w, int h);
-    int aPos_ = -1, aUv_ = -1, aColor_ = -1, uScreen_ = -1, uTex_ = -1;
+    int aPos_ = -1, aUv_ = -1, aColor_ = -1, aFx_ = -1, uScreen_ = -1, uTex_ = -1, uTime_ = -1;
     int maxTex_ = 2048;
     std::map<std::string, Entry> entries_;
     std::vector<Page> pages_;
