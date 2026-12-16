@@ -1,0 +1,30 @@
+{
+ "versaoFicha": 1,
+ "pedido": "orc verde gigante com machado",
+ "tipo": "orc",
+ "familia": "humanoide",
+ "modo": "3d",
+ "estilo": "lowpoly",
+ "papel": "inimigo",
+ "cores": {
+  "principal": "#3a9a45",
+  "secundaria": "#3a2a1c",
+  "pele": "#6e9a4a",
+  "detalhe": "#d93333"
+ },
+ "elemento": "",
+ "proporcoes": {
+  "altura": 1.7249999,
+  "largura": 1,
+  "cabeca": 1,
+  "bracos": 1,
+  "pernas": 1
+ },
+ "acessorios": ["machado"],
+ "material": "tecido",
+ "padrao": "liso",
+ "nome": "Orc verde",
+ "semente": 397715046,
+ "qualidade": 1,
+ "versao": 1
+}

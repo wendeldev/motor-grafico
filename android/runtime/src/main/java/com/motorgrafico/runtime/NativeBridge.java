@@ -28,6 +28,8 @@ public final class NativeBridge {
     /** Assistente: frase -> plano JSON (summary, style, files [{from (em assets/biblioteca), to (no projeto)}]...). */
     public static native String assistantPlan(String text, String defaultStyle);
     /** Blueprint: {nodes, categories}; conferência [{level,node,message}]; exemplos [{id,name,help,blueprint}]. */
+    /** Estúdio de Criação: pedido JSON {"acao": "plano"|"gerar"|"importar"|...} (ver EngineApi::studio). */
+    public static native String studio(String json);
     public static native String blueprintCatalog();
     public static native String blueprintCheck(String blueprintJson, String allBlueprintsJson);
     public static native String blueprintExamples();

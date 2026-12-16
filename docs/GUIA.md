@@ -11,7 +11,7 @@ números têm botões **−** e **+**.
   Cada jogo da lista tem **⋮** (renomear, duplicar, cópia de segurança .zip, excluir). Em **⋯ Mais**: abrir uma cópia
   de segurança, trocar com o Claude e ligar as opções avançadas.
 - **Barra de cima do editor**: ↶ Desfazer / ↷ Refazer, **🗺 fase atual ▾**, **▶ Jogar** e quatro grupos:
-  - **🎨 Arte**: Imagens (sprites), Animações, Sons e música, Modelos 3D;
+  - **🎨 Arte**: ✨ Estúdio de Criação, Biblioteca grátis, Imagens (sprites), Animações, Sons e música, Modelos 3D;
   - **🎮 Jogo**: Personagens e objetos, Regras (os antigos "Eventos"), Fases e camadas, Tela do jogo (HUD), Tela de
     título e transições, Botões na tela, Itens, Diálogos, Missões — e, com opções avançadas, Cutscenes, RPG, Poderes e
     Scripts (Lua);
@@ -801,6 +801,36 @@ sons, mensagens, diálogos e salvamento no próprio navegador.
   direto do disco não funciona: precisa de um servidor (`python3 -m http.server -d saida-web`).
 - No endereço: `?qualidade=0` (rápido), `1` (padrão) ou `2` (bonito); `?fase=<id>` começa numa fase específica.
 - Teclas: setas/WASD andam, Espaço/Z pulam, X ataca, C/V são ações, K L I O U P são os poderes, Esc pausa.
+
+## ✨ Estúdio de Criação (personagens, monstros, armas e objetos por texto)
+
+**🎨 Arte → ✨ Estúdio de Criação.** Funciona sem internet, sem conta e sem custo.
+
+1. Escreva o que quer: *"cavaleiro de armadura dourada com espada e escudo"*, *"lobo cinza gigante"*, *"slime azul"*,
+   *"baú de madeira"*, *"espada de fogo"*, *"casa pequena"*. Use **sem** para tirar algo: *"orc sem machado"*.
+2. Escolha **🧊 3D** ou **🖼 2D** e, se quiser, um estilo (Low poly, Cartoon, Realista, Pixel art).
+3. Opcional: **📷 Referência** — escolha uma foto/desenho; as cores dela vão para o personagem.
+4. Toque **✨ Gerar**. A prévia aparece: **arraste o dedo** sobre ela para girar; toque **Andar, Correr, Pular,
+   Atacar, Defender, Dano, Morrer, Especial** para ver cada animação.
+5. Em **Editar**, mude tipo, cores, tamanho, cabeça, braços, pernas, armas, armaduras e acessórios (capa, coroa,
+   chifres, asas, cauda...), material, textura (listras, xadrez, escamas, manchas) e detalhe. A prévia se atualiza
+   sozinha. **🎲 Nova versão** cria uma variação do mesmo pedido.
+6. **➕ Pôr no jogo**: escolha o papel (herói, inimigo, NPC, item, cenário) e o formato. Vira um objeto pronto, com
+   comportamento, animações ligadas (parado, andar, pular, atacar, dano, subir) e, no 3D, também a spritesheet para
+   fases 2D. Coloque-o na fase com a ferramenta de objetos. Dá para desfazer (↶).
+7. **💾 Exportar**: GLB ou glTF (com esqueleto e animações; abre no Blender, Godot, Unity), OBJ + MTL (só a forma) ou
+   spritesheet PNG com um `.json` dos quadros. FBX não é gerado: use GLB.
+
+Mais opções:
+- **🦴 Animar um modelo do jogo**: pega um modelo 3D parado que você importou, põe esqueleto (humanoide, quadrúpede
+  ou simples) e as animações. Funciona melhor com modelos de pé, de frente, braços abertos ou para baixo.
+- **📜 Versões**: cada "Pôr no jogo" guarda uma versão em `studio/<nome>/` dentro do jogo; toque para reabrir.
+- **☁️ Nuvem (opcional, paga)**: só para quem tem conta num serviço de IA 3D (ex.: Tripo AI). Fica **desligada** até
+  você marcar *Permitir gastos na nuvem*. A chave fica só no aparelho. Antes de cada geração aparece o custo estimado
+  e o restante do seu limite; nada é enviado sem o seu **sim**. Há limite por geração e por mês.
+
+O gerador do aparelho monta os modelos por regras (não é uma rede neural): entende ~50 tipos de personagens,
+criaturas, armas e objetos. Aparelhos com 4 GB de memória ou mais podem usar o detalhe *Alta*.
 
 ## Backup
 

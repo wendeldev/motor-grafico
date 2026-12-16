@@ -441,3 +441,17 @@ Detalhes em [`docs/AUDITORIA.md`](AUDITORIA.md) (seção 13).
 - **Carregamento em segundo plano** de imagens e modelos, com barra de carregamento (Android, APK e Web).
 
 Falta testar no tablet: botões 🔄/🔁, HUD de munição e a barra de carregamento num projeto grande.
+
+## Etapa 12 — Estúdio de Criação (Módulo 16) ✅
+
+Detalhes em [`docs/AUDITORIA.md`](AUDITORIA.md) (seção 14).
+
+- Texto (e cores de uma imagem de referência) → **ficha** editável → modelo 3D com **esqueleto e 10 animações** ou
+  **spritesheet 2D** (1, 4 ou 8 direções, quadros do mesmo tamanho, fundo transparente, pés alinhados).
+- ~50 tipos: humanoides, quadrúpedes, aranha, slime, voadores, armas, armaduras, árvores, construções e objetos.
+- **Auto-rig** de modelos importados; **exportar** GLB/glTF/OBJ/PNG; **importar** no jogo como tipo pronto; versões.
+- Nuvem opcional (ex.: Tripo AI) com chave do usuário, custo antes, confirmação, limites e provedores trocáveis por
+  arquivo.
+
+Falta testar no tablet: a tela do Estúdio (toque, girar arrastando, animações) e a nuvem com uma conta real.
+

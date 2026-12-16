@@ -1,0 +1,30 @@
+{
+ "versaoFicha": 1,
+ "pedido": "slime azul fofo",
+ "tipo": "slime",
+ "familia": "gosma",
+ "modo": "2d",
+ "estilo": "cartoon",
+ "papel": "inimigo",
+ "cores": {
+  "principal": "#2e6fd8",
+  "secundaria": "#2a7a36",
+  "pele": "#f0c39a",
+  "detalhe": "#d93333"
+ },
+ "elemento": "",
+ "proporcoes": {
+  "altura": 1,
+  "largura": 1,
+  "cabeca": 1,
+  "bracos": 1,
+  "pernas": 1
+ },
+ "acessorios": [],
+ "material": "organico",
+ "padrao": "liso",
+ "nome": "Slime azul",
+ "semente": 2045869289,
+ "qualidade": 1,
+ "versao": 1
+}

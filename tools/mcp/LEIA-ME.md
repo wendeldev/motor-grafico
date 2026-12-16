@@ -38,6 +38,7 @@ Requisitos: cmake e g++ (não precisa de OpenGL).
 | `ver_mapa`, `pintar` | tiles como texto (legenda caractere → tile) e pintura por linhas ou retângulos |
 | `colocar_objetos`, `remover_objetos` | objetos por coluna/linha (pés na base da célula) ou pixels |
 | `importar_imagem`, `importar_som`, `criar_tipo` | assets (com corte automático da spritesheet) e tipos prontos |
+| `estudio` | Estúdio de Criação: `acao` = `catalogo`, `provedores`, `plano` (texto → ficha), `gerar` (ficha/texto → `.glb` com esqueleto e animações + prévia; `variar`, `animacao`, `giro`), `spritesheet`, `autorig` (modelo parado → esqueleto + animações), `exportar` (glb, gltf, obj, png → `<projeto>/exportado`), `historico`, `importar` (vira tipo do jogo: `papel`, `modo` 3d/2d) |
 | `catalogo` | comportamentos, gatilhos, condições e ações disponíveis, com parâmetros |
 | `validar`, `testar`, `print` | conferir referências, jogar com um roteiro de botões e ver a fase |
 | `desfazer` | voltar mudanças da sessão |

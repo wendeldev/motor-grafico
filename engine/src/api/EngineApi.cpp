@@ -1,5 +1,9 @@
 #include "EngineApi.h"
 
+#include "../studio/AssetStudio.h"
+#include "../render/Model3D.h"
+#include "../render/Image.h"
+
 #include "../render/AssetLoader.h"
 
 #include "../game/Assistant.h"
@@ -83,6 +87,145 @@ std::string EngineApi::setProject(const std::string& json) {
 }
 
 std::string EngineApi::catalogJson() { return catalog().dump(); }
+
+std::string EngineApi::studio(const std::string& json) {
+    Json q = Json::parse(json);
+    std::string acao = q.getStr("acao");
+    Json r = Json::object();
+    std::string err;
+    auto fail = [&](const std::string& e) { Json f = Json::object(); f["erro"] = e; return f.dump(); };
+    // pasta de trabalho do Estúdio (prévias, arquivos exportados): dada pelo app, senão dentro do projeto
+    std::string work = q.getStr("pasta");
+    if (acao == "catalogo") return studioCatalog().dump();
+    if (acao == "plano") return studioPlan(q.getStr("texto"), q.getStr("modo", "3d"), q.getStr("estilo"), q.getInt("semente", -1)).dump();
+    if (acao == "normalizar") return studioNormalize(q.get("ficha")).dump();
+    if (acao == "variar") return studioVariant(q.get("ficha")).dump();
+    if (acao == "perfil") return studioDeviceProfile(q.getInt("memoriaMB", 3072)).dump();
+    if (acao == "provedores") { r["provedores"] = studioProviders(); return r.dump(); }
+    if (acao == "estimar") return studioEstimate(q.get("provedor"), q.getStr("operacao")).dump();
+    if (acao == "orcamento") return studioCheckBudget(q.get("registro"), q.getNum("custo"), q.getStr("mes"), q.getBool("confirmado")).dump();
+    if (acao == "gastar") {
+        Json led = q.get("registro");
+        studioRecordSpend(led, q.getNum("custo"), q.getStr("oque"), q.getStr("mes"));
+        return led.dump();
+    }
+    if (acao == "cores") {
+        Image img;
+        if (!loadImage(q.getStr("imagem"), img) || !img.ok()) return fail("não abri a imagem");
+        r["cores"] = studioReferenceColors(img, q.getInt("quantas", 4));
+        return r.dump();
+    }
+    if (work.empty()) {
+        Lock l(m_);
+        if (editor_.dir().empty()) return fail("abra um projeto ou informe \"pasta\"");
+        work = joinPath(editor_.dir(), "studio/.tmp");
+    }
+    makeDirs(work);
+    if (acao == "gerar") {   // ficha -> .glb + prévia (não mexe no projeto)
+        std::vector<uint8_t> glb;
+        Json rep;
+        if (!studioBuild(q.get("ficha"), glb, rep, err)) return fail(err);
+        std::string base = joinPath(work, q.getStr("arquivo", "previa"));
+        FILE* f = std::fopen((base + ".glb").c_str(), "wb");
+        if (!f) return fail("não gravou a prévia");
+        std::fwrite(glb.data(), 1, glb.size(), f);
+        std::fclose(f);
+        clearModelCache();
+        Image img;
+        Json po = Json::object();
+        po["largura"] = q.getInt("largura", 320); po["altura"] = q.getInt("altura", 320);
+        po["estilo"] = q.get("ficha").getStr("estilo", "lowpoly"); po["giro"] = q.getNum("giro", 30);
+        if (studioRenderFrame(base + ".glb", po, img, err)) writePng(base + ".png", img.w, img.h, img.rgba.data());
+        r["relatorio"] = rep;
+        r["modelo"] = base + ".glb";
+        r["imagem"] = base + ".png";
+        return r.dump();
+    }
+    if (acao == "previa") {   // um quadro de um modelo (girar, animação, tempo)
+        Image img;
+        if (!studioRenderFrame(q.getStr("modelo"), q, img, err)) return fail(err);
+        std::string out = q.getStr("saida", joinPath(work, "quadro.png"));
+        if (!writePng(out, img.w, img.h, img.rgba.data())) return fail("não gravou " + out);
+        r["imagem"] = out;
+        return r.dump();
+    }
+    if (acao == "spritesheet") {
+        Image img;
+        Json meta;
+        if (!studioBakeSheet(q.getStr("modelo"), q, img, meta, err)) return fail(err);
+        std::string out = q.getStr("saida", joinPath(work, "spritesheet.png"));
+        if (!writePng(out, img.w, img.h, img.rgba.data())) return fail("não gravou " + out);
+        meta["imagem"] = out;
+        return meta.dump();
+    }
+    if (acao == "autorig") {
+        std::vector<uint8_t> glb;
+        Json rep;
+        if (!studioAutoRig(q.getStr("modelo"), q, glb, rep, err)) return fail(err);
+        std::string out = q.getStr("saida", joinPath(work, "animado.glb"));
+        FILE* f = std::fopen(out.c_str(), "wb");
+        if (!f) return fail("não gravou " + out);
+        std::fwrite(glb.data(), 1, glb.size(), f);
+        std::fclose(f);
+        clearModelCache();
+        rep["modelo"] = out;
+        return rep.dump();
+    }
+    if (acao == "exportar") {   // formato: glb (cópia), gltf (arquivo único), obj (+mtl+png), png (spritesheet)
+        std::string fmt = q.getStr("formato", "glb"), src = q.getStr("modelo"), dest = q.getStr("destino", work);
+        std::string name = q.getStr("nome", "modelo");
+        makeDirs(dest);
+        if (fmt == "obj") {
+            Json rep;
+            if (!studioExportObj(src, dest, name, rep, err)) return fail(err);
+            rep["pasta"] = dest;
+            return rep.dump();
+        }
+        std::vector<uint8_t> glb;
+        {
+            FILE* f = std::fopen(src.c_str(), "rb");
+            if (!f) return fail("não abri " + src);
+            int c;
+            while ((c = std::fgetc(f)) != EOF) glb.push_back((uint8_t)c);
+            std::fclose(f);
+        }
+        std::string out;
+        if (fmt == "gltf") {
+            std::string txt;
+            if (!studioGlbToGltf(glb, txt, err)) return fail(err);
+            out = joinPath(dest, name + ".gltf");
+            if (!writeTextFile(out, txt)) return fail("não gravou " + out);
+        } else if (fmt == "png") {
+            Image img;
+            Json meta;
+            if (!studioBakeSheet(src, q, img, meta, err)) return fail(err);
+            out = joinPath(dest, name + ".png");
+            if (!writePng(out, img.w, img.h, img.rgba.data())) return fail("não gravou " + out);
+            writeTextFile(joinPath(dest, name + ".json"), meta.dump(1));
+            r["spritesheet"] = meta;
+        } else {
+            out = joinPath(dest, name + ".glb");
+            FILE* f = std::fopen(out.c_str(), "wb");
+            if (!f) return fail("não gravou " + out);
+            std::fwrite(glb.data(), 1, glb.size(), f);
+            std::fclose(f);
+        }
+        r["arquivo"] = out;
+        return r.dump();
+    }
+    Lock l(m_);
+    if (acao == "historico") { r["versoes"] = studioHistory(editor_.dir()); return r.dump(); }
+    if (acao == "importar") {
+        if (editor_.dir().empty()) return fail("abra um projeto antes");
+        Json p = editor_.project();
+        Json res;
+        if (!studioImport(p, editor_.dir(), q, res, err)) return fail(err);
+        if (!editor_.setProjectJson(p.dump(), err)) return fail(err);   // entra no desfazer
+        editor_.save(err);
+        return res.dump();
+    }
+    return fail("ação desconhecida: " + acao);
+}
 
 std::string EngineApi::blueprintCatalog() {
     Json r = Json::object();

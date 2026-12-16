@@ -36,6 +36,11 @@ public:
     std::string blueprintCheck(const std::string& bpJson, const std::string& allJson);
     std::string blueprintExamples();
     std::string blueprintRepair(const std::string& bpJson);   // {blueprint, fixes}
+    // Estúdio de Criação (personagens, criaturas, armas, cenário em 3D/2D). Pedido JSON {"acao": ...}:
+    // catalogo, plano, normalizar, variar, gerar (modelo + prévia em pasta temporária), previa, spritesheet,
+    // importar (no projeto aberto, com desfazer), autorig, exportar (glb|gltf|obj|png), historico, perfil,
+    // provedores, estimar, orcamento, gastar, cores. Resposta JSON ({"erro": "..."} quando falha).
+    std::string studio(const std::string& json);
     std::string command(const std::string& json);
     void touch(int action, int id, float x, float y);
 

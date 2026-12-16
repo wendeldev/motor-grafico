@@ -27,6 +27,7 @@
 #include "render/Scene3D.h"
 #include "render/SceneRenderer.h"
 #include "render/SoftRenderer.h"
+#include "studio/AssetStudio.h"
 
 using namespace mg;
 
@@ -6673,6 +6674,349 @@ static void testWeapons() {
 
 // Carregamento em segundo plano: a fase lista o que usa, a thread decodifica, o jogo pega pronto; o mesmo modelo
 // pedido pelas duas threads é lido uma vez; sem thread (Web) o trabalho é feito aos poucos com limite de tempo.
+
+// ---------------------------------------------------------------- Estúdio de Criação (assets 2D e 3D)
+static bool fileExists(const std::string& path) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (f) std::fclose(f);
+    return f != nullptr;
+}
+static bool writeBin(const std::string& path, const std::vector<uint8_t>& d) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) return false;
+    std::fwrite(d.data(), 1, d.size(), f);
+    std::fclose(f);
+    return true;
+}
+static bool readBin(const std::string& path, std::vector<uint8_t>& d) {
+    FILE* f = std::fopen(path.c_str(), "rb");
+    if (!f) return false;
+    int c;
+    d.clear();
+    while ((c = std::fgetc(f)) != EOF) d.push_back((uint8_t)c);
+    std::fclose(f);
+    return true;
+}
+static float poseDiff(const Model3D& m, int anim, float t) {
+    std::vector<ModelPart> a, b;
+    m.pose(-1, 0, true, a);
+    m.pose(anim, t, true, b);
+    float d = 0;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+        for (size_t k = 0; k < a[i].verts.size() && k < b[i].verts.size(); ++k) d = std::max(d, (a[i].verts[k].pos - b[i].verts[k].pos).length());
+    return d;
+}
+
+static void testAssetStudio() {
+    std::string out = g_out + "/estudio";
+    makeDirs(out);
+    // 1. pedido em português -> ficha
+    Json k = studioPlan("Cavaleiro de armadura dourada com espada e escudo, sem capacete, inimigo");
+    CHECK(k.getStr("tipo") == "cavaleiro" && k.getStr("familia") == "humanoide");
+    CHECK(k.get("cores").getStr("principal") == "#d4a017");
+    CHECK(k.getStr("material") == "metal" && k.getStr("papel") == "inimigo");
+    bool esp = false, esc = false, cap = false;
+    for (auto& a : k.get("acessorios").items()) { esp |= a.str("") == "espada"; esc |= a.str("") == "escudo"; cap |= a.str("") == "capacete"; }
+    CHECK(esp && esc && !cap);   // "sem capacete" tira o capacete que o cavaleiro teria
+    CHECK(k.getStr("nome") == "Cavaleiro dourado");
+    CHECK(studioPlan("espada dourada").getStr("nome") == "Espada dourada");
+    CHECK(studioPlan("lobo gigante").get("proporcoes").getNum("altura") > 1.3);
+    CHECK(studioPlan("slime pixel art", "2d").getStr("estilo") == "pixel");
+    CHECK(studioPlan("dragão de fogo").getStr("elemento") == "fogo");
+    CHECK(studioPlan("gato listrado").getStr("padrao") == "listras");
+    CHECK(studioPlan("xyz qualquer coisa").has("aviso"));
+    CHECK(studioPlan("mago").getInt("semente") == studioPlan("mago").getInt("semente"));   // mesmo pedido, mesmo resultado
+    Json bad = Json::parse(R"({"tipo":"naoexiste","cores":{"principal":"azul"},"proporcoes":{"altura":99},"acessorios":["asas","foguete","asas"]})");
+    Json nb = studioNormalize(bad);
+    CHECK(nb.getStr("tipo") == "humano" && nb.get("cores").getStr("principal").size() == 7);
+    CHECK(nb.get("proporcoes").getNum("altura") == 2.5 && nb.get("acessorios").size() == 1);
+    Json v2 = studioVariant(k);
+    CHECK(v2.getInt("versao") == 2 && v2.getInt("semente") != k.getInt("semente"));
+    // 2. todos os tipos geram um .glb válido; os com esqueleto têm as animações da biblioteca
+    int built = 0, rigged = 0;
+    Json studioCat = studioCatalog();
+    for (auto& t : studioCat.get("tipos").items()) {
+        Json sp = studioPlan(t.getStr("nome"));
+        sp["tipo"] = t.getStr("id");
+        std::vector<uint8_t> glb;
+        Json rep;
+        std::string err;
+        if (!studioBuild(sp, glb, rep, err)) { std::printf("    falhou %s: %s\n", t.getStr("id").c_str(), err.c_str()); CHECK(false); continue; }
+        std::string path = out + "/" + t.getStr("id") + ".glb";
+        CHECK(writeBin(path, glb));
+        auto m = loadModel(path);
+        CHECK(m->ok());
+        CHECK(m->triangles() == (size_t)rep.getInt("triangulos") && m->triangles() > 20);
+        CHECK(m->triangles() < 6000);   // orçamento da qualidade normal
+        ++built;
+        std::string fam = t.getStr("familia");
+        if (fam == "humanoide" || fam == "quadrupede" || fam == "aranha" || fam == "gosma" || fam == "voador") {
+            CHECK(m->skins.size() == 1);
+            for (const char* st : {"idle", "walk", "jump", "attack", "hurt"}) CHECK(m->animationForState(st, "") >= 0);
+            CHECK(m->findAnimation("Die") >= 0 && m->findAnimation("Defend") >= 0 && m->findAnimation("Run") >= 0);
+            CHECK(poseDiff(*m, m->findAnimation("Walk"), 0.2f) > 0.01f);
+            CHECK(poseDiff(*m, m->findAnimation("Attack"), 0.25f) > 0.01f);
+            ++rigged;
+        }
+        if (fam == "humanoide") CHECK(m->findAnimation("Climb") >= 0);
+    }
+    std::printf("    %d tipos gerados, %d com esqueleto e animações\n", built, rigged);
+    CHECK(built >= 50 && rigged >= 25);
+    // modelo do cavaleiro: arquivos e reexportação
+    std::vector<uint8_t> glb;
+    Json rep;
+    std::string err;
+    CHECK(studioBuild(k, glb, rep, err));
+    std::string kp = out + "/cavaleiro_dourado.glb";
+    writeBin(kp, glb);
+    CHECK(rep.get("esqueleto").size() == 12 && rep.get("animacoes").size() == 10);
+    std::string gltf;
+    CHECK(studioGlbToGltf(glb, gltf, err));
+    CHECK(writeTextFile(out + "/cavaleiro.gltf", gltf));
+    auto mk = loadModel(kp);
+    auto mg2 = loadModel(out + "/cavaleiro.gltf");
+    CHECK(mg2->ok() && mg2->triangles() == mk->triangles() && mg2->animations.size() == mk->animations.size());
+    Json orep;
+    CHECK(studioExportObj(kp, out + "/obj", "Cavaleiro", orep, err));
+    auto mo = loadModel(out + "/obj/cavaleiro.obj");
+    CHECK(mo->ok() && mo->triangles() == mk->triangles());
+    // textura de padrão (listras) embutida
+    Json cat = studioPlan("gato listrado");
+    CHECK(studioBuild(cat, glb, rep, err));
+    writeBin(out + "/gato_listrado.glb", glb);
+    auto mc = loadModel(out + "/gato_listrado.glb");
+    bool tex = false;
+    for (auto& pt : mc->parts) if (!pt.texture.empty()) { Image ti; tex |= loadImage(pt.texture, ti) && ti.w == 64; }
+    CHECK(tex);
+    // 3. spritesheet: quadros do mesmo tamanho, fundo transparente, pés alinhados
+    Image sheet;
+    Json meta;
+    Json bo = Json::object();
+    bo["quadro"] = 64; bo["quadros"] = 6; bo["estilo"] = "cartoon";
+    CHECK(studioBakeSheet(kp, bo, sheet, meta, err));
+    int fw = meta.getInt("frameW"), fh = meta.getInt("frameH"), cols = meta.getInt("colunas");
+    CHECK(fh == 64 && fw >= 64 && sheet.w == cols * fw && sheet.h == meta.getInt("linhas") * fh);
+    CHECK(meta.get("animacoes").size() == 10);
+    writePng(out + "/cavaleiro_sheet.png", sheet.w, sheet.h, sheet.rgba.data());
+    auto alpha = [&](int x, int y) { return sheet.rgba[((size_t)y * sheet.w + x) * 4 + 3]; };
+    int baseRow = -1, transparentCorners = 0, frames = 0;
+    bool aligned = true;
+    for (auto& a : meta.get("animacoes").items()) {
+        if (a.getStr("nome") != "Idle" && a.getStr("nome") != "Walk" && a.getStr("nome") != "Defend") continue;
+        for (auto& fr : a.get("quadros").items()) {
+            int idx = fr.integer(), cx0 = (idx % cols) * fw, cy0 = (idx / cols) * fh;
+            ++frames;
+            if (alpha(cx0, cy0) == 0 && alpha(cx0 + fw - 1, cy0) == 0) ++transparentCorners;
+            int low = -1;
+            for (int y = fh - 1; y >= 0 && low < 0; --y)
+                for (int x = 0; x < fw; ++x) if (alpha(cx0 + x, cy0 + y) > 128) { low = y; break; }
+            if (a.getStr("nome") == "Idle") { if (baseRow < 0) baseRow = low; else if (std::abs(low - baseRow) > 1) aligned = false; }
+        }
+    }
+    CHECK(frames == 18 && transparentCorners == frames);
+    CHECK(aligned && baseRow >= fh - 6);   // pés no mesmo lugar em todos os quadros, perto da base
+    bo["direcoes"] = 4; bo["animacoes"] = Json::parse(R"(["Idle","Walk"])");
+    CHECK(studioBakeSheet(kp, bo, sheet, meta, err));
+    CHECK(meta.get("animacoes").size() == 8 && meta.getInt("linhas") == 8);
+    bo["estilo"] = "pixel"; bo["direcoes"] = 1; bo["quadro"] = 96;
+    CHECK(studioBakeSheet(kp, bo, sheet, meta, err));
+    std::set<int> alphas;
+    for (size_t i = 3; i < sheet.rgba.size(); i += 4) alphas.insert(sheet.rgba[i]);
+    CHECK(alphas.size() == 2);   // pixel art: sem meio-transparente
+    // 4. auto-rig: modelo parado vira personagem animado (materiais e textura preservados)
+    std::string demo = prepareDemoDir("estudio_rig");
+    Json rr;
+    CHECK(studioAutoRig(demo + "/models/boneco.glb", Json::parse(R"({"esqueleto":"humanoide"})"), glb, rr, err));
+    writeBin(out + "/boneco_rig.glb", glb);
+    auto mr = loadModel(out + "/boneco_rig.glb");
+    CHECK(mr->ok() && mr->skins.size() == 1 && mr->animations.size() == 10);
+    CHECK(poseDiff(*mr, mr->findAnimation("Walk"), 0.25f) > 0.05f);
+    CHECK(studioAutoRig(demo + "/models/bau.glb", Json::parse(R"({"esqueleto":"auto"})"), glb, rr, err));
+    CHECK(rr.getStr("esqueleto") == "simples");
+    writeBin(out + "/bau_rig.glb", glb);
+    auto mb = loadModel(out + "/bau_rig.glb");
+    bool btex = false;
+    for (auto& pt : mb->parts) btex |= !pt.texture.empty();
+    CHECK(mb->ok() && btex && mb->findAnimation("Idle") >= 0);
+    CHECK(studioAutoRig(demo + "/models/pedra.obj", Json::object(), glb, rr, err));
+    // 5. importar no projeto: 3D (modelo + sprite) e 2D (spritesheet), e jogar
+    std::string dir = prepareDemoDir("estudio_proj");
+    CHECK(createDemoProject(dir, err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    Json req = Json::object();
+    req["ficha"] = studioPlan("orc verde com machado"); req["modo"] = "3d";
+    Json res;
+    CHECK(studioImport(p, dir, req, res, err));
+    Json t3c = *findById(p.get("objectTypes"), res.getStr("tipo"));
+    const Json* t3 = &t3c;
+    CHECK(t3 && !t3->getStr("model").empty() && t3->get("modelAnims").getStr("walk") == "Walk");
+    CHECK(t3->get("anims").getStr("attack").size() > 0 && t3->get("behaviors").size() > 0);
+    Json req2 = Json::object();
+    req2["ficha"] = studioPlan("slime azul", "2d"); req2["papel"] = "inimigo";
+    Json res2;
+    CHECK(studioImport(p, dir, req2, res2, err));
+    Json t2c = *findById(p.get("objectTypes"), res2.getStr("tipo"));
+    const Json* t2 = &t2c;
+    CHECK(t2 && t2->getStr("model").empty() && t2->get("anims").getStr("walk").size() > 0);
+    CHECK(studioHistory(dir).size() == 2);
+    CHECK(studioImport(p, dir, req2, res2, err) && res2.getInt("versao") == 2);   // nova versão no histórico
+    CHECK(studioHistory(dir).size() == 3);
+    for (auto& f : res.get("arquivos").items()) CHECK(fileExists(dir + "/" + f.str("")));
+    // põe os dois numa fase 3D e numa 2D e joga
+    std::string s3d, s2d;
+    for (auto& sc : p["scenes"].items()) {
+        if (s3d.empty() && sc.getStr("projection") == "3d") s3d = sc.getStr("id");
+        std::string pj = sc.getStr("projection");
+        if (s2d.empty() && pj != "3d" && pj != "iso") s2d = sc.getStr("id");
+    }
+    for (auto& sc : p["scenes"].items()) {
+        if (sc.getStr("id") != s3d && sc.getStr("id") != s2d) continue;
+        std::string layer;
+        for (auto& l : sc["layers"].items()) if (l.getStr("kind") == "objects") { layer = l.getStr("id"); break; }
+        for (const Json* t : {t3, t2}) {
+            Json in = Json::object();
+            int uid = sc.getInt("nextUid", 1);
+            sc["nextUid"] = uid + 1;
+            in["uid"] = uid; in["type"] = t->getStr("id"); in["layer"] = layer; in["x"] = 200.0; in["y"] = 200.0;
+            in["z"] = 0.0; in["flip"] = false; in["vars"] = Json::object();
+            sc["instances"].push(in);
+        }
+    }
+    CHECK(saveProject(dir, p, err));
+    CHECK(!s3d.empty() && !s2d.empty());
+    for (const std::string& sid : {s3d, s2d}) {
+        World w;
+        CHECK(w.init(p, dir, true, err));
+        CHECK(w.loadScene(sid, err));
+        CHECK(countType(w, "Orc verde") == 1 && countType(w, "Slime azul") == 1);
+        Instance* orc = firstOf(w, "Orc verde");
+        Instance* sl = firstOf(w, "Slime azul");
+        CHECK(orc && sl);
+        if (!orc || !sl) continue;
+        CHECK(!w.types[(size_t)orc->type].modelPath.empty());
+        CHECK(w.types[(size_t)sl->type].anims[(int)AnimState::Walk] >= 0);
+        stepN(w, 60);
+        CHECK(countType(w, "Orc verde") == 1);
+    }
+    // 6. custo e limites: local grátis; nuvem só com confirmação e dentro dos limites
+    Json provs = studioProviders();
+    CHECK(provs.size() >= 2);
+    Json loc = provs[0], cloud = provs[1];
+    CHECK(!loc.getBool("nuvem") && studioEstimate(loc, "texto3d").getNum("creditos") == 0);
+    Json est = studioEstimate(cloud, "texto3d");
+    CHECK(est.getBool("nuvem") && est.getNum("creditos") > 0 && est.getStr("texto").find("nuvem") != std::string::npos);
+    CHECK(cloud.getStr("cabecalhoChave") == "Authorization" && !cloud.has("chave"));   // nenhuma chave no app
+    Json led = Json::parse(R"({"limiteMes":100,"limiteGeracao":40})");
+    CHECK(studioCheckBudget(led, 0, "2026-12", false).getBool("permitido"));
+    Json b1 = studioCheckBudget(led, 30, "2026-12", false);
+    CHECK(!b1.getBool("permitido") && b1.getBool("precisaConfirmar"));
+    CHECK(studioCheckBudget(led, 30, "2026-12", true).getBool("permitido"));
+    CHECK(!studioCheckBudget(led, 50, "2026-12", true).getBool("permitido"));   // acima do limite por geração
+    studioRecordSpend(led, 30, "texto3d", "2026-12");
+    studioRecordSpend(led, 30, "texto3d", "2026-12");
+    studioRecordSpend(led, 30, "texto3d", "2026-12");
+    CHECK(led.getNum("gastoMes") == 90);
+    CHECK(!studioCheckBudget(led, 30, "2026-12", true).getBool("permitido"));   // passaria do limite do mês
+    CHECK(studioCheckBudget(led, 30, "2027-01", true).getBool("permitido"));    // mês novo
+    led["bloqueado"] = true;
+    CHECK(!studioCheckBudget(led, 1, "2027-01", true).getBool("permitido"));
+    // 7. aparelho e referência
+    CHECK(studioDeviceProfile(3000).getInt("qualidade") == 1 && studioDeviceProfile(6000).getInt("qualidade") == 2);
+    Image ref;
+    ref.w = 40; ref.h = 40;
+    ref.rgba.assign(40 * 40 * 4, 255);
+    for (int y = 0; y < 40; ++y)
+        for (int x = 0; x < 40; ++x) {
+            uint8_t* px = &ref.rgba[((size_t)y * 40 + x) * 4];
+            if (x < 4 && y < 4) continue;   // canto branco = fundo
+            bool red = x < 26;
+            px[0] = red ? 200 : 30; px[1] = red ? 30 : 60; px[2] = red ? 30 : 200;
+        }
+    Json rc = studioReferenceColors(ref, 2);
+    CHECK(rc.size() == 2 && rc[0].str("") == "#c81e1e" && rc[1].str("") == "#1e3cc8");
+    // 8. pela fachada do app (mesmo caminho do Android)
+    EngineApi& api = EngineApi::get();
+    Json pl = Json::parse(api.studio(R"({"acao":"plano","texto":"aranha roxa"})"));
+    CHECK(pl.getStr("tipo") == "aranha");
+    Json gq = Json::object();
+    gq["acao"] = "gerar"; gq["ficha"] = pl; gq["pasta"] = out + "/api";
+    Json gr = Json::parse(api.studio(gq.dump()));
+    CHECK(!gr.has("erro") && fileExists(gr.getStr("modelo")) && fileExists(gr.getStr("imagem")));
+    CHECK(api.openProject(dir).empty());
+    Json iq = Json::object();
+    iq["acao"] = "importar"; iq["ficha"] = studioPlan("morcego"); iq["modo"] = "2d";
+    Json ir = Json::parse(api.studio(iq.dump()));
+    CHECK(!ir.has("erro") && findById(api.editor().project().get("objectTypes"), ir.getStr("tipo")));
+    CHECK(Json::parse(api.studio(R"({"acao":"xyz"})")).has("erro"));
+    // 9. o fluxo da tela ✨ Estúdio de Criação (StudioDialog.java), chamada por chamada
+    {
+        std::string w = out + "/tela";
+        auto call = [&](Json q) { q["pasta"] = w; return Json::parse(api.studio(q.dump())); };
+        Json perfil = Json::parse(api.studio(R"({"acao":"perfil","memoriaMB":3000})"));
+        CHECK(perfil.getInt("qualidade") == 1 && !perfil.getStr("texto").empty());
+        Json q = Json::object(); q["acao"] = "plano"; q["texto"] = "cavaleiro azul com escudo"; q["modo"] = "3d";
+        Json spec = call(q);
+        q = Json::object(); q["acao"] = "gerar"; q["ficha"] = spec; q["arquivo"] = "previa_1"; q["giro"] = 30;
+        q["largura"] = 384; q["altura"] = 384;
+        Json g = call(q);
+        CHECK(!g.has("erro") && g.get("relatorio").get("animacoes").size() >= 9);
+        std::string model = g.getStr("modelo");
+        q = Json::object(); q["acao"] = "previa"; q["modelo"] = model; q["giro"] = 120; q["largura"] = 384;
+        q["altura"] = 384; q["saida"] = w + "/giro.png";
+        Json pv = call(q);
+        Image im;
+        CHECK(!pv.has("erro") && loadImage(pv.getStr("imagem"), im) && im.w == 384);
+        q = Json::object(); q["acao"] = "spritesheet"; q["modelo"] = model; q["quadros"] = 10; q["altura"] = 256;
+        q["quadro"] = 256; Json al = Json::array(); al.push("Walk"); q["animacoes"] = al; q["saida"] = w + "/anim.png";
+        Json sh = call(q);
+        CHECK(!sh.has("erro") && sh.get("animacoes").size() == 1 && sh.get("animacoes")[0].get("quadros").size() == 10);
+        CHECK(sh.get("animacoes")[0].getBool("repete") && sh.getInt("colunas") > 0 && fileExists(sh.getStr("imagem")));
+        q = Json::object(); q["acao"] = "variar"; q["ficha"] = spec;
+        Json v2 = call(q);
+        CHECK(v2.getInt("versao") == spec.getInt("versao", 1) + 1);
+        q = Json::object(); q["acao"] = "autorig"; q["modelo"] = joinPath(dir, "models/boneco.glb"); q["esqueleto"] = "auto";
+        q["saida"] = w + "/animado_2.glb";
+        Json ar = call(q);
+        CHECK(!ar.has("erro") && ar.get("ossos").size() > 0 && ar.get("animacoes").size() > 0 && ar.get("avisos").isArray());
+        for (const char* fmt : {"glb", "gltf", "png"}) {
+            q = Json::object(); q["acao"] = "exportar"; q["formato"] = fmt; q["modelo"] = model; q["nome"] = "Cavaleiro";
+            q["destino"] = w + "/export"; q["quadro"] = 128;
+            Json ex = call(q);
+            CHECK(!ex.has("erro") && fileExists(ex.getStr("arquivo")));
+        }
+        q = Json::object(); q["acao"] = "exportar"; q["formato"] = "obj"; q["modelo"] = model; q["nome"] = "Cavaleiro";
+        q["destino"] = w + "/obj";
+        Json eo = call(q);
+        CHECK(!eo.has("erro") && eo.get("arquivos").size() >= 2 && !eo.getStr("aviso").empty());
+        q = Json::object(); q["acao"] = "importar"; q["modelo"] = ar.getStr("modelo"); q["papel"] = "inimigo";
+        q["modo"] = "3d"; q["nome"] = "Boneco animado";
+        Json im2 = call(q);
+        if (im2.has("erro")) std::printf("    importar modelo: %s\n", im2.getStr("erro").c_str());
+        CHECK(!im2.has("erro") && im2.getInt("versao") >= 1);
+        Json hist = call(Json::parse(R"({"acao":"historico"})"));
+        CHECK(hist.get("versoes").size() >= 2);
+        // nuvem: custo antes, bloqueada por padrão, confirmação obrigatória, registro do gasto
+        Json prov = Json::parse(api.studio(R"({"acao":"provedores"})")).get("provedores")[1];
+        q = Json::object(); q["acao"] = "estimar"; q["provedor"] = prov; q["operacao"] = "texto3d";
+        Json est = call(q);
+        CHECK(est.getNum("creditos") > 0 && est.getStr("texto").find("nuvem") != std::string::npos);
+        Json led = Json::parse(R"({"limiteMes":100,"limiteGeracao":40,"bloqueado":true})");
+        q = Json::object(); q["acao"] = "orcamento"; q["registro"] = led; q["custo"] = est.getNum("creditos");
+        q["mes"] = "2026-12"; q["confirmado"] = false;
+        CHECK(!call(q).getBool("permitido"));
+        led["bloqueado"] = false; q["registro"] = led;
+        Json c1 = call(q);
+        CHECK(!c1.getBool("permitido") && c1.getBool("precisaConfirmar"));
+        q["confirmado"] = true;
+        CHECK(call(q).getBool("permitido"));
+        q = Json::object(); q["acao"] = "gastar"; q["registro"] = led; q["custo"] = est.getNum("creditos");
+        q["oque"] = "texto3d: dragão"; q["mes"] = "2026-12";
+        Json l2 = call(q);
+        CHECK(l2.getNum("gastoMes") == est.getNum("creditos") && l2.get("historico").size() == 1);
+    }
+}
+
 static void testAssetLoader() {
     std::string dir = prepareDemoDir("asset_loader"), err;
     CHECK(createDemoProject(dir, err));
@@ -7091,6 +7435,7 @@ int main(int argc, char** argv) {
         {"Correr segurando um botão (FPS e visto de cima)", testSprint},
         {"Armas do FPS: munição, recarga e troca", testWeapons},
         {"Carregamento em segundo plano (imagens e modelos)", testAssetLoader},
+        {"Estúdio de Criação: personagens e objetos 3D/2D, esqueleto, animações, sprites e custos", testAssetStudio},
         {"Assistente: frase vira jogo pronto (2D, 2,5D, 3D, FPS)", testAssistant},
         {"Blueprint: blocos ligados (eventos, fluxo, dados, funções, exemplos, erros)", testBlueprint},
         {"Saque estilo Diablo (itens gerados)", testLoot},

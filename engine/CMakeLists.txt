@@ -28,6 +28,8 @@ set(MG_CORE_SOURCES
     src/game/Physics.cpp
     src/render/Image.cpp
     src/render/AssetLoader.cpp
+    src/studio/AssetStudio.cpp
+    src/studio/StudioBake.cpp
     src/render/SceneRenderer.cpp
     src/render/Scene3D.cpp
     src/render/Model3D.cpp

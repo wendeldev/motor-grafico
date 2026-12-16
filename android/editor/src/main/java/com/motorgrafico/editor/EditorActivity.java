@@ -385,6 +385,9 @@ public class EditorActivity extends Activity {
 
     private void artMenu() {
         List<Ui.MenuItem> items = new ArrayList<>();
+        items.add(new Ui.MenuItem("✨", "Estúdio de Criação", "Descreva um personagem, monstro, animal, arma ou objeto: "
+                + "vira modelo 3D com esqueleto e animações ou sprite 2D, pronto no jogo. Grátis, no aparelho.",
+                new Runnable() { @Override public void run() { new StudioDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📚", "Biblioteca grátis", "Personagens, inimigos, itens, blocos, fundos, sons e músicas "
                 + "prontos: um toque e já estão no jogo.", new Runnable() { @Override public void run() { new LibraryDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🖼", "Imagens (sprites)", "Traga desenhos de personagens, blocos e cenários (PNG/JPG) "

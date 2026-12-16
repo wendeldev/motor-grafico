@@ -30,6 +30,8 @@
 #include "render/Image.h"
 #include "render/SceneRenderer.h"
 #include "render/SoftRenderer.h"
+#include "render/Model3D.h"
+#include "studio/AssetStudio.h"
 #ifdef MG_MCP_GL
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -933,6 +935,118 @@ Json toolImportarModelo(const Json& a) {
     return r;
 }
 
+
+// Estúdio de Criação: pedido em texto -> ficha -> modelo 3D com esqueleto e animações -> spritesheet -> projeto.
+std::string readAll(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+}
+
+Json toolEstudio(const Json& a, Json& content) {
+    const std::string acao = a.getStr("acao", "plano");
+    std::string err;
+    if (acao == "catalogo") return studioCatalog();
+    if (acao == "provedores") { Json r = Json::object(); r["provedores"] = studioProviders(); return r; }
+    if (acao == "plano") return studioPlan(a.getStr("texto"), a.getStr("modo", "3d"), a.getStr("estilo"), a.getInt("semente", -1));
+    std::string proj = a.getStr("projeto");
+    Editor* ed = proj.empty() ? nullptr : &openProj(proj);
+    std::string work = ed ? ed->dir() + "/studio/.tmp" : (fs::temp_directory_path() / "mg_estudio").string();
+    makeDirs(work);
+    auto spec = [&]() {
+        if (a.get("ficha").isObject()) return studioNormalize(a.get("ficha"));
+        if (a.getStr("texto").empty()) fail("informe texto (pedido) ou ficha");
+        return studioPlan(a.getStr("texto"), a.getStr("modo", "3d"), a.getStr("estilo"), a.getInt("semente", -1));
+    };
+    auto modelPath = [&]() {
+        std::string m = a.getStr("modelo");
+        if (m.empty()) fail("informe modelo (caminho do .glb no projeto)");
+        if (m[0] != '/' && ed) m = ed->dir() + "/" + m;
+        if (!fs::exists(m)) fail("modelo não encontrado: " + a.getStr("modelo"));
+        return m;
+    };
+    if (acao == "gerar") {
+        Json sp = spec();
+        if (a.has("variar") && a.getBool("variar")) sp = studioVariant(sp);
+        std::vector<uint8_t> glb;
+        Json rep;
+        if (!studioBuild(sp, glb, rep, err)) fail(err);
+        static int serial = 0;
+        std::string base = work + "/previa_" + std::to_string(++serial);
+        writeTextFile(base + ".glb", std::string(glb.begin(), glb.end()));
+        Image img;
+        Json po = Json::object();
+        po["largura"] = 384; po["altura"] = 384; po["estilo"] = sp.getStr("estilo"); po["giro"] = a.getNum("giro", 30);
+        if (!a.getStr("animacao").empty()) { po["animacao"] = a.getStr("animacao"); po["tempo"] = a.getNum("tempo", 0.25); }
+        if (studioRenderFrame(base + ".glb", po, img, err) && writePng(base + ".png", img.w, img.h, img.rgba.data()))
+            content.push(imageContent(readAll(base + ".png")));
+        Json r = Json::object();
+        r["ficha"] = sp;
+        r["relatorio"] = rep;
+        r["modelo"] = base + ".glb";
+        return r;
+    }
+    if (acao == "spritesheet") {
+        Image img;
+        Json meta;
+        if (!studioBakeSheet(modelPath(), a, img, meta, err)) fail(err);
+        std::string out = work + "/spritesheet.png";
+        writePng(out, img.w, img.h, img.rgba.data());
+        content.push(imageContent(readAll(out)));
+        meta["imagem"] = out;
+        return meta;
+    }
+    if (acao == "autorig") {
+        std::vector<uint8_t> glb;
+        Json rep;
+        if (!studioAutoRig(modelPath(), a, glb, rep, err)) fail(err);
+        std::string out = work + "/" + a.getStr("saida", "animado") + ".glb";
+        writeTextFile(out, std::string(glb.begin(), glb.end()));
+        clearModelCache();
+        rep["modelo"] = out;
+        Image img;
+        Json po = Json::object();
+        po["largura"] = 384; po["altura"] = 384; po["animacao"] = a.getStr("animacao", "Walk"); po["tempo"] = 0.25;
+        if (studioRenderFrame(out, po, img, err) && writePng(work + "/autorig.png", img.w, img.h, img.rgba.data()))
+            content.push(imageContent(readAll(work + "/autorig.png")));
+        return rep;
+    }
+    if (acao == "exportar") {
+        std::string fmt = a.getStr("formato", "gltf"), src = modelPath(), name = a.getStr("nome", "modelo");
+        std::string dest = ed ? ed->dir() + "/exportado" : work;
+        makeDirs(dest);
+        Json r = Json::object();
+        if (fmt == "obj") { if (!studioExportObj(src, dest, name, r, err)) fail(err); r["pasta"] = dest; return r; }
+        std::string data = readAll(src);
+        std::vector<uint8_t> glb(data.begin(), data.end());
+        if (fmt == "gltf") {
+            std::string txt;
+            if (!studioGlbToGltf(glb, txt, err)) fail(err);
+            writeTextFile(dest + "/" + name + ".gltf", txt);
+            r["arquivo"] = dest + "/" + name + ".gltf";
+        } else {
+            writeTextFile(dest + "/" + name + ".glb", data);
+            r["arquivo"] = dest + "/" + name + ".glb";
+        }
+        return r;
+    }
+    if (!ed) fail("informe projeto");
+    if (acao == "historico") { Json r = Json::object(); r["versoes"] = studioHistory(ed->dir()); return r; }
+    if (acao == "importar") {
+        Json req = a;
+        if (!req.get("ficha").isObject() && req.getStr("modelo").empty()) req["ficha"] = spec();
+        Json p = ed->project();
+        Json res;
+        if (!studioImport(p, ed->dir(), req, res, err)) fail(err);
+        applyProject(*ed, p);
+        std::string sheetImg = ed->dir() + "/" + res.get("arquivos")[res.get("arquivos").size() - 1].str("");
+        if (fs::exists(sheetImg)) content.push(imageContent(readAll(sheetImg)));
+        return res;
+    }
+    fail("acao desconhecida: " + acao + " (plano, gerar, importar, autorig, spritesheet, exportar, historico, catalogo, provedores)");
+}
+
 Json toolCriarTipo(const Json& a) {
     Editor& ed = openProj(a.getStr("projeto"));
     Json p = ed.project();
@@ -1585,6 +1699,22 @@ std::vector<ToolDef> toolDefs() {
           {"id", schemaProp("string", "")}, {"exemplo", schemaProp("string", "")},
           {"blueprint", schemaProp("object", "")}},
          {"acao"}},
+        {"estudio",
+         "Estúdio de Criação (personagens, criaturas, monstros, NPCs, animais, armas, armaduras, árvores, casas, objetos) "
+         "em 3D e 2D, gerado no próprio motor (procedural, sem rede e sem custo). acao: plano (texto -> ficha editável: tipo, "
+         "cores, proporções, acessórios, material, padrão, estilo lowpoly|cartoon|realista|pixel), gerar (texto ou ficha -> "
+         ".glb com esqueleto e animações Idle/Walk/Run/Jump/Attack/Defend/Hit/Die/Special/Climb + imagem; variar=true faz "
+         "nova versão), importar (projeto; texto|ficha|modelo .glb -> models/, spritesheet em images/, tipo com animações "
+         "por estado; modo 3d|2d, papel jogador|inimigo|npc|item|cenario, quadro, direcoes 1|4|8), autorig (modelo estático "
+         "-> esqueleto humanoide|quadrupede|simples + animações), spritesheet (modelo -> PNG; quadro, estilo, quadros, "
+         "direcoes, animacoes), exportar (modelo -> gltf|glb|obj em exportado/), historico, catalogo, provedores.",
+         {{"projeto", proj}, {"acao", schemaProp("string", "")}, {"texto", schemaProp("string", "pedido em português")},
+          {"ficha", schemaProp("object", "")}, {"modo", schemaProp("string", "3d ou 2d")}, {"estilo", schemaProp("string", "")},
+          {"papel", schemaProp("string", "")}, {"nome", schemaProp("string", "")}, {"modelo", schemaProp("string", "")},
+          {"quadro", schemaProp("integer", "")}, {"quadros", schemaProp("integer", "")}, {"direcoes", schemaProp("integer", "")},
+          {"esqueleto", schemaProp("string", "")}, {"formato", schemaProp("string", "")}, {"variar", schemaProp("boolean", "")},
+          {"animacao", schemaProp("string", "")}, {"giro", schemaProp("number", "")}, {"animacoes", strArr}},
+         {"acao"}},
         {"validar", "Confere o projeto: arquivos faltando, referências quebradas e se cada fase carrega e tem herói.",
          {{"projeto", proj}}, {"projeto"}},
         {"testar",
@@ -1667,6 +1797,7 @@ Json callTool(const std::string& name, const Json& args) {
         else if (name == "catalogo") out = toolCatalogo(args);
         else if (name == "validar") out = toolValidar(args);
         else if (name == "blueprint") out = toolBlueprint(args);
+        else if (name == "estudio") out = toolEstudio(args, content);
         else if (name == "testar") out = toolTestar(args, content);
         else if (name == "print") out = toolPrint(args, content);
         else if (name == "desfazer") out = toolDesfazer(args);

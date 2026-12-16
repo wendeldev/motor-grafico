@@ -214,6 +214,7 @@ regra **e** bloco automaticamente.
 | Otimização pelo aparelho (memória, núcleos, GPU, resolução, temperatura) | ✅ |
 | Carregamento assíncrono | ✅ imagens e modelos em segundo plano, barra de carregamento (seção 13) |
 | Exportar APK/AAB/Web, importar modelos, abrir projetos antigos | ✅ |
+| Estúdio de Criação: texto → 3D/2D, edição, esqueleto, animações, auto-rig, spritesheet, exportar, importar, custos | ✅ local e grátis (seção 14) — sem rede neural no aparelho; nuvem opcional não testada com conta real |
 | Testes em celulares diferentes | ❌ sem aparelho nem emulador neste ambiente |
 
 ## 12. Relatório final desta rodada
@@ -279,3 +280,62 @@ para 12/45, Q troca, segurar X esvazia a Rajada. Projeto de exemplo: `projetos/f
 
 **Não testado** (precisa do aparelho): os botões 🔄/🔁 e o HUD de munição no tablet, a barra de carregamento num
 projeto grande de verdade.
+
+## 14. Módulo 16: Estúdio de Criação (assets 2D e 3D)
+
+Gerar o modelo e deixá-lo **pronto para jogar** são etapas separadas no código, e todas são do núcleo C++
+(`engine/src/studio/`), usadas igualmente pelo app (JNI), pelo MCP e pelos testes:
+
+| Etapa | Onde | O que faz |
+|---|---|---|
+| Entender o pedido | `studioPlan` | texto em português → **ficha** JSON: tipo (53), família, papel, cores, elemento, proporções, acessórios, material, padrão, estilo, qualidade, semente. "sem X" tira acessório; tipo desconhecido gera aviso |
+| Modelar | `studioBuild` | malha a partir da ficha (cilindros, esferas deformadas, caixas, lâminas), materiais PBR, textura de padrão gerada (PNG) |
+| Esqueleto | builders | humanoide (12 ossos + cauda/asas), quadrúpede, aranha (8 patas), slime, voador, árvore; pesos por vértice |
+| Animação | `addLibraryAnims` | biblioteca reutilizável por família: Idle, Walk, Run, Jump, Attack, Defend, Hit, Die, Special, Climb |
+| Exportar | `writeGlb`, `studioGlbToGltf`, `studioExportObj` | GLB e glTF (validados no Khronos glTF-Validator: 0 erros, 0 avisos), OBJ+MTL+PNG |
+| Auto-rig | `studioAutoRig` | modelo parado (GLB/glTF/OBJ) → humanoide/quadrúpede/simples, detecção de T-pose, materiais e texturas mantidos |
+| Sprites 2D | `studioBakeSheet` | rasterizador em CPU (z-buffer, 3× supersampling, toon, pixel art, contorno): todas as animações, 1/4/8 direções, mesmo tamanho de quadro, fundo transparente, pés na mesma linha |
+| Pôr no jogo | `studioImport` | modelo em `models/`, spritesheet + animações, tipo com comportamento pelo papel, animações de estado ligadas, versão em `studio/<nome>/vN` |
+| Otimização | `studioDeviceProfile` | ≥4 GB: qualidade alta (até 12 mil triângulos, quadros de 128 px); abaixo: normal (6 mil, 96 px) |
+| Custos | `studioProviders/Estimate/CheckBudget/RecordSpend` | provedores em JSON (trocáveis sem reconstruir o app), custo estimado, limites por geração e por mês, bloqueio padrão, confirmação obrigatória, registro mensal |
+
+**Interface (toque)**: `StudioDialog.java` — pedido, 3D/2D, estilo, referência, prévia girável, animações tocando,
+edição com prévia automática, nova versão, pôr no jogo, exportar, auto-rig de modelo do projeto, versões, nuvem.
+`StudioCloud.java` — chave do usuário em preferências privadas do app (nunca no APK nem no projeto), tarefas da nuvem
+(criar → consultar → baixar) seguindo o JSON do provedor; só roda depois do "sim".
+
+**Economia (prioridade absoluta)**: o caminho local é grátis, offline e não exige conta de nenhum serviço. A nuvem é
+desligada por padrão, mostra o custo antes, respeita os limites e diz claramente que usa internet e a conta do usuário.
+Não prometemos geração ilimitada na nuvem.
+
+**Papéis ("equipe de agentes")** — um único assistente cumpriu os papéis em sequência:
+
+| Papel | Responsabilidade nesta rodada |
+|---|---|
+| Engenheiro de IA | interpretação do pedido (ficha), variações por semente, cores da referência, contrato dos provedores |
+| Modelagem 3D | construtores por família, materiais e texturas de padrão, GLB/glTF/OBJ válidos |
+| Animação e rigging | esqueletos, biblioteca de animações reutilizável, auto-rig |
+| 2D e spritesheets | rasterizador, direções, alinhamento, pixel art |
+| Integração com o motor | EngineApi/JNI, MCP `estudio`, importação como tipo jogável, versões |
+| UI/UX | tela por toque, prévia girável, edição ao vivo, textos claros sobre nuvem e custo |
+| Otimização Android | perfil por memória, limite de triângulos e tamanho de quadro, trabalho fora da thread da tela |
+| Infraestrutura de IA local | gerador local procedural; provedores plugáveis por arquivo JSON |
+
+**Testado** (`engine_tests`, "Estúdio", 584 verificações): todos os 53 tipos geram e carregam; os 28 com esqueleto
+têm os estados do jogo e as animações mexem a pose; glTF e OBJ de ida e volta; textura de padrão; spritesheet
+(tamanho, cantos transparentes, pés alinhados, 4 direções, alfa binário no pixel art); auto-rig em 3 modelos;
+importação 3D e 2D jogando em fase 3D e 2D; histórico; orçamento e confirmação; perfil; cores da referência; e o fluxo
+da tela chamada por chamada pela fachada `EngineApi`. Pelo MCP, o projeto `projetos/estudio-teste` recebeu orc, slime,
+mago e lobo e foi jogado (`testar`/`print`).
+
+**Limitações honestas**:
+- No aparelho não há rede neural: o gerador é procedural (regras + biblioteca de formas). Ele cobre os tipos do
+  catálogo; pedidos fora dele viram o tipo mais próximo (com aviso).
+- Imagem de referência no aparelho dá só as **cores**; forma a partir de foto/vários ângulos só pela nuvem.
+- O provedor Tripo AI foi escrito pela documentação pública e **não foi testado com conta real** (sem chave e sem
+  acesso à rede dele neste ambiente). O arquivo de provedores pode ser corrigido/trocado sem novo APK.
+- FBX não é gerado (formato fechado); use GLB/glTF.
+- Auto-rig junta a hierarquia do modelo numa malha só e não copia mapas normal/metal-rugosidade; modelos deitados ou
+  muito estranhos podem precisar do esqueleto "simples".
+- A tela do Estúdio compila contra o SDK do Android, mas não foi usada num aparelho neste ambiente.
+
