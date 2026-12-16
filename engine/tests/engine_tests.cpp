@@ -13,6 +13,7 @@
 #include "script/Script.h"
 #include "editor/Editor.h"
 #include "game/Assistant.h"
+#include "game/Blueprint.h"
 #include "game/Catalog.h"
 #include "game/Pack.h"
 #include "game/Project.h"
@@ -173,6 +174,7 @@ static void testTemplates() {
 }
 
 // Assistente: a frase vira um plano (estilo, cenário, inimigos, hora...) e o plano vira um jogo que roda e se vence.
+
 static void testAssistant() {
     Json pl = assistantPlan("Quero criar uma fase em uma floresta com zumbis à noite");
     CHECK(pl.getStr("style") == "3d" && pl.getStr("theme") == "floresta" && pl.getStr("time") == "night");
@@ -209,6 +211,13 @@ static void testAssistant() {
         Json p;
         CHECK(loadProject(dir, p, err));
         CHECK(p["scenes"].size() == 1);
+        // A lógica da fase vem como Blueprint (blocos ligados) sem erros nem avisos.
+        CHECK(p["blueprints"].size() == 1);
+        {
+            Json bpErr = validateBlueprints(p);
+            for (auto& e : bpErr.items()) std::printf("    blueprint: %s\n", e.getStr("message").c_str());
+            CHECK(bpErr.size() == 0);
+        }
         for (const Json& e : p["events"].items()) {
             std::string sc = e.getStr("scene");
             CHECK(sc.empty() || indexById(p["scenes"], sc) >= 0);
@@ -6163,6 +6172,273 @@ static void testTwoPlayers() {
 }
 
 // Primeira pessoa: a câmera nos olhos, arrastar gira o olhar, "cima" anda para onde se olha e o tiro vai na mira.
+// Blueprint: blocos ligados rodam no mesmo motor das regras (eventos = gatilhos, ações = ações do catálogo).
+static void testBlueprint() {
+    // Todo gatilho, ação e condição pronta do catálogo tem um bloco; toda categoria usada existe.
+    std::set<std::string> cats;
+    for (auto& c : blueprintCategories().items()) cats.insert(c.getStr("id"));
+    for (auto& d : blueprintNodes().items()) {
+        CHECK(cats.count(d.getStr("category")) == 1);
+        for (auto* l : {"inputs", "outputs"})
+            for (auto& pn : d.get(l).items()) {
+                const std::string t = pn.getStr("type");
+                CHECK(t == "exec" || t == "number" || t == "bool" || t == "text" || t == "object");
+            }
+    }
+    for (auto* grp : {"triggers", "actions", "conditions"})
+        for (auto& e : catalog().get(grp).items()) {
+            if (e.getStr("status") != "pronto") continue;
+            std::string pre = std::string(grp) == "triggers" ? "event:" : std::string(grp) == "actions" ? "action:" : "cond:";
+            CHECK(blueprintNodeDef(pre + e.getStr("type")) != nullptr);
+        }
+
+    auto makeGame = [](TestGame& g, std::string& hero, std::string& coin, std::string& zombie) {
+        hero = g.add("topdownPlayer", "Herói");
+        coin = g.add("decoration", "Moeda");
+        zombie = g.add("decoration", "Zumbi");
+        g.behavior(zombie, blk("health", {{"max", 3}}));
+        for (auto& b : g.type(hero)["behaviors"].items()) b["gravity"] = 0;
+    };
+    {   // Contas, variáveis, se/senão e dados ligados em parâmetros de ação.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        g.place(hero, 100, 100);
+        BlueprintBuilder b("bp1", "Teste");
+        auto st = b.node("event:start");
+        auto mul = b.node("math", Json::parse(R"({"op":"*","a":2,"b":3})"));
+        auto set = b.node("setVar", Json::parse(R"({"scope":"global","name":"x","op":"set"})"));
+        auto get = b.node("getVar", Json::parse(R"({"scope":"global","name":"x"})"));
+        auto cmp = b.node("compare", Json::parse(R"({"op":">","b":5})"));
+        auto br = b.node("branch");
+        auto gold = b.node("action:addItem", Json::parse(R"({"item":"ouro"})"));
+        auto silver = b.node("action:addItem", Json::parse(R"({"item":"prata","amount":1})"));
+        auto rep = b.node("repeat", Json::parse(R"({"count":5})"));
+        auto sum = b.node("setVar", Json::parse(R"({"scope":"global","name":"soma","op":"add"})"));
+        auto msg = b.node("action:message");
+        auto txt = b.node("join", Json::parse(R"({"a":"x = "})"));
+        b.then(st, set).then(set, br).then(br, gold, "true").then(br, silver, "false").then(gold, rep).then(rep, sum, "body")
+         .then(rep, msg, "done");
+        b.link(mul, "result", set, "value").link(get, "value", cmp, "a").link(cmp, "result", br, "cond")
+         .link(get, "value", gold, "amount").link(rep, "index", sum, "value").link(get, "value", txt, "b")
+         .link(txt, "result", msg, "text");
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        CHECK(validateBlueprint(g.p, g.p["blueprints"][0]).size() == 0);
+        World w;
+        g.start(w);
+        stepN(w, 2);
+        CHECK(w.state.globals["x"] == 6);
+        CHECK(w.state.items["ouro"] == 6);
+        CHECK(w.state.items["prata"] == 0);
+        CHECK(w.state.globals["soma"] == 10);   // 0+1+2+3+4
+        CHECK(!w.messages.empty() && w.messages.back().text == "x = 6");
+        bool logged = false;
+        for (auto& l : w.ruleLog) if (l.find("Teste") != std::string::npos) logged = true;
+        CHECK(logged);   // aparece no depurador como as regras
+    }
+    {   // Exemplos prontos: moeda, perseguir, vitória, ataque em área. Sem erros e funcionando.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        int uh = g.place(hero, 100, 100);
+        g.place(coin, 100, 100);
+        int uz1 = g.place(zombie, 300, 100);
+        int uz2 = g.place(zombie, 100, 900);   // longe demais para perseguir
+        g.p["blueprints"] = Json::array();
+        Json ex = blueprintExamples(g.p);
+        CHECK(ex.size() >= 5);
+        for (auto& e : ex.items()) {
+            Json vs = validateBlueprint(g.p, e.get("blueprint"));
+            for (auto& v : vs.items())
+                if (v.getStr("level") == "erro") { std::printf("  exemplo %s: %s\n", e.getStr("id").c_str(), v.getStr("message").c_str()); CHECK(false); }
+            g.p["blueprints"].push(e.get("blueprint"));
+        }
+        World w;
+        g.start(w);
+        auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid && !in.dead) return &in; return nullptr; };
+        stepN(w, 2);
+        CHECK(w.state.globals["pontos"] == 1);        // pegou a moeda
+        CHECK(w.state.globals["tempo"] == 60);        // contagem começou
+        CHECK(!w.messages.empty() && w.messages.back().text == "Pontos: 1");
+        float d0 = byUid(uz1)->x - byUid(uh)->x;
+        float far0 = byUid(uz2)->y;
+        stepN(w, 60);
+        CHECK(byUid(uz1)->x - byUid(uh)->x < d0 - 50);   // 70 px/s durante 1 s
+        CHECK(byUid(uz2)->y == far0);                    // o de longe não vem
+        CHECK(w.state.globals["tempo"] <= 59);
+        // Ataque em área: o zumbi perto leva dano; com 3 golpes some; o de longe não.
+        Instance* z = byUid(uz1);
+        z->x = byUid(uh)->x + 40; z->y = byUid(uh)->y;
+        float hp0 = z->hp;
+        w.setInput(In_Action1, true); w.step(1.f / 60); w.setInput(In_Action1, false);
+        stepN(w, 2);
+        CHECK(byUid(uz1) == nullptr || byUid(uz1)->hp < hp0);
+        CHECK(byUid(uz2)->hp == byUid(uz2)->maxHp);
+        CHECK(!w.ended);
+        // Vitória: sem zumbis, a tela de fim aparece (uma vez).
+        for (auto& in : w.instances) if (in.type == w.typeIndex(zombie)) in.dead = true;
+        stepN(w, 3);
+        CHECK(w.ended && w.endedText == "Você venceu!");
+    }
+    {   // Esperar, funções, só uma vez, alvo ligado, condição como dado e laço sem fim.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        g.place(hero, 100, 100);
+        int uz = g.place(zombie, 200, 100);
+        BlueprintBuilder b("bp2", "Fluxo");
+        auto st = b.node("event:start");
+        auto dl = b.node("delay", Json::parse(R"({"seconds":0.5})"));
+        auto fin = b.node("setVar", Json::parse(R"({"scope":"global","name":"depois","value":1})"));
+        auto c1 = b.node("callFunction", Json::parse(R"({"name":"dobra"})"));
+        auto c2 = b.node("callFunction", Json::parse(R"({"name":"dobra"})"));
+        auto fn = b.node("function", Json::parse(R"({"name":"dobra"})"));
+        auto g2 = b.node("getVar", Json::parse(R"({"name":"v"})"));
+        auto m2 = b.node("math", Json::parse(R"({"op":"+","b":1})"));
+        auto s2 = b.node("setVar", Json::parse(R"({"name":"v"})"));
+        b.then(st, c1).then(c1, c2).then(c2, dl).then(dl, fin).then(fn, s2);
+        b.link(g2, "value", m2, "a").link(m2, "result", s2, "value");
+        auto ev = b.node("event:everyFrame");
+        auto once = b.node("doOnce");
+        auto find = b.node("findObject", Json::parse(std::string(R"({"object":")") + zombie + R"(","from":"player"})"));
+        auto dmg = b.node("action:damage", Json::parse(R"({"amount":1})"));
+        auto cnt = b.node("setVar", Json::parse(R"({"name":"frames","op":"add","value":1})"));
+        auto ok = b.node("cond:count", Json::parse(std::string(R"({"object":")") + zombie + R"(","op":"==","value":1})"));
+        auto setok = b.node("setVar", Json::parse(R"({"name":"umZumbi"})"));
+        b.then(ev, once).then(once, dmg).then(ev, cnt).then(cnt, setok);
+        b.link(find, "value", dmg, "target").link(ok, "result", setok, "value");
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        // Função que chama a si mesma: o limite de blocos por evento segura o laço.
+        BlueprintBuilder r("bp3", "Laço");
+        auto rst = r.node("event:start");
+        auto rc = r.node("callFunction", Json::parse(R"({"name":"sem_fim"})"));
+        auto rf = r.node("function", Json::parse(R"({"name":"sem_fim"})"));
+        auto rc2 = r.node("callFunction", Json::parse(R"({"name":"sem_fim"})"));
+        r.then(rst, rc).then(rf, rc2);
+        g.p["blueprints"].push(r.build());
+        Json vall = validateBlueprints(g.p);
+        for (auto& v : vall.items())
+            if (v.getStr("level") == "erro") { std::printf("  %s\n", v.getStr("message").c_str()); CHECK(false); }
+        World w;
+        g.start(w);
+        auto byUid = [&](int uid) -> Instance* { for (auto& in : w.instances) if (in.uid == uid && !in.dead) return &in; return nullptr; };
+        float hp0 = byUid(uz)->hp;
+        stepN(w, 10);
+        CHECK(w.state.globals["v"] == 2);
+        CHECK(w.state.globals["depois"] == 0);
+        CHECK(w.blueprintDelays() == 1);
+        CHECK(w.state.globals["frames"] == 10);
+        CHECK(w.state.globals["umZumbi"] == 1);
+        CHECK(byUid(uz) && byUid(uz)->hp == hp0 - 1);   // dano uma vez só, no alvo achado
+        bool warned = false;
+        for (auto& l : w.ruleLog) if (l.find("laço sem fim") != std::string::npos) warned = true;
+        CHECK(warned);
+        stepN(w, 30);
+        CHECK(w.state.globals["depois"] == 1);
+        // Reiniciar a fase apaga esperas e "só uma vez".
+        w.runAction(blk("restartScene", {}), -1, -1);
+        stepN(w, 2);
+        CHECK(w.blueprintDelays() == 1);
+    }
+    {   // Conferência de erros.
+        TestGame g(false);
+        std::string hero, coin, zombie;
+        makeGame(g, hero, coin, zombie);
+        BlueprintBuilder b("bp4", "Erros");
+        auto st = b.node("event:start");
+        auto bad = b.node("naoExiste");
+        auto obj = b.node("object");
+        auto add = b.node("action:addItem");
+        auto loose = b.node("action:message");
+        auto call = b.node("callFunction", Json::parse(R"({"name":"nenhuma"})"));
+        auto each = b.node("forEach", Json::parse(R"({"object":"tipo_que_nao_existe"})"));
+        auto m1 = b.node("math");
+        auto m2 = b.node("math");
+        auto ev2 = b.node("event:everyFrame");
+        auto set = b.node("setVar");
+        b.then(st, add).then(add, call).then(call, each).then(ev2, set);
+        b.link(obj, "value", add, "amount");                       // objeto em número
+        b.link(m1, "result", m2, "a").link(m2, "result", m1, "a").link(m1, "result", set, "value");   // círculo
+        (void)bad; (void)loose;
+        Json errs = validateBlueprint(g.p, b.build());
+        auto has = [&](const char* level, const char* text) {
+            for (auto& e : errs.items())
+                if (e.getStr("level") == level && e.getStr("message").find(text) != std::string::npos) return true;
+            return false;
+        };
+        CHECK(has("erro", "Bloco desconhecido"));
+        CHECK(has("erro", "Não dá para ligar"));
+        CHECK(has("aviso", "Bloco solto"));
+        CHECK(has("erro", "Não existe função"));
+        CHECK(has("erro", "Tipo de objeto inexistente"));
+        CHECK(has("erro", "círculo"));
+        // Consertar: some o bloco desconhecido, a ligação errada e o círculo; o que precisa de decisão fica.
+        Json fixes;
+        Json fixed = repairBlueprint(g.p, b.build(), fixes);
+        CHECK(fixes.size() >= 3);
+        Json after = validateBlueprint(g.p, fixed);
+        errs = after;
+        CHECK(!has("erro", "Bloco desconhecido") && !has("erro", "Não dá para ligar") && !has("erro", "círculo"));
+        CHECK(has("erro", "Não existe função"));
+        {   // Tipo escrito pelo nome vira o id.
+            BlueprintBuilder nb("bp5", "Nome");
+            auto e1 = nb.node("event:everyFrame");
+            auto f1 = nb.node("forEach", Json::parse(R"({"object":"zumbi"})"));
+            nb.then(e1, f1);
+            Json fx;
+            Json r = repairBlueprint(g.p, nb.build(), fx);
+            CHECK(r["nodes"][1]["params"].getStr("object") == zombie);
+        }
+        errs = validateBlueprint(g.p, b.build());
+        // Mesmo com erros, o jogo carrega e não trava (o erro vai para o depurador).
+        g.p["blueprints"] = Json::array();
+        g.p["blueprints"].push(b.build());
+        g.place(hero, 100, 100);
+        World w;
+        g.start(w);
+        stepN(w, 5);
+        bool logged = false;
+        for (auto& l : w.ruleLog) if (l.find("⚠ Erros") != std::string::npos) logged = true;
+        CHECK(logged);
+    }
+}
+
+
+// Correr: segurando o botão (🏃 no modelo FPS) o herói anda mais rápido.
+static void testSprint() {
+    TestGame g(false);
+    std::string hero = g.add("topdownPlayer", "Herói");
+    for (auto& b : g.type(hero)["behaviors"].items())
+        if (b.getStr("type") == "topdown") { b["runSpeed"] = 2.0; b["runInput"] = "action2"; }
+    int uh = g.place(hero, 100, 200);
+    World w;
+    g.start(w);
+    auto hx = [&]() { for (auto& in : w.instances) if (in.uid == uh) return in.x; return 0.f; };
+    float x0 = hx();
+    w.setInput(In_Right, true); stepN(w, 60); w.setInput(In_Right, false);
+    float walk = hx() - x0;
+    stepN(w, 30);
+    x0 = hx();
+    w.setInput(In_Action2, true); w.setInput(In_Right, true); stepN(w, 60);
+    w.setInput(In_Right, false); w.setInput(In_Action2, false);
+    float run = hx() - x0;
+    std::printf("    andando %.0f px/s, correndo %.0f px/s\n", walk, run);
+    CHECK(walk > 50);
+    CHECK(run > walk * 1.7f);
+    // O modelo FPS já vem com o botão 🏃 e o herói corre.
+    std::string dir = "build/test-out/sprint_fps", err;
+    CHECK(createTemplateProject(dir, "fps", "FPS", err));
+    Json p;
+    CHECK(loadProject(dir, p, err));
+    bool btn = false, run2 = false;
+    for (auto& b : p["touchControls"].items()) if (b.getStr("action") == "action2" && b.getStr("label") == "🏃") btn = true;
+    for (auto& t : p["objectTypes"].items())
+        for (auto& b : t["behaviors"].items()) if (b.getStr("type") == "topdown" && b.getNum("runSpeed") > 1) run2 = true;
+    CHECK(btn && run2);
+}
+
 static void testFirstPerson() {
     TestGame g(false);
     Json& sc = g.p["scenes"][0];
@@ -6511,7 +6787,9 @@ int main(int argc, char** argv) {
         {"Pacotes de objetos (exportar e importar)", testPacks},
         {"Dois jogadores no mesmo aparelho", testTwoPlayers},
         {"Primeira pessoa (FPS): olhar, andar, mirar e atirar", testFirstPerson},
+        {"Correr segurando um botão (FPS e visto de cima)", testSprint},
         {"Assistente: frase vira jogo pronto (2D, 2,5D, 3D, FPS)", testAssistant},
+        {"Blueprint: blocos ligados (eventos, fluxo, dados, funções, exemplos, erros)", testBlueprint},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},

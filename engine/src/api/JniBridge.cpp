@@ -95,6 +95,14 @@ MG_FN(jstring, setProject)(JNIEnv* env, jclass, jstring json) {
     return jstr(env, EngineApi::get().setProject(str(env, json)));
 }
 MG_FN(jstring, catalog)(JNIEnv* env, jclass) { return jstr(env, EngineApi::get().catalogJson()); }
+MG_FN(jstring, blueprintCatalog)(JNIEnv* env, jclass) { return jstr(env, EngineApi::get().blueprintCatalog()); }
+MG_FN(jstring, blueprintCheck)(JNIEnv* env, jclass, jstring bp, jstring all) {
+    return jstr(env, EngineApi::get().blueprintCheck(str(env, bp), str(env, all)));
+}
+MG_FN(jstring, blueprintRepair)(JNIEnv* env, jclass, jstring bp) {
+    return jstr(env, EngineApi::get().blueprintRepair(str(env, bp)));
+}
+MG_FN(jstring, blueprintExamples)(JNIEnv* env, jclass) { return jstr(env, EngineApi::get().blueprintExamples()); }
 MG_FN(jstring, command)(JNIEnv* env, jclass, jstring json) {
     return jstr(env, EngineApi::get().command(str(env, json)));
 }

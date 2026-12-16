@@ -95,7 +95,7 @@ window.addEventListener("keydown", (e) => { if (!started) begin(); });
 
 // ---- teclado: as mesmas teclas do app (setas/WASD, espaço/Z pula, X ataca, C/V ações, K L I O U P poderes)
 const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up",
-  ArrowDown: "down", KeyS: "down", Space: "jump", KeyZ: "jump", KeyX: "attack", KeyC: "action1", KeyV: "action2",
+  ArrowDown: "down", KeyS: "down", Space: "jump", KeyZ: "jump", KeyX: "attack", KeyC: "action1", KeyV: "action2", ShiftLeft: "action2",
   KeyK: "skill1", KeyL: "skill2", KeyI: "skill3", KeyO: "skill4", KeyU: "skill5", KeyP: "skill6" };
 function key(e, down) {
   if (!started) return;

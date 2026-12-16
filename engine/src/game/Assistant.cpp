@@ -1,5 +1,6 @@
 // Assistant.cpp - assistente de criação por texto (ver Assistant.h).
 #include "Assistant.h"
+#include "Blueprint.h"
 
 #include <algorithm>
 #include <cctype>
@@ -348,6 +349,12 @@ void place(Json& sc, const std::string& type, const std::string& layer, double x
     in["uid"] = uid; in["type"] = type; in["layer"] = layer; in["x"] = x; in["y"] = y;
     in["z"] = z; in["flip"] = false; in["vars"] = Json::object();
     sc["instances"].push(in);
+}
+
+Json obj(std::initializer_list<std::pair<const char*, Json>> kv) {
+    Json o = Json::object();
+    for (auto& e : kv) o[e.first] = e.second;
+    return o;
 }
 
 Json block(const char* type, std::initializer_list<std::pair<const char*, Json>> kv) {
@@ -828,44 +835,73 @@ bool createAssistantProject(const std::string& dir, const Json& plan, const std:
     Json qs = Json::array();
     p["quests"] = qs;
 
+    // A lógica da fase vira um Blueprint (blocos ligados): a pessoa abre "🧩 Blueprint" e vê como funciona.
+    BlueprintBuilder bb("bp_assistente", "Lógica da fase (assistente)");
+    float row = 40;
+    auto line = [&](const std::string& ev, const std::vector<std::string>& chain) {
+        // Coloca o evento e a corrente de blocos numa linha, da esquerda para a direita.
+        std::string prev = ev;
+        for (auto& n : chain) { bb.then(prev, n); prev = n; }
+        row += 220;
+    };
     // Pegar moeda (a regra geral do modelo de plataforma já existe; as outras eram da fase removida).
-    if (coinsPlaced > 0 && !platform)
-        addRule(p, "Pegar moeda", block("collision", {{"a", hero}, {"b", coin}}), {},
-                {block("addItem", {{"item", "moeda"}, {"amount", 1}}),
-                 block("emitParticles", {{"target", "other"}, {"preset", "sparks"}, {"count", 12}}),
-                 block("destroy", {{"target", "other"}})},
-                sid);
-    if (!chestType.empty())
-        addRule(p, "Abrir o baú", block("collision", {{"a", hero}, {"b", chestType}}), {},
-                {block("addItem", {{"item", "moeda"}, {"amount", 10}}),
-                 block("message", {{"text", "Tesouro! +10 moedas"}, {"seconds", 2}}),
-                 block("emitParticles", {{"target", "other"}, {"preset", "sparks"}, {"count", 24}}),
-                 block("destroy", {{"target", "other"}})},
-                sid);
+    if (coinsPlaced > 0 && !platform) {
+        auto ev = bb.node("event:collision", obj({{"a", hero}, {"b", coin}}), 40, row);
+        auto a1 = bb.node("action:addItem", obj({{"item", "moeda"}, {"amount", 1}}), 300, row);
+        auto a2 = bb.node("action:emitParticles", obj({{"target", "other"}, {"preset", "sparks"}, {"count", 12}}), 560, row);
+        auto a3 = bb.node("action:destroy", obj({{"target", "other"}}), 820, row);
+        line(ev, {a1, a2, a3});
+    }
+    if (!chestType.empty()) {
+        auto ev = bb.node("event:collision", obj({{"a", hero}, {"b", chestType}}), 40, row);
+        auto a1 = bb.node("action:addItem", obj({{"item", "moeda"}, {"amount", 10}}), 300, row);
+        auto a2 = bb.node("action:message", obj({{"text", "Tesouro! +10 moedas"}, {"seconds", 2}}), 560, row);
+        auto a3 = bb.node("action:emitParticles", obj({{"target", "other"}, {"preset", "sparks"}, {"count", 24}}), 820, row);
+        auto a4 = bb.node("action:destroy", obj({{"target", "other"}}), 1080, row);
+        line(ev, {a1, a2, a3, a4});
+    }
     // Objetivo: plataforma = chegar na bandeira; os outros = derrotar todos os inimigos (ou pegar as moedas).
     std::string goalText;
     int foesTotal = 0;
     for (auto& f : foes) foesTotal += f.count;
     if (platform) {
         goalText = foesTotal > 0 ? "Chegue à bandeira! Cuidado com os inimigos." : "Chegue à bandeira!";
-        addRule(p, "Chegou na bandeira", block("collision", {{"a", hero}, {"b", typeByName(p, "Bandeira")}}), {},
-                {block("endGame", {{"text", "Você venceu!"}})}, sid);
+        auto ev = bb.node("event:collision", obj({{"a", hero}, {"b", typeByName(p, "Bandeira")}}), 40, row);
+        auto end = bb.node("action:endGame", obj({{"text", "Você venceu!"}}), 300, row);
+        line(ev, {end});
     } else {
-        std::vector<Json> conds;
+        std::vector<std::string> conds;
+        float x = 300;
         if (foesTotal > 0) {
             for (auto& f : foes)
-                if (f.count > 0) conds.push_back(block("count", {{"object", f.type}, {"op", "=="}, {"value", 0}, {"negate", false}}));
+                if (f.count > 0) { conds.push_back(bb.node("cond:count", obj({{"object", f.type}, {"op", "=="}, {"value", 0}}), x, row)); x += 260; }
             goalText = style == "fps" ? "Derrote todos os inimigos! Arraste para mirar e toque 🔫 para atirar."
                                       : "Derrote todos os inimigos!";
         } else if (coinsPlaced > 0) {
-            conds.push_back(block("count", {{"object", coin}, {"op", "=="}, {"value", 0}, {"negate", false}}));
+            conds.push_back(bb.node("cond:count", obj({{"object", coin}, {"op", "=="}, {"value", 0}}), x, row));
+            x += 260;
             goalText = "Pegue todas as moedas!";
         }
-        if (!conds.empty())
-            addRule(p, "Vitória", block("everyFrame", {}), conds, {block("endGame", {{"text", "Você venceu!"}})}, sid);
+        if (!conds.empty()) {
+            // A todo momento: se não sobrou nenhum (de cada tipo) -> só uma vez -> tela de vitória.
+            auto ev = bb.node("event:everyFrame", Json::object(), 40, row);
+            auto once = bb.node("doOnce", Json::object(), x, row);
+            auto end = bb.node("action:endGame", obj({{"text", "Você venceu!"}}), x + 260, row);
+            bb.then(ev, conds[0]);
+            for (size_t i = 1; i < conds.size(); ++i) bb.then(conds[i - 1], conds[i], "true");
+            bb.then(conds.back(), once, "true").then(once, end);
+            row += 220;
+        }
     }
-    addRule(p, "Início da fase", block("start", {}), {},
-            {block("message", {{"text", plan.getStr("summary") + " " + goalText}, {"seconds", 4}})}, sid);
+    {
+        auto ev = bb.node("event:start", Json::object(), 40, row);
+        auto msg = bb.node("action:message", obj({{"text", plan.getStr("summary") + " " + goalText}, {"seconds", 4}}), 300, row);
+        line(ev, {msg});
+    }
+    Json bpj = bb.build();
+    bpj["scene"] = sid;
+    if (!p.get("blueprints").isArray()) p["blueprints"] = Json::array();
+    p["blueprints"].push(bpj);
     p["name"] = name.empty() ? std::string("Meu jogo") : name;
     p["settings"]["assistant"] = plan.getStr("text");
     normalizeProject(p);

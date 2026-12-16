@@ -46,6 +46,11 @@ javac -encoding UTF-8 -d build-jni/autoq \
   android/runtime/src/main/java/com/motorgrafico/runtime/DeviceTier.java engine/tests/input/AutoQualityTest.java
 java -cp build-jni/autoq AutoQualityTest
 
+echo "== Versões automáticas do projeto (backups)"
+rm -rf build-jni/abk && javac -encoding UTF-8 -d build-jni/abk \
+  android/editor/src/main/java/com/motorgrafico/editor/AutoBackup.java engine/tests/input/AutoBackupTest.java
+java -cp build-jni/abk AutoBackupTest
+
 echo "== Biblioteca grátis (arte e sons do editor)"
 python3 tools/biblioteca/verificar.py
 

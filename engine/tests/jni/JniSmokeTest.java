@@ -31,6 +31,14 @@ public class JniSmokeTest {
         }
         check(NativeBridge.createDemo(dir.toString()).isEmpty(), "createDemo");
         check(NativeBridge.catalog().contains("\"platformer\""), "catalog");
+        String bpc = NativeBridge.blueprintCatalog();
+        check(bpc.contains("\"action:addItem\"") && bpc.contains("\"categories\""), "blueprintCatalog");
+        String bex = NativeBridge.blueprintExamples();
+        check(bex.contains("\"moeda\"") && bex.contains("\"nodes\""), "blueprintExamples");
+        check(NativeBridge.blueprintCheck("{\"nodes\":[{\"id\":\"n1\",\"type\":\"xyz\"}],\"links\":[]}", "[]")
+              .contains("Bloco desconhecido"), "blueprintCheck acha erro");
+        check(NativeBridge.blueprintRepair("{\"nodes\":[{\"id\":\"n1\",\"type\":\"xyz\"}],\"links\":[]}")
+              .contains("removido"), "blueprintRepair conserta");
         String proj = NativeBridge.getProject();
         check(proj.contains("Fase 1") && proj.contains("Herói"), "getProject (UTF-8: 'Herói')");
         String lite = NativeBridge.getProjectLite();

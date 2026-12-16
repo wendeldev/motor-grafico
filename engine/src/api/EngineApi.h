@@ -30,6 +30,12 @@ public:
     std::string getProjectLite();   // sem tiles nem relevo (painéis do editor); setProject recoloca
     std::string setProject(const std::string& json);
     std::string catalogJson();
+    // Blueprint: blocos e categorias; conferência de um blueprint (com a lista de todos, para as funções)
+    // contra os tipos/fases/sons do projeto aberto; exemplos prontos para o projeto aberto.
+    std::string blueprintCatalog();
+    std::string blueprintCheck(const std::string& bpJson, const std::string& allJson);
+    std::string blueprintExamples();
+    std::string blueprintRepair(const std::string& bpJson);   // {blueprint, fixes}
     std::string command(const std::string& json);
     void touch(int action, int id, float x, float y);
 

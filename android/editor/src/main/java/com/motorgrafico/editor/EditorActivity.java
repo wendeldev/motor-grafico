@@ -410,6 +410,9 @@ public class EditorActivity extends Activity {
                 new Runnable() { @Override public void run() { new ObjectTypesDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📜", "Regras", "O que acontece quando: \"QUANDO o herói tocar na moeda → ENTÃO somar 1\".",
                 new Runnable() { @Override public void run() { new EventsDialog(EditorActivity.this).show(); } }));
+        items.add(new Ui.MenuItem("🧩", "Blueprint (blocos ligados)", "Lógica com blocos que você liga com o dedo: eventos, "
+                + "se/senão, contas, variáveis, repetir, objetos, IA. Sem código; tem exemplos prontos.",
+                new Runnable() { @Override public void run() { new BlueprintsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("📦", "Objetos compostos", "Grupos de objetos reutilizáveis (casa com porta e luz...): "
                 + "mude um, mudam todas as cópias.", new Runnable() { @Override public void run() { new PrefabsDialog(EditorActivity.this).show(); } }));
         items.add(new Ui.MenuItem("🎁", "Pacotes (levar para outro jogo)", "Exporte personagens e objetos com as regras, "
@@ -565,9 +568,22 @@ public class EditorActivity extends Activity {
         public void run() {
             if (dir == null || (play != null && play.isRunning())) return;
             cmd("{\"cmd\":\"state\"}");
-            if (state.optBoolean("unsaved") && NativeBridge.saveProject().isEmpty()) refreshState(false);
+            if (state.optBoolean("unsaved") && NativeBridge.saveProject().isEmpty()) {
+                refreshState(false);
+                autoBackup(false);
+            }
         }
     };
+
+    /** Versão automática do project.json (no máximo uma a cada 10 min; Projetos → ⋮ → Versões anteriores). */
+    private void autoBackup(boolean force) {
+        try {
+            AutoBackup.snapshot(new File(ProjectFiles.projectsRoot(this).getParentFile(), "backups"), new File(dir),
+                    System.currentTimeMillis(), force);
+        } catch (Exception ignored) {
+            // sem espaço ou sem permissão: o jogo continua salvo normalmente
+        }
+    }
 
     /** Salva sozinho alguns segundos depois da última mudança (não perde nada se o app fechar). */
     private void scheduleAutosave() {
@@ -1606,7 +1622,7 @@ public class EditorActivity extends Activity {
         // Salvamento automático: trocar de app no tablet não perde o trabalho.
         if (dir != null) {
             cmd("{\"cmd\":\"state\"}");
-            if (state.optBoolean("unsaved")) NativeBridge.saveProject();
+            if (state.optBoolean("unsaved") && NativeBridge.saveProject().isEmpty()) autoBackup(false);
         }
     }
 

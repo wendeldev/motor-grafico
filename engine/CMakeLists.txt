@@ -19,6 +19,7 @@ set(MG_CORE_SOURCES
     src/audio/Sfx.cpp
     src/game/Catalog.cpp
     src/game/Project.cpp
+    src/game/Blueprint.cpp
     src/game/Assistant.cpp
     src/game/Pack.cpp
     src/game/World.cpp

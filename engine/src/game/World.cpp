@@ -160,7 +160,8 @@ void World::compileType(const Json& t, TypeRT& o) {
         } else if (ty == "topdown") {
             o.topdown = true;
             o.td = {f(bb, "speed", 120), f(bb, "accel", 1000), bb.getBool("controlled", true),
-                    f(bb, "jumpSpeed", 330), f(bb, "gravity3d", 900)};
+                    f(bb, "jumpSpeed", 330), f(bb, "gravity3d", 900),
+                    std::max(1.f, f(bb, "runSpeed", 1)), inputFromName(bb.getStr("runInput", "action2"))};
         } else if (ty == "enemyAI") {
             o.ai = true;
             std::string m = bb.getStr("mode", "patrolChase");
@@ -534,10 +535,19 @@ bool World::init(const Json& project, const std::string& dir, bool copy, std::st
 
 void World::compileRules() {
     rules_.clear();
+    bpRuleJson_.clear();
+    ++bpGen_;
     for (auto& e : proj_->get("events").items()) {
         if (!e.getBool("enabled", true)) continue;
         const std::string sc = e.getStr("scene");
         if (!sc.empty() && !sceneId.empty() && sc != sceneId) continue;
+        addRule(e);
+    }
+    compileBlueprints();
+}
+
+void World::addRule(const Json& e) {
+    {
         RuleRT r;
         r.json = &e;
         const Json& tr = e.get("trigger");
@@ -2366,6 +2376,7 @@ void World::controlTopdown(Instance& in, const TypeRT& t, float dt) {
     float len = std::sqrt(dx * dx + dy * dy);
     if (len > 0) { dx /= len; dy /= len; }
     float speed = p.speed * (p.controlled ? 1.f + passive("speed") : 1.f);
+    if (p.controlled && p.runMult > 1 && p.runInput >= 0 && p.runInput < In_Count && held_[p.runInput]) speed *= p.runMult;
     if (is3d && p.controlled) {   // dentro da água (camada visível com tile aqui): mais devagar
         int c = (int)std::floor(in.x / tileSize), r = (int)std::floor((in.y - 2) / tileSize);
         if (c >= 0 && r >= 0 && c < cols && r < rows)
@@ -3338,7 +3349,9 @@ bool World::smCond(const Instance& in, const TypeRT& t, const SMTrans& tr, int t
 void World::runAction(const Json& a, int self, int other) {
     const std::string ty = a.getStr("type");
     auto target = [&]() { return resolveTarget(a.getStr("target", "self"), self, other); };
-    if (ty == "addItem") {
+    if (ty == "_blueprint") {   // evento de um blueprint (regra gerada em compileBlueprints)
+        runBlueprintEvent(a.getInt("g"), a.getInt("n"), self, other);
+    } else if (ty == "addItem") {
         int& n = state.items[a.getStr("item")];
         n = std::max(0, n + a.getInt("amount", 1));
     } else if (ty == "removeItem") {
@@ -4747,6 +4760,7 @@ void World::step(float dt) {
         if (r.timer >= r.seconds) { r.timer -= r.seconds; runRule(r, -1, -1); }
     }
     runRules(TriggerKind::EveryFrame);
+    updateBlueprints(dt);
     if (scripts) scripts->frame(dt);
     updateQuests();
     updateExplored();

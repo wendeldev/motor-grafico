@@ -552,10 +552,17 @@ static void makeFirstPerson(Json& p) {
             Json sh = behavior("shooter");
             sh["projectile"] = shot; sh["input"] = "attack"; sh["cooldown"] = 0.25;
             bs.push(sh);
+            for (auto& b : bs.items())   // correr segurando 🏃
+                if (b.getStr("type") == "topdown") { b["runSpeed"] = 1.7; b["runInput"] = "action2"; }
             t["behaviors"] = bs;
         }
     }
-    for (auto& b : p["touchControls"].items()) if (b.getStr("action") == "attack") b["label"] = "🔫";
+    bool runBtn = false;
+    for (auto& b : p["touchControls"].items()) {
+        if (b.getStr("action") == "attack") b["label"] = "🔫";
+        if (b.getStr("action") == "action2") { b["label"] = "🏃"; runBtn = true; }
+    }
+    if (!runBtn) p["touchControls"].push(touchButton("🏃", "action2", 0.77, 0.62, 0.07));
 }
 
 bool createTemplateProject(const std::string& dir, const std::string& kind, const std::string& name, std::string& err) {

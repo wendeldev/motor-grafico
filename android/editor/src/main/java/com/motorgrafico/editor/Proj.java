@@ -272,6 +272,15 @@ public final class Proj {
             into.addView(Ui.hint(c, "Tipo desconhecido: " + block.optString("type")));
             return;
         }
+        buildParamsForm(c, into, project, e, block, null);
+    }
+
+    /**
+     * Formulário a partir de uma entrada com "params" (catálogo de regras ou bloco do Blueprint). `onChange` (pode
+     * ser null) roda depois de cada mudança.
+     */
+    public static void buildParamsForm(Context c, ViewGroup into, final JSONObject project, JSONObject e,
+                                       final JSONObject block, final Runnable onChange) {
         if (!e.optString("help").isEmpty()) into.addView(Ui.hint(c, e.optString("help")));
         JSONArray ps = e.optJSONArray("params");
         for (int i = 0; ps != null && i < ps.length(); i++) {
@@ -286,6 +295,7 @@ public final class Proj {
                                 @Override
                                 public void on(Double v) {
                                     put(block, name, v);
+                            if (onChange != null) onChange.run();
                                 }
                             }));
                     break;
@@ -294,6 +304,7 @@ public final class Proj {
                         @Override
                         public void on(Boolean v) {
                             put(block, name, v);
+                            if (onChange != null) onChange.run();
                         }
                     }));
                     break;
@@ -302,6 +313,7 @@ public final class Proj {
                         @Override
                         public void on(String v) {
                             put(block, name, v);
+                            if (onChange != null) onChange.run();
                         }
                     }));
                     break;
@@ -316,6 +328,7 @@ public final class Proj {
                         @Override
                         public void on(String val) {
                             put(block, name, val);
+                            if (onChange != null) onChange.run();
                         }
                     }));
                     break;
@@ -326,6 +339,7 @@ public final class Proj {
                                 @Override
                                 public void on(String val) {
                                     put(block, name, val);
+                            if (onChange != null) onChange.run();
                                 }
                             }));
             }

@@ -204,6 +204,32 @@ r, err, _ = call("assistente", frase="Quero criar uma fase em uma floresta com z
 check(not err and "zumbis" in r["entendi"] and r["plano"]["style"] == "3d", "assistente entende a frase")
 v, err, _ = call("validar", projeto="floresta")
 check(not err and v["ok"], "jogo do assistente valida")
+b, err, _ = call("blueprint", acao="blocos")
+check(not err and any(c["categoria"] == "fluxo" for c in b), "blueprint: categorias de blocos")
+b, err, _ = call("blueprint", acao="blocos", categoria="fluxo")
+check(not err and any(x["type"] == "branch" for x in b), "blueprint: blocos de fluxo")
+b, err, _ = call("blueprint", projeto="floresta", acao="listar")
+check(not err and any(e.startswith("perseguir") for e in b["exemplos"]), "blueprint: exemplos do projeto")
+b, err, _ = call("blueprint", projeto="floresta", acao="exemplo", exemplo="vitoria")
+check(not err and not [p for p in b["problemas"] if p.startswith("erro")], "blueprint: exemplo sem erros (%s)" % (b if err else b["problemas"]))
+b, err, _ = call("blueprint", projeto="floresta", acao="salvar", blueprint={
+    "name": "Placar", "nodes": [
+        {"id": "a", "type": "event:start"},
+        {"id": "b", "type": "setVar", "params": {"name": "placar"}},
+        {"id": "c", "type": "math", "params": {"op": "*", "a": 7, "b": 6}}],
+    "links": [{"from": "a", "fromPin": "out", "to": "b", "toPin": "in"},
+              {"from": "c", "fromPin": "result", "to": "b", "toPin": "value"}]})
+check(not err and b["problemas"] == [], "blueprint: salvar sem problemas (%s)" % b)
+t, err, _ = call("testar", projeto="floresta", segundos=1, print_final=False)
+check(not err and t.get("variaveis", {}).get("placar") == 42, "blueprint roda no jogo (%s)" % (t if err else t.get("variaveis")))
+b, err, _ = call("blueprint", projeto="floresta", acao="salvar", blueprint={"name": "Ruim", "nodes": [{"id": "x", "type": "nada"}]})
+check(not err and any("desconhecido" in p for p in b["problemas"]), "blueprint: aponta bloco desconhecido")
+v, err, _ = call("validar", projeto="floresta")
+check(not err and not v["ok"] and any("blueprint Ruim" in p for p in v["problemas"]), "validar mostra erro de blueprint")
+c, err, _ = call("blueprint", projeto="floresta", acao="consertar", id=b["id"])
+check(not err and c["consertos"] and not any(p.startswith("erro") for p in c["problemas"]), "blueprint: consertar (%s)" % c)
+b, err, _ = call("blueprint", projeto="floresta", acao="apagar", id=b["id"])
+check(not err, "blueprint: apagar")
 r, err, _ = call("criar_projeto", nome="Tiro", pasta="tiro", tipo="fps")
 t, err, _ = call("testar", projeto="tiro", segundos=2, print_final=False, roteiro=[{"de": 0, "ate": 1, "girar": 90}])
 check(not err, "testar com girar (primeira pessoa)")

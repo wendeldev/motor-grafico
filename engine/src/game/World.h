@@ -6,6 +6,7 @@
 //   - modo Jogar no editor e no app exportado (simulate = true)
 #pragma once
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <memory>
 #include <set>
@@ -80,7 +81,8 @@ struct AnimRT {
 };
 
 struct PlatformerP { float speed, accel, decel, gravity, jumpSpeed, maxFall, airControl, coyote; bool controlled; float stepUp = 0; };
-struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d; };   // pulo/gravidade: só fases 3D
+struct TopdownP { float speed, accel; bool controlled; float jumpSpeed, gravity3d;   // pulo/gravidade: só fases 3D
+                  float runMult = 1; int runInput = -1; };                       // correr segurando um botão
 enum class AIMode { Patrol, Chase, PatrolChase, Idle, States };
 // Máquina de estados do inimigo: cada estado faz uma coisa (ficar parado, patrulhar, perseguir, fugir, vagar,
 // voltar para casa, seguir o caminho) e tem setas para outros estados com uma condição.
@@ -393,6 +395,7 @@ struct Instance {
     float pathTimer = 0;
     bool animEndFired = false;
     float heading = 0;              // direção do movimento (graus; 0 = sul), para girar modelos 3D
+    int bpWalk = 0;                 // Blueprint "Andar até": passos que a animação de andar ainda dura
     float stateTime = 0;            // tempo no estado de animação atual (animações dos modelos 3D)
     AnimState prevState = AnimState::Idle;   // estado anterior (transição suave)
     float prevStateTime = 0;        // tempo em que o estado anterior estava ao trocar
@@ -495,6 +498,26 @@ struct DialogState {
 };
 
 class ScriptHost;
+
+// Blueprint compilado (ver Blueprint.h): blocos com as ligações já resolvidas em índices.
+struct BpNodeRT {
+    std::string type;
+    const Json* def = nullptr;      // definição do bloco (blueprintNodes)
+    Json params;
+    Json act;                       // ação/condição do catálogo já montada (tipo + parâmetros com padrões)
+    std::map<std::string, std::vector<int>> execOut;   // saída exec -> blocos seguintes
+    struct DataIn { std::string pin; int src = -1; std::string srcPin, type, kind; };
+    std::vector<DataIn> dataIn;     // entradas de dado ligadas
+    bool once = false;              // "Só uma vez"
+};
+struct BpGraphRT { std::string name; std::vector<BpNodeRT> nodes; };
+struct BpCtx {
+    int g = 0, self = -1, other = -1, gen = 0;
+    int budget = 20000, depth = 0;
+    bool warned = false;
+    std::map<int, double> locals;   // repetir/para cada: (bloco*2) = vez, (bloco*2+1) = objeto
+};
+struct BpDelay { int g = 0, n = 0, selfUid = -1, otherUid = -1; float t = 0; std::map<int, double> locals; };
 
 class World {
 public:
@@ -884,6 +907,28 @@ private:
     Instance makeInstance(const Json& j);
     void compileType(const Json& t, TypeRT& out);
     void compileRules();
+    void addRule(const Json& e);
+    // Blueprint (Blueprint.cpp): os eventos viram regras; o resto roda no interpretador.
+    void compileBlueprints();
+    void bpExec(BpCtx& c, int n);
+    void bpFollow(BpCtx& c, int n, const std::string& pin);
+    Json bpEval(BpCtx& c, int n, const std::string& pin);
+    Json bpInput(BpCtx& c, int n, const std::string& pin, const Json& def);
+    int bpObject(BpCtx& c, int n, const std::string& pin, const char* def);
+    int bpObjParam(const Json& params, const std::string& name, const char* def, const BpCtx& c) const;
+    int bpValid(int idx) const;
+    Json bpBuildBlock(BpCtx& c, int n, int& self);
+    bool bpCondition(BpCtx& c, int n);
+    void updateBlueprints(float dt);
+    std::vector<BpGraphRT> bps_;
+    std::deque<Json> bpRuleJson_;   // regras geradas pelos eventos dos blueprints (endereços estáveis)
+    std::map<std::string, std::pair<int, int>> bpFunctions_;
+    std::vector<BpDelay> bpDelays_;
+    int bpGen_ = 0;                 // muda a cada recompilação (troca de fase): execuções antigas param
+public:
+    void runBlueprintEvent(int graph, int node, int self, int other);
+    size_t blueprintDelays() const { return bpDelays_.size(); }
+private:
     void runRules(TriggerKind kind, int input = -1);
     void runRule(RuleRT& r, int self, int other);
     // self/other podem ser preenchidos pela condição (ex.: linha de visão por tipo: quem enxergou vira "o próprio").

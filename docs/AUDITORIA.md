@@ -136,3 +136,105 @@ direito e a leitura de temperatura precisam ser conferidos no aparelho.
 - A ação *Câmera 3D* ganhou o parâmetro *Modo* com padrão "Não mudar".
 - Tiros em 3D mudaram de direção (agora seguem o objeto). Em fases 2D nada mudou.
 - A biblioteca só ganhou itens; nenhum arquivo antigo foi alterado.
+
+---
+
+# Segunda rodada: checklist master "engine mobile completa" (dezembro de 2026)
+
+Prioridades seguidas: **facilidade** (criar sem programar), **poder** (2D, 2,5D, 3D e FPS com Blueprint) e
+**desempenho** (celulares e tablets). Regra de ouro: poderosa por dentro, simples por fora — nada novo aparece para
+quem não procura (o Blueprint é um item do menu 🎮 Jogo; o modo simples continua o padrão).
+
+## 8. Papéis ("equipe de agentes")
+
+O trabalho foi feito por um único assistente, seguindo os papéis do checklist em sequência, para não duplicar sistemas
+nem criar conflitos entre partes feitas em paralelo:
+
+| Papel | O que fez nesta rodada |
+|---|---|
+| Arquiteto | Decidiu que o Blueprint **não** é um segundo motor de lógica: eventos viram regras do motor existente, ações e condições são as do catálogo (seção 9) |
+| Programador do motor (C++) | `Blueprint.h/.cpp`: definições dos blocos, conferência, conserto, exemplos e interpretador; *correr* no movimento |
+| Interface / experiência | Editor de blocos por toque (`BlueprintView`, `BlueprintEditor`, `BlueprintsDialog`), versões anteriores na tela inicial |
+| IA (assistente) | O assistente gera a lógica da fase como blueprint; conserto automático de blueprints |
+| Desempenho | Limites do interpretador (20 mil blocos e profundidade 200 por evento), ligações resolvidas uma vez ao carregar |
+| Testes | `engine_tests` (Blueprint, Correr), `test_mcp.py`, `JniSmokeTest`, `AutoBackupTest`, Web no Chromium |
+| Documentação | Este documento, `GUIA.md`, `ROADMAP.md`, `tools/mcp/LEIA-ME.md` |
+
+## 9. Blueprint (programação visual)
+
+**Formato** (em `project.blueprints[]`): `{id, name, scene, enabled, nodes: [{id, type, x, y, params}], links:
+[{from, fromPin, to, toPin}]}`. Projetos antigos não têm a lista e continuam iguais.
+
+**Como roda** (sem duplicar o motor de regras):
+- Cada bloco **⚡ evento** (`event:<gatilho>`) vira uma regra comum ao carregar a fase (`World::compileBlueprints` →
+  `addRule`). Colisão, botão, cronômetro, morte, áreas, sinais etc. usam exatamente o mesmo código das Regras.
+- Blocos **ação** (`action:<tipo>`) e **condição** (`cond:<tipo>`) são gerados do catálogo: todo item "pronto" do
+  catálogo tem bloco (teste confere). A ação roda por `World::runAction`; a condição por `World::evalCondition`.
+- Entradas de dado ligadas viram os parâmetros da ação (convertidos para número, sim/não ou texto). Uma entrada
+  **objeto** ligada no *alvo* faz a ação agir naquele objeto (ex.: *para cada zumbi* → *causar dano* nele).
+- Blocos próprios: fluxo (*se/senão, sequência, repetir, para cada objeto, só uma vez, esperar*), variáveis,
+  matemática e lógica, objetos (achar, ler/mudar propriedades, distância, contar), IA (*andar até*, *virar para*),
+  funções (*definir* / *chamar*). 131 blocos ao todo, em 20 categorias.
+- *Esperar* guarda a continuação com os **uid** dos objetos (sobrevive a objetos criados/removidos); trocar de fase
+  descarta esperas e "só uma vez". Laço sem fim: o evento para e o depurador mostra o aviso.
+- Roda igual no editor, no APK exportado e na Web (mesmo núcleo).
+
+**Conferência** (`validateBlueprint`): bloco desconhecido, ligação para bloco/pino inexistente, cores que não combinam,
+duas ligações na mesma entrada, círculo de dados, função inexistente ou repetida, tipo de objeto/fase/som inexistente
+(erros); bloco solto, evento sem nada ligado, *se* sem condição, blueprint vazio (avisos). Erros vão também para o
+depurador ao jogar e para a ferramenta `validar` do MCP. **Conserto** (`repairBlueprint`) resolve sozinho o que não
+precisa de decisão; o resto fica listado.
+
+**Editor por toque**: arrastar blocos, ligar arrastando de uma bolinha a outra, puxar uma entrada para soltar,
+segurar para apagar ligações, segurar no vazio para colocar bloco, pinça para zoom, arrastar o fundo, painel de
+opções do bloco, duplicar, apagar, desfazer (60 passos), conferir e consertar.
+
+## 10. Três modos, um só motor
+
+| Modo | O que é no editor | Sistemas por dentro |
+|---|---|---|
+| **Fácil** | ✨ Assistente, modelos 2D/2,5D/3D/FPS, Biblioteca grátis, comportamentos prontos (*plataforma*, *inimigo*, *atirador*…), modo simples | catálogo de comportamentos + regras/blueprints gerados |
+| **Visual** | 📜 Regras (QUANDO / E SE / ENTÃO) e 🧩 Blueprint (blocos ligados) | o mesmo motor de regras e as mesmas ações/condições |
+| **Avançado** | opções avançadas, scripts Lua, shaders, máquina de estados, depurador ao vivo, medidor de desempenho, edição do `project.json` pelo MCP | Lua chama as mesmas ações; o depurador mostra regras e blueprints |
+
+Tudo que um modo cria aparece nos outros: o assistente gera um blueprint editável; uma ação nova do catálogo vira
+regra **e** bloco automaticamente.
+
+## 11. Situação do checklist
+
+| Item | Situação |
+|---|---|
+| Auditoria, documentação, testes automáticos | ✅ (este documento; ~5000 verificações no núcleo) |
+| Interface por toque, ícones, modo simples, tour, salvamento automático, desfazer | ✅ (já existia) |
+| Histórico / backups | ✅ desfazer no editor e no Blueprint; **versões automáticas** novas; cópia .zip manual |
+| 2D, 2,5D, 3D (blocos, modelos .glb, relevo, luz, sombras, física) | ✅ (já existia) |
+| FPS: andar, pular, **correr** (novo), olhar, colisão, armas (atirador), inimigos que perseguem e atiram, HUD, toque | ✅ — sem munição/recarga nem troca de armas |
+| Blueprint: eventos, condições, variáveis, funções, matemática, todos os blocos das regras, toque, zoom, duplicar, apagar, exemplos, erros, integrado ao jogo | ✅ |
+| Assistente: frase → fase, terreno, luz, inimigos, câmera; **gera blueprint**; **conserta blueprints** | ✅ — não acrescenta fase a um jogo existente nem gera comportamentos novos de NPC por frase |
+| Otimização pelo aparelho (memória, núcleos, GPU, resolução, temperatura) | ✅ |
+| Carregamento assíncrono | ❌ não feito (seção 5) |
+| Exportar APK/AAB/Web, importar modelos, abrir projetos antigos | ✅ |
+| Testes em celulares diferentes | ❌ sem aparelho nem emulador neste ambiente |
+
+## 12. Relatório final desta rodada
+
+**Testado de verdade** (e passa em `tools/run_tests.sh`):
+- Blueprint no núcleo: contas, variáveis, se/senão, repetir, para cada, esperar, funções, só uma vez, alvo ligado,
+  condição como dado, os 5 exemplos (moeda dá ponto, perseguir, vitória, contagem, ataque em área) jogando de verdade,
+  limite de laço sem fim, reinício de fase, conferência e conserto.
+- Assistente: os 6 jogos de teste vêm com o blueprint da fase sem erros nem avisos e continuam vencíveis.
+- MCP: ferramenta `blueprint` (blocos, listar, exemplo, salvar, consertar, apagar), `validar` acusando erro de
+  blueprint, blueprint rodando em `testar`.
+- Ponte JNI: catálogo de blocos, exemplos, conferência e conserto vindos do Java.
+- Web: o projeto `projetos/floresta-zumbis` (frase do checklist + contagem regressiva) compilado para WebAssembly e
+  aberto no Chromium: a mensagem de início vem do blueprint; em `testar`, o contador encerra o jogo aos 60 s.
+- Correr: herói anda ~114 px/s e corre ~213 px/s segurando o botão; o modelo FPS vem com 🏃.
+- Versões automáticas: intervalo, "só se mudou", limite de 15, voltar e desfazer a volta.
+
+**Não testado** (precisa do aparelho): o editor de blocos por toque (o código compila contra o SDK do Android;
+tentei simular com Robolectric, mas a rede deste ambiente bloqueia o download), o botão 🏃 na tela e a tela de versões
+anteriores.
+
+**Limitações conhecidas**: sem carregamento assíncrono; sem munição/recarga/troca de armas no FPS; o Blueprint não tem
+variáveis locais tipadas nem listas; o assistente cria jogos novos mas não edita os existentes; versões automáticas
+guardam só o `project.json`.

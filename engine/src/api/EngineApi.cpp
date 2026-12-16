@@ -7,6 +7,7 @@
 
 #include "../../third_party/stb_image.h"
 #include "../game/Catalog.h"
+#include "../game/Blueprint.h"
 #include "../game/Project.h"
 
 namespace mg {
@@ -80,6 +81,36 @@ std::string EngineApi::setProject(const std::string& json) {
 }
 
 std::string EngineApi::catalogJson() { return catalog().dump(); }
+
+std::string EngineApi::blueprintCatalog() {
+    Json r = Json::object();
+    r["nodes"] = blueprintNodes();
+    r["categories"] = blueprintCategories();
+    return r.dump();
+}
+
+std::string EngineApi::blueprintCheck(const std::string& bpJson, const std::string& allJson) {
+    Lock l(m_);
+    Json p = Json::object();
+    for (auto* k : {"objectTypes", "scenes", "sounds"}) p[k] = editor_.project().get(k);
+    p["blueprints"] = Json::parse(allJson);
+    if (!p["blueprints"].isArray()) p["blueprints"] = Json::array();
+    return validateBlueprint(p, Json::parse(bpJson)).dump();
+}
+
+std::string EngineApi::blueprintRepair(const std::string& bpJson) {
+    Lock l(m_);
+    Json fixes;
+    Json r = Json::object();
+    r["blueprint"] = repairBlueprint(editor_.project(), Json::parse(bpJson), fixes);
+    r["fixes"] = fixes;
+    return r.dump();
+}
+
+std::string EngineApi::blueprintExamples() {
+    Lock l(m_);
+    return mg::blueprintExamples(editor_.project()).dump();
+}
 
 std::string EngineApi::command(const std::string& json) {
     Lock l(m_);

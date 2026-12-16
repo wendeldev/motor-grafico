@@ -23,6 +23,7 @@
 #include "core/Json.h"
 #include "editor/Editor.h"
 #include "game/Assistant.h"
+#include "game/Blueprint.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
 #include "game/World.h"
@@ -973,6 +974,130 @@ Json toolCatalogo(const Json& a) {
     fail("não achei " + t + " em " + g);
 }
 
+// Blueprint: blocos ligados (programação visual). Mesmo formato que o editor do tablet grava.
+Json toolBlueprint(const Json& a) {
+    const std::string acao = a.getStr("acao", "listar");
+    if (acao == "blocos") {
+        Json r = Json::array();
+        const std::string cat = a.getStr("categoria");
+        if (cat.empty()) {
+            for (auto& c : blueprintCategories().items()) {
+                int n = 0;
+                for (auto& d : blueprintNodes().items()) if (d.getStr("category") == c.getStr("id")) ++n;
+                Json e = Json::object();
+                e["categoria"] = c.getStr("id"); e["nome"] = c.getStr("label"); e["blocos"] = n;
+                r.push(e);
+            }
+            return r;
+        }
+        for (auto& d : blueprintNodes().items()) {
+            if (d.getStr("category") != cat) continue;
+            Json e = Json::object();
+            e["type"] = d.getStr("type"); e["label"] = d.getStr("label");
+            Json ps = Json::object();
+            for (auto& p : d.get("params").items()) ps[p.getStr("name")] = p.get("default");
+            e["params"] = ps;
+            auto pinsOf = [](const Json& l) {
+                std::string s;
+                for (auto& p : l.items()) s += (s.empty() ? "" : ", ") + p.getStr("name") + ":" + p.getStr("type");
+                return s;
+            };
+            e["entradas"] = pinsOf(d.get("inputs"));
+            e["saidas"] = pinsOf(d.get("outputs"));
+            r.push(e);
+        }
+        return r;
+    }
+    Editor& ed = openProj(a.getStr("projeto"));
+    std::string err;
+    Json lite = Json::parse(ed.projectLiteJson(), &err);
+    if (!lite.get("blueprints").isArray()) lite["blueprints"] = Json::array();
+    Json& list = lite["blueprints"];
+    Json r = Json::object();
+    auto problems = [&](const Json& bp) {
+        Json pr = validateBlueprint(lite, bp);
+        Json out = Json::array();
+        for (auto& e : pr.items()) out.push(e.getStr("level") + (e.getStr("node").empty() ? "" : " [" + e.getStr("node") + "]") + ": " + e.getStr("message"));
+        return out;
+    };
+    if (acao == "listar") {
+        Json l = Json::array();
+        for (auto& b : list.items()) {
+            Json e = Json::object();
+            e["id"] = b.getStr("id"); e["nome"] = b.getStr("name");
+            e["blocos"] = (int)b.get("nodes").size(); e["ligacoes"] = (int)b.get("links").size();
+            e["problemas"] = problems(b);
+            l.push(e);
+        }
+        r["blueprints"] = l;
+        Json ex = Json::array();
+        Json exs = blueprintExamples(lite);
+        for (auto& e : exs.items()) ex.push(e.getStr("id") + ": " + e.getStr("help"));
+        r["exemplos"] = ex;
+        return r;
+    }
+    if (acao == "ver") {
+        for (auto& b : list.items()) if (b.getStr("id") == a.getStr("id")) return b;
+        fail("blueprint não encontrado: " + a.getStr("id"));
+    }
+    Json saved;
+    if (acao == "salvar" || acao == "exemplo") {
+        Json bp;
+        if (acao == "exemplo") {
+            Json exs = blueprintExamples(lite);
+            for (auto& e : exs.items()) if (e.getStr("id") == a.getStr("exemplo")) bp = e.get("blueprint");
+            if (!bp.isObject()) fail("exemplo não encontrado: " + a.getStr("exemplo") + " (use acao=listar)");
+            bp["id"] = makeId(lite, "bp");
+        } else {
+            bp = a.get("blueprint");
+            if (!bp.isObject()) fail("blueprint deve ser um objeto {name, nodes, links}");
+            if (bp.getStr("id").empty()) bp["id"] = makeId(lite, "bp");
+            if (!bp.has("enabled")) bp["enabled"] = true;
+            if (!bp.has("scene")) bp["scene"] = "";
+            if (!bp.get("links").isArray()) bp["links"] = Json::array();
+            // Padrões dos parâmetros e posições automáticas.
+            int i = 0;
+            for (auto& n : bp["nodes"].items()) {
+                if (!n.has("x")) { n["x"] = 40 + (i % 4) * 260; n["y"] = 40 + (i / 4) * 200; }
+                if (!n.get("params").isObject()) n["params"] = Json::object();
+                if (const Json* d = blueprintNodeDef(n.getStr("type")))
+                    for (auto& p : d->get("params").items())
+                        if (!n["params"].has(p.getStr("name"))) n["params"][p.getStr("name")] = p.get("default");
+                ++i;
+            }
+        }
+        bool replaced = false;
+        for (auto& b : list.items()) if (b.getStr("id") == bp.getStr("id")) { b = bp; replaced = true; }
+        if (!replaced) list.push(bp);
+        saved = bp;
+    } else if (acao == "consertar") {
+        bool found = false;
+        for (auto& b : list.items())
+            if (b.getStr("id") == a.getStr("id")) {
+                Json fixes;
+                b = repairBlueprint(lite, b, fixes);
+                r["consertos"] = fixes;
+                saved = b;
+                found = true;
+            }
+        if (!found) fail("blueprint não encontrado: " + a.getStr("id"));
+    } else if (acao == "apagar") {
+        bool found = false;
+        for (size_t i = 0; i < list.size(); ++i)
+            if (list[i].getStr("id") == a.getStr("id")) { list.erase(i); found = true; break; }
+        if (!found) fail("blueprint não encontrado: " + a.getStr("id"));
+    } else {
+        fail("acao desconhecida: " + acao + " (blocos, listar, ver, salvar, exemplo, consertar, apagar)");
+    }
+    applyProject(ed, lite);
+    r["ok"] = true;
+    if (saved.isObject()) {
+        r["id"] = saved.getStr("id");
+        r["problemas"] = problems(saved);
+    }
+    return r;
+}
+
 Json toolValidar(const Json& a) {
     Editor& ed = openProj(a.getStr("projeto"));
     const Json& p = ed.project();
@@ -996,6 +1121,11 @@ Json toolValidar(const Json& a) {
             else if (!ts.empty() && !findById(p.get("sheets"), ts))
                 problems.push("fase " + s.getStr("name") + ", camada " + l.getStr("name") + ": tileset inexistente " + ts);
         }
+    {
+        Json bpp = validateBlueprints(p);
+        for (auto& e : bpp.items())
+            if (e.getStr("level") == "erro") problems.push("blueprint " + e.getStr("name") + ": " + e.getStr("message"));
+    }
     Json scenes = Json::array();
     for (auto& s : p.get("scenes").items()) {
         World w;
@@ -1425,6 +1555,19 @@ std::vector<ToolDef> toolDefs() {
          "Catálogo do motor: grupos behaviors, triggers, conditions, actions (e outros). Sem grupo: nomes de cada grupo. "
          "Com grupo e tipo: os parâmetros e padrões daquela entrada.",
          {{"grupo", schemaProp("string", "")}, {"tipo", schemaProp("string", "")}}, {}},
+        {"blueprint",
+         "Blueprint (blocos ligados, lógica visual que roda no jogo). acao: blocos (sem categoria: categorias; com "
+         "categoria: blocos com params, entradas e saídas), listar (blueprints do projeto, problemas e exemplos), ver (id), "
+         "consertar (id: conserta ligações quebradas, blocos desconhecidos...), salvar (blueprint {id?, name, scene?, nodes:[{id,type,params,x?,y?}], links:[{from,fromPin,to,toPin}]}; "
+         "substitui pelo id), exemplo (exemplo = id de acao=listar), apagar (id). Tipos de bloco: event:<gatilho>, "
+         "action:<ação>, cond:<condição> (saídas true/false/result) e os próprios (branch, sequence, repeat, forEach, "
+         "doOnce, delay, function, callFunction, getVar, setVar, math, compare, and, or, not, random, join, object, "
+         "findObject, getProp, setProp, distance, count, moveToward, lookAt...). Pinos exec ligam a ordem; os de dado "
+         "(number, bool, text, object) viram parâmetros.",
+         {{"projeto", proj}, {"acao", schemaProp("string", "")}, {"categoria", schemaProp("string", "")},
+          {"id", schemaProp("string", "")}, {"exemplo", schemaProp("string", "")},
+          {"blueprint", schemaProp("object", "")}},
+         {"acao"}},
         {"validar", "Confere o projeto: arquivos faltando, referências quebradas e se cada fase carrega e tem herói.",
          {{"projeto", proj}}, {"projeto"}},
         {"testar",
@@ -1506,6 +1649,7 @@ Json callTool(const std::string& name, const Json& args) {
         else if (name == "importar_modelo") out = toolImportarModelo(args);
         else if (name == "catalogo") out = toolCatalogo(args);
         else if (name == "validar") out = toolValidar(args);
+        else if (name == "blueprint") out = toolBlueprint(args);
         else if (name == "testar") out = toolTestar(args, content);
         else if (name == "print") out = toolPrint(args, content);
         else if (name == "desfazer") out = toolDesfazer(args);

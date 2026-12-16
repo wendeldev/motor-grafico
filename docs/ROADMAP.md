@@ -418,3 +418,16 @@ Detalhes, decisões e limitações em [`docs/AUDITORIA.md`](AUDITORIA.md).
 - Biblioteca: zumbi, cenário (árvore, pinheiro com neve, cacto, lápide) e blocos 3D de seis lugares.
 
 Falta testar no tablet: arrastar para olhar, analógico direito, leitura de temperatura e a tela do assistente.
+
+
+## Etapa 10 — Blueprint, três modos e versões automáticas ✅
+
+Detalhes, papéis, decisões e limitações em [`docs/AUDITORIA.md`](AUDITORIA.md) (seções 8 a 12).
+
+- **🧩 Blueprint**: lógica com blocos ligados por toque (eventos, fluxo, variáveis, matemática, objetos, IA, funções e
+  todas as ações/condições das regras), com erros marcados, conserto automático, desfazer e exemplos prontos. Roda no
+  mesmo motor das regras (tablet, APK, Web); o assistente gera a lógica da fase como blueprint; ferramenta MCP.
+- **Correr** no FPS e na vista de cima (botão 🏃 / Shift).
+- **Versões anteriores automáticas** do projeto (a cada 10 min, as 15 últimas).
+
+Falta testar no tablet: o editor de blocos por toque (arrastar, ligar, pinça) e o botão 🏃.

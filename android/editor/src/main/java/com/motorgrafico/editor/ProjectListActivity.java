@@ -155,6 +155,37 @@ public class ProjectListActivity extends Activity {
         list.addView(spacer, new LinearLayout.LayoutParams(1, Ui.dp(this, 40)));
     }
 
+    /** Lista as versões automáticas (AutoBackup) e volta para a escolhida, guardando antes a atual. */
+    private void versions(final File d) {
+        final File root = new File(ProjectFiles.projectsRoot(this).getParentFile(), "backups");
+        final java.util.List<File> vs = AutoBackup.list(root, d);
+        if (vs.isEmpty()) {
+            Ui.explain(this, "Versões anteriores", "Ainda não há versões guardadas deste jogo. Elas aparecem enquanto você "
+                    + "edita (uma a cada 10 minutos).");
+            return;
+        }
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (File f : vs) labels.add("🕘 " + AutoBackup.label(f));
+        Ui.pick(this, "Voltar para qual versão?", labels, null, new Ui.Callback<Integer>() {
+            @Override
+            public void on(final Integer i) {
+                Ui.confirm(ProjectListActivity.this, "Voltar versão", "Voltar o jogo para " + AutoBackup.label(vs.get(i))
+                        + "? A versão atual também fica guardada, então dá para desfazer.", new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            AutoBackup.restore(root, d, vs.get(i), System.currentTimeMillis());
+                            Ui.toast(ProjectListActivity.this, "Pronto: voltou para " + AutoBackup.label(vs.get(i)));
+                            refresh();
+                        } catch (Exception e) {
+                            Ui.error(ProjectListActivity.this, "Não deu para voltar: " + e.getMessage());
+                        }
+                    }
+                });
+            }
+        });
+    }
+
     private void projectMenu(final File d) {
         List<Ui.MenuItem> items = new ArrayList<>();
         items.add(new Ui.MenuItem("✏️", "Renomear", "Muda o nome do jogo.", new Runnable() {
@@ -179,6 +210,13 @@ public class ProjectListActivity extends Activity {
                 i.setType("application/zip");
                 i.putExtra(Intent.EXTRA_TITLE, d.getName() + ".zip");
                 startActivityForResult(i, REQ_EXPORT_ZIP);
+            }
+        }));
+        items.add(new Ui.MenuItem("🕘", "Versões anteriores", "O editor guarda sozinho uma versão a cada 10 minutos de "
+                + "trabalho (as 15 últimas). Volte a uma delas se algo deu errado.", new Runnable() {
+            @Override
+            public void run() {
+                versions(d);
             }
         }));
         items.add(new Ui.MenuItem("☁️", "Enviar ao Claude", "Manda o projeto para o assistente Claude continuar editando.",

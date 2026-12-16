@@ -27,6 +27,12 @@ public final class NativeBridge {
     public static native String createTemplate(String dir, String kind, String name);
     /** Assistente: frase -> plano JSON (summary, style, files [{from (em assets/biblioteca), to (no projeto)}]...). */
     public static native String assistantPlan(String text, String defaultStyle);
+    /** Blueprint: {nodes, categories}; conferência [{level,node,message}]; exemplos [{id,name,help,blueprint}]. */
+    public static native String blueprintCatalog();
+    public static native String blueprintCheck(String blueprintJson, String allBlueprintsJson);
+    public static native String blueprintExamples();
+    /** Conserta o que der: {blueprint, fixes:[frases]}. */
+    public static native String blueprintRepair(String blueprintJson);
     /** Cria o jogo do plano (arquivos do exemplo e do plano já copiados) e o abre no editor. "" = ok. */
     public static native String createAssistant(String dir, String planJson, String name);
     public static native String openProject(String dir);

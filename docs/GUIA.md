@@ -74,6 +74,34 @@ O que ele entende:
 Tudo o que ele cria é normal: depois mude o que quiser no editor. A arte vem da 📚 Biblioteca grátis (zumbi, árvores,
 pinheiro com neve, cacto, lápide e blocos 3D de cada lugar).
 
+## 🧩 Blueprint: lógica com blocos ligados
+
+Em **🎮 Jogo → 🧩 Blueprint (blocos ligados)** você monta a lógica do jogo ligando blocos com o dedo, como no
+Blueprint da Unreal, sem escrever código. Comece por **✨ De um exemplo pronto** (moeda dá ponto, inimigos perseguem,
+vitória ao derrotar todos, contagem regressiva, ataque em área) e toque em **🧩 Abrir os blocos**.
+
+- **⚡ Eventos** começam tudo: os mesmos gatilhos das Regras (*quando a fase começar*, *quando A tocar em B*, *botão*,
+  *a cada X segundos*, *quando morrer*, *área*, *sinal*...). Cada evento entrega **o próprio** e **o outro** (azul).
+- **Linha branca ▶** é a ordem: ligue a saída ▶ de um bloco na entrada ▶ do próximo.
+- **Bolinhas coloridas** são dados: 🟢 número, 🔴 sim/não, 🟣 texto, 🔵 objeto. Uma entrada ligada usa o valor que chega
+  (ex.: *Conta 2 × 3* → *Mudar variável*); sem ligação, vale o número escrito no bloco.
+- **Blocos**: Fluxo (*se/senão, sequência, repetir N vezes, para cada objeto, só uma vez, esperar*), Variáveis (ler e
+  mudar, globais ou do objeto), Matemática (contas, comparar, E/OU/NÃO, sorteio, juntar textos, tempo), Objetos (achar
+  o mais perto, ler/mudar posição, vida e velocidade, distância, contar), IA (*andar até*, *virar para*), Funções suas
+  (*definir* e *chamar*) e **todas** as ações e condições das Regras (movimento, combate, animação, física, câmera,
+  inventário, missões e diálogos, som, interface, efeitos, fase).
+- **Toque**: arraste um bloco para mover; arraste o fundo para andar; **dois dedos** aproximam/afastam; arraste de uma
+  bolinha até outra para ligar; puxe uma entrada ligada para soltar; **segure** numa bolinha para apagar as ligações
+  dela; **segure** num espaço vazio para colocar um bloco ali. Toque num bloco para ver as opções (duplicar, apagar).
+- **Erros**: borda vermelha = erro (o bloco não roda como deveria), amarela = aviso (bloco solto, evento sem nada
+  ligado). A barra de baixo diz o que falta; **✔ Conferir** lista tudo e leva ao bloco; **🔧 Consertar** arruma
+  sozinho o que dá (ligação quebrada ou de cores diferentes, bloco desconhecido, círculo de dados, tipo de objeto
+  escrito pelo nome). **↶ Desfazer** volta as últimas mudanças.
+- Os blueprints rodam no mesmo motor das Regras (no tablet, no APK exportado e na Web) e aparecem no **depurador**
+  com 🧩. Laço sem fim não trava o jogo: o blueprint para e o depurador avisa.
+- O **✨ Assistente** agora monta a lógica da fase como um blueprint (*Lógica da fase (assistente)*): abra para ver e
+  mudar como a vitória e as moedas funcionam.
+
 ## Primeira pessoa (FPS)
 
 - Comece por **＋ Criar novo jogo → 3D · Tiro em primeira pessoa** (ou pelo assistente: *"fps no deserto com
@@ -84,6 +112,8 @@ pinheiro com neve, cacto, lápide e blocos 3D de cada lugar).
   WASD anda, Esc solta o mouse.
 - Ajustes da fase: **Sensibilidade do olhar** (0,1 a 5), **Altura dos olhos** (em tiles) e **para onde olha no
   início**. O herói não é desenhado (a câmera está nos olhos dele); inimigos atiradores também miram em 3D.
+- **Correr**: segure **🏃** (no navegador, Shift; no controle, Y/R1). No comportamento *Movimento visto de cima*:
+  *Correr: velocidade x* (1 = não corre; o modelo FPS vem com 1,7) e o botão.
 - Regra **Câmera 3D** ganhou *Modo*: troque entre "De fora" e "Primeira pessoa" durante o jogo (ex.: ao entrar num
   veículo ou numa cutscene).
 
@@ -762,3 +792,8 @@ sons, mensagens, diálogos e salvamento no próprio navegador.
 
 Na tela inicial, **⋮ → Salvar cópia de segurança (.zip)** salva o projeto inteiro (JSON + imagens + sons) onde você escolher.
 **Importar .zip** restaura.
+
+**Versões anteriores (automáticas)**: enquanto você edita, o editor guarda sozinho uma versão do jogo a cada 10
+minutos de trabalho (as 15 mais novas, só quando algo mudou). Em **⋮ → 🕘 Versões anteriores**, escolha a data e
+hora para voltar; a versão de antes de voltar também fica guardada (dá para desfazer). Guarda o `project.json`
+(fases, regras, blueprints, tipos); imagens e sons não são copiados.
