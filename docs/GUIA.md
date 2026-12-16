@@ -5,8 +5,9 @@ números têm botões **−** e **+**.
 
 ## Onde fica cada coisa (editor novo)
 
-- **Tela inicial**: **＋ Criar novo jogo** abre a escolha de modelo — *Plataforma*, *Aventura vista de cima*,
-  *Mundo 3D*, *Exemplo completo* ou *Em branco*. Os modelos já vêm jogáveis (herói, inimigos, moedas, fases).
+- **Tela inicial**: **＋ Criar novo jogo** abre a escolha — **✨ Descrever o jogo (assistente)**, *2D · Plataforma*,
+  *2,5D · Aventura vista de cima*, *3D · Mundo 3D*, *3D · Tiro em primeira pessoa*, *Exemplo completo* ou *Em branco*.
+  Os modelos já vêm jogáveis (herói, inimigos, moedas, fases).
   Cada jogo da lista tem **⋮** (renomear, duplicar, cópia de segurança .zip, excluir). Em **⋯ Mais**: abrir uma cópia
   de segurança, trocar com o Claude e ligar as opções avançadas.
 - **Barra de cima do editor**: ↶ Desfazer / ↷ Refazer, **🗺 fase atual ▾**, **▶ Jogar** e quatro grupos:
@@ -47,6 +48,44 @@ Nos passos abaixo, "Sprites", "Eventos", "Fases/Camadas", "HUD" etc. ficam dentr
 - **🧭 Onde os inimigos andam** (Ver em 3D, opções avançadas): mostra a malha de navegação; inimigos com busca de
   caminho sobem escadas e passam sob pontes.
 - **Qualidade automática**: opção "Automática" em ⚙ Qualidade (padrão dos jogos exportados).
+
+## ✨ Assistente: descreva o jogo e ele monta
+
+Em **＋ Criar novo jogo → ✨ Descrever o jogo**, escreva (ou dite pelo microfone do teclado) o que você quer:
+
+> *Quero criar uma fase em uma floresta com zumbis à noite*
+
+O assistente mostra o que entendeu (*"Fase 3D na floresta, à noite, com morros, 5 zumbis, moedas para pegar"*) e,
+se estiver certo, cria o jogo já jogável: terreno com relevo, muro em volta, caminho, árvores, pedras e caixas,
+inimigos espalhados longe do herói (eles perseguem e atacam), moedas, fogueira com luz, céu da noite, a mensagem de
+início e a regra de vitória (derrotar todos os inimigos; no 2D, chegar à bandeira). Toque em **Mudar a frase** se ele
+entendeu errado. Funciona **sem internet** (lê palavras-chave da frase) e a mesma frase gera sempre a mesma fase.
+
+O que ele entende:
+
+| Na frase | Exemplos de palavras |
+|---|---|
+| Estilo | *2D, plataforma, de lado* · *2,5D, vista de cima, isométrico* · *3D* · *primeira pessoa, FPS, tiro* (padrão: 3D) |
+| Lugar | *floresta, mata* · *caverna, mina* · *castelo, masmorra* · *neve, gelo* · *deserto, pirâmide* · *cemitério, terror* |
+| Inimigos | *zumbis, esqueletos, fantasmas, morcegos, slimes, slimes de lava* — com quantidade: *"8 esqueletos"*, *"muitos"*, *"poucos"*, *"sem inimigos"* |
+| Hora | *de dia* · *pôr do sol* · *à noite* (cemitério e caverna já são escuros) |
+| Extras | *lago, rio* (água) · *neblina* · *baú, tesouro* · *morros* · *pequena, grande* · *fácil, difícil* · *sem moedas* |
+
+Tudo o que ele cria é normal: depois mude o que quiser no editor. A arte vem da 📚 Biblioteca grátis (zumbi, árvores,
+pinheiro com neve, cacto, lápide e blocos 3D de cada lugar).
+
+## Primeira pessoa (FPS)
+
+- Comece por **＋ Criar novo jogo → 3D · Tiro em primeira pessoa** (ou pelo assistente: *"fps no deserto com
+  esqueletos"*). Em qualquer fase 3D: **🎮 Jogo → Fases e camadas → Câmera do jogo → Primeira pessoa**.
+- **No celular**: o joystick anda (para a frente e para os lados); **arraste o dedo** em qualquer lugar livre da tela
+  para olhar; **🔫** atira na direção da mira (cruz no centro). Controle: analógico esquerdo anda, **direito olha**.
+- **No navegador** (exportação Web): clique na tela para prender o mouse; o mouse olha, o botão esquerdo atira,
+  WASD anda, Esc solta o mouse.
+- Ajustes da fase: **Sensibilidade do olhar** (0,1 a 5), **Altura dos olhos** (em tiles) e **para onde olha no
+  início**. O herói não é desenhado (a câmera está nos olhos dele); inimigos atiradores também miram em 3D.
+- Regra **Câmera 3D** ganhou *Modo*: troque entre "De fora" e "Primeira pessoa" durante o jogo (ex.: ao entrar num
+  veículo ou numa cutscene).
 
 ## Criar jogos junto com o Claude
 
@@ -658,6 +697,12 @@ Ações **Animar: mover / girar / tamanho / transparência** nas regras (e como 
   - **Baixa**: sem sombras reais (volta a sombra redonda), sem reflexos, refração nem oclusão; resolução 70%.
 - Em **Exportar APK**, *Qualidade gráfica inicial* define o nível com que o jogo exportado começa (quem joga
   pode trocar no menu de pausa).
+- **Automática** (padrão) começa **pelo aparelho**: 4 GB de memória ou mais começa na *Alta*; de 2 a 4 GB na
+  *Média* (normal); menos de 2 GB na *Baixa*. Também pesam: pouca memória livre na hora, menos de 4 núcleos, placa
+  de vídeo antiga, tela muito grande e **temperatura** (Android 10+). Depois o FPS ajusta durante a partida, e se o
+  aparelho esquentar a qualidade desce sozinha (volta a subir quando esfria). O contador de FPS mostra o nível e o
+  motivo, ex.: *"qualidade auto: média (3,0 GB de memória)"*. Na Web, usa a memória e os núcleos que o navegador
+  informa (ou `?qualidade=0/1/2` no endereço).
 
 ## Dois jogadores no mesmo aparelho
 

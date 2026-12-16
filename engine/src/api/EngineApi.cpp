@@ -1,5 +1,7 @@
 #include "EngineApi.h"
 
+#include "../game/Assistant.h"
+
 #include <cstdio>
 #include "../render/Scene3D.h"
 
@@ -32,6 +34,21 @@ std::string EngineApi::createTemplate(const std::string& dir, const std::string&
     Lock l(m_);
     std::string err;
     return editor_.createTemplate(dir, kind, name, err) ? "" : err;
+}
+
+std::string EngineApi::assistantPlan(const std::string& text, const std::string& defaultStyle) {
+    Json plan = mg::assistantPlan(text, defaultStyle);
+    plan["files"] = assistantFiles(plan);
+    return plan.dump();
+}
+
+std::string EngineApi::createAssistant(const std::string& dir, const std::string& planJson, const std::string& name) {
+    Lock l(m_);
+    std::string err;
+    Json plan = Json::parse(planJson, &err);
+    if (!err.empty() || !plan.isObject()) return "plano inválido: " + err;
+    if (!createAssistantProject(dir, plan, name, err)) return err;
+    return editor_.openProject(dir, err) ? "" : err;
 }
 
 std::string EngineApi::openProject(const std::string& dir) {

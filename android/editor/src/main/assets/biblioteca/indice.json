@@ -357,6 +357,90 @@
    "h": 28
   },
   {
+   "id": "zumbi",
+   "cat": "inimigos",
+   "nome": "Zumbi",
+   "arquivo": "imagens/zumbi.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {
+    "idle": {
+     "frames": [
+      0,
+      1
+     ],
+     "fps": 2
+    },
+    "walk": {
+     "frames": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "fps": 6
+    },
+    "attack": {
+     "frames": [
+      7
+     ],
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "preset": "enemy",
+   "w": 14,
+   "h": 28
+  },
+  {
+   "id": "arvore",
+   "cat": "cenario",
+   "nome": "Árvore",
+   "arquivo": "imagens/arvore.png",
+   "frameW": 64,
+   "frameH": 64,
+   "anims": {},
+   "preset": "solidBlock",
+   "w": 16,
+   "h": 56
+  },
+  {
+   "id": "pinheiro_neve",
+   "cat": "cenario",
+   "nome": "Pinheiro com neve",
+   "arquivo": "imagens/pinheiro_neve.png",
+   "frameW": 64,
+   "frameH": 64,
+   "anims": {},
+   "preset": "solidBlock",
+   "w": 16,
+   "h": 58
+  },
+  {
+   "id": "cacto",
+   "cat": "cenario",
+   "nome": "Cacto",
+   "arquivo": "imagens/cacto.png",
+   "frameW": 64,
+   "frameH": 64,
+   "anims": {},
+   "preset": "solidBlock",
+   "w": 14,
+   "h": 50
+  },
+  {
+   "id": "lapide",
+   "cat": "cenario",
+   "nome": "Lápide",
+   "arquivo": "imagens/lapide.png",
+   "frameW": 64,
+   "frameH": 64,
+   "anims": {},
+   "preset": "solidBlock",
+   "w": 22,
+   "h": 30
+  },
+  {
    "id": "moeda",
    "cat": "itens",
    "nome": "Moeda",
@@ -610,6 +694,72 @@
     ],
     "edgesConnect": true
    }
+  },
+  {
+   "id": "blocos3d_floresta",
+   "cat": "blocos",
+   "nome": "Floresta (3D)",
+   "arquivo": "imagens/blocos3d_floresta.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "blocos3d": true
+  },
+  {
+   "id": "blocos3d_caverna",
+   "cat": "blocos",
+   "nome": "Caverna (3D)",
+   "arquivo": "imagens/blocos3d_caverna.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "blocos3d": true
+  },
+  {
+   "id": "blocos3d_castelo",
+   "cat": "blocos",
+   "nome": "Castelo (3D)",
+   "arquivo": "imagens/blocos3d_castelo.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "blocos3d": true
+  },
+  {
+   "id": "blocos3d_neve",
+   "cat": "blocos",
+   "nome": "Neve (3D)",
+   "arquivo": "imagens/blocos3d_neve.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "blocos3d": true
+  },
+  {
+   "id": "blocos3d_deserto",
+   "cat": "blocos",
+   "nome": "Deserto (3D)",
+   "arquivo": "imagens/blocos3d_deserto.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "blocos3d": true
+  },
+  {
+   "id": "blocos3d_cemiterio",
+   "cat": "blocos",
+   "nome": "Cemitério (3D)",
+   "arquivo": "imagens/blocos3d_cemiterio.png",
+   "frameW": 32,
+   "frameH": 32,
+   "anims": {},
+   "tileset": true,
+   "blocos3d": true
   },
   {
    "id": "fundo_dia",

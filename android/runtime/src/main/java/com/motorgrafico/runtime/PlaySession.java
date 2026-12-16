@@ -199,7 +199,7 @@ public class PlaySession {
     private android.graphics.Typeface fontBody, fontTitle;
     /** Partida em andamento (a janela de opções liga/desliga a automática dela). */
     private static PlaySession activeSession;
-    private long lastAutoSample;
+    private long lastAutoSample, lastThermalCheck;
 
     /** Nível inicial do projeto (settings.export.graphicsQuality: "baixa", "media", "alta" ou "auto"; padrão auto). */
     public static int projectQuality(JSONObject project) {
@@ -224,13 +224,26 @@ public class PlaySession {
      * Automática: começa na alta (o jogo ajusta durante a partida).
      */
     public static void applyQuality(GameView view, int q) {
-        if (q >= QUALITY_AUTO) q = 2;
+        if (q >= QUALITY_AUTO) q = autoStart(view.getContext());
         try {
             NativeBridge.gameCommand(new JSONObject().put("cmd", "graphics").put("quality", q).toString());
         } catch (Exception ignored) {
         }
         view.setResolutionScale(q >= 2 ? 1f : q == 1 ? 0.85f : 0.7f);
         view.setMaxRenderHeight(q >= 2 ? 1080 : q == 1 ? 900 : 720);   // telas muito densas: limite de linhas
+    }
+
+    /** Por que a automática começou no nível que começou (aparece no contador de FPS). */
+    static String autoReason = "";
+
+    /**
+     * Automática: o nível inicial vem do aparelho (memória, núcleos, GPU, tela, temperatura; ver DeviceTier) e depois
+     * o FPS ajusta durante a partida (AutoQuality).
+     */
+    public static int autoStart(Context ctx) {
+        DeviceTier.Choice c = DeviceTier.choose(DeviceInfo.read(ctx));
+        autoReason = c.reason;
+        return c.level;
     }
 
     /** Janela de opções do jogo: qualidade gráfica e contador de FPS. */
@@ -242,8 +255,9 @@ public class PlaySession {
                     @Override
                     public void onClick(DialogInterface d, int which) {
                         saveQuality(ctx, which);
-                        applyQuality(view, which);
-                        if (activeSession != null) activeSession.auto = which == QUALITY_AUTO ? new AutoQuality(2) : null;
+                        int lv = which == QUALITY_AUTO ? autoStart(ctx) : which;
+                        applyQuality(view, lv);
+                        if (activeSession != null) activeSession.auto = which == QUALITY_AUTO ? new AutoQuality(lv) : null;
                         d.dismiss();
                         if (after != null) after.run();
                     }
@@ -470,14 +484,16 @@ public class PlaySession {
         for (int i = 0; tys != null && i < tys.length(); i++)
             if (tys.optJSONObject(i) != null && tys.optJSONObject(i).optBoolean("player2")) twoPlayers = true;
         int q = savedQuality(ctx, this.project);
-        applyQuality(view, q);
+        int startLevel = q >= QUALITY_AUTO ? autoStart(ctx) : q;   // automática: começa pelo aparelho
+        applyQuality(view, startLevel);
         // Volumes de quem joga e idioma (do aparelho ou escolhido antes).
         android.content.SharedPreferences sp = ctx.getSharedPreferences("motorgrafico", android.content.Context.MODE_PRIVATE);
         sound.setUserVolumes(sp.getFloat("volMusica", 1), sp.getFloat("volEfeitos", 1));
         lang = GameText.current(ctx, this.project);
         fontBody = GameFonts.body(this.project, dir);
         fontTitle = GameFonts.title(this.project, dir);
-        auto = q == QUALITY_AUTO ? new AutoQuality(2) : null;
+        auto = q == QUALITY_AUTO ? new AutoQuality(startLevel) : null;
+        lastThermalCheck = 0;
         lastAutoSample = 0;
         activeSession = this;
         String err = NativeBridge.startPlay(sceneId == null ? "" : sceneId);
@@ -1172,12 +1188,19 @@ public class PlaySession {
             lastAutoSample = now;
             int nq = auto.sample((float) st.optDouble("fps"), Math.min(dt, 0.5f));
             if (nq >= 0) applyQuality(view, nq);
+            // Temperatura (Android 10+), a cada 5 s: aparelho quente desce a qualidade antes de travar.
+            if (now - lastThermalCheck > 5000) {
+                lastThermalCheck = now;
+                int tq = auto.cap(DeviceTier.thermalCap(DeviceInfo.thermalStatus(ctx)));
+                if (tq >= 0) applyQuality(view, tq);
+            }
         }
         if (showStats && st != null) {
             stats.setText(String.format(java.util.Locale.US, "%.0f FPS · engine %.1f ms · lógica %.1f ms · %d chamadas · %d quads · %d objetos%s",
                     st.optDouble("fps"), st.optDouble("workMs"), st.optDouble("stepMs"), st.optInt("drawCalls"),
                     st.optInt("quads"), st.optInt("instances"),
-                    auto == null ? "" : " · qualidade auto: " + new String[]{"baixa", "média", "alta"}[auto.level()]));
+                    auto == null ? "" : " · qualidade auto: " + new String[]{"baixa", "média", "alta"}[auto.level()]
+                            + (autoReason.isEmpty() ? "" : " (" + autoReason + ")")));
         }
         updateDialog(g.optJSONObject("dialog"));
         updateEnd(g.optBoolean("ended"), g.optString("endedText"));

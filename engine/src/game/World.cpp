@@ -101,7 +101,7 @@ void World::compileType(const Json& t, TypeRT& o) {
         }
     if (const Json* md = findById(proj_->get("models"), t.getStr("model")))
         if (!md->getStr("file").empty()) o.modelPath = joinPath(dir_, md->getStr("file"));
-        o.modelCollision = t.getBool("modelCollision", true);
+    o.modelCollision = t.getBool("modelCollision", true);   // só faz efeito quando há modelo
     o.modelScale = std::max(0.01f, f(t, "modelScale", 1));
     o.modelYaw = f(t, "modelYaw", 0);
     for (auto& m : t.get("modelAnims").members()) o.modelAnims[m.first] = m.second.str("");

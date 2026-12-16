@@ -36,7 +36,7 @@ import java.util.Iterator;
  */
 public class LibraryDialog {
     private static final String BASE = "biblioteca/";
-    private static final String[][] CATS = {{"personagens", "🧍 Personagens"}, {"inimigos", "👾 Inimigos"}, {"itens", "🪙 Itens"},
+    private static final String[][] CATS = {{"personagens", "🧍 Personagens"}, {"inimigos", "👾 Inimigos"}, {"itens", "🪙 Itens"}, {"cenario", "🌳 Cenário"},
             {"blocos", "🧱 Blocos"}, {"fundos", "🌄 Fundos"}, {"sons", "🔊 Efeitos sonoros"}, {"musicas", "🎵 Músicas"}};
 
     private final EditorActivity act;

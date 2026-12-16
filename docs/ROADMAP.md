@@ -404,3 +404,17 @@ Falta medir no tablet (contador de FPS) e preparar o AAB com chave de upload par
 
 Falta testar no tablet: aparência das telas novas, desempenho dos efeitos de tela em GPUs fracas e o tocador de vídeo.
 
+
+## Etapa 9 — simplificação, primeira pessoa, assistente e qualidade pelo aparelho ✅
+
+Detalhes, decisões e limitações em [`docs/AUDITORIA.md`](AUDITORIA.md).
+
+- **Primeira pessoa (FPS)**: câmera nos olhos, arrastar/mouse/analógico direito para olhar, mira, tiro na direção da
+  mira, inimigos atiradores mirando em 3D; modelo **3D · Tiro em primeira pessoa**; ação *Câmera 3D* troca o modo.
+- **Assistente** (✨ Descrever o jogo): frase em português → jogo pronto, sem internet; 2D, 2,5D, 3D e FPS; seis
+  lugares, seis inimigos, dia/pôr do sol/noite, neblina, água, baú, tamanho e dificuldade.
+- **Novo jogo por modalidade**: 2D, 2,5D, 3D e 3D em primeira pessoa com rótulos claros.
+- **Qualidade automática começa pelo aparelho** (memória, núcleos, GPU, tela, temperatura) e desce se esquentar.
+- Biblioteca: zumbi, cenário (árvore, pinheiro com neve, cacto, lápide) e blocos 3D de seis lugares.
+
+Falta testar no tablet: arrastar para olhar, analógico direito, leitura de temperatura e a tela do assistente.

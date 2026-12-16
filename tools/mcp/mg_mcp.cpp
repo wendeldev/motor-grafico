@@ -22,6 +22,7 @@
 
 #include "core/Json.h"
 #include "editor/Editor.h"
+#include "game/Assistant.h"
 #include "game/Catalog.h"
 #include "game/Project.h"
 #include "game/World.h"
@@ -575,6 +576,40 @@ Json toolCriar(const Json& a) {
     g_open[pasta] = std::move(ed);
     Json r = Json::object();
     r["projeto"] = pasta;
+    r["resumo"] = summary(g_open[pasta]->project());
+    return r;
+}
+
+// Assistente: uma frase vira um jogo pronto (mesmo código do botão "✨ Descrever o jogo" do app).
+Json toolAssistente(const Json& a) {
+    std::string frase = a.getStr("frase");
+    if (frase.empty()) fail("informe a frase (ex.: 'Quero uma fase em uma floresta com zumbis à noite')");
+    std::string nome = a.getStr("nome", "Meu jogo");
+    std::string pasta = a.getStr("pasta", slug(nome));
+    std::string dir = projDir(pasta), err;
+    if (fs::exists(dir)) fail("já existe um projeto em " + pasta);
+    Json plan = assistantPlan(frase, a.getStr("estilo"));
+    std::string assets = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets";
+    makeDirs(dir);
+    for (auto sub : {"images", "sounds", "models"}) {
+        makeDirs(dir + "/" + sub);
+        std::string from = assets + "/demo/" + sub;
+        if (fs::exists(from))
+            for (auto& f : fs::directory_iterator(from))
+                fs::copy_file(f.path(), dir + "/" + sub + "/" + f.path().filename().string(), fs::copy_options::overwrite_existing);
+    }
+    Json files = assistantFiles(plan);
+    for (auto& f : files.items())
+        fs::copy_file(assets + "/biblioteca/" + f.getStr("from"), dir + "/" + f.getStr("to"), fs::copy_options::overwrite_existing);
+    if (!createAssistantProject(dir, plan, nome, err)) { fs::remove_all(dir); fail(err); }
+    auto ed = std::make_unique<Editor>();
+    ed->setViewport(960, 540, 1);
+    if (!ed->openProject(dir, err)) fail(err);
+    g_open[pasta] = std::move(ed);
+    Json r = Json::object();
+    r["projeto"] = pasta;
+    r["entendi"] = plan.getStr("summary");
+    r["plano"] = plan;
     r["resumo"] = summary(g_open[pasta]->project());
     return r;
 }
@@ -1315,6 +1350,15 @@ std::vector<ToolDef> toolDefs() {
     auto withDesc = [](Json j, const char* d) { j["description"] = d; return j; };
     return {
         {"listar_projetos", "Lista os projetos da pasta de projetos (os que o editor do tablet pode baixar).", {}, {}},
+        {"assistente",
+         "Cria um jogo inteiro a partir de uma frase em português, sem internet (o mesmo assistente do app). Ex.: 'Quero "
+         "criar uma fase em uma floresta com zumbis à noite', 'fps no deserto com 8 esqueletos', 'plataforma 2D na neve'. "
+         "Entende estilo (2D, 2,5D/vista de cima, 3D, primeira pessoa), cenário (floresta, caverna, castelo, neve, deserto, "
+         "cemitério), inimigos e quantidade, dia/pôr do sol/noite, neblina, água, baú, tamanho e dificuldade.",
+         {{"frase", schemaProp("string", "o pedido")}, {"nome", schemaProp("string", "nome do jogo")},
+          {"pasta", schemaProp("string", "pasta (padrão: derivada do nome)")},
+          {"estilo", schemaProp("string", "estilo se a frase não disser: platform, topdown, 3d ou fps")}},
+         {"frase"}},
         {"criar_projeto",
          "Cria um projeto novo. tipo 'vazio' (uma fase 40x12 sem nada), 'exemplo' (o projeto de demonstração com 5 fases, "
          "herói, slimes, moedas) ou um modelo pronto: 'plataforma' (2D), 'visto_de_cima' (2,5D), '3d' ou 'fps' (tiro em "
@@ -1448,6 +1492,7 @@ Json callTool(const std::string& name, const Json& args) {
     try {
         if (name == "listar_projetos") out = toolListar(args);
         else if (name == "criar_projeto") out = toolCriar(args);
+        else if (name == "assistente") out = toolAssistente(args);
         else if (name == "resumo") out = toolResumo(args);
         else if (name == "ler") out = toolLer(args);
         else if (name == "alterar") out = toolAlterar(args);

@@ -20,6 +20,10 @@ public:
     std::string createProject(const std::string& dir, const std::string& name);
     std::string createDemo(const std::string& dir);
     std::string createTemplate(const std::string& dir, const std::string& kind, const std::string& name);
+    // Assistente: frase -> plano JSON (com "summary" e "files": arquivos da biblioteca a copiar antes de criar).
+    std::string assistantPlan(const std::string& text, const std::string& defaultStyle);
+    // Cria o jogo do plano em dir (exemplo + arquivos do plano já copiados) e o abre no editor. "" = ok.
+    std::string createAssistant(const std::string& dir, const std::string& planJson, const std::string& name);
     std::string openProject(const std::string& dir);
     std::string saveProject();
     std::string getProject();

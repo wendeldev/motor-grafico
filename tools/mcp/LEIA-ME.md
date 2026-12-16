@@ -31,7 +31,8 @@ Requisitos: cmake e g++ (não precisa de OpenGL).
 
 | Ferramenta | Para quê |
 |---|---|
-| `listar_projetos`, `criar_projeto`, `resumo` | ver e criar projetos (vazio, com arte de exemplo, ou o exemplo completo) |
+| `listar_projetos`, `criar_projeto`, `resumo` | ver e criar projetos (vazio, com arte de exemplo, o exemplo completo ou os modelos `plataforma`, `visto_de_cima`, `3d`, `fps`) |
+| `assistente` | uma frase em português vira um jogo pronto (o mesmo assistente do app: estilo, lugar, inimigos, hora, extras) |
 | `ler`, `alterar` | ler e mudar qualquer parte do `project.json` por caminho (`objectTypes/Herói/behaviors/0`) — tudo ou nada |
 | `ver_mapa`, `pintar` | tiles como texto (legenda caractere → tile) e pintura por linhas ou retângulos |
 | `colocar_objetos`, `remover_objetos` | objetos por coluna/linha (pés na base da célula) ou pixels |

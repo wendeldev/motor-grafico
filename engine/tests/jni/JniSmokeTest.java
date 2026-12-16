@@ -110,6 +110,26 @@ public class JniSmokeTest {
         }
         check(NativeBridge.createTemplate(tpl.toString(), "3d", "Meu mundo").isEmpty(), "createTemplate (3D)");
         check(NativeBridge.getProjectLite().contains("Meu mundo"), "modelo aberto no editor");
+        // Assistente (tela "Descrever o jogo"): plano -> copiar arquivos da biblioteca -> criar e abrir.
+        String plan = NativeBridge.assistantPlan("Quero criar uma fase em uma floresta com zumbis à noite", "");
+        check(plan.contains("\"theme\":\"floresta\"") && plan.contains("zumbi") && plan.contains("\"time\":\"night\""),
+                "assistantPlan entende a frase");
+        Path ast = Paths.get(args[1], "jni_assistente");
+        for (String sub : new String[]{"images", "sounds", "models"}) {
+            Files.createDirectories(ast.resolve(sub));
+            if (!Files.isDirectory(demo.resolve(sub))) continue;
+            try (var s = Files.list(demo.resolve(sub))) {
+                for (Path f : (Iterable<Path>) s::iterator)
+                    Files.copy(f, ast.resolve(sub).resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        Path lib = demo.getParent().resolve("biblioteca");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\{\"from\":\"([^\"]+)\",\"to\":\"([^\"]+)\"\\}").matcher(plan);
+        int copied = 0;
+        while (m.find()) { Files.copy(lib.resolve(m.group(1)), ast.resolve(m.group(2)), StandardCopyOption.REPLACE_EXISTING); copied++; }
+        check(copied >= 2, "plano lista arquivos da biblioteca");
+        check(NativeBridge.createAssistant(ast.toString(), plan, "Floresta").isEmpty(), "createAssistant");
+        check(NativeBridge.getProjectLite().contains("Zumbi"), "jogo do assistente aberto no editor");
         System.out.println(fails == 0 ? "JNI: tudo ok" : "JNI: " + fails + " falhas");
         System.exit(fails == 0 ? 0 : 1);
     }

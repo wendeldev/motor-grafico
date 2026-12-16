@@ -79,6 +79,12 @@ MG_FN(jstring, createDemo)(JNIEnv* env, jclass, jstring dir) {
 MG_FN(jstring, createTemplate)(JNIEnv* env, jclass, jstring dir, jstring kind, jstring name) {
     return jstr(env, EngineApi::get().createTemplate(str(env, dir), str(env, kind), str(env, name)));
 }
+MG_FN(jstring, assistantPlan)(JNIEnv* env, jclass, jstring text, jstring style) {
+    return jstr(env, EngineApi::get().assistantPlan(str(env, text), str(env, style)));
+}
+MG_FN(jstring, createAssistant)(JNIEnv* env, jclass, jstring dir, jstring plan, jstring name) {
+    return jstr(env, EngineApi::get().createAssistant(str(env, dir), str(env, plan), str(env, name)));
+}
 MG_FN(jstring, openProject)(JNIEnv* env, jclass, jstring dir) {
     return jstr(env, EngineApi::get().openProject(str(env, dir)));
 }

@@ -25,6 +25,10 @@ public final class NativeBridge {
     public static native String createDemo(String dir);
     /** Projeto já jogável a partir de um modelo: "platform", "topdown" ou "3d" (arquivos do exemplo já copiados). */
     public static native String createTemplate(String dir, String kind, String name);
+    /** Assistente: frase -> plano JSON (summary, style, files [{from (em assets/biblioteca), to (no projeto)}]...). */
+    public static native String assistantPlan(String text, String defaultStyle);
+    /** Cria o jogo do plano (arquivos do exemplo e do plano já copiados) e o abre no editor. "" = ok. */
+    public static native String createAssistant(String dir, String planJson, String name);
     public static native String openProject(String dir);
     public static native String saveProject();
     public static native String getProject();

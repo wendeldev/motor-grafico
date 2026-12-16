@@ -12,6 +12,7 @@
 #include "audio/Sfx.h"
 #include "script/Script.h"
 #include "editor/Editor.h"
+#include "game/Assistant.h"
 #include "game/Catalog.h"
 #include "game/Pack.h"
 #include "game/Project.h"
@@ -169,6 +170,94 @@ static void testTemplates() {
     }
     std::string err;
     CHECK(!createTemplateProject(prepareDemoDir("modelo_x"), "xyz", "x", err) && !err.empty());
+}
+
+// Assistente: a frase vira um plano (estilo, cenário, inimigos, hora...) e o plano vira um jogo que roda e se vence.
+static void testAssistant() {
+    Json pl = assistantPlan("Quero criar uma fase em uma floresta com zumbis à noite");
+    CHECK(pl.getStr("style") == "3d" && pl.getStr("theme") == "floresta" && pl.getStr("time") == "night");
+    CHECK(pl["enemies"].size() == 1 && pl["enemies"][0].getStr("id") == "zumbi" && pl["enemies"][0].getInt("count") >= 3);
+    std::printf("    \"%s\"\n", pl.getStr("summary").c_str());
+    Json a = assistantPlan("FPS no DESERTO com 8 esqueletos e 2 morcegos, difícil");
+    CHECK(a.getStr("style") == "fps" && a.getStr("theme") == "deserto" && a.getStr("difficulty") == "hard");
+    CHECK(a["enemies"].size() == 2 && a["enemies"][0].getInt("count") == 8 && a["enemies"][1].getInt("count") == 2);
+    Json b = assistantPlan("plataforma 2D na neve com slimes de lava, sem moedas");
+    CHECK(b.getStr("style") == "platform" && b.getStr("theme") == "neve" && !b.getBool("coins"));
+    CHECK(b["enemies"].size() == 1 && b["enemies"][0].getStr("id") == "slime_lava");
+    Json c = assistantPlan("aventura vista de cima num cemitério com dez fantasmas e um baú perto de um lago");
+    CHECK(c.getStr("style") == "topdown" && c.getStr("theme") == "cemiterio" && c.getStr("time") == "night");
+    CHECK(c.getBool("chest") && c.getBool("water") && c.getBool("fog") && c["enemies"][0].getInt("count") == 10);
+    CHECK(assistantPlan("uma caverna sem inimigos", "platform").getStr("style") == "platform");
+    CHECK(assistantPlan("uma caverna sem inimigos")["enemies"].size() == 0);
+    CHECK(assistantPlan("qualquer coisa").getStr("theme") == "floresta");   // sem cenário: floresta de dia
+
+    const char* frases[] = {"Quero criar uma fase em uma floresta com zumbis à noite",
+                            "FPS no deserto com 4 esqueletos e um baú",
+                            "plataforma 2D na neve com fantasmas e slimes",
+                            "aventura vista de cima num cemitério com zumbis e um lago",
+                            "caverna 3D com morcegos e um lago, pequena",
+                            "castelo em primeira pessoa ao pôr do sol com neblina"};
+    for (auto f : frases) {
+        Json plan = assistantPlan(f);
+        std::string dir = prepareDemoDir("assistente"), err;
+        std::string lib = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets/biblioteca/";
+        Json files = assistantFiles(plan);
+        CHECK(files.size() >= 2);
+        for (auto& fi : files.items()) copyFile(lib + fi.getStr("from"), dir + "/" + fi.getStr("to"));
+        CHECK(createAssistantProject(dir, plan, "Jogo", err));
+        if (!err.empty()) std::printf("    erro: %s\n", err.c_str());
+        Json p;
+        CHECK(loadProject(dir, p, err));
+        CHECK(p["scenes"].size() == 1);
+        for (const Json& e : p["events"].items()) {
+            std::string sc = e.getStr("scene");
+            CHECK(sc.empty() || indexById(p["scenes"], sc) >= 0);
+        }
+        for (const Json& sh : p["sheets"].items()) {   // toda imagem usada existe na pasta
+            std::string file = dir + "/" + sh.getStr("file"), tmp;
+            bool ok = readTextFile(file, tmp);
+            if (!ok) std::printf("    falta %s\n", sh.getStr("file").c_str());
+            CHECK(ok);
+        }
+        World w;
+        CHECK(w.init(p, dir, true, err));
+        CHECK(w.loadScene(p["settings"].getStr("startScene"), err));
+        CHECK(w.playerIndex() >= 0);
+        int foes = 0;
+        for (auto& in : w.instances) if (w.types[(size_t)in.type].ai) ++foes;
+        int want = 0;
+        for (auto& en : plan["enemies"].items()) want += en.getInt("count");
+        CHECK(foes == want);
+        stepN(w, 90);
+        CHECK(w.lastError.empty());
+        CHECK(!w.ended);
+        // Vencer: 2D = chegar na bandeira; os outros = derrotar todos os inimigos.
+        if (plan.getStr("style") == "platform") {
+            Instance* flag = firstOf(w, "Bandeira");
+            CHECK(flag != nullptr);
+            Instance& h = w.instances[(size_t)w.playerIndex()];
+            if (flag) { h.x = flag->x; h.y = flag->y; h.vx = h.vy = 0; }
+        } else {
+            for (auto& in : w.instances) if (w.types[(size_t)in.type].ai) in.dead = true;
+        }
+        stepN(w, 5);
+        CHECK(w.ended);
+        std::printf("    %-58s %3d inimigos, %3zu objetos, venceu: %s\n", f, foes, w.instances.size(), w.ended ? "sim" : "NÃO");
+    }
+    // A mesma frase gera sempre a mesma fase.
+    Json plan = assistantPlan(frases[0]);
+    std::string d1 = prepareDemoDir("assistente1"), d2 = prepareDemoDir("assistente2"), err;
+    std::string lib = std::string(MG_SOURCE_DIR) + "/android/editor/src/main/assets/biblioteca/";
+    Json files1 = assistantFiles(plan);
+    for (auto& fi : files1.items()) {
+        copyFile(lib + fi.getStr("from"), d1 + "/" + fi.getStr("to"));
+        copyFile(lib + fi.getStr("from"), d2 + "/" + fi.getStr("to"));
+    }
+    Json p1, p2;
+    CHECK(createAssistantProject(d1, plan, "J", err) && createAssistantProject(d2, plan, "J", err));
+    loadProject(d1, p1, err);
+    loadProject(d2, p2, err);
+    CHECK(p1["scenes"].dump() == p2["scenes"].dump());
 }
 
 static void testPlatformerPhysics() {
@@ -6422,6 +6511,7 @@ int main(int argc, char** argv) {
         {"Pacotes de objetos (exportar e importar)", testPacks},
         {"Dois jogadores no mesmo aparelho", testTwoPlayers},
         {"Primeira pessoa (FPS): olhar, andar, mirar e atirar", testFirstPerson},
+        {"Assistente: frase vira jogo pronto (2D, 2,5D, 3D, FPS)", testAssistant},
         {"Saque estilo Diablo (itens gerados)", testLoot},
         {"Fluxo da 1ª entrega (editor por toque)", testFirstDeliveryFlow},
         {"Fachada da API (JNI)", testEngineApi},
